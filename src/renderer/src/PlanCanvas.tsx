@@ -20,6 +20,7 @@ import type { PlanBackground } from '../../format/companion.js';
 import { constrainRoomCorner, type CustomRoomAngleLock } from './custom-room.js';
 import type { WallEditSession } from './wall-edit.js';
 import { flattenWall } from '../../format/room.js';
+import { bulgeThroughPoint, describeArc } from '../../format/curve.js';
 import {
   angleAt,
   cursorFor,
@@ -1113,6 +1114,19 @@ export function PlanCanvas({
             } else if (preview.gesture === 'curve') {
               const bow = formatLength(Math.abs(preview.amount), units);
               measure = `${preview.amount >= 0 ? 'out' : 'in'} ${bow}`;
+              // The numbers a curved wall is specified by, live, so the drag
+              // can stop on a radius rather than on a bow depth.
+              const chord = meta.length;
+              if (chord > 0 && Math.abs(preview.amount) > 0.5) {
+                const arc = describeArc(
+                  { x: 0, y: 0 },
+                  { x: chord, y: 0 },
+                  (2 * preview.amount) / chord,
+                );
+                if (arc.radius) {
+                  measure += ` · R ${formatLength(arc.radius, units)} · arc ${formatLength(arc.length, units)}`;
+                }
+              }
             } else {
               const signed = `${delta >= 0 ? '+' : '−'}${formatLength(Math.abs(delta), units)}`;
               measure = signed;
@@ -1183,9 +1197,11 @@ export function PlanCanvas({
         spanConstraintFor(String(pointerMode.preview), shiftHeld),
       );
       if (pointerMode.preview === 'measure') drawMeasurement(ctx, spanFrom, to, view, paper, units);
-      else if (pointerMode.preview !== 'room' && pointerMode.preview !== 'cable') {
+      else if (pointerMode.preview !== 'room' && pointerMode.preview !== 'cable' && pointerMode.preview !== 'arc') {
         drawShapePreview(ctx, spanFrom, to, pointerMode.preview, view);
       }
+    } else if (pointerMode.preview === 'arc') {
+      drawArcPreview(ctx, pathPoints, pointer, view, paper, units, shiftHeld);
     } else if (pointerMode.preview === 'room' || pointerMode.preview === 'cable') {
       const cable = pointerMode.preview === 'cable';
       // The working-size guide belongs to room tracing; a cable run has no
@@ -2236,6 +2252,83 @@ function drawShapePreview(
   }
 
   ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * The Arc tool's rubber band: a measured chord after the first click, then the
+ * live curve through the pointer with every number it is specified by.
+ */
+function drawArcPreview(
+  ctx: CanvasRenderingContext2D,
+  points: PlanPoint[],
+  pointer: { x: number; y: number } | null,
+  view: View,
+  paper: boolean,
+  units: UnitSystem,
+  shiftHeld: boolean,
+): void {
+  if (!points.length || !pointer) return;
+  if (points.length === 1) {
+    // Shift keeps the chord level or plumb, like the line tool.
+    const to = constrainSpanEnd(points[0]!, pointer, spanConstraintFor('line', shiftHeld));
+    drawMeasurement(ctx, points[0]!, to, view, paper, units);
+    return;
+  }
+  const start = points[0]!;
+  const end = points[1]!;
+  const bulge = bulgeThroughPoint(start, pointer, end);
+  const sx = (p: { x: number }) => p.x * view.scale + view.offsetX;
+  const sy = (p: { y: number }) => screenY(view, p.y);
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(77,148,255,0.95)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  const pts = flattenWall(
+    { id: 'arc-preview', start, end, bulge: bulge || undefined },
+    Math.max(0.1, 0.3 / Math.max(view.scale, 1e-3)),
+  );
+  ctx.moveTo(sx(pts[0]!), sy(pts[0]!));
+  for (let i = 1; i < pts.length; i++) ctx.lineTo(sx(pts[i]!), sy(pts[i]!));
+  ctx.stroke();
+
+  // The chord, faint, so the bow reads against it.
+  ctx.strokeStyle = 'rgba(77,148,255,0.35)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(sx(start), sy(start));
+  ctx.lineTo(sx(end), sy(end));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(77,148,255,0.95)';
+  for (const p of [start, end]) {
+    ctx.beginPath();
+    ctx.arc(sx(p), sy(p), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const read = describeArc(start, end, bulge ?? 0);
+  const lines = read.radius
+    ? [
+        `R ${formatLength(read.radius, units)} · bow ${formatLength(Math.abs(read.sagitta), units)}`,
+        `arc ${formatLength(read.length, units)} · chord ${formatLength(read.chord, units)} · ${Math.abs(read.angle).toFixed(1)}°`,
+      ]
+    : [`straight · ${formatLength(read.chord, units)}`];
+  ctx.font = '600 12px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  const x = sx(pointer) + 14;
+  let y = sy(pointer) - 8 - (lines.length - 1) * 15;
+  const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 12;
+  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(13,21,32,0.88)';
+  ctx.fillRect(x - 6, y - 13, width, lines.length * 15 + 6);
+  ctx.fillStyle = paper ? '#0b4f9c' : '#bcdcff';
+  for (const line of lines) {
+    ctx.fillText(line, x, y);
+    y += 15;
+  }
   ctx.restore();
 }
 

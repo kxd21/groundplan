@@ -218,3 +218,59 @@ export const CURVE_PRESETS: Array<{ label: string; bulge: number }> = [
   { label: 'Quarter round', bulge: Math.tan(Math.PI / 8) },
   { label: 'Half round', bulge: 1 },
 ];
+
+// ---------------------------------------------------------------------------
+// Free curves: three clicks, or two clicks and a number
+// ---------------------------------------------------------------------------
+
+/** The point halfway along an arc from `start` to `end` with the given bulge. */
+export function arcMidpoint(start: Point, end: Point, bulge: number): Point {
+  const chord = chordOf(start, end);
+  const mid = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  if (!bulge || chord <= 0) return mid;
+  // The sagitta, measured to the right of the directed chord for a positive
+  // (counter-clockwise) bulge: the arc bows away from its centre.
+  const sagitta = (bulge * chord) / 2;
+  const nx = (end.y - start.y) / chord;
+  const ny = -(end.x - start.x) / chord;
+  return { x: mid.x + nx * sagitta, y: mid.y + ny * sagitta };
+}
+
+/** Which side of the directed chord a point is on: 1 right, -1 left, 0 on it. */
+export function sideOfChord(start: Point, end: Point, point: Point): -1 | 0 | 1 {
+  const cross = (end.x - start.x) * (point.y - start.y) - (end.y - start.y) * (point.x - start.x);
+  return cross > 1e-9 ? -1 : cross < -1e-9 ? 1 : 0;
+}
+
+export type CurveEntry = 'radius' | 'sagitta' | 'angle' | 'arc-length';
+
+/**
+ * Bulge for an arc between two fixed ends, from one typed number.
+ *
+ * `side` says which way it bows — the side of the chord the pointer is on —
+ * so a typed radius curves toward the cursor, never away from it.
+ */
+export function bulgeFromEntry(
+  start: Point,
+  end: Point,
+  entry: CurveEntry,
+  value: number,
+  side: -1 | 1,
+  major = false,
+): number | null {
+  const chord = chordOf(start, end);
+  if (!(chord > 0) || !Number.isFinite(value) || value <= 0) return null;
+  let magnitude: number | null;
+  if (entry === 'radius') magnitude = bulgeFromRadius(chord, value, major);
+  else if (entry === 'sagitta') magnitude = bulgeFromSagitta(chord, value);
+  else if (entry === 'angle') magnitude = bulgeFromAngle(value);
+  else magnitude = bulgeFromArcLength(chord, value);
+  if (magnitude == null) return null;
+  // A positive bulge bows to the right of the directed chord (see arcMidpoint).
+  return Math.abs(magnitude) * side;
+}
+
+/** Every number of a free arc, for the live readout while drawing it. */
+export function describeArc(start: Point, end: Point, bulge: number): CurveReadout {
+  return readCurve({ id: 'arc', start, end, bulge: bulge || undefined });
+}

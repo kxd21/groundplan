@@ -1,0 +1,138 @@
+/* Room layout workspace: the Room & walls / Columns switch, and the columns panel. */
+
+.room-refine-workspace.has-sections {
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+}
+
+.room-refine-sections {
+  display: flex;
+  gap: 2px;
+  margin: 10px 14px 0;
+}
+
+.room-refine-sections button {
+  flex: 1 1 0;
+}
+
+.columns-panel {
+  display: grid;
+  gap: 10px;
+}
+
+.columns-list {
+  display: grid;
+  gap: 4px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.columns-list button {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 6px 8px;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm, 4px);
+  cursor: pointer;
+}
+
+.columns-list button:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.columns-list button.active {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+.columns-list-name {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.columns-list-meta {
+  color: var(--ink-2);
+  font-size: 11px;
+}
+
+.columns-panel .check-row {
+  margin-top: 0;
+}
+
+/* Exact entry for the Arc tool, under the tool banner over the sheet. */
+.arc-entry {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  width: min(590px, calc(100% - 24px));
+  padding: 8px 10px;
+  transform: translateX(-50%);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface-3) 94%, transparent);
+  border: 1px solid var(--accent-line, var(--line));
+  border-radius: var(--radius-lg, 8px);
+  backdrop-filter: blur(12px);
+  font-size: 12px;
+  pointer-events: auto;
+}
+
+.arc-entry select,
+.arc-entry input[type='text'] {
+  height: 26px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong, var(--line));
+  border-radius: var(--radius-sm, 4px);
+}
+
+.arc-entry input[type='text'] {
+  width: 96px;
+}
+
+.arc-entry input[aria-invalid='true'] {
+  border-color: var(--danger, #c92a2a);
+}
+
+.arc-entry label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-2);
+}
+
+.arc-entry input[type='checkbox'] {
+  width: 13px;
+  height: 13px;
+  accent-color: var(--accent);
+}
+
+.arc-entry-chord {
+  font-weight: 600;
+}
+
+.arc-entry-readout {
+  flex-basis: 100%;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The workspace is a light surface, but :root carries the dark theme's
+ * near-white accent; without this the prominent card titles vanish.
+ */
+.room-refine-workspace {
+  --accent: #0b6ecb;
+}

@@ -365,6 +365,16 @@ export function IconDrawLine({ size = 16, className }: IconProps) {
   );
 }
 
+export function IconDrawArc({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+      <path d="M2.5 12.5C3.5 6 7 3.5 13.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <circle cx="2.5" cy="12.5" r="1.6" fill="currentColor" />
+      <circle cx="13.5" cy="3.5" r="1.6" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function IconDrawRect({ size = 16, className }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
