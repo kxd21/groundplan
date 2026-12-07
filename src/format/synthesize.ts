@@ -61,17 +61,27 @@ export type SynthesizableContainer =
  *   +4   CRect  bounds         4 x int32, logical units
  *   +20  WORD   kind           0 line, 1 arc, 2 rect, 3 poly
  *   +22  int32  vertexHint     point count for lines and polys
- *   +26  ...    pen/brush/style block, undecoded
- *   +54  DWORD  color          COLORREF, 0x00BBGGRR
+ *   +26  int32, WORD           1, 1
+ *   +32  LOGPEN                style, width.x, width.y, COLORREF (the line)
+ *   +48  int32  brushStyle     1 = hollow
+ *   +54  DWORD  fill           brush COLORREF, white unless a fill was chosen
  *   +58  WORD   declaredCount  read by the parser for polylines
  *   +62  points                n x (double x, double y)
+ *
+ * A schema-2 `RVSegmentRect` puts the direction of its first edge, a double,
+ * at +62 and its points at +70. Writing points at +62 there would make Room
+ * Viewer read the first x as an angle and every later coordinate one field
+ * out of place.
  */
 const SEG_KIND = 20;
 const SEG_VERTEX_HINT = 22;
 const SEG_STYLE_FROM = 26;
-const SEG_COLOR = 54;
+/** The line colour Room Viewer strokes with: LOGPEN's COLORREF. */
+const SEG_COLOR = 44;
 const SEG_DECLARED_COUNT = 58;
 const SEG_POINTS = 62;
+const SEG_RECT_ANGLE = 62;
+const SEG_RECT_POINTS = 70;
 
 /**
  * Container body layout: the common prefix, then the counted list header.
@@ -111,14 +121,30 @@ export const DEFAULT_COLOR = 0x00000000;
 /**
  * The style block used when a document has nothing to borrow from.
  *
- * These 36 bytes (+26 through +62, minus the colour we always write) were never
- * decoded, so this is an assumption rather than a finding: zeros. Every real
- * file the corpus contains has at least one segment, so this path is reached
- * only for a document built entirely from scratch. `borrowedStyle` reports
- * which of the two was used so callers can be honest about it.
+ * Bytes +26..+62 exactly as Room Viewer writes a plain hairline — a partition
+ * line or a dimension in a real plan: `1, 1`, a `PS_INSIDEFRAME` pen of width
+ * 0 in black, a hollow brush, a white fill colour. This used to be 36 zero
+ * bytes, which is a pen style and a *brush* style of 0 — `BS_SOLID` — where
+ * every Room Viewer segment carries 1. The colour is written over this.
  */
+const ROOM_VIEWER_HAIRLINE = Buffer.from('01000000010006000000000000000000000000000000010000000000ffffff0000000000', 'hex');
+
 function defaultStyle(): Buffer {
-  return Buffer.alloc(SEG_POINTS - SEG_STYLE_FROM);
+  return Buffer.from(ROOM_VIEWER_HAIRLINE);
+}
+
+/**
+ * Whether a new `RVSegmentRect` in this document stores its edge direction.
+ *
+ * Follow a rect the document already has, since that is the layout Room Viewer
+ * wrote here; otherwise go by schema, which is 2 in every plan file.
+ */
+function rectCarriesAngle(doc: RVDocument): boolean {
+  for (const node of walk(doc)) {
+    if (node.cls !== 'RVSegmentRect' || node.fields.pointsAt == null) continue;
+    return node.fields.pointsAt - node.span.bodyAt >= SEG_RECT_POINTS;
+  }
+  return schemaFor(doc, 'RVSegmentRect') >= 2;
 }
 
 /**
@@ -353,7 +379,9 @@ export function createSegment(doc: RVDocument, spec: SegmentSpec): SynthesisResu
   // and reach three times as far.
   const drawn = spec.cls === 'RVSegmentArc' && spec.points.length === 8 ? spec.points.slice(-4) : null;
   const bounds = spec.bounds ?? (drawn ? curveBounds(drawn) : boundsOf(spec.points));
-  const header = Buffer.alloc(SEG_POINTS + spec.points.length * 16);
+  const withAngle = spec.cls === 'RVSegmentRect' && rectCarriesAngle(doc);
+  const pointsAt = withAngle ? SEG_RECT_POINTS : SEG_POINTS;
+  const header = Buffer.alloc(pointsAt + spec.points.length * 16);
 
   header.writeInt32LE(1, 0);
   header.writeInt32LE(bounds.left, 4);
@@ -370,9 +398,14 @@ export function createSegment(doc: RVDocument, spec: SegmentSpec): SynthesisResu
   // others would overwrite a borrowed field whose meaning we do not know.
   if (required == null) header.writeUInt16LE(spec.points.length, SEG_DECLARED_COUNT);
 
+  const rectAngle = withAngle
+    ? Math.atan2(spec.points[1].y - spec.points[0].y, spec.points[1].x - spec.points[0].x)
+    : undefined;
+  if (rectAngle != null) header.writeDoubleLE(rectAngle, SEG_RECT_ANGLE);
+
   spec.points.forEach((p, i) => {
-    header.writeDoubleLE(p.x, SEG_POINTS + i * 16);
-    header.writeDoubleLE(p.y, SEG_POINTS + i * 16 + 8);
+    header.writeDoubleLE(p.x, pointsAt + i * 16);
+    header.writeDoubleLE(p.y, pointsAt + i * 16 + 8);
   });
 
   const node: RVNode = {
@@ -388,12 +421,18 @@ export function createSegment(doc: RVDocument, spec: SegmentSpec): SynthesisResu
     points: spec.points.map((p) => ({ ...p })),
     kind: KIND_CODE[spec.cls],
     color: (spec.color ?? DEFAULT_COLOR) >>> 0,
+    pen: { style: header.readUInt32LE(32), width: header.readInt32LE(36) },
+    fill: { style: header.readUInt32LE(48), color: header.readUInt32LE(54) },
+    ...(rectAngle != null ? { rectAngle } : {}),
     labels: [],
     children: [],
     fields: {
       boundsAt: 4,
       colorAt: SEG_COLOR,
-      pointsAt: SEG_POINTS,
+      penWidthAt: 36,
+      fillColorAt: 54,
+      ...(rectAngle != null ? { rectAngleAt: SEG_RECT_ANGLE } : {}),
+      pointsAt,
       pointCount: spec.points.length,
     },
     headerOverride: header,
@@ -947,6 +986,135 @@ export function quarterCircleOutline(width: number, height: number, segments = 2
   }
   points.push({ x: -hw, y: -hh });
   return [points];
+}
+
+/** Cubic Bézier kappa for a quarter circle. */
+const QUARTER_CIRCLE_K = (4 / 3) * (Math.SQRT2 - 1);
+
+export type DoorSwing = {
+  /** One leaf or a pair meeting in the middle. */
+  leaves: 1 | 2;
+  /** Into the room (+) or away from it (−), relative to the jamb edge. */
+  out: boolean;
+  /** Hinge on the left (−X) or right (+X) for a single leaf. */
+  hand: 'L' | 'R';
+};
+
+/**
+ * Architectural door plan mark: wall jamb, leaf line(s), and swing arc(s).
+ *
+ * Matches the Room Viewer stock doors (jamb on the wall edge, 90° swing into
+ * or out of the room). Used when a plan has no harvested door symbol to clone.
+ */
+export function doorOutline(
+  width: number,
+  depth: number,
+  swing: DoorSwing = { leaves: 1, out: true, hand: 'R' },
+): OutlineRun[] {
+  const w = Math.max(width, 1);
+  const d = Math.max(depth, 1);
+  const hw = w / 2;
+  const hh = d / 2;
+  // ~6″ jamb thickness, clamped so a tiny door still draws.
+  const jamb = Math.min(Math.max(w * 0.08, 40), Math.min(w, d) * 0.25);
+  const wallY = hh;
+  const roomDir = swing.out ? -1 : 1;
+  // jamb thickness used below; openY was only for the old tip placement.
+  const runs: OutlineRun[] = [
+    {
+      rect: [
+        { x: -hw + jamb * 0.15, y: wallY },
+        { x: hw - jamb * 0.15, y: wallY },
+        { x: hw - jamb * 0.15, y: wallY - roomDir * jamb },
+        { x: -hw + jamb * 0.15, y: wallY - roomDir * jamb },
+      ],
+    },
+  ];
+
+  const leaf = (hingeX: number, tipX: number) => {
+    const closedY = wallY - roomDir * jamb;
+    const openTipY = wallY - roomDir * jamb - roomDir * Math.abs(tipX - hingeX);
+    runs.push([
+      { x: hingeX, y: closedY },
+      { x: hingeX, y: openTipY },
+    ]);
+    const r = Math.abs(tipX - hingeX);
+    const alongWall = tipX >= hingeX ? 1 : -1;
+    const p0 = { x: hingeX + alongWall * r, y: closedY };
+    const p3 = { x: hingeX, y: openTipY };
+    const p1 = { x: p0.x, y: p0.y - roomDir * QUARTER_CIRCLE_K * r };
+    const p2 = { x: p3.x + alongWall * QUARTER_CIRCLE_K * r, y: p3.y };
+    runs.push({ curve: [p0, p1, p2, p3] });
+  };
+
+  if (swing.leaves === 2) {
+    leaf(-hw + jamb * 0.2, 0);
+    leaf(hw - jamb * 0.2, 0);
+  } else if (swing.hand === 'L') {
+    leaf(-hw + jamb * 0.2, hw - jamb * 0.2);
+  } else {
+    leaf(hw - jamb * 0.2, -hw + jamb * 0.2);
+  }
+
+  return runs;
+}
+
+/** Reads swing style from stock names like `Door - Single (In) Left Swing`. */
+export function doorSwingFromName(description: string): DoorSwing {
+  const text = description.toLowerCase();
+  const leaves: 1 | 2 = /\bdouble\b/.test(text) ? 2 : 1;
+  const explicitIn = /\(\s*in\s*\)/.test(text);
+  const explicitOut = /\(\s*out\s*\)/.test(text);
+  const out = explicitOut ? true : explicitIn ? false : true;
+  const hand: 'L' | 'R' = /\bleft\b/.test(text) ? 'L' : 'R';
+  return { leaves, out, hand };
+}
+
+/** Samples a cubic Bézier into polyline points (for inventory thumbnails). */
+function sampleCubic(p0: Point, p1: Point, p2: Point, p3: Point, steps = 12): Point[] {
+  const out: Point[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const u = 1 - t;
+    const x = u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x;
+    const y = u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y;
+    out.push({ x, y });
+  }
+  return out;
+}
+
+/**
+ * Flat polyline icon for a door mark — used when a plan names a door but drew
+ * no geometry (e.g. Left Swing husk), so the palette and harvest stay faithful.
+ */
+export function doorIcon(
+  width: number,
+  height: number,
+  swing: DoorSwing = { leaves: 1, out: true, hand: 'R' },
+): { paths: Array<{ points: number[]; closed: boolean }>; width: number; height: number } {
+  const paths: Array<{ points: number[]; closed: boolean }> = [];
+  for (const run of doorOutline(width, height, swing)) {
+    let pts: Point[];
+    let closed = false;
+    if (Array.isArray(run)) {
+      pts = run;
+    } else if ('curve' in run) {
+      const [p0, p1, p2, p3] = run.curve;
+      pts = sampleCubic(p0, p1, p2, p3);
+    } else {
+      pts = run.rect;
+      closed = true;
+    }
+    if (pts.length < 2) continue;
+    paths.push({
+      points: pts.flatMap((p) => [
+        Math.round(p.x * 10) / 10,
+        Math.round(p.y * 10) / 10,
+      ]),
+      closed,
+    });
+  }
+  return { paths, width, height };
 }
 
 /** True when a node was built here rather than read from a file. */

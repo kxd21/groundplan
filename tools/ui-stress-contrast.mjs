@@ -339,7 +339,12 @@ for (const theme of ['light', 'dark']) {
 
 // Also sample New plan dialog if reachable
 await setTheme('dark');
-await openSurface('new-plan', { text: 'New' });
+// The toolbar's "New" sits in a ribbon panel that is display:none on the
+// welcome screen, where the same action is the sidebar's "New plan". Asking
+// for exactly "New" found only the hidden one in the light pass and logged a
+// 0×0 hit target; matching both lets `findButton` take whichever is visible.
+const NEW_PLAN = { match: '/^New( plan)?$/' };
+await openSurface('new-plan', NEW_PLAN);
 await sleep(200);
 await ev(`(() => {
   const item = [...document.querySelectorAll('[role=menuitem],button')].find((el) =>
@@ -378,7 +383,7 @@ log(
 
 await esc();
 await setTheme('light');
-await openSurface('new-plan-light', { text: 'New' });
+await openSurface('new-plan-light', NEW_PLAN);
 await sleep(200);
 await ev(`(() => {
   const item = [...document.querySelectorAll('[role=menuitem],button')].find((el) =>
