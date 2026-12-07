@@ -444,7 +444,7 @@ export function InventoryView({
         {harvestStatus}
         <h1>Your equipment inventory is empty</h1>
         <p>
-          Import gear lists, CSV, Spotlight inventory XML, or shape libraries and every item joins the inventory. It
+          Import gear lists, CSV, Spotlight inventory XML, shape libraries, or a Vectorworks symbol library exported as DXF, and every item joins the inventory. It
           builds up across jobs, so the next plan can be drawn from your real inventory.
         </p>
         <div className="placeholder-actions">
@@ -554,7 +554,7 @@ export function InventoryView({
                     : '';
               onStatus(`Added ${reply.added} new, updated ${reply.updated}${from}`);
             }}
-            title="Import gear lists, CSV, Spotlight inventory XML, or shape libraries"
+            title="Import gear lists, CSV, Spotlight inventory XML, shape libraries, or a Vectorworks symbol library exported as DXF"
           >
             <IconExport size={13} />
             Import…
