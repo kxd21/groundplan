@@ -24,6 +24,7 @@ import { downloadPackage, fetchJson } from './download.js';
 import { installPackage, loadInstalled, repair, type CatalogPaths } from './install.js';
 import { planUpdate, type CatalogManifest, type UpdatePlan } from './manifest.js';
 import { CATALOG_MANIFEST_URL, CATALOG_PUBLIC_KEYS } from './keys.js';
+import { locateReleaseAsset } from './release-locator.js';
 import { atomicWriteJson } from '../main/storage.js';
 
 export type UpdatePolicy =
@@ -150,7 +151,15 @@ export async function checkForUpdate(
     lastCheckSucceeded: preferences.lastCheckSucceeded,
   };
 
-  const manifest = await fetchJson<CatalogManifest>(CATALOG_MANIFEST_URL, signal);
+  // Catalog and application releases share one repository, so `latest` is
+  // not necessarily a catalog release; find the newest `v*` one instead.
+  const manifestUrl = await locateReleaseAsset({
+    tagPrefix: 'v',
+    asset: 'manifest.json',
+    fallbackUrl: CATALOG_MANIFEST_URL,
+    signal,
+  });
+  const manifest = await fetchJson<CatalogManifest>(manifestUrl, signal);
   if (!manifest) return { status: { ...status, offline: true } };
 
   const plan = planUpdate({

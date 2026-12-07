@@ -19,7 +19,7 @@ import { loadFile } from '../src/format/index.js';
 import { buildScene } from '../src/format/scene.js';
 import { listSymbols } from '../src/format/symbol.js';
 import { walk } from '../src/format/rv.js';
-import { sanitiseIcon, type CatalogIcon } from '../src/catalog/icon.js';
+import { sanitiseIcon, shapeAngles, type CatalogIcon } from '../src/catalog/icon.js';
 import { classify } from '../src/inventory/classify.js';
 import { doorIcon, doorSwingFromName } from '../src/format/synthesize.js';
 import {
@@ -79,6 +79,7 @@ if (!inventoryPath) {
 const loaded = loadFile(planPath);
 const doc = loaded.document;
 const scene = buildScene(doc);
+const angles = shapeAngles(doc);
 
 /** Prefer listSymbols, then any named RVShape (trimmed) with a usable bounds. */
 const bySymbol = new Map(listSymbols(doc).map((s) => [normaliseName(s.name), s]));
@@ -128,7 +129,7 @@ for (const sym of wanted) {
     continue;
   }
 
-  let icon = sanitiseIcon(scene, sym.name).icon;
+  let icon = sanitiseIcon(scene, sym.name, undefined, angles).icon;
   let source = 'plan outline';
   if (!icon?.paths?.length) {
     const classifiedEmpty = classify(sym.name);
@@ -147,8 +148,11 @@ for (const sym of wanted) {
     }
   }
 
-  const width = Math.max(sym.width, icon.width);
-  const height = Math.max(sym.height, icon.height);
+  // A drawn outline is already rotated back to square; the shape's bounds in
+  // the plan are not, so they would size a placed-at-30° chair as its tilted
+  // footprint. Synthetic icons were built from those bounds and agree anyway.
+  const width = source === 'plan outline' ? icon.width : Math.max(sym.width, icon.width);
+  const height = source === 'plan outline' ? icon.height : Math.max(sym.height, icon.height);
   const classified = classify(sym.name);
   const key = normaliseName(sym.name);
   const existing = byName.get(key);

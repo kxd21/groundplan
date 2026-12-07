@@ -40,6 +40,7 @@ import {
   genericiseName,
   isPublishable,
   sanitiseIcon,
+  straightenIcon,
   screenIconName,
 } from '../src/catalog/icon.js';
 import {
@@ -360,6 +361,54 @@ const roomSized = sanitiseIcon(
   'x',
 );
 check('a room-sized outline is refused', !isPublishable(roomSized.icon!).ok);
+
+// Rotation: a shape placed at an angle is published square, at its own size.
+{
+  const turn = (pts: number[], deg: number): number[] => {
+    const a = (deg * Math.PI) / 180;
+    const out: number[] = [];
+    for (let i = 0; i < pts.length; i += 2) {
+      out.push(pts[i] * Math.cos(a) - pts[i + 1] * Math.sin(a), pts[i] * Math.sin(a) + pts[i + 1] * Math.cos(a));
+    }
+    return out;
+  };
+  // A 20.5in x 23.23in chair, centred, placed at -30° and again at 0°.
+  const chair = [-102.5, -116.15, 102.5, -116.15, 102.5, 116.15, -102.5, 116.15];
+  const tiltedScene = {
+    primitives: [
+      { id: 1, nodeId: 5, selectId: 5, type: 'polygon', pts: turn(chair, -30), color: 0, cls: 'RVSegmentRect', layer: 'furniture', owner: 'Chair' },
+    ],
+    inventory: [],
+    counts: {},
+  } as never;
+  const angles = new Map([[5, (-30 * Math.PI) / 180]]);
+  const tilted = sanitiseIcon(tiltedScene, 'Chair').icon!;
+  const squared = sanitiseIcon(tiltedScene, 'Chair', undefined, angles).icon!;
+  check('without angles the icon keeps the tilted footprint (regression guard)', tilted.width > 290);
+  check('with angles the icon is rotated back to square', squared.width === 205 && squared.height === 232.3);
+
+  const bothScene = {
+    primitives: [
+      { id: 1, nodeId: 5, selectId: 5, type: 'polygon', pts: turn(chair, -30).map((n) => n + 1000), color: 0, cls: 'RVSegmentRect', layer: 'furniture', owner: 'Chair' },
+      { id: 2, nodeId: 6, selectId: 6, type: 'polygon', pts: chair, color: 0, cls: 'RVSegmentRect', layer: 'furniture', owner: 'Chair' },
+    ],
+    inventory: [],
+    counts: {},
+  } as never;
+  const preferred = sanitiseIcon(bothScene, 'Chair', undefined, new Map([[5, (-30 * Math.PI) / 180], [6, 0]])).icon!;
+  check('an unrotated copy is preferred when one exists', preferred.width === 205 && preferred.paths[0].points[0] === -102.5);
+
+  // Already-published icons are repaired from the geometry alone.
+  const published = { paths: [{ points: turn(chair, 65).map((n) => Math.round(n * 10) / 10), closed: true }], width: 0, height: 0 };
+  const straight = straightenIcon(published);
+  check('straightenIcon squares a tilted outline', Math.abs(Math.min(straight.width, straight.height) - 205) <= 0.5);
+  check('straightenIcon leaves a square outline alone', straightenIcon(clean.icon!) === clean.icon);
+  const circle: number[] = [];
+  for (let i = 0; i < 48; i++) circle.push(300 * Math.cos((i * Math.PI) / 24), 300 * Math.sin((i * Math.PI) / 24));
+  const round = { paths: [{ points: circle, closed: true }], width: 600, height: 600 };
+  check('straightenIcon leaves a round table alone', straightenIcon(round) === round);
+  check('straightenIcon is idempotent', straightenIcon(straight) === straight);
+}
 
 // Names: the technology is kept, the client is flagged.
 for (const name of ['Barco LC w/1.2 Lens', 'DLP 15SX - 2.0', `6' x 30"`, 'Leko Light', 'Standard 18"x18"', 'Steps', 'Lighting Control']) {

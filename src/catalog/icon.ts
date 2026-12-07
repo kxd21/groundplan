@@ -24,6 +24,7 @@
  */
 
 import type { Scene, ScenePrimitive } from '../format/scene.js';
+import { walk, type RVDocument } from '../format/rv.js';
 import type { SymbolPath } from './symbols.js';
 
 export interface CatalogIcon {
@@ -47,7 +48,18 @@ export interface SanitiseResult {
  * The most detailed instance is used: copies near a room edge are often
  * clipped, and a partial outline would be published for everyone.
  */
-export function sanitiseIcon(scene: Scene, name: string, insertion?: { x: number; y: number }): SanitiseResult {
+export function sanitiseIcon(
+  scene: Scene,
+  name: string,
+  insertion?: { x: number; y: number },
+  /**
+   * Rotation of each placed shape, radians, keyed by `selectId` — see
+   * `shapeAngles`. Without it a shape placed at 30° is published at 30°, with
+   * its rotated bounding box as its size, which is how the first catalog came
+   * to have tilted chairs and a 6' table 73in by 47in.
+   */
+  angles?: ReadonlyMap<number, number>,
+): SanitiseResult {
   const want = name.trim().toLowerCase();
   const groups = new Map<number, ScenePrimitive[]>();
   let droppedText = 0;
@@ -74,14 +86,51 @@ export function sanitiseIcon(scene: Scene, name: string, insertion?: { x: number
     else groups.set(primitive.selectId, [primitive]);
   }
 
+  // Most detail wins; among equally detailed copies an unrotated one wins, so
+  // the outline needs no resampling at all when the plan has one to offer.
+  const tilt = (id: number): number => {
+    const a = angles?.get(id) ?? 0;
+    const turns = Math.abs(a / (2 * Math.PI) - Math.round(a / (2 * Math.PI)));
+    return turns < 1e-6 ? 0 : turns;
+  };
   let best: ScenePrimitive[] = [];
-  for (const group of groups.values()) {
+  let bestId = -1;
+  for (const [id, group] of groups) {
     const points = group.reduce((n, p) => n + p.pts.length, 0);
-    if (points > best.reduce((n, p) => n + p.pts.length, 0)) best = group;
+    const bestPoints = best.reduce((n, p) => n + p.pts.length, 0);
+    if (points > bestPoints || (points === bestPoints && bestId >= 0 && tilt(id) < tilt(bestId))) {
+      best = group;
+      bestId = id;
+    }
   }
 
   if (best.length === 0) {
     return { droppedText, droppedAnnotation, reason: `no drawable geometry named "${name}"` };
+  }
+
+  // Rotate the chosen copy back to zero about its own centre (or the
+  // insertion point), so the icon is the shape as catalogued, not as placed.
+  const angle = tilt(bestId) === 0 ? 0 : (angles?.get(bestId) ?? 0);
+  if (angle !== 0) {
+    let cx = 0;
+    let cy = 0;
+    if (insertion) {
+      cx = insertion.x;
+      cy = insertion.y;
+    } else {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const primitive of best) {
+        for (let i = 0; i < primitive.pts.length; i += 2) {
+          x0 = Math.min(x0, primitive.pts[i]);
+          x1 = Math.max(x1, primitive.pts[i]);
+          y0 = Math.min(y0, primitive.pts[i + 1]);
+          y1 = Math.max(y1, primitive.pts[i + 1]);
+        }
+      }
+      cx = (x0 + x1) / 2;
+      cy = (y0 + y1) / 2;
+    }
+    best = best.map((primitive) => ({ ...primitive, pts: rotatePoints(primitive.pts, -angle, cx, cy) }));
   }
 
   let minX = Infinity;
@@ -131,6 +180,129 @@ export function sanitiseIcon(scene: Scene, name: string, insertion?: { x: number
     droppedText,
     droppedAnnotation,
   };
+}
+
+/** Rotates flat `[x, y, …]` points by `angle` radians about `(cx, cy)`, in the scene's y-down frame. */
+function rotatePoints(pts: readonly number[], angle: number, cx: number, cy: number): number[] {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const out: number[] = new Array(pts.length);
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    const dx = pts[i] - cx;
+    const dy = pts[i + 1] - cy;
+    out[i] = cx + dx * cos - dy * sin;
+    out[i + 1] = cy + dx * sin + dy * cos;
+  }
+  return out;
+}
+
+/** Rotation of every placed catalogue shape in a plan, keyed as `ScenePrimitive.selectId`. */
+export function shapeAngles(doc: RVDocument): Map<number, number> {
+  const angles = new Map<number, number>();
+  for (const node of walk(doc)) {
+    if (node.cls === 'RVShape' && typeof node.angle === 'number' && Number.isFinite(node.angle)) {
+      angles.set(node.id, node.angle);
+    }
+  }
+  return angles;
+}
+
+/**
+ * Turns an icon that was harvested at an angle back to square.
+ *
+ * For icons already published or seeded before `sanitiseIcon` knew about
+ * rotation, where the plan the shape came from is no longer to hand. Works from
+ * the geometry alone: the strongest straight-edge direction is taken as the
+ * shape's own axis, and the icon is turned by the smallest angle that squares
+ * it — but only when that clearly tightens the bounding box, so round tables,
+ * lighting fixtures and other shapes with no dominant edge are left alone.
+ *
+ * Squaring is only known up to a quarter turn, so a shape that was placed
+ * sideways comes back square but may still face sideways.
+ *
+ * Returns the same object when nothing needed changing.
+ */
+export function straightenIcon<T extends CatalogIcon>(icon: T): T {
+  const bins = new Map<number, number>();
+  const edges: Array<{ deg: number; length: number }> = [];
+  let total = 0;
+  for (const path of icon.paths) {
+    const pts = path.points;
+    const n = Math.floor(pts.length / 2);
+    const last = path.closed ? n : n - 1;
+    for (let i = 0; i < last; i++) {
+      const j = (i + 1) % n;
+      const dx = pts[j * 2] - pts[i * 2];
+      const dy = pts[j * 2 + 1] - pts[i * 2 + 1];
+      const length = Math.hypot(dx, dy);
+      if (!(length > 0)) continue;
+      // Direction folded into a quarter turn, in half-degree bins.
+      let deg = ((Math.atan2(dy, dx) * 180) / Math.PI) % 90;
+      if (deg < 0) deg += 90;
+      const bin = Math.round(deg * 2) % 180;
+      bins.set(bin, (bins.get(bin) ?? 0) + length);
+      edges.push({ deg, length });
+      total += length;
+    }
+  }
+  if (!(total > 0)) return icon;
+
+  // Smooth across neighbouring bins so a hand-drawn edge at 29.5° and 30.5°
+  // counts as one direction.
+  let bestBin = 0;
+  let bestWeight = 0;
+  for (let bin = 0; bin < 180; bin++) {
+    const w = (bins.get((bin + 179) % 180) ?? 0) + (bins.get(bin) ?? 0) + (bins.get((bin + 1) % 180) ?? 0);
+    if (w > bestWeight) {
+      bestWeight = w;
+      bestBin = bin;
+    }
+  }
+  if (bestWeight / total < 0.35) return icon;
+
+  // Refine to the length-weighted mean of the edges that voted for it, so a
+  // shape placed at exactly 30° comes back at exactly 0° rather than 0.4°.
+  const centre = bestBin / 2;
+  let sum = 0;
+  let weight = 0;
+  for (const edge of edges) {
+    let d = edge.deg - centre;
+    if (d > 45) d -= 90;
+    if (d < -45) d += 90;
+    if (Math.abs(d) <= 1) {
+      sum += d * edge.length;
+      weight += edge.length;
+    }
+  }
+  let deg = centre + (weight > 0 ? sum / weight : 0);
+  if (deg > 45) deg -= 90;
+  if (deg <= -45) deg += 90;
+  if (Math.abs(deg) < 1) return icon;
+
+  const extent = (paths: SymbolPath[]): { w: number; h: number } => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of paths) {
+      for (let i = 0; i + 1 < p.points.length; i += 2) {
+        x0 = Math.min(x0, p.points[i]);
+        x1 = Math.max(x1, p.points[i]);
+        y0 = Math.min(y0, p.points[i + 1]);
+        y1 = Math.max(y1, p.points[i + 1]);
+      }
+    }
+    return { w: x1 - x0, h: y1 - y0 };
+  };
+
+  const round = (n: number): number => Math.round(n * 10) / 10;
+  const angle = (-deg * Math.PI) / 180;
+  const paths = icon.paths.map((p) => ({
+    ...p,
+    points: rotatePoints(p.points, angle, 0, 0).map(round),
+  }));
+  const before = extent(icon.paths);
+  const after = extent(paths);
+  if (!(after.w * after.h < 0.95 * before.w * before.h)) return icon;
+
+  return { ...icon, paths, width: round(after.w), height: round(after.h) };
 }
 
 /**

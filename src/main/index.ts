@@ -38,7 +38,7 @@ import { COMMAND_LIST, isCommandId } from '../shell/command-ids.js';
 }
 
 import { buildScene, type Scene } from '../format/scene.js';
-import { symbolThumbnail, type Thumbnail } from '../format/thumbnail.js';
+import { libraryThumbnail, symbolThumbnail, type Thumbnail } from '../format/thumbnail.js';
 import { toDxf } from '../format/dxf.js';
 import { applyPatch, loadSettings, saveSettings, type Settings } from './settings.js';
 import {
@@ -203,7 +203,7 @@ import {
 } from '../inventory/classify.js';
 import { loadInventoryWithStatus, saveInventory, inventoryPath } from '../inventory/store.js';
 import { exportInventoryPack, importInventoryPack } from '../inventory/share.js';
-import { ensureStarterInventory, mergeStarterInventory } from '../inventory/seed.js';
+import { ensureStarterInventory, mergeStarterInventory, topUpStarterLibraries } from '../inventory/seed.js';
 import { inventoryHealth } from '../inventory/health.js';
 import { applyFullLayoutRecipe, clearGearShapes, clearSeatingShapes } from '../inventory/apply-layout.js';
 import { exportLayoutRecipe } from '../inventory/export-layout-recipe.js';
@@ -4401,7 +4401,10 @@ app.whenReady().then(async () => {
             scene = buildScene(doc);
             symbolSceneCache.set(item.symbolPath, scene);
           }
-          const thumbnail = symbolThumbnail(scene, name);
+          const source = symbolCache.get(item.symbolPath);
+          const thumbnail =
+            symbolThumbnail(scene, name) ??
+            (source && isLibrary(source) ? libraryThumbnail(source, name) : null);
           thumbnailCache.set(key, thumbnail);
           out[id] = thumbnail;
         } catch {
@@ -7503,6 +7506,23 @@ function seedSeatingTemplate(
     );
   } else if (!starter.ok && inventory.items.length === 0) {
     inventoryMessages.push(starter.reason ?? 'The starter equipment pack could not be loaded.');
+  }
+  if (!starter.seeded && inventory.items.length > 0) {
+    // Installs seeded before Room Viewer's own shape libraries were bundled
+    // get the library shapes they are missing, once.
+    try {
+      const topUp = await topUpStarterLibraries({
+        inventoryFile,
+        inventory,
+        resourcesPath: process.resourcesPath,
+        appPath: app.getAppPath(),
+      });
+      if (topUp.added > 0) {
+        inventoryMessages.push(`Added ${topUp.added} Room Viewer shapes and current gear to your equipment.`);
+      }
+    } catch {
+      // A failed top-up leaves the inventory exactly as it was loaded.
+    }
   }
 
   const health = inventoryHealth(inventory);
