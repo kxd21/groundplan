@@ -1550,5 +1550,606 @@
       "width": 1180.8,
       "height": 114.2
     }
+  },
+  {
+    "id": "gp:speaker:rcf-evox-12",
+    "manufacturer": "RCF",
+    "model": "EVOX 12",
+    "name": "RCF EVOX 12 Array System",
+    "category": "speaker",
+    "dimensions": {
+      "width": 161.4,
+      "depth": 220.5,
+      "height": 866.1
+    },
+    "weightLb": 80.25,
+    "specifications": {
+      "Type": "Active 2-way column array, 15in sub with 8 x 4in column, pole mounted",
+      "Dimensions source": "https://www.markertek.com/Attachments/Specifications/RCF/EVOX-12-SYSTEM-Specifications.pdf"
+    }
+  },
+  {
+    "id": "gp:speaker:qsc-k8-2",
+    "manufacturer": "QSC",
+    "model": "K8.2",
+    "name": "QSC K8.2",
+    "category": "speaker",
+    "dimensions": {
+      "width": 110.2,
+      "depth": 105.9,
+      "height": 176.8
+    },
+    "weightLb": 27,
+    "specifications": {
+      "Type": "Powered 8in 2-way loudspeaker",
+      "Dimensions source": "https://www.qscaudio.com/resource-files/productresources/spk/k.2/q_spk_k2_specs.pdf"
+    }
+  },
+  {
+    "id": "gp:mixer:yamaha-ql1",
+    "manufacturer": "Yamaha",
+    "model": "QL1",
+    "name": "Yamaha QL1",
+    "category": "mixer",
+    "dimensions": {
+      "width": 184.3,
+      "depth": 221.3,
+      "height": 107.1
+    },
+    "weightLb": 32.4,
+    "specifications": {
+      "Type": "Digital mixing console",
+      "Dimensions source": "https://www.manualowl.com/m/Yamaha/QL1/Manual/412600?page=51"
+    }
+  },
+  {
+    "id": "gp:stagebox:yamaha-rio1608-d2",
+    "manufacturer": "Yamaha",
+    "model": "Rio1608-D2",
+    "name": "Yamaha Rio1608-D2 Stage Box",
+    "category": "stagebox",
+    "dimensions": {
+      "width": 189.0,
+      "depth": 144.9,
+      "height": 52.0
+    },
+    "weightLb": 21.2,
+    "specifications": {
+      "Type": "Dante I/O rack, 16 in / 8 out",
+      "Dimensions source": "https://broadcaststoreeurope.com/upload_dir/shop/Rio1608-D2_data_sheet.pdf"
+    },
+    "department": "Audio"
+  },
+  {
+    "id": "gp:mic-stand:km-210-9",
+    "manufacturer": "K&M",
+    "model": "210/9",
+    "name": "K&M 210/9 Boom Stand",
+    "category": "mic-stand",
+    "dimensions": {
+      "width": 240,
+      "depth": 240,
+      "height": 632.0
+    },
+    "weightLb": 7.1,
+    "specifications": {
+      "Height": "35.4in to 63.2in",
+      "Boom": "17.1in to 29.3in",
+      "Plan footprint": "approx. 24in leg spread",
+      "Dimensions source": "https://k-m.de/us/detail/index/sArticle/1728"
+    },
+    "department": "Audio"
+  },
+  {
+    "id": "gp:projector:barco-rlm-w14",
+    "manufacturer": "Barco",
+    "model": "RLM-W14",
+    "name": "Barco RLM-W14",
+    "category": "projector",
+    "dimensions": {
+      "width": 248.4,
+      "depth": 198.4,
+      "height": 106.3
+    },
+    "weightLb": 73.8,
+    "specifications": {
+      "Brightness": "14,500 center lumens",
+      "Resolution": "WUXGA",
+      "Dimensions source": "https://www.rentex.com/wp-content/uploads/2016/07/Barco-RLM-W14-Mfr-Spec.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:screenworks-ezfold-9x16",
+    "manufacturer": "The Screen Works",
+    "model": "E-Z Fold 9' x 16' 16:9",
+    "name": "Screen Works E-Z Fold 16:9 9' x 16'",
+    "category": "screen",
+    "dimensions": {
+      "width": 1960,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9",
+      "Viewing area": "9' x 16' (H x W)",
+      "Overall width": "approx. 16'4\" (viewing width plus frame)",
+      "Surface": "Front or rear projection",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://static1.squarespace.com/static/5c507d372714e55708488a3c/t/5c65aa65c830256aa8241d54/1550166645873/TheScreenWorks_Catalog_English.pdf"
+    }
+  },
+  {
+    "id": "gp:flat-panel:samsung-qm55c-stand",
+    "manufacturer": "Samsung",
+    "model": "QM55C on floor stand",
+    "name": "55\" Display on Floor Stand",
+    "category": "flat-panel",
+    "dimensions": {
+      "width": 485.0,
+      "depth": 240
+    },
+    "specifications": {
+      "Use": "Downstage confidence monitor",
+      "Panel width": "1232 mm (55in class)",
+      "Plan depth": "24in stand footprint",
+      "Dimensions source": "https://www.samsung.com/my/smart-signage/uhd-4k-signage/crystal-uhd-signage-qmc-55-inch-lh55qmcebgcxxs"
+    }
+  },
+  {
+    "id": "gp:camera:mini-camera-tripod",
+    "manufacturer": "Marshall",
+    "model": "CV503 on tripod",
+    "name": "Mini Camera on Tripod",
+    "category": "camera",
+    "dimensions": {
+      "width": 360,
+      "depth": 360
+    },
+    "specifications": {
+      "Plan footprint": "approx. 36in tripod leg spread",
+      "Camera": "Marshall CV503 miniature HD camera",
+      "Dimensions source": "https://marshall-usa.com/cameras/CV503-U3/"
+    }
+  },
+  {
+    "id": "gp:switcher:atem-2me-constellation",
+    "manufacturer": "Blackmagic Design",
+    "model": "ATEM 2 M/E Constellation 4K",
+    "name": "ATEM 2 M/E Constellation 4K",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 92.2,
+      "height": 17.4
+    },
+    "weightLb": 6.55,
+    "specifications": {
+      "Type": "1RU live production switcher",
+      "Dimensions source": "https://www.motionmedia.com/blackmagic-design-atem-2-m-e-constellation-4k"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:monitor:27in",
+    "manufacturer": "Dell",
+    "model": "27in monitor",
+    "name": "27\" Monitor",
+    "category": "flat-panel",
+    "dimensions": {
+      "width": 241.0,
+      "depth": 73.0
+    },
+    "specifications": {
+      "Plan footprint": "27in class panel on desk stand",
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:control:stream-deck-xl",
+    "manufacturer": "Elgato",
+    "model": "Stream Deck XL",
+    "name": "Elgato Stream Deck XL",
+    "category": "desktop-device",
+    "dimensions": {
+      "width": 71.7,
+      "depth": 44.1,
+      "height": 13.4
+    },
+    "specifications": {
+      "Dimensions source": "https://help.elgato.com/hc/en-us/articles/18170516758157-Elgato-Stream-Deck-XL-Technical-Specifications"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:ellipsoidal:etc-s4-led-s2-lustr",
+    "manufacturer": "ETC",
+    "model": "Source Four LED Series 2 Lustr",
+    "name": "ETC Source Four LED Series 2 Lustr",
+    "category": "ellipsoidal",
+    "dimensions": {
+      "width": 121.0,
+      "depth": 248.0
+    },
+    "weightLb": 18.3,
+    "specifications": {
+      "Type": "LED ellipsoidal (leko)",
+      "Plan length": "approx. 24.8in with shutter barrel and lens; lens tube changes length",
+      "Dimensions source": "https://www.fullcompass.com/common/files/36229-S4LEDS2LSDataSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:light-batten:etc-colorsource-linear-1",
+    "manufacturer": "ETC",
+    "model": "ColorSource Linear 1",
+    "name": "ETC ColorSource Linear 1",
+    "category": "light-batten",
+    "dimensions": {
+      "width": 196.5,
+      "depth": 60.2,
+      "height": 42.9
+    },
+    "weightLb": 6.4,
+    "specifications": {
+      "Type": "RGBL LED linear wash",
+      "Dimensions source": "https://www.etcconnect.com/Products/Entertainment-Fixtures/ColorSource-Linear/Tech-Specs.aspx"
+    }
+  },
+  {
+    "id": "gp:par-light:chauvet-freedom-flex-h4-ip",
+    "manufacturer": "Chauvet DJ",
+    "model": "Freedom Flex H4 IP",
+    "name": "Chauvet Freedom Flex H4 IP",
+    "category": "par-light",
+    "dimensions": {
+      "width": 57.1,
+      "depth": 54.3,
+      "height": 80.3
+    },
+    "specifications": {
+      "Type": "Battery powered wireless uplight",
+      "Dimensions source": "https://www.chauvetdj.com/wp-content/uploads/pdf/en/freedom-flex-h4-ip.pdf"
+    }
+  },
+  {
+    "id": "gp:lighting-console:elation-stage-setter-24",
+    "manufacturer": "Elation",
+    "model": "Stage Setter-24",
+    "name": "Elation Stage Setter-24",
+    "category": "lighting-console",
+    "dimensions": {
+      "width": 150.0,
+      "depth": 87.5,
+      "height": 32.7
+    },
+    "weightLb": 8,
+    "specifications": {
+      "Type": "24 channel DMX dimming console",
+      "Dimensions source": "https://d295jznhem2tn9.cloudfront.net/ItemRelatedFiles/10322/elation_stage_setter-24_specification_sheet_050516.pdf"
+    }
+  },
+  {
+    "id": "gp:office:hp-m479fdw",
+    "manufacturer": "HP",
+    "model": "Color LaserJet Pro MFP M479fdw",
+    "name": "HP Color LaserJet Pro M479fdw",
+    "category": "office",
+    "dimensions": {
+      "width": 163.8,
+      "depth": 185.8,
+      "height": 157.5
+    },
+    "weightLb": 51.6,
+    "specifications": {
+      "Dimensions source": "https://hp.com/bd-en/products/printers/product-details/product-specifications/19202523"
+    },
+    "department": "Production office"
+  },
+  {
+    "id": "gp:truss:box-20-5-tower",
+    "manufacturer": "Generic",
+    "model": "20.5in box truss tower",
+    "name": "20.5\" Box Truss Tower with 36\" Base",
+    "category": "truss-base",
+    "dimensions": {
+      "width": 360,
+      "depth": 360
+    },
+    "specifications": {
+      "Truss": "20.5in x 20.5in box truss",
+      "Base plate": "36in x 36in",
+      "Use": "Projector tower",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:light-tree:box-12-14ft",
+    "manufacturer": "Generic",
+    "model": "12in box truss tree",
+    "name": "12\" Box Truss Light Tree 14'",
+    "category": "light-tree",
+    "dimensions": {
+      "width": 360,
+      "depth": 360,
+      "height": 1680
+    },
+    "specifications": {
+      "Truss": "12in box truss, 10ft + 4ft sections",
+      "Base plate": "36in x 36in",
+      "Top": "5ft Schedule 40 pipe on tee clamp",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:power:distro-200a",
+    "manufacturer": "Generic",
+    "model": "200A distro",
+    "name": "200A Power Distro",
+    "category": "power",
+    "dimensions": {
+      "width": 240,
+      "depth": 180
+    },
+    "specifications": {
+      "Service": "200A, 3 phase",
+      "Plan footprint": "typical road-case distro",
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Power"
+  },
+  {
+    "id": "gp:power:l21-30-breakered-box",
+    "manufacturer": "Generic",
+    "model": "L21-30 breakered box",
+    "name": "L21-30 to Edison Breakered Box",
+    "category": "power",
+    "dimensions": {
+      "width": 120,
+      "depth": 80
+    },
+    "specifications": {
+      "Outlets": "(3) or (6) duplex Edison",
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Power"
+  },
+  {
+    "id": "gp:riser:stage-12x24x16",
+    "manufacturer": "Generic",
+    "model": "Stage 12' x 24' x 16\"",
+    "name": "Stage 12' x 24' x 16\"",
+    "category": "riser",
+    "dimensions": {
+      "width": 2880,
+      "depth": 1440,
+      "height": 160
+    },
+    "specifications": {
+      "Height": "16in",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:drape:stage-surround-16",
+    "manufacturer": "Generic",
+    "model": "16in hardset stage surround",
+    "name": "16\" Stage Skirt / Hardset Surround (8')",
+    "category": "drape",
+    "dimensions": {
+      "width": 960,
+      "depth": 20,
+      "height": 160
+    },
+    "specifications": {
+      "Height": "16in",
+      "Sold": "per foot; resize to the stage edge",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:chair:white-executive",
+    "manufacturer": "Generic",
+    "model": "White executive chair",
+    "name": "White Executive Chair",
+    "category": "chair",
+    "dimensions": {
+      "width": 260,
+      "depth": 260
+    },
+    "specifications": {
+      "Plan footprint": "typical executive chair",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:table:acrylic-water-table",
+    "manufacturer": "Generic",
+    "model": "Acrylic water table",
+    "name": "Acrylic Water Table",
+    "category": "table-rect",
+    "dimensions": {
+      "width": 180,
+      "depth": 180
+    },
+    "specifications": {
+      "Plan footprint": "typical side table",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:drape:velour-16x14-5",
+    "manufacturer": "Generic",
+    "model": "Velour drape 16'H x 14.5'W",
+    "name": "Velour Drape 16'H x 14'6\"W",
+    "category": "drape",
+    "dimensions": {
+      "width": 1740.0,
+      "depth": 20,
+      "height": 1920
+    },
+    "specifications": {
+      "Height": "16ft",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:drape:velour-16x5",
+    "manufacturer": "Generic",
+    "model": "Velour drape 16'H x 5'W",
+    "name": "Velour Drape 16'H x 5'W",
+    "category": "drape",
+    "dimensions": {
+      "width": 600,
+      "depth": 20,
+      "height": 1920
+    },
+    "specifications": {
+      "Height": "16ft",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:drape:skirt-7x14",
+    "manufacturer": "Generic",
+    "model": "Velour skirt 7'H x 14'W",
+    "name": "Velour Skirt Drape 7'H x 14'W",
+    "category": "drape",
+    "dimensions": {
+      "width": 1680,
+      "depth": 20,
+      "height": 840
+    },
+    "specifications": {
+      "Height": "7ft",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:drape-upright:7-17-heavy-base",
+    "manufacturer": "Generic",
+    "model": "Upright 7'-17' with 18\" base",
+    "name": "Drape Upright 7'-17' on 18\" Base",
+    "category": "drape-upright",
+    "dimensions": {
+      "width": 180,
+      "depth": 180,
+      "height": 2040
+    },
+    "specifications": {
+      "Height": "7ft to 17ft telescoping",
+      "Base plate": "18in x 18in heavy duty",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:drape-upright:tech-3-5",
+    "manufacturer": "Generic",
+    "model": "Tech drape upright 3'-5'",
+    "name": "Tech Drape Upright 3'-5'",
+    "category": "drape-upright",
+    "dimensions": {
+      "width": 120,
+      "depth": 120,
+      "height": 600
+    },
+    "specifications": {
+      "Height": "3ft to 5ft",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:ladder:a-frame-12",
+    "manufacturer": "Generic",
+    "model": "12ft ladder",
+    "name": "12' A-Frame Ladder",
+    "category": "ladder",
+    "dimensions": {
+      "width": 300,
+      "depth": 840,
+      "height": 1440
+    },
+    "specifications": {
+      "Plan footprint": "approx. open footprint of a 12ft step ladder",
+      "Dimensions source": "Nominal size from the item description"
+    }
+  },
+  {
+    "id": "gp:cable-ramp:36x17",
+    "manufacturer": "Generic",
+    "model": "Low profile cable ramp",
+    "name": "Cable Ramp 36\" x 17\" Low Profile",
+    "category": "cable-ramp",
+    "dimensions": {
+      "width": 360,
+      "depth": 170,
+      "height": 12.5
+    },
+    "specifications": {
+      "Channels": "0.75in",
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Power"
+  },
+  {
+    "id": "gp:cable-ramp:36x19-75",
+    "manufacturer": "Generic",
+    "model": "Standard cable ramp",
+    "name": "Cable Ramp 36\" x 19.75\"",
+    "category": "cable-ramp",
+    "dimensions": {
+      "width": 360,
+      "depth": 197.5,
+      "height": 20
+    },
+    "specifications": {
+      "Channels": "1.25in",
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Power"
+  },
+  {
+    "id": "gp:case:work-box-large",
+    "manufacturer": "Generic",
+    "model": "Large work box",
+    "name": "Large Work Box",
+    "category": "case",
+    "dimensions": {
+      "width": 480,
+      "depth": 240
+    },
+    "specifications": {
+      "Plan footprint": "typical large work box",
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Production"
+  },
+  {
+    "id": "gp:cart:av-32",
+    "manufacturer": "Generic",
+    "model": "32in AV cart",
+    "name": "AV Cart 32\" with Skirt",
+    "category": "desk",
+    "dimensions": {
+      "width": 320,
+      "depth": 200
+    },
+    "specifications": {
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:sign:exit",
+    "manufacturer": "Generic",
+    "model": "Exit sign",
+    "name": "Exit Sign",
+    "category": "sign",
+    "dimensions": {
+      "width": 140,
+      "depth": 40
+    },
+    "specifications": {
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Venue"
   }
 ]

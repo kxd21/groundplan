@@ -71,6 +71,13 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   chair: [18, 18],
   desk: [72, 24],
   person: [22, 18],
+  'mic-stand': [24, 24],
+  'cable-ramp': [36, 17],
+  power: [24, 18],
+  stagebox: [19, 14],
+  'video-switcher': [19, 9],
+  case: [48, 24],
+  sign: [14, 4],
 };
 
 function rect(x0: number, y0: number, x1: number, y1: number): SymbolPath {
@@ -283,6 +290,83 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
         }
         paths.push({ points, closed: false });
       }
+      break;
+    }
+
+    case 'truss-base':
+    case 'light-tree': {
+      // Base plate with the truss (or tree mast) standing on it.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const mast = Math.min(hw, hd) * (category === 'light-tree' ? 0.33 : 0.57);
+      paths.push(rect(-mast, -mast, mast, mast));
+      paths.push(line(-mast, -mast, mast, mast));
+      paths.push(line(-mast, mast, mast, -mast));
+      break;
+    }
+
+    case 'ladder': {
+      // Two rails with rungs, as an open step ladder reads from above.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const rungs = Math.max(3, Math.min(12, Math.round(depth / (INCH * 12))));
+      for (let i = 1; i < rungs; i++) {
+        const y = -hd + (depth * i) / rungs;
+        paths.push(line(-hw, y, hw, y));
+      }
+      break;
+    }
+
+    case 'mic-stand': {
+      // Tripod base with the boom arm swung out.
+      const radius = Math.min(hw, hd);
+      paths.push(circle(0, 0, radius * 0.12, 16));
+      for (const angle of [90, 210, 330]) {
+        const a = (angle * Math.PI) / 180;
+        paths.push(line(0, 0, Math.cos(a) * radius, Math.sin(a) * radius));
+      }
+      paths.push(line(0, 0, 0, -radius));
+      paths.push(circle(0, -radius, radius * 0.08, 12));
+      break;
+    }
+
+    case 'cable-ramp': {
+      // Ramp edges either side of the cable channels.
+      paths.push(rect(-hw, -hd, hw, hd));
+      paths.push(line(-hw, -hd * 0.5, hw, -hd * 0.5));
+      paths.push(line(-hw, hd * 0.5, hw, hd * 0.5));
+      for (const x of [-hw * 0.5, 0, hw * 0.5]) paths.push(line(x, -hd * 0.5, x, hd * 0.5));
+      break;
+    }
+
+    case 'power': {
+      // Box with a lightning stroke, the usual power-drop mark.
+      paths.push(rect(-hw, -hd, hw, hd));
+      paths.push({
+        points: [hw * 0.15, -hd * 0.7, -hw * 0.25, hd * 0.05, hw * 0.2, -hd * 0.05, -hw * 0.15, hd * 0.7],
+        closed: false,
+      });
+      break;
+    }
+
+    case 'stagebox':
+    case 'video-switcher': {
+      // Rack unit: front panel along the bottom edge.
+      paths.push(rect(-hw, -hd, hw, hd));
+      paths.push(line(-hw, hd * 0.75, hw, hd * 0.75));
+      break;
+    }
+
+    case 'case': {
+      paths.push(rect(-hw, -hd, hw, hd));
+      paths.push(line(-hw, -hd, hw, hd));
+      paths.push(line(-hw, hd, hw, -hd));
+      break;
+    }
+
+    case 'sign': {
+      paths.push(rect(-hw, -hd, hw, hd));
+      // Arrow, so its facing is clear.
+      paths.push(line(-hw * 0.6, 0, hw * 0.6, 0));
+      paths.push({ points: [hw * 0.3, -hd * 0.6, hw * 0.6, 0, hw * 0.3, hd * 0.6], closed: false });
       break;
     }
 

@@ -531,13 +531,15 @@ if (manifest) {
 // by generateSymbol so every item shares one drawing convention.
 let modernCount = 0;
 if (existsSync(modernGearPath)) {
-  const products = JSON.parse(readFileSync(modernGearPath, 'utf8')) as Array<CatalogProduct & { icon?: CatalogIcon }>;
+  const products = JSON.parse(readFileSync(modernGearPath, 'utf8')) as Array<CatalogProduct & { icon?: CatalogIcon; department?: string }>;
   const taken = new Set(inventory.items.map((item) => normaliseName(item.name)));
   for (const product of products) {
     if (taken.has(normaliseName(product.name))) continue;
     const icon = generateSymbol(product);
     if (!icon.paths.length) continue;
-    const category = product.category as Category;
+    // Drawing categories that the classifier doesn't know (a stage box, a
+    // cable ramp) still file under the nearest real category.
+    const category = (product.category in CATEGORY_LAYER ? product.category : classify(product.name).category) as Category;
     const specs = Object.entries(product.specifications ?? {})
       .filter(([key]) => key !== 'Dimensions source')
       .map(([key, value]) => `${key}: ${value}`);
@@ -545,7 +547,7 @@ if (existsSync(modernGearPath)) {
     inventory.items.push({
       id: `li_gear_${shortHash(product.id)}`,
       name: product.name,
-      department: DEPARTMENT_FOR[category] ?? 'Equipment',
+      department: product.department ?? DEPARTMENT_FOR[category] ?? 'Equipment',
       category,
       view: 'plan',
       width: icon.width,
