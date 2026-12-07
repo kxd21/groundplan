@@ -22,6 +22,7 @@ import {
   type InventorySymbolAsset,
   type SizeSource,
 } from './model.js';
+import { straightenIcon, type CatalogIcon } from '../catalog/icon.js';
 import { doorIcon, doorSwingFromName } from '../format/synthesize.js';
 
 export const INVENTORY_FILENAME = 'inventory.json';
@@ -38,6 +39,8 @@ export interface InventoryMigrationReport {
   assignedIds: number;
   repairedDuplicateIds: number;
   migratedSightings: number;
+  /** Starter or harvested outlines that had been captured at an angle. */
+  straightenedIcons?: number;
   changed: boolean;
 }
 
@@ -122,6 +125,34 @@ function normaliseAsset(raw: unknown): InventorySymbolAsset | undefined {
     relativePath,
     sourcePath: typeof asset.sourcePath === 'string' ? asset.sourcePath : undefined,
   };
+}
+
+/**
+ * Squares up an outline that was harvested from a shape placed at an angle.
+ *
+ * Starter items shipped up to 1.3.x, and anything harvested from a plan before
+ * harvesting undid rotation, were captured exactly as placed: a chair turned
+ * 30° in its source plan drops into every new plan turned 30°, and its size is
+ * the tilted footprint. Only those machine-captured outlines are touched — a
+ * user's own trace is theirs, at whatever angle they drew it.
+ */
+function straightenHarvestedIcon(item: Record<string, unknown>): boolean {
+  const reason = typeof item.mapReason === 'string' ? item.mapReason : '';
+  if (!/^(bundled starter catalog icon|harvested from )/.test(reason)) return false;
+  const icon = record(item.tracedIcon) as unknown as CatalogIcon | null;
+  if (!icon || !Array.isArray(icon.paths) || !icon.paths.length) return false;
+  if (!icon.paths.every((p) => p && Array.isArray(p.points) && p.points.every((n) => typeof n === 'number'))) {
+    return false;
+  }
+  const next = straightenIcon(icon);
+  if (next === icon) return false;
+  const near = (a: unknown, b: number): boolean => typeof a === 'number' && Math.abs(a - b) <= 1;
+  if (near(item.width, icon.width) && near(item.height, icon.height)) {
+    item.width = next.width;
+    item.height = next.height;
+  }
+  item.tracedIcon = next;
+  return true;
 }
 
 /**
@@ -248,6 +279,10 @@ export function migrateInventory(value: unknown): {
     item.timesSeen = (item.legacyTimesSeen as number) + provenanceIds.length;
     item.addedAt = typeof item.addedAt === 'string' ? item.addedAt : new Date(0).toISOString();
     item.symbolAsset = normaliseAsset(item.symbolAsset);
+    if (straightenHarvestedIcon(item)) {
+      report.straightenedIcons = (report.straightenedIcons ?? 0) + 1;
+      report.changed = true;
+    }
 
     // Doors harvested from empty plan husks kept a lone box silhouette — replace
     // with the synthesized jamb/leaf/swing mark so the palette matches place.
