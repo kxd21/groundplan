@@ -6,7 +6,8 @@
  * before it runs:
  * 1. `process`, `Buffer` and `global` (the shim must be the first import).
  * 2. The saved settings and library come back from IndexedDB, and the starter
- *    equipment pack is placed where the desktop app keeps its resources.
+ *    equipment pack and layout kits are placed where the desktop app keeps its
+ *    resources.
  * 3. The web shell installs the dialogs, menu and host bridge.
  * 4. The desktop main process and preload run unchanged.
  * 5. When the main process opens its window, the desktop renderer mounts.
@@ -21,23 +22,31 @@ import './web.css';
 
 declare const __GROUNDPLAN_VERSION__: string;
 
+/**
+ * The files electron-builder copies into the desktop app's resources folder
+ * (`extraResources` in electron-builder.yml), placed at the same paths here:
+ * the starter equipment pack and the bundled layout kits that New plan's
+ * "Suggested layout" applies.
+ */
 const STARTER_PREFIX = '../../resources/starter-inventory/';
 const starterAssets = import.meta.glob('../../resources/starter-inventory/**/*', {
   query: '?url',
   import: 'default',
   eager: true,
 }) as Record<string, string>;
+const KITS_PREFIX = '../../tools/fixtures/';
+const kitAssets = import.meta.glob('../../tools/fixtures/*-layout-recipe.json', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+}) as Record<string, string>;
 
-async function placeStarterInventory(): Promise<void> {
+async function placeResources(assets: Record<string, string>, prefix: string, target: string): Promise<void> {
   await Promise.all(
-    Object.entries(starterAssets).map(async ([key, url]) => {
+    Object.entries(assets).map(async ([key, url]) => {
       const response = await fetch(url);
       if (!response.ok) throw new Error(`could not load ${key}`);
-      const relative = key.slice(STARTER_PREFIX.length);
-      writeVolumeFile(
-        `/app/resources/starter-inventory/${relative}`,
-        new Uint8Array(await response.arrayBuffer()),
-      );
+      writeVolumeFile(`${target}/${key.slice(prefix.length)}`, new Uint8Array(await response.arrayBuffer()));
     }),
   );
 }
@@ -50,9 +59,14 @@ async function boot(): Promise<void> {
   setPersistedRoots(host ? [USER_DATA_DIR] : [USER_DATA_DIR, BROWSER_PLANS_DIR]);
   await restoreUserData();
   try {
-    await placeStarterInventory();
+    await placeResources(starterAssets, STARTER_PREFIX, '/app/resources/starter-inventory');
   } catch (error) {
     console.warn('[groundplan-web] starter equipment pack unavailable:', error);
+  }
+  try {
+    await placeResources(kitAssets, KITS_PREFIX, '/app/resources/fixtures');
+  } catch (error) {
+    console.warn('[groundplan-web] layout kits unavailable:', error);
   }
 
   const shell = startShell({ host, version });
