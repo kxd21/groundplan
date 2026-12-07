@@ -83,6 +83,8 @@ export function hitTestCandidates(
   y: number,
   tolerance: number,
   locked?: Set<string>,
+  /** When set, only these selectable ids can be picked (a focused group). */
+  focusIds?: Set<number> | null,
 ): HitCandidate[] {
   const edgeTolerance = Math.min(tolerance, PICK_EDGE_TOLERANCE_CAP);
   const rejectPad = Math.max(tolerance, edgeTolerance);
@@ -100,6 +102,7 @@ export function hitTestCandidates(
   for (const item of prepared) {
     const p = item.primitive;
     if (!visible.has(p.discipline)) continue;
+    if (focusIds && !focusIds.has(p.selectId)) continue;
     // A locked layer is visible but not touchable: that is the whole point of
     // locking the Architecture layer while placing chairs on top of it.
     if (locked?.has(p.discipline)) continue;
@@ -216,6 +219,7 @@ export function hitTest(
   y: number,
   tolerance: number,
   locked?: Set<string>,
+  focusIds?: Set<number> | null,
 ): number | null {
-  return hitTestCandidates(prepared, visible, x, y, tolerance, locked)[0]?.id ?? null;
+  return hitTestCandidates(prepared, visible, x, y, tolerance, locked, focusIds)[0]?.id ?? null;
 }

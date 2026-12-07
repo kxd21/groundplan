@@ -353,7 +353,10 @@ export async function printPlanToPdf(
         ? { width: paper.height, height: paper.width }
         : { width: paper.width, height: paper.height },
       printBackground: true,
-      margins: { marginType: 'none' },
+      // Zero on every side: the sheet carries its own margin and title block.
+      // `marginType: 'none'` is the retired form of this; current Electron
+      // types reject it and the runtime ignores it, leaving the 1cm default.
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
       // Omit pageRanges so tiled multi-sheet HTML prints every page.
     });
     await atomicWriteFile(target, pdf, {

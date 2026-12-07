@@ -120,6 +120,8 @@ function detach(node: RVNode, source: RVDocument, nextId: () => number, created:
     labels: [...node.labels],
     fields: { ...node.fields },
     font: node.font ? { ...node.font } : undefined,
+    pen: node.pen ? { ...node.pen } : undefined,
+    fill: node.fill ? { ...node.fill } : undefined,
     headerOverride: Buffer.from(
       node.headerOverride ?? source.source.subarray(node.span.bodyAt, node.span.headerEnd),
     ),
