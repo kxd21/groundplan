@@ -83,6 +83,41 @@ export function toSvg(
       }
     }
   }
+  // Annotations frame too, as long as they sit near the drawing. Room Viewer
+  // prints the dimension strings and notes around the room; leaving them out
+  // of the frame cut the overall width and the ceiling notes off the sheet.
+  // Anything further out than half the drawing again is still treated as a
+  // stray and ignored, for the reason above.
+  if (extent) {
+    const reachX = (extent.maxX - extent.minX) / 2;
+    const reachY = (extent.maxY - extent.minY) / 2;
+    const near = {
+      minX: extent.minX - reachX,
+      minY: extent.minY - reachY,
+      maxX: extent.maxX + reachX,
+      maxY: extent.maxY + reachY,
+    };
+    const grown = { ...extent };
+    for (const p of scene.primitives) {
+      if (!visible.has(p.discipline) || p.layer !== 'annotation') continue;
+      // Text is placed at its centre; allow for its run so a label is framed
+      // whole rather than at its midpoint.
+      const half = p.type === 'text' && p.text
+        ? (Math.max(...p.text.replace(/\r/g, '').split('\n').map((l) => l.length)) * pointsToUnits(TEXT_POINTS, SCALE_INCHES_PER_FOOT['1/8']!) *
+            ((p.textStyle?.size ?? 9) / 9)) / 3.6
+        : 0;
+      for (let i = 0; i < p.pts.length; i += 2) {
+        const x = p.pts[i];
+        const y = p.pts[i + 1];
+        if (x < near.minX || x > near.maxX || y < near.minY || y > near.maxY) continue;
+        grown.minX = Math.min(grown.minX, x - half);
+        grown.maxX = Math.max(grown.maxX, x + half);
+        grown.minY = Math.min(grown.minY, y - half);
+        grown.maxY = Math.max(grown.maxY, y + half);
+      }
+    }
+    extent = grown;
+  }
   extent ??= scene.extent;
   if (!extent) return '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"></svg>';
 
@@ -175,12 +210,16 @@ export function toSvg(
     if (!visible.has(p.discipline)) continue;
     const style = resolveStyle(p);
     const stroke = style.stroke;
-    const w = units(style.strokePoints);
+    // The file's own pen, when it is wider than the printed grade: a wall is
+    // as thick on the sheet as it is in the room.
+    const w = Math.max(units(style.strokePoints), style.strokeUnits ?? 0);
 
     if (p.type === 'text') {
       if (!p.text) continue;
       const typography = p.textStyle;
-      const size = textSize * ((typography?.size ?? 9) / 9);
+      // A label is as tall on the sheet as it is in the room (its LOGFONT
+      // height, `size` tenths), never smaller than the printed annotation size.
+      const size = Math.max(textSize, (typography?.size ?? 9) * 10);
       const family = esc(typography?.family || 'Arial');
       const decorations = [typography?.underline ? 'underline' : '', typography?.strikeOut ? 'line-through' : '']
         .filter(Boolean)
@@ -221,6 +260,12 @@ export function toSvg(
 
     if (style.fill) {
       fills.push(`<${tag} points="${coords.join(' ')}" fill="${style.fill}" stroke="none"/>`);
+    }
+    if (p.paperInk && p.type === 'polygon') {
+      // A door opening: Room Viewer's white rectangle over the wall. It has to
+      // be painted in order with the strokes, after the wall it opens.
+      strokes.push(`<${tag} points="${coords.join(' ')}" fill="${stroke}" stroke="${stroke}" stroke-width="${n(w)}"/>`);
+      continue;
     }
     strokes.push(
       `<${tag} points="${coords.join(' ')}" fill="none" stroke="${stroke}" stroke-width="${n(w)}"${dash}/>`,
