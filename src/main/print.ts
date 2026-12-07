@@ -353,7 +353,8 @@ export async function printPlanToPdf(
         ? { width: paper.height, height: paper.width }
         : { width: paper.width, height: paper.height },
       printBackground: true,
-      margins: { marginType: 'none' },
+      // Matches the sheet's @page margin of 0. Electron dropped marginType; these are inches.
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
       // Omit pageRanges so tiled multi-sheet HTML prints every page.
     });
     await atomicWriteFile(target, pdf, {
