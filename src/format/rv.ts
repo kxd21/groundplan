@@ -12,11 +12,24 @@
  *   Containers (+8 bytes, then `childCount` nested objects, then a trailer)
  *     WORD   listVersion, WORD flag, WORD reserved, WORD childCount
  *
- *   Segments (+42/+46 bytes, then `n` points as pairs of doubles)
- *     WORD   kind             0 = line, 1 = arc, 2 = rect, 3 = poly
- *     int32  vertexHint       point count for lines/polys, a param count otherwise
- *     ... pen/brush/style block ...
- *     DWORD  color            COLORREF (0x00BBGGRR)
+ *   Segments (then `n` points as pairs of doubles)
+ *     +20 WORD   kind         0 = line, 1 = arc, 2 = rect, 3 = poly
+ *     +22 int32  vertexHint   point count for lines/polys, a param count otherwise
+ *     +26 int32, WORD         1, 1 in every segment Room Viewer wrote
+ *     +32 LOGPEN              style, width.x, width.y, COLORREF — the line
+ *     +48 int32  brushStyle   1 (hollow) in every Room Viewer segment seen
+ *     +52 WORD               0
+ *     +54 COLORREF fill       the brush colour, white unless a fill was chosen
+ *     +58 DWORD               declared point count on a polyline, else 0
+ *     +62 double angle        RVSegmentRect (schema 2) only: direction of the
+ *                             first edge, so its points start at +70
+ *     points
+ *
+ *   The pen colour at +44 is what Room Viewer strokes with. Groundplan used to
+ *   read +54, the fill, which is white on almost every object — so every line
+ *   came out "white", and the renderers had to flip white to black to see
+ *   anything. Door openings, which Room Viewer masks with a white-pen rect,
+ *   drew as dark boxes over the wall instead.
  *
  * Logical units are tenths of an inch: an "8' Circle" shape measures 958 units
  * across, i.e. 95.8in ≈ 8ft. `UNITS_PER_INCH` below is the conversion the UI
@@ -74,6 +87,38 @@ const SEGMENT_CLASSES = new Set([
  */
 const SEGMENT_POINTS_MIN_OFFSET = 62;
 const SEGMENT_POINTS_SEARCH_BYTES = 32;
+
+/** Offsets into a segment body, from its version field. See the header. */
+export const SEG_PEN_STYLE = 32;
+export const SEG_PEN_WIDTH = 36;
+export const SEG_PEN_COLOR = 44;
+export const SEG_BRUSH_STYLE = 48;
+export const SEG_FILL_COLOR = 54;
+export const SEG_RECT_ANGLE = 62;
+
+/** `PS_INSIDEFRAME`: Room Viewer's pen style for every segment it writes. */
+export const PEN_INSIDE_FRAME = 6;
+
+/**
+ * Reads a segment's LOGPEN and brush, or `null` when the bytes are not a pen
+ * block — a pen style outside Win32's 0..8, a brush style outside 0..9, a
+ * negative width, or a COLORREF with its high byte set.
+ */
+export function readSegmentStyle(
+  buf: Buffer,
+  start: number,
+): { penStyle: number; penWidth: number; penColor: number; brushStyle: number; fillColor: number } | null {
+  if (start + SEG_FILL_COLOR + 4 > buf.length) return null;
+  const penStyle = buf.readUInt32LE(start + SEG_PEN_STYLE);
+  const penWidth = buf.readInt32LE(start + SEG_PEN_WIDTH);
+  const penColor = buf.readUInt32LE(start + SEG_PEN_COLOR);
+  const brushStyle = buf.readUInt32LE(start + SEG_BRUSH_STYLE);
+  const fillColor = buf.readUInt32LE(start + SEG_FILL_COLOR);
+  if (penStyle > 8 || brushStyle > 9) return null;
+  if (penWidth < 0 || penWidth > 10_000) return null;
+  if (penColor > 0xffffff || fillColor > 0xffffff) return null;
+  return { penStyle, penWidth, penColor, brushStyle, fillColor };
+}
 
 /** Fixed point counts by segment kind; polylines carry theirs in `vertexHint`. */
 const FIXED_POINT_COUNT: Record<string, number | null> = {
@@ -188,8 +233,21 @@ export interface RVNode {
     underline: boolean;
     strikeOut: boolean;
   };
-  /** COLORREF as 0x00BBGGRR, when applicable. */
+  /**
+   * COLORREF as 0x00BBGGRR, when applicable: a segment's pen (line) colour, a
+   * label's text colour.
+   */
   color?: number;
+  /**
+   * A segment's LOGPEN, as Room Viewer stored it. `width` is in logical units
+   * (tenths of an inch); 0 and 1 are a hairline, walls are typically 40 — four
+   * inches drawn inside the line (`PS_INSIDEFRAME`, style 6).
+   */
+  pen?: { style: number; width: number };
+  /** A segment's brush: style (1 is hollow) and COLORREF. Preserved, not drawn. */
+  fill?: { style: number; color: number };
+  /** Direction of a schema-2 `RVSegmentRect`'s first edge, in radians. */
+  rectAngle?: number;
   /** Strings recovered from the object body (shape name, label text). */
   labels: string[];
   children: RVNode[];
@@ -221,8 +279,14 @@ export interface RVFieldOffsets {
   placementAt?: number;
   /** Rotation in radians, one double. */
   angleAt?: number;
-  /** COLORREF, one uint32. */
+  /** COLORREF, one uint32: a segment's pen colour, a label's text colour. */
   colorAt?: number;
+  /** A segment's pen width, one int32. */
+  penWidthAt?: number;
+  /** A segment's brush COLORREF, one uint32. */
+  fillColorAt?: number;
+  /** A schema-2 rectangle's edge direction, one double. */
+  rectAngleAt?: number;
   /** First coordinate pair of a segment. */
   pointsAt?: number;
   pointCount?: number;
@@ -755,9 +819,15 @@ class DocumentParser {
 
     node.kind = r.u16();
     const vertexHint = r.i32();
-    // The pen/brush/style block follows; the COLORREF sits at a fixed +34.
-    const colorAt = start + 20 + 34;
-    if (colorAt + 4 <= r.buf.length) node.color = r.buf.readUInt32LE(colorAt);
+    const style = readSegmentStyle(r.buf, start);
+    if (style) {
+      node.color = style.penColor;
+      node.pen = { style: style.penStyle, width: style.penWidth };
+      node.fill = { style: style.brushStyle, color: style.fillColor };
+    } else if (start + SEG_FILL_COLOR + 4 <= r.buf.length) {
+      // Not a pen block we recognise: keep the old reading rather than guess.
+      node.color = r.buf.readUInt32LE(start + SEG_FILL_COLOR);
+    }
 
     void vertexHint;
     const windowStart = start + SEGMENT_POINTS_MIN_OFFSET;
@@ -767,7 +837,20 @@ class DocumentParser {
       r.pos = found.start;
       node.fields.pointsAt = found.start;
       node.fields.pointCount = found.count;
-      node.fields.colorAt = start + 54;
+      if (style) {
+        node.fields.colorAt = start + SEG_PEN_COLOR;
+        node.fields.penWidthAt = start + SEG_PEN_WIDTH;
+        node.fields.fillColorAt = start + SEG_FILL_COLOR;
+      } else {
+        node.fields.colorAt = start + SEG_FILL_COLOR;
+      }
+      if (node.cls === 'RVSegmentRect' && found.start - start >= SEG_RECT_ANGLE + 8) {
+        const angle = r.buf.readDoubleLE(start + SEG_RECT_ANGLE);
+        if (Number.isFinite(angle) && Math.abs(angle) <= 4 * Math.PI) {
+          node.rectAngle = angle;
+          node.fields.rectAngleAt = start + SEG_RECT_ANGLE;
+        }
+      }
       for (let i = 0; i < found.count; i++) {
         node.points.push({ x: r.f64(), y: r.f64() });
       }

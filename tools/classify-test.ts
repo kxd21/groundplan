@@ -128,6 +128,13 @@ expect('Buffet Line 12', 'table-rect');
 expect('Serpentine 24"x48"', 'table-round');
 expect('Half Round', 'table-round');
 expect('Quarter Round', 'table-round');
+expect('Cocktail Round 30"', 'table-round');
+expect('Highboy 30"', 'table-round');
+expect('Chiavari Chair', 'chair');
+expect('Banquet Chair 18" × 20"', 'chair');
+expect('Banquet 6′ × 30″', 'table-rect');
+expect('Folding Chair', 'chair');
+expect('Barstool', 'chair');
 expect('Square 3\'x3\'', 'table-rect');
 expect("Family 6'x30\"", 'table-rect');
 expect('Plate 10"', 'table-round');
@@ -139,6 +146,9 @@ expect('Whiteboard 3x5', 'desk');
 expect('Flipchart', 'desk');
 expect('Booth 10\' x 10\'', 'table-rect');
 expect('Plasma - 42"', 'flat-panel');
+expect('Door - Double (Out)', 'door');
+expect('Door - Single (In) Left Swing', 'door');
+expect('Source Four barn door', 'not-drawn');
 
 // …without swallowing things that are not furniture.
 expect('Box Truss', 'truss');
