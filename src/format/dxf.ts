@@ -185,6 +185,9 @@ export function toDxf(doc: RVDocument, scene: Scene, options: DxfOptions = {}): 
   const byShape = new Map<number, ScenePrimitive[]>();
   for (const primitive of scene.primitives) {
     if (!isVisible(primitive)) continue;
+    // A door opening's white-pen mask is a gap in the wall on paper. DXF has
+    // no paper colour to draw it in, so it would arrive as an outline instead.
+    if (primitive.paperInk) continue;
     const group = byShape.get(primitive.selectId);
     if (group) group.push(primitive);
     else byShape.set(primitive.selectId, [primitive]);

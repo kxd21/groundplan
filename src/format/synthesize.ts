@@ -61,17 +61,27 @@ export type SynthesizableContainer =
  *   +4   CRect  bounds         4 x int32, logical units
  *   +20  WORD   kind           0 line, 1 arc, 2 rect, 3 poly
  *   +22  int32  vertexHint     point count for lines and polys
- *   +26  ...    pen/brush/style block, undecoded
- *   +54  DWORD  color          COLORREF, 0x00BBGGRR
+ *   +26  int32, WORD           1, 1
+ *   +32  LOGPEN                style, width.x, width.y, COLORREF (the line)
+ *   +48  int32  brushStyle     1 = hollow
+ *   +54  DWORD  fill           brush COLORREF, white unless a fill was chosen
  *   +58  WORD   declaredCount  read by the parser for polylines
  *   +62  points                n x (double x, double y)
+ *
+ * A schema-2 `RVSegmentRect` puts the direction of its first edge, a double,
+ * at +62 and its points at +70. Writing points at +62 there would make Room
+ * Viewer read the first x as an angle and every later coordinate one field
+ * out of place.
  */
 const SEG_KIND = 20;
 const SEG_VERTEX_HINT = 22;
 const SEG_STYLE_FROM = 26;
-const SEG_COLOR = 54;
+/** The line colour Room Viewer strokes with: LOGPEN's COLORREF. */
+const SEG_COLOR = 44;
 const SEG_DECLARED_COUNT = 58;
 const SEG_POINTS = 62;
+const SEG_RECT_ANGLE = 62;
+const SEG_RECT_POINTS = 70;
 
 /**
  * Container body layout: the common prefix, then the counted list header.
@@ -111,14 +121,30 @@ export const DEFAULT_COLOR = 0x00000000;
 /**
  * The style block used when a document has nothing to borrow from.
  *
- * These 36 bytes (+26 through +62, minus the colour we always write) were never
- * decoded, so this is an assumption rather than a finding: zeros. Every real
- * file the corpus contains has at least one segment, so this path is reached
- * only for a document built entirely from scratch. `borrowedStyle` reports
- * which of the two was used so callers can be honest about it.
+ * Bytes +26..+62 exactly as Room Viewer writes a plain hairline — a partition
+ * line or a dimension in a real plan: `1, 1`, a `PS_INSIDEFRAME` pen of width
+ * 0 in black, a hollow brush, a white fill colour. This used to be 36 zero
+ * bytes, which is a pen style and a *brush* style of 0 — `BS_SOLID` — where
+ * every Room Viewer segment carries 1. The colour is written over this.
  */
+const ROOM_VIEWER_HAIRLINE = Buffer.from('01000000010006000000000000000000000000000000010000000000ffffff0000000000', 'hex');
+
 function defaultStyle(): Buffer {
-  return Buffer.alloc(SEG_POINTS - SEG_STYLE_FROM);
+  return Buffer.from(ROOM_VIEWER_HAIRLINE);
+}
+
+/**
+ * Whether a new `RVSegmentRect` in this document stores its edge direction.
+ *
+ * Follow a rect the document already has, since that is the layout Room Viewer
+ * wrote here; otherwise go by schema, which is 2 in every plan file.
+ */
+function rectCarriesAngle(doc: RVDocument): boolean {
+  for (const node of walk(doc)) {
+    if (node.cls !== 'RVSegmentRect' || node.fields.pointsAt == null) continue;
+    return node.fields.pointsAt - node.span.bodyAt >= SEG_RECT_POINTS;
+  }
+  return schemaFor(doc, 'RVSegmentRect') >= 2;
 }
 
 /**
@@ -353,7 +379,9 @@ export function createSegment(doc: RVDocument, spec: SegmentSpec): SynthesisResu
   // and reach three times as far.
   const drawn = spec.cls === 'RVSegmentArc' && spec.points.length === 8 ? spec.points.slice(-4) : null;
   const bounds = spec.bounds ?? (drawn ? curveBounds(drawn) : boundsOf(spec.points));
-  const header = Buffer.alloc(SEG_POINTS + spec.points.length * 16);
+  const withAngle = spec.cls === 'RVSegmentRect' && rectCarriesAngle(doc);
+  const pointsAt = withAngle ? SEG_RECT_POINTS : SEG_POINTS;
+  const header = Buffer.alloc(pointsAt + spec.points.length * 16);
 
   header.writeInt32LE(1, 0);
   header.writeInt32LE(bounds.left, 4);
@@ -370,9 +398,14 @@ export function createSegment(doc: RVDocument, spec: SegmentSpec): SynthesisResu
   // others would overwrite a borrowed field whose meaning we do not know.
   if (required == null) header.writeUInt16LE(spec.points.length, SEG_DECLARED_COUNT);
 
+  const rectAngle = withAngle
+    ? Math.atan2(spec.points[1].y - spec.points[0].y, spec.points[1].x - spec.points[0].x)
+    : undefined;
+  if (rectAngle != null) header.writeDoubleLE(rectAngle, SEG_RECT_ANGLE);
+
   spec.points.forEach((p, i) => {
-    header.writeDoubleLE(p.x, SEG_POINTS + i * 16);
-    header.writeDoubleLE(p.y, SEG_POINTS + i * 16 + 8);
+    header.writeDoubleLE(p.x, pointsAt + i * 16);
+    header.writeDoubleLE(p.y, pointsAt + i * 16 + 8);
   });
 
   const node: RVNode = {
@@ -388,12 +421,18 @@ export function createSegment(doc: RVDocument, spec: SegmentSpec): SynthesisResu
     points: spec.points.map((p) => ({ ...p })),
     kind: KIND_CODE[spec.cls],
     color: (spec.color ?? DEFAULT_COLOR) >>> 0,
+    pen: { style: header.readUInt32LE(32), width: header.readInt32LE(36) },
+    fill: { style: header.readUInt32LE(48), color: header.readUInt32LE(54) },
+    ...(rectAngle != null ? { rectAngle } : {}),
     labels: [],
     children: [],
     fields: {
       boundsAt: 4,
       colorAt: SEG_COLOR,
-      pointsAt: SEG_POINTS,
+      penWidthAt: 36,
+      fillColorAt: 54,
+      ...(rectAngle != null ? { rectAngleAt: SEG_RECT_ANGLE } : {}),
+      pointsAt,
       pointCount: spec.points.length,
     },
     headerOverride: header,

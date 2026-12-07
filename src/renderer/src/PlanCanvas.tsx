@@ -281,6 +281,22 @@ function hitTestWall(
 }
 
 /** COLORREF (0x00BBGGRR) to a CSS colour. */
+/**
+ * On-screen size of a label, in pixels.
+ *
+ * Room Viewer draws a label at its LOGFONT height in logical units — a
+ * `-400` dimension string is 40in tall in the room — so text keeps its size
+ * relative to the walls at every zoom. `size` is that height in tenths
+ * (`scene.ts`). This used to be `max(9, 130·scale)·size/9`, whose floor grew
+ * with the font: zoomed out to a whole ballroom, a 40in label drew at 40px and
+ * covered the room. The floor here is the same for every label, and only
+ * keeps small text readable at overview zoom.
+ */
+const LABEL_MIN_PX = 9;
+function labelFontPx(size: number | undefined, scale: number): number {
+  return Math.min(4000, Math.max(LABEL_MIN_PX, (size ?? 9) * 10 * scale));
+}
+
 function colorRefToCss(color: number, paper: boolean): string {
   const r = color & 0xff;
   const g = (color >> 8) & 0xff;
@@ -893,7 +909,10 @@ export function PlanCanvas({
 
       const isHovered = !isSelected && hover != null && p.selectId === hover;
 
-      ctx.strokeStyle = isSelected ? '#4d94ff' : isHovered ? '#8bb9ff' : paper ? item.paperColor : item.darkColor;
+      // A door opening is drawn in the sheet's colour, which is what makes it
+      // a gap in the wall rather than a box over it.
+      const ink = p.paperInk ? sheet : paper ? item.paperColor : item.darkColor;
+      ctx.strokeStyle = isSelected ? '#4d94ff' : isHovered ? '#8bb9ff' : ink;
       ctx.fillStyle = ctx.strokeStyle;
       // The same pen grades the export uses. A point of paper is a different
       // number of screen pixels at every zoom, so it is converted here rather
@@ -903,13 +922,13 @@ export function PlanCanvas({
         ? 2.2
         : isHovered
           ? 1.6
-          : pointsToScreenPixels(item.style.strokePoints);
+          : Math.max(pointsToScreenPixels(item.style.strokePoints), (item.style.strokeUnits ?? 0) * scale);
 
       switch (p.type) {
         case 'text': {
           if (!p.text || textEditor?.nodeId === p.nodeId) break;
           const style = p.textStyle;
-          const fontPx = Math.max(7, Math.min(96, Math.max(9, 130 * scale) * ((style?.size ?? 9) / 9)));
+          const fontPx = labelFontPx(style?.size, scale);
           const family = (style?.family || 'Arial').replace(/["\\]/g, '');
           const lines = p.text.replace(/\r/g, '').split('\n');
           const lineHeight = fontPx * 1.2;
@@ -980,8 +999,14 @@ export function PlanCanvas({
             ctx.fillStyle = item.style.fill;
             ctx.fill();
             ctx.fillStyle = ctx.strokeStyle;
+          } else if (p.paperInk && p.type === 'polygon' && !isSelected && !isHovered) {
+            ctx.fillStyle = sheet;
+            ctx.fill();
           }
+          // Dashed and dotted pens, from the file or a cable's convention.
+          if (item.style.dash) ctx.setLineDash(item.style.dash.map(pointsToScreenPixels));
           ctx.stroke();
+          if (item.style.dash) ctx.setLineDash([]);
           break;
         }
       }
@@ -1277,7 +1302,7 @@ export function PlanCanvas({
   const inlineTextStyle = useMemo<CSSProperties | undefined>(() => {
     if (!editingTextPrimitive) return undefined;
     const style = editingTextPrimitive.textStyle;
-    const fontPx = Math.max(12, Math.min(72, Math.max(12, 130 * view.scale) * ((style?.size ?? 9) / 9)));
+    const fontPx = Math.max(12, labelFontPx(style?.size, view.scale));
     const longest = Math.max(8, ...textEditor!.value.replace(/\r/g, '').split('\n').map((line) => line.length));
     return {
       left: editingTextPrimitive.pts[0] * view.scale + view.offsetX,

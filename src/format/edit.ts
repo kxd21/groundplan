@@ -216,6 +216,8 @@ function cloneSubtree(
     labels: [...node.labels],
     fields: { ...node.fields },
     font: node.font ? { ...node.font } : undefined,
+    pen: node.pen ? { ...node.pen } : undefined,
+    fill: node.fill ? { ...node.fill } : undefined,
     headerOverride: node.headerOverride ? Buffer.from(node.headerOverride) : undefined,
     slots: [],
     children: [],
@@ -279,6 +281,29 @@ export function duplicateNode(
 
 
 /**
+ * Keeps a schema-2 rectangle's stored edge direction in step with its corners.
+ *
+ * Room Viewer records the direction of a rect's first edge at +62. Turning or
+ * mirroring the corners without it leaves a rect whose stored orientation
+ * disagrees with its own outline. The stored value is advanced by the change
+ * in direction rather than recomputed, so its branch (Room Viewer writes both
+ * pi/2 and -3pi/2 for the same edge) is kept.
+ */
+function syncRectAngle(header: Buffer, node: RVNode, next: Array<{ x: number; y: number }>): void {
+  if (node.fields.rectAngleAt == null || node.points.length < 2 || next.length < 2) return;
+  const at = rel(node, node.fields.rectAngleAt);
+  if (at < 0 || at + 8 > header.length) return;
+  const before = Math.atan2(node.points[1].y - node.points[0].y, node.points[1].x - node.points[0].x);
+  const after = Math.atan2(next[1].y - next[0].y, next[1].x - next[0].x);
+  let turn = after - before;
+  while (turn > Math.PI) turn -= 2 * Math.PI;
+  while (turn < -Math.PI) turn += 2 * Math.PI;
+  const angle = header.readDoubleLE(at) + turn;
+  header.writeDoubleLE(angle, at);
+  node.rectAngle = angle;
+}
+
+/**
  * Rewrites a segment's coordinates in place.
  *
  * The point count cannot change: the array is embedded in a header whose
@@ -311,6 +336,7 @@ export function setPoints(doc: RVDocument, node: RVNode, points: Array<{ x: numb
     header.writeDoubleLE(p.x, at + i * 16);
     header.writeDoubleLE(p.y, at + i * 16 + 8);
   });
+  syncRectAngle(header, node, points);
   node.points = points.map((p) => ({ ...p }));
 
   const box = localBounds(node);
@@ -468,6 +494,7 @@ function transformGeometry(
       next.push({ x, y });
     }
     if (next.length) {
+      syncRectAngle(header, node, next);
       node.points = next;
       touched = true;
     }
