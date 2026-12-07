@@ -22,7 +22,7 @@ import { homedir } from 'node:os';
 
 import { loadBuffer } from '../src/format/index.js';
 import { buildScene } from '../src/format/scene.js';
-import { genericiseName, isPublishable, sanitiseIcon, type CatalogIcon } from '../src/catalog/icon.js';
+import { genericiseName, isPublishable, sanitiseIcon, shapeAngles, type CatalogIcon } from '../src/catalog/icon.js';
 import type { CatalogProduct } from '../src/catalog/model.js';
 
 function arg(name: string, fallback: string): string {
@@ -69,15 +69,21 @@ function idFor(name: string, category: string, taken: Set<string>): string {
 }
 
 const sceneCache = new Map<string, ReturnType<typeof buildScene>>();
+const angleCache = new Map<string, Map<number, number>>();
 function sceneFor(path: string): ReturnType<typeof buildScene> | null {
   if (sceneCache.has(path)) return sceneCache.get(path)!;
   try {
-    const scene = buildScene(loadBuffer(readFileSync(path), path).document);
+    const doc = loadBuffer(readFileSync(path), path).document;
+    const scene = buildScene(doc);
     sceneCache.set(path, scene);
+    angleCache.set(path, shapeAngles(doc));
     return scene;
   } catch {
     return null;
   }
+}
+function anglesFor(path: string): Map<number, number> | undefined {
+  return angleCache.get(path);
 }
 
 const products: CatalogProduct[] = [];
@@ -116,7 +122,7 @@ for (const item of inventory.items) {
   let icon: CatalogIcon | undefined;
   const scene = existsSync(symbolFile) ? sceneFor(symbolFile) : null;
   if (scene) {
-    const result = sanitiseIcon(scene, item.symbolName ?? item.name);
+    const result = sanitiseIcon(scene, item.symbolName ?? item.name, undefined, anglesFor(symbolFile));
     if (result.icon && isPublishable(result.icon).ok) {
       icon = result.icon;
       withIcon++;

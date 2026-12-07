@@ -11,6 +11,8 @@
  */
 
 import { buildScene, type Scene, type ScenePrimitive } from './scene.js';
+import type { RVDocument } from './rv.js';
+import { libraryOutline, readLibrary } from './library.js';
 
 export interface Thumbnail {
   /** Polyline point lists, already scaled into `viewBox`. */
@@ -55,7 +57,43 @@ function bestInstance(scene: Scene, name: string): ScenePrimitive[] {
 
 /** Builds a preview of one named symbol, or null when it cannot be found. */
 export function symbolThumbnail(scene: Scene, name: string): Thumbnail | null {
-  const primitives = bestInstance(scene, name);
+  return fitThumbnail(bestInstance(scene, name).map((p) => ({ pts: p.pts, type: p.type })));
+}
+
+/**
+ * Preview of one definition in a Room Viewer shape library (`.add`, `.stk`,
+ * `.lib`, `.se4`).
+ *
+ * A library holds definitions rather than placements, so its scene has no
+ * named instances for `symbolThumbnail` to find; the outline is read from the
+ * definition directly, the same geometry `placeFromLibrary` draws.
+ */
+export function libraryThumbnail(library: RVDocument, name: string): Thumbnail | null {
+  const want = name.trim().toLowerCase();
+  const entry = readLibrary(library).find((e) => e.name.trim().toLowerCase() === want);
+  if (!entry) return null;
+  const parts: Array<{ pts: number[]; type: string }> = [];
+  for (const run of libraryOutline(entry)) {
+    if (Array.isArray(run)) parts.push({ pts: run.flatMap((p) => [p.x, p.y]), type: 'polyline' });
+    else if ('rect' in run) parts.push({ pts: run.rect.flatMap((p) => [p.x, p.y]), type: 'polygon' });
+    else if (run.curve.length >= 4) {
+      const [a, b, c, d] = run.curve;
+      const pts: number[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const t = i / 8;
+        const u = 1 - t;
+        pts.push(
+          u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x,
+          u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y,
+        );
+      }
+      parts.push({ pts, type: 'polyline' });
+    }
+  }
+  return fitThumbnail(parts);
+}
+
+function fitThumbnail(primitives: Array<{ pts: number[]; type: string }>): Thumbnail | null {
   if (primitives.length === 0) return null;
 
   let minX = Infinity;
