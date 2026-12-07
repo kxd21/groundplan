@@ -9,7 +9,8 @@
 import { writeFileSync } from 'node:fs';
 
 import { loadFile } from '../src/format/index.js';
-import { buildScene, type Layer } from '../src/format/scene.js';
+import { buildScene } from '../src/format/scene.js';
+import { LAYER_IDS } from '../src/format/layers.js';
 import { toSvg } from '../src/renderer/src/svg.js';
 
 const input = process.argv[2];
@@ -21,7 +22,9 @@ if (!input || !output) {
 
 const loaded = loadFile(input);
 const scene = buildScene(loaded.document);
-const layers = new Set<Layer>(['walls', 'furniture', 'annotation', 'region', 'other']);
+// `toSvg` filters by production discipline (architecture, annotation, drape…),
+// not by geometry layer. Passing geometry layers here drew only the text.
+const layers = new Set<string>([...LAYER_IDS, ...new Set(scene.primitives.map((p) => p.discipline))]);
 
 writeFileSync(output, toSvg(scene, layers), 'utf8');
 
