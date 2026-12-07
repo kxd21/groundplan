@@ -1107,6 +1107,501 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1cvkshq",
+      "name": "Barco UDX-4K32",
+      "department": "Video",
+      "category": "projector",
+      "width": 259.8,
+      "height": 326.8,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Barco UDX-4K32. Brightness: 31,000 lumens Resolution: 4K UHD / WQXGA Light: 3-chip DLP laser phosphor Source: Barco UDX-4K32 spec sheet — 660 x 830 x 350 mm, 92 kg Weight: 202 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -129.9,
+              -163.4,
+              129.9,
+              -163.4,
+              129.9,
+              163.4,
+              -129.9,
+              163.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -28.6,
+              163.4,
+              28.6,
+              163.4,
+              28.6,
+              202.6,
+              -28.6,
+              202.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              32.9,
+              126.2,
+              31.7,
+              134.8,
+              28.5,
+              142.7,
+              23.2,
+              149.5,
+              16.4,
+              154.7,
+              8.5,
+              158,
+              0,
+              159.1,
+              -8.5,
+              158,
+              -16.4,
+              154.7,
+              -23.2,
+              149.5,
+              -28.5,
+              142.7,
+              -31.7,
+              134.8,
+              -32.9,
+              126.2,
+              -31.7,
+              117.7,
+              -28.5,
+              109.8,
+              -23.2,
+              103,
+              -16.4,
+              97.8,
+              -8.5,
+              94.5,
+              0,
+              93.4,
+              8.5,
+              94.5,
+              16.4,
+              97.8,
+              23.2,
+              103,
+              28.5,
+              109.8,
+              31.7,
+              117.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -77.9,
+              -151.6,
+              77.9,
+              -151.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -139.9,
+              77.9,
+              -139.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -128.1,
+              77.9,
+              -128.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -116.3,
+              77.9,
+              -116.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              202.6,
+              0,
+              317
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -28.6,
+              277,
+              0,
+              317
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              28.6,
+              277,
+              0,
+              317
+            ],
+            "closed": false
+          }
+        ],
+        "width": 259.8,
+        "height": 326.8
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1f45w53",
+      "name": "Barco UDX-4K40",
+      "department": "Video",
+      "category": "projector",
+      "width": 259.8,
+      "height": 326.8,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Barco UDX-4K40. Brightness: 37,500 center lumens Resolution: 4K UHD Weight: 202 lb Dimensions: https://www.barco.com/manuals/R5906112/o7imrw4wd1q2.html",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -129.9,
+              -163.4,
+              129.9,
+              -163.4,
+              129.9,
+              163.4,
+              -129.9,
+              163.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -28.6,
+              163.4,
+              28.6,
+              163.4,
+              28.6,
+              202.6,
+              -28.6,
+              202.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              32.9,
+              126.2,
+              31.7,
+              134.8,
+              28.5,
+              142.7,
+              23.2,
+              149.5,
+              16.4,
+              154.7,
+              8.5,
+              158,
+              0,
+              159.1,
+              -8.5,
+              158,
+              -16.4,
+              154.7,
+              -23.2,
+              149.5,
+              -28.5,
+              142.7,
+              -31.7,
+              134.8,
+              -32.9,
+              126.2,
+              -31.7,
+              117.7,
+              -28.5,
+              109.8,
+              -23.2,
+              103,
+              -16.4,
+              97.8,
+              -8.5,
+              94.5,
+              0,
+              93.4,
+              8.5,
+              94.5,
+              16.4,
+              97.8,
+              23.2,
+              103,
+              28.5,
+              109.8,
+              31.7,
+              117.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -77.9,
+              -151.6,
+              77.9,
+              -151.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -139.9,
+              77.9,
+              -139.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -128.1,
+              77.9,
+              -128.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -116.3,
+              77.9,
+              -116.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              202.6,
+              0,
+              317
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -28.6,
+              277,
+              0,
+              317
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              28.6,
+              277,
+              0,
+              317
+            ],
+            "closed": false
+          }
+        ],
+        "width": 259.8,
+        "height": 326.8
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_q3gglb",
+      "name": "Barco UDX-W22",
+      "department": "Video",
+      "category": "projector",
+      "width": 259.8,
+      "height": 326.8,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Barco UDX-W22. Brightness: 21,000 center lumens Resolution: WUXGA Weight: 193 lb Dimensions: https://www.barco.com/manuals/R5906112/bgfycg1xifo7.html",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -129.9,
+              -163.4,
+              129.9,
+              -163.4,
+              129.9,
+              163.4,
+              -129.9,
+              163.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -28.6,
+              163.4,
+              28.6,
+              163.4,
+              28.6,
+              202.6,
+              -28.6,
+              202.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              32.9,
+              126.2,
+              31.7,
+              134.8,
+              28.5,
+              142.7,
+              23.2,
+              149.5,
+              16.4,
+              154.7,
+              8.5,
+              158,
+              0,
+              159.1,
+              -8.5,
+              158,
+              -16.4,
+              154.7,
+              -23.2,
+              149.5,
+              -28.5,
+              142.7,
+              -31.7,
+              134.8,
+              -32.9,
+              126.2,
+              -31.7,
+              117.7,
+              -28.5,
+              109.8,
+              -23.2,
+              103,
+              -16.4,
+              97.8,
+              -8.5,
+              94.5,
+              0,
+              93.4,
+              8.5,
+              94.5,
+              16.4,
+              97.8,
+              23.2,
+              103,
+              28.5,
+              109.8,
+              31.7,
+              117.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -77.9,
+              -151.6,
+              77.9,
+              -151.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -139.9,
+              77.9,
+              -139.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -128.1,
+              77.9,
+              -128.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -77.9,
+              -116.3,
+              77.9,
+              -116.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              202.6,
+              0,
+              317
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -28.6,
+              277,
+              0,
+              317
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              28.6,
+              277,
+              0,
+              317
+            ],
+            "closed": false
+          }
+        ],
+        "width": 259.8,
+        "height": 326.8
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_baca575659fc",
       "name": "Basket - Bread",
       "department": "Servingware",
@@ -5845,6 +6340,203 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_18f1hin",
+      "name": "Chauvet Maverick MK3 Spot",
+      "department": "Lighting",
+      "category": "moving-light",
+      "width": 140,
+      "height": 140,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Chauvet Professional Maverick MK3 Spot. Source: Chauvet Maverick MK3 Spot — weight published, footprint not found Colour: CMY Weight: 72.9 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -50.4,
+              -70,
+              50.4,
+              -70,
+              50.4,
+              70,
+              -50.4,
+              70
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -70,
+              -38.5,
+              -58.8,
+              -38.5,
+              -58.8,
+              38.5,
+              -70,
+              38.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              58.8,
+              -38.5,
+              70,
+              -38.5,
+              70,
+              38.5,
+              58.8,
+              38.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -56,
+              -57.4,
+              56,
+              -57.4,
+              56,
+              57.4,
+              -56,
+              57.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              35,
+              0,
+              34.3,
+              6.8,
+              32.3,
+              13.4,
+              29.1,
+              19.4,
+              24.7,
+              24.7,
+              19.4,
+              29.1,
+              13.4,
+              32.3,
+              6.8,
+              34.3,
+              0,
+              35,
+              -6.8,
+              34.3,
+              -13.4,
+              32.3,
+              -19.4,
+              29.1,
+              -24.7,
+              24.7,
+              -29.1,
+              19.4,
+              -32.3,
+              13.4,
+              -34.3,
+              6.8,
+              -35,
+              0,
+              -34.3,
+              -6.8,
+              -32.3,
+              -13.4,
+              -29.1,
+              -19.4,
+              -24.7,
+              -24.7,
+              -19.4,
+              -29.1,
+              -13.4,
+              -32.3,
+              -6.8,
+              -34.3,
+              0,
+              -35,
+              6.8,
+              -34.3,
+              13.4,
+              -32.3,
+              19.4,
+              -29.1,
+              24.7,
+              -24.7,
+              29.1,
+              -19.4,
+              32.3,
+              -13.4,
+              34.3,
+              -6.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              21,
+              0,
+              20.3,
+              5.4,
+              18.2,
+              10.5,
+              14.8,
+              14.8,
+              10.5,
+              18.2,
+              5.4,
+              20.3,
+              0,
+              21,
+              -5.4,
+              20.3,
+              -10.5,
+              18.2,
+              -14.8,
+              14.8,
+              -18.2,
+              10.5,
+              -20.3,
+              5.4,
+              -21,
+              0,
+              -20.3,
+              -5.4,
+              -18.2,
+              -10.5,
+              -14.8,
+              -14.8,
+              -10.5,
+              -18.2,
+              -5.4,
+              -20.3,
+              0,
+              -21,
+              5.4,
+              -20.3,
+              10.5,
+              -18.2,
+              14.8,
+              -14.8,
+              18.2,
+              -10.5,
+              20.3,
+              -5.4
+            ],
+            "closed": true
+          }
+        ],
+        "width": 140,
+        "height": 140
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_960bd259edbc",
       "name": "Chinese To Go Box",
       "department": "Other Catering",
@@ -6581,6 +7273,42 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_6bt7lb",
+      "name": "d&b audiotechnik V8",
+      "department": "Audio",
+      "category": "speaker",
+      "width": 275.6,
+      "height": 181.1,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "d&b audiotechnik V8. Type: 3-way passive line array Dispersion: 80 degrees Max SPL: 142 dB Source: d&b V-Series brochure — 310 x 700 x 460 mm (H x W x D), 34 kg Weight: 75 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -137.8,
+              -90.5,
+              137.8,
+              -90.5,
+              85.4,
+              90.6,
+              -85.4,
+              90.6
+            ],
+            "closed": true
+          }
+        ],
+        "width": 275.6,
+        "height": 181.1
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_5d0b67067341",
       "name": "Data Monitor - 21\" (SV)",
       "department": "Side Views",
@@ -6647,6 +7375,51 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1ubddr",
+      "name": "DiGiCo SD12",
+      "department": "Audio",
+      "category": "mixer",
+      "width": 442.5,
+      "height": 313,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "DiGiCo SD12. Channels: 72 Type: Digital mixing console Source: DiGiCo SD12 data sheet — 1124 x 795 x 389 mm, 42 kg Weight: 96 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -221.2,
+              -156.5,
+              221.3,
+              -156.5,
+              221.3,
+              156.5,
+              -221.2,
+              156.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -188.1,
+              70.4,
+              188.1,
+              70.4
+            ],
+            "closed": false
+          }
+        ],
+        "width": 442.5,
+        "height": 313
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -8651,6 +9424,501 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_11em5cg",
+      "name": "Fastfold 16:9 10'6\" x 18'8\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 2360,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 126\" x 224\". Format: 16:9 (HDTV) Viewing area: 10'6\" x 18'8\" (H x W) Overall width: 19'8\" Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1180,
+              -15,
+              1180,
+              -15,
+              1180,
+              15,
+              -1180,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1180,
+              -15,
+              1180,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2360,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1qlb4ee",
+      "name": "Fastfold 16:9 11'3\" x 20'",
+      "department": "Video",
+      "category": "screen",
+      "width": 2520,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 135\" x 240\". Format: 16:9 (HDTV) Viewing area: 11'3\" x 20' (H x W) Overall width: 21' Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1260,
+              -15,
+              1260,
+              -15,
+              1260,
+              15,
+              -1260,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1260,
+              -15,
+              1260,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2520,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1ky9qfh",
+      "name": "Fastfold 16:9 12' x 21'4\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 2680,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 144\" x 256\". Format: 16:9 (HDTV) Viewing area: 12' x 21'4\" (H x W) Overall width: 22'4\" Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1340,
+              -15,
+              1340,
+              -15,
+              1340,
+              15,
+              -1340,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1340,
+              -15,
+              1340,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2680,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_v71v2",
+      "name": "Fastfold 16:9 13'6\" x 24'",
+      "department": "Video",
+      "category": "screen",
+      "width": 3000,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 162\" x 288\". Format: 16:9 (HDTV) Viewing area: 13'6\" x 24' (H x W) Overall width: 25' Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1500,
+              -15,
+              1500,
+              -15,
+              1500,
+              15,
+              -1500,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1500,
+              -15,
+              1500,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 3000,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_hztnpf",
+      "name": "Fastfold 16:9 4'10\" x 8'8\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 1080,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 58\" x 104\". Format: 16:9 (HDTV) Viewing area: 4'10\" x 8'8\" (H x W) Overall width: 9' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -540,
+              -15,
+              540,
+              -15,
+              540,
+              15,
+              -540,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -540,
+              -15,
+              540,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1080,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_kd7n5p",
+      "name": "Fastfold 16:9 4'4\" x 7'8\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 960,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 52\" x 92\". Format: 16:9 (HDTV) Viewing area: 4'4\" x 7'8\" (H x W) Overall width: 8' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -480,
+              -15,
+              480,
+              -15,
+              480,
+              15,
+              -480,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -480,
+              -15,
+              480,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 960,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_b0z1tk",
+      "name": "Fastfold 16:9 5'5\" x 9'8\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 1200,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 65\" x 116\". Format: 16:9 (HDTV) Viewing area: 5'5\" x 9'8\" (H x W) Overall width: 10' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -600,
+              -15,
+              600,
+              -15,
+              600,
+              15,
+              -600,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -600,
+              -15,
+              600,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1200,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_nwrway",
+      "name": "Fastfold 16:9 6'7\" x 11'8\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 1440,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 79\" x 140\". Format: 16:9 (HDTV) Viewing area: 6'7\" x 11'8\" (H x W) Overall width: 12' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -720,
+              -15,
+              720,
+              -15,
+              720,
+              15,
+              -720,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -720,
+              -15,
+              720,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1440,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_ggheot",
+      "name": "Fastfold 16:9 7'6\" x 13'4\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 1720,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 90\" x 160\". Format: 16:9 (HDTV) Viewing area: 7'6\" x 13'4\" (H x W) Overall width: 14'4\" Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -860,
+              -15,
+              860,
+              -15,
+              860,
+              15,
+              -860,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -860,
+              -15,
+              860,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1720,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1vvxdy3",
+      "name": "Fastfold 16:9 7'8\" x 13'8\"",
+      "department": "Video",
+      "category": "screen",
+      "width": 1680,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 92\" x 164\". Format: 16:9 (HDTV) Viewing area: 7'8\" x 13'8\" (H x W) Overall width: 14' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -840,
+              -15,
+              840,
+              -15,
+              840,
+              15,
+              -840,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -840,
+              -15,
+              840,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1680,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_o8vddw",
+      "name": "Fastfold 16:9 9' x 16'",
+      "department": "Video",
+      "category": "screen",
+      "width": 2040,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 108\" x 192\". Format: 16:9 (HDTV) Viewing area: 9' x 16' (H x W) Overall width: 17' Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1020,
+              -15,
+              1020,
+              -15,
+              1020,
+              15,
+              -1020,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1020,
+              -15,
+              1020,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2040,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_34f83569195b",
       "name": "Fastfold 6' x 8' (FV) with dress kit",
       "department": "Front Views",
@@ -9893,6 +11161,528 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_pb8vm7",
+      "name": "Global Truss F34 12\" — 1.64 ft",
+      "department": "Rigging",
+      "category": "truss",
+      "width": 196.8,
+      "height": 114.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Global Truss F34 1.64 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -98.4,
+              -57.1,
+              98.4,
+              -57.1,
+              98.4,
+              57.1,
+              -98.4,
+              57.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -98.4,
+              -57.1,
+              98.4,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -98.4,
+              57.1,
+              98.4,
+              -57.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 196.8,
+        "height": 114.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_vqb3t5",
+      "name": "Global Truss F34 12\" — 3.28 ft",
+      "department": "Rigging",
+      "category": "truss",
+      "width": 393.6,
+      "height": 114.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Global Truss F34 3.28 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -196.8,
+              -57.1,
+              196.8,
+              -57.1,
+              196.8,
+              57.1,
+              -196.8,
+              57.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -196.8,
+              -57.1,
+              0,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -196.8,
+              57.1,
+              0,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -57.1,
+              196.8,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              57.1,
+              196.8,
+              -57.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 393.6,
+        "height": 114.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_s85hyv",
+      "name": "Global Truss F34 12\" — 4.92 ft",
+      "department": "Rigging",
+      "category": "truss",
+      "width": 590.4,
+      "height": 114.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Global Truss F34 4.92 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -295.2,
+              -57.1,
+              295.2,
+              -57.1,
+              295.2,
+              57.1,
+              -295.2,
+              57.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -295.2,
+              -57.1,
+              0,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -295.2,
+              57.1,
+              0,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -57.1,
+              295.2,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              57.1,
+              295.2,
+              -57.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 590.4,
+        "height": 114.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_ny02c9",
+      "name": "Global Truss F34 12\" — 6.56 ft",
+      "department": "Rigging",
+      "category": "truss",
+      "width": 787.2,
+      "height": 114.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Global Truss F34 6.56 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -393.6,
+              -57.1,
+              393.6,
+              -57.1,
+              393.6,
+              57.1,
+              -393.6,
+              57.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -393.6,
+              -57.1,
+              -131.2,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -393.6,
+              57.1,
+              -131.2,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -131.2,
+              -57.1,
+              131.2,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -131.2,
+              57.1,
+              131.2,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              131.2,
+              -57.1,
+              393.6,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              131.2,
+              57.1,
+              393.6,
+              -57.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 787.2,
+        "height": 114.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_vasyei",
+      "name": "Global Truss F34 12\" — 8.2 ft",
+      "department": "Rigging",
+      "category": "truss",
+      "width": 984,
+      "height": 114.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Global Truss F34 8.2 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -492,
+              -57.1,
+              492,
+              -57.1,
+              492,
+              57.1,
+              -492,
+              57.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -492,
+              -57.1,
+              -246,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -492,
+              57.1,
+              -246,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -246,
+              -57.1,
+              0,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -246,
+              57.1,
+              0,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -57.1,
+              246,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              57.1,
+              246,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              246,
+              -57.1,
+              492,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              246,
+              57.1,
+              492,
+              -57.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 984,
+        "height": 114.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_b98xcp",
+      "name": "Global Truss F34 12\" — 9.84 ft",
+      "department": "Rigging",
+      "category": "truss",
+      "width": 1180.8,
+      "height": 114.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Global Truss F34 9.84 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -590.4,
+              -57.1,
+              590.4,
+              -57.1,
+              590.4,
+              57.1,
+              -590.4,
+              57.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -590.4,
+              -57.1,
+              -354.2,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -590.4,
+              57.1,
+              -354.2,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -354.2,
+              -57.1,
+              -118.1,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -354.2,
+              57.1,
+              -118.1,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -118.1,
+              -57.1,
+              118.1,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -118.1,
+              57.1,
+              118.1,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              118.1,
+              -57.1,
+              354.2,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              118.1,
+              57.1,
+              354.2,
+              -57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              354.2,
+              -57.1,
+              590.4,
+              57.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              354.2,
+              57.1,
+              590.4,
+              -57.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1180.8,
+        "height": 114.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_5c1afc4f6300",
       "name": "Golf Chipping Challenge",
       "department": "Games",
@@ -10028,6 +11818,597 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_qqtncb",
+      "name": "High End Systems SolaFrame 1000",
+      "department": "Lighting",
+      "category": "moving-light",
+      "width": 181.1,
+      "height": 127.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "High End Systems SolaFrame 1000. Type: LED moving head with framing shutters Weight: 69.9 lb Dimensions: https://cdn.shopify.com/s/files/1/2260/0347/files/SolaFrame_1000_Datasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -65.2,
+              -63.8,
+              65.2,
+              -63.8,
+              65.2,
+              63.8,
+              -65.2,
+              63.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -90.5,
+              -35.1,
+              -76.1,
+              -35.1,
+              -76.1,
+              35.1,
+              -90.5,
+              35.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              76.1,
+              -35.1,
+              90.6,
+              -35.1,
+              90.6,
+              35.1,
+              76.1,
+              35.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -72.4,
+              -52.3,
+              72.4,
+              -52.3,
+              72.4,
+              52.3,
+              -72.4,
+              52.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              39.6,
+              0,
+              38.8,
+              7.7,
+              36.5,
+              15.1,
+              32.9,
+              22,
+              28,
+              28,
+              22,
+              32.9,
+              15.1,
+              36.5,
+              7.7,
+              38.8,
+              0,
+              39.6,
+              -7.7,
+              38.8,
+              -15.1,
+              36.5,
+              -22,
+              32.9,
+              -28,
+              28,
+              -32.9,
+              22,
+              -36.5,
+              15.1,
+              -38.8,
+              7.7,
+              -39.6,
+              0,
+              -38.8,
+              -7.7,
+              -36.5,
+              -15.1,
+              -32.9,
+              -22,
+              -28,
+              -28,
+              -22,
+              -32.9,
+              -15.1,
+              -36.5,
+              -7.7,
+              -38.8,
+              0,
+              -39.6,
+              7.7,
+              -38.8,
+              15.1,
+              -36.5,
+              22,
+              -32.9,
+              28,
+              -28,
+              32.9,
+              -22,
+              36.5,
+              -15.1,
+              38.8,
+              -7.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              24.2,
+              0,
+              23.4,
+              6.3,
+              21,
+              12.1,
+              17.1,
+              17.1,
+              12.1,
+              21,
+              6.3,
+              23.4,
+              0,
+              24.2,
+              -6.3,
+              23.4,
+              -12.1,
+              21,
+              -17.1,
+              17.1,
+              -21,
+              12.1,
+              -23.4,
+              6.3,
+              -24.2,
+              0,
+              -23.4,
+              -6.3,
+              -21,
+              -12.1,
+              -17.1,
+              -17.1,
+              -12.1,
+              -21,
+              -6.3,
+              -23.4,
+              0,
+              -24.2,
+              6.3,
+              -23.4,
+              12.1,
+              -21,
+              17.1,
+              -17.1,
+              21,
+              -12.1,
+              23.4,
+              -6.3
+            ],
+            "closed": true
+          }
+        ],
+        "width": 181.1,
+        "height": 127.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_iwlzmx",
+      "name": "High End Systems SolaFrame 3000",
+      "department": "Lighting",
+      "category": "moving-light",
+      "width": 193.3,
+      "height": 144.9,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "High End Systems SolaFrame 3000. Type: LED moving head with framing shutters Weight: 106 lb Dimensions: https://cdn.shopify.com/s/files/1/2260/0347/files/SolaFrame_3000_Datasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -69.6,
+              -72.4,
+              69.6,
+              -72.4,
+              69.6,
+              72.5,
+              -69.6,
+              72.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -96.6,
+              -39.8,
+              -81.2,
+              -39.8,
+              -81.2,
+              39.8,
+              -96.6,
+              39.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              81.2,
+              -39.8,
+              96.7,
+              -39.8,
+              96.7,
+              39.8,
+              81.2,
+              39.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -77.3,
+              -59.4,
+              77.3,
+              -59.4,
+              77.3,
+              59.4,
+              -77.3,
+              59.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              44.9,
+              0,
+              44.1,
+              8.8,
+              41.5,
+              17.2,
+              37.3,
+              25,
+              31.8,
+              31.8,
+              25,
+              37.3,
+              17.2,
+              41.5,
+              8.8,
+              44.1,
+              0,
+              44.9,
+              -8.8,
+              44.1,
+              -17.2,
+              41.5,
+              -25,
+              37.3,
+              -31.8,
+              31.8,
+              -37.3,
+              25,
+              -41.5,
+              17.2,
+              -44.1,
+              8.8,
+              -44.9,
+              0,
+              -44.1,
+              -8.8,
+              -41.5,
+              -17.2,
+              -37.3,
+              -25,
+              -31.8,
+              -31.8,
+              -25,
+              -37.3,
+              -17.2,
+              -41.5,
+              -8.8,
+              -44.1,
+              0,
+              -44.9,
+              8.8,
+              -44.1,
+              17.2,
+              -41.5,
+              25,
+              -37.3,
+              31.8,
+              -31.8,
+              37.3,
+              -25,
+              41.5,
+              -17.2,
+              44.1,
+              -8.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              27.5,
+              0,
+              26.6,
+              7.1,
+              23.8,
+              13.8,
+              19.5,
+              19.5,
+              13.8,
+              23.8,
+              7.1,
+              26.6,
+              0,
+              27.5,
+              -7.1,
+              26.6,
+              -13.8,
+              23.8,
+              -19.5,
+              19.5,
+              -23.8,
+              13.8,
+              -26.6,
+              7.1,
+              -27.5,
+              0,
+              -26.6,
+              -7.1,
+              -23.8,
+              -13.8,
+              -19.5,
+              -19.5,
+              -13.8,
+              -23.8,
+              -7.1,
+              -26.6,
+              0,
+              -27.5,
+              7.1,
+              -26.6,
+              13.8,
+              -23.8,
+              19.5,
+              -19.5,
+              23.8,
+              -13.8,
+              26.6,
+              -7.1
+            ],
+            "closed": true
+          }
+        ],
+        "width": 193.3,
+        "height": 144.9
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_ssio4i",
+      "name": "High End Systems SolaFrame 750",
+      "department": "Lighting",
+      "category": "moving-light",
+      "width": 175.2,
+      "height": 127.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "High End Systems SolaFrame 750. Type: LED moving head with framing shutters Weight: 63 lb Dimensions: https://cdn.shopify.com/s/files/1/2260/0347/files/SolaFrame750-datasheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -63.1,
+              -63.6,
+              63.1,
+              -63.6,
+              63.1,
+              63.6,
+              -63.1,
+              63.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -87.6,
+              -35,
+              -73.6,
+              -35,
+              -73.6,
+              35,
+              -87.6,
+              35
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              73.6,
+              -35,
+              87.6,
+              -35,
+              87.6,
+              35,
+              73.6,
+              35
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -70.1,
+              -52.2,
+              70.1,
+              -52.2,
+              70.1,
+              52.2,
+              -70.1,
+              52.2
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              39.4,
+              0,
+              38.7,
+              7.7,
+              36.4,
+              15.1,
+              32.8,
+              21.9,
+              27.9,
+              27.9,
+              21.9,
+              32.8,
+              15.1,
+              36.4,
+              7.7,
+              38.7,
+              0,
+              39.4,
+              -7.7,
+              38.7,
+              -15.1,
+              36.4,
+              -21.9,
+              32.8,
+              -27.9,
+              27.9,
+              -32.8,
+              21.9,
+              -36.4,
+              15.1,
+              -38.7,
+              7.7,
+              -39.4,
+              0,
+              -38.7,
+              -7.7,
+              -36.4,
+              -15.1,
+              -32.8,
+              -21.9,
+              -27.9,
+              -27.9,
+              -21.9,
+              -32.8,
+              -15.1,
+              -36.4,
+              -7.7,
+              -38.7,
+              0,
+              -39.4,
+              7.7,
+              -38.7,
+              15.1,
+              -36.4,
+              21.9,
+              -32.8,
+              27.9,
+              -27.9,
+              32.8,
+              -21.9,
+              36.4,
+              -15.1,
+              38.7,
+              -7.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              24.2,
+              0,
+              23.3,
+              6.3,
+              20.9,
+              12.1,
+              17.1,
+              17.1,
+              12.1,
+              20.9,
+              6.3,
+              23.3,
+              0,
+              24.2,
+              -6.3,
+              23.3,
+              -12.1,
+              20.9,
+              -17.1,
+              17.1,
+              -20.9,
+              12.1,
+              -23.3,
+              6.3,
+              -24.2,
+              0,
+              -23.3,
+              -6.3,
+              -20.9,
+              -12.1,
+              -17.1,
+              -17.1,
+              -12.1,
+              -20.9,
+              -6.3,
+              -23.3,
+              0,
+              -24.2,
+              6.3,
+              -23.3,
+              12.1,
+              -20.9,
+              17.1,
+              -17.1,
+              20.9,
+              -12.1,
+              23.3,
+              -6.3
+            ],
+            "closed": true
+          }
+        ],
+        "width": 175.2,
+        "height": 127.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -10442,6 +12823,42 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1g4reto",
+      "name": "L-Acoustics K2",
+      "department": "Audio",
+      "category": "speaker",
+      "width": 531.5,
+      "height": 204.7,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "L-Acoustics K2. Type: 3-way active line array Low frequency: Dual 12 inch Max SPL: 147 dB Source: L-Acoustics K2 specifications — 1350 x 350 x 520 mm, 56 kg Weight: 123.2 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -265.7,
+              -102.3,
+              265.8,
+              -102.3,
+              164.8,
+              102.4,
+              -164.8,
+              102.4
+            ],
+            "closed": true
+          }
+        ],
+        "width": 531.5,
+        "height": 204.7
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -10905,6 +13322,51 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1qweyyf",
+      "name": "MA Lighting grandMA3 light",
+      "department": "Lighting",
+      "category": "lighting-console",
+      "width": 336.2,
+      "height": 212.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "MA Lighting grandMA3 light. Parameters: 16,384 Outputs: 6 x 5-pin XLR Note: Folded; deeper in use Source: grandMA3 light — 854 x 539 x 181 mm folded, 33 kg Weight: 73 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -168.1,
+              -106.1,
+              168.1,
+              -106.1,
+              168.1,
+              106.1,
+              -168.1,
+              106.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -142.9,
+              47.7,
+              142.9,
+              47.7
+            ],
+            "closed": false
+          }
+        ],
+        "width": 336.2,
+        "height": 212.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_385ee0ad80c3",
       "name": "Mac 500",
       "department": "Lighting",
@@ -11066,6 +13528,203 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_aourdb",
+      "name": "Martin MAC Aura XB",
+      "department": "Lighting",
+      "category": "moving-light",
+      "width": 118.9,
+      "height": 64.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Martin MAC Aura XB. Source: Martin MAC Aura XB specifications — 302 mm across yoke, 163 mm head depth, 6.5 kg Type: Moving head wash with zoom Weight: 14.4 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -42.8,
+              -32.1,
+              42.8,
+              -32.1,
+              42.8,
+              32.1,
+              -42.8,
+              32.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -59.4,
+              -17.7,
+              -49.9,
+              -17.7,
+              -49.9,
+              17.7,
+              -59.4,
+              17.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              49.9,
+              -17.7,
+              59.5,
+              -17.7,
+              59.5,
+              17.7,
+              49.9,
+              17.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -47.6,
+              -26.3,
+              47.6,
+              -26.3,
+              47.6,
+              26.3,
+              -47.6,
+              26.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              19.9,
+              0,
+              19.5,
+              3.9,
+              18.4,
+              7.6,
+              16.5,
+              11.1,
+              14.1,
+              14.1,
+              11.1,
+              16.5,
+              7.6,
+              18.4,
+              3.9,
+              19.5,
+              0,
+              19.9,
+              -3.9,
+              19.5,
+              -7.6,
+              18.4,
+              -11.1,
+              16.5,
+              -14.1,
+              14.1,
+              -16.5,
+              11.1,
+              -18.4,
+              7.6,
+              -19.5,
+              3.9,
+              -19.9,
+              0,
+              -19.5,
+              -3.9,
+              -18.4,
+              -7.6,
+              -16.5,
+              -11.1,
+              -14.1,
+              -14.1,
+              -11.1,
+              -16.5,
+              -7.6,
+              -18.4,
+              -3.9,
+              -19.5,
+              0,
+              -19.9,
+              3.9,
+              -19.5,
+              7.6,
+              -18.4,
+              11.1,
+              -16.5,
+              14.1,
+              -14.1,
+              16.5,
+              -11.1,
+              18.4,
+              -7.6,
+              19.5,
+              -3.9
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              12.2,
+              0,
+              11.8,
+              3.2,
+              10.6,
+              6.1,
+              8.6,
+              8.6,
+              6.1,
+              10.6,
+              3.2,
+              11.8,
+              0,
+              12.2,
+              -3.2,
+              11.8,
+              -6.1,
+              10.6,
+              -8.6,
+              8.6,
+              -10.6,
+              6.1,
+              -11.8,
+              3.2,
+              -12.2,
+              0,
+              -11.8,
+              -3.2,
+              -10.6,
+              -6.1,
+              -8.6,
+              -8.6,
+              -6.1,
+              -10.6,
+              -3.2,
+              -11.8,
+              0,
+              -12.2,
+              3.2,
+              -11.8,
+              6.1,
+              -10.6,
+              8.6,
+              -8.6,
+              10.6,
+              -6.1,
+              11.8,
+              -3.2
+            ],
+            "closed": true
+          }
+        ],
+        "width": 118.9,
+        "height": 64.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_14db28139b39",
       "name": "Martini Shaker",
       "department": "Bar Miscellaneous",
@@ -11109,6 +13768,42 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_ialuif",
+      "name": "Meyer Sound LEOPARD",
+      "department": "Audio",
+      "category": "speaker",
+      "width": 269.3,
+      "height": 216.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Meyer Sound LEOPARD. Type: Compact linear line array Power: Self-powered Source: Meyer Sound LEOPARD datasheet — 26.93 x 11.11 x 21.66 in, 75 lb Weight: 75 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -134.6,
+              -108.3,
+              134.7,
+              -108.3,
+              83.5,
+              108.3,
+              -83.5,
+              108.3
+            ],
+            "closed": true
+          }
+        ],
+        "width": 269.3,
+        "height": 216.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -11868,6 +14563,171 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_5ry6vs",
+      "name": "Panasonic PT-RQ35K",
+      "department": "Video",
+      "category": "projector",
+      "width": 235.4,
+      "height": 307.1,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Panasonic PT-RQ35K. Brightness: 30,500 lumens Resolution: 4K Weight: 153.9 lb Dimensions: https://docs.connect.panasonic.com/projector/products/rq35k/spec/",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -117.7,
+              -153.5,
+              117.7,
+              -153.5,
+              117.7,
+              153.6,
+              -117.7,
+              153.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -25.9,
+              153.6,
+              25.9,
+              153.6,
+              25.9,
+              190.4,
+              -25.9,
+              190.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              29.8,
+              119.9,
+              28.8,
+              127.6,
+              25.8,
+              134.8,
+              21.1,
+              140.9,
+              14.9,
+              145.7,
+              7.7,
+              148.7,
+              0,
+              149.7,
+              -7.7,
+              148.7,
+              -14.9,
+              145.7,
+              -21.1,
+              140.9,
+              -25.8,
+              134.8,
+              -28.8,
+              127.6,
+              -29.8,
+              119.9,
+              -28.8,
+              112.2,
+              -25.8,
+              105,
+              -21.1,
+              98.8,
+              -14.9,
+              94.1,
+              -7.7,
+              91.1,
+              0,
+              90.1,
+              7.7,
+              91.1,
+              14.9,
+              94.1,
+              21.1,
+              98.8,
+              25.8,
+              105,
+              28.8,
+              112.2
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -70.6,
+              -142.5,
+              70.6,
+              -142.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -70.6,
+              -131.4,
+              70.6,
+              -131.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -70.6,
+              -120.4,
+              70.6,
+              -120.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -70.6,
+              -109.3,
+              70.6,
+              -109.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              190.4,
+              0,
+              297.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -25.9,
+              261.6,
+              0,
+              297.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              25.9,
+              261.6,
+              0,
+              297.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 235.4,
+        "height": 307.1
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -14283,6 +17143,203 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_2s1wn6",
+      "name": "Robe BMFL Spot",
+      "department": "Lighting",
+      "category": "moving-light",
+      "width": 190.2,
+      "height": 131.9,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Robe BMFL Spot. Source: Robe BMFL Spot datasheet — 483 x 335 x 813 mm, 36 kg Type: Moving head spot Weight: 79.4 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -68.5,
+              -65.9,
+              68.5,
+              -65.9,
+              68.5,
+              66,
+              -68.5,
+              66
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95.1,
+              -36.3,
+              -79.9,
+              -36.3,
+              -79.9,
+              36.3,
+              -95.1,
+              36.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              79.9,
+              -36.3,
+              95.1,
+              -36.3,
+              95.1,
+              36.3,
+              79.9,
+              36.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -76.1,
+              -54.1,
+              76.1,
+              -54.1,
+              76.1,
+              54.1,
+              -76.1,
+              54.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              40.9,
+              0,
+              40.1,
+              8,
+              37.8,
+              15.6,
+              34,
+              22.7,
+              28.9,
+              28.9,
+              22.7,
+              34,
+              15.6,
+              37.8,
+              8,
+              40.1,
+              0,
+              40.9,
+              -8,
+              40.1,
+              -15.6,
+              37.8,
+              -22.7,
+              34,
+              -28.9,
+              28.9,
+              -34,
+              22.7,
+              -37.8,
+              15.6,
+              -40.1,
+              8,
+              -40.9,
+              0,
+              -40.1,
+              -8,
+              -37.8,
+              -15.6,
+              -34,
+              -22.7,
+              -28.9,
+              -28.9,
+              -22.7,
+              -34,
+              -15.6,
+              -37.8,
+              -8,
+              -40.1,
+              0,
+              -40.9,
+              8,
+              -40.1,
+              15.6,
+              -37.8,
+              22.7,
+              -34,
+              28.9,
+              -28.9,
+              34,
+              -22.7,
+              37.8,
+              -15.6,
+              40.1,
+              -8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              25.1,
+              0,
+              24.2,
+              6.5,
+              21.7,
+              12.5,
+              17.7,
+              17.7,
+              12.5,
+              21.7,
+              6.5,
+              24.2,
+              0,
+              25.1,
+              -6.5,
+              24.2,
+              -12.5,
+              21.7,
+              -17.7,
+              17.7,
+              -21.7,
+              12.5,
+              -24.2,
+              6.5,
+              -25.1,
+              0,
+              -24.2,
+              -6.5,
+              -21.7,
+              -12.5,
+              -17.7,
+              -17.7,
+              -12.5,
+              -21.7,
+              -6.5,
+              -24.2,
+              0,
+              -25.1,
+              6.5,
+              -24.2,
+              12.5,
+              -21.7,
+              17.7,
+              -17.7,
+              21.7,
+              -12.5,
+              24.2,
+              -6.5
+            ],
+            "closed": true
+          }
+        ],
+        "width": 190.2,
+        "height": 131.9
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {

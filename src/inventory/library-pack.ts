@@ -21,6 +21,9 @@ import { INVENTORY_ASSET_DIRECTORY } from './store.js';
 /** Marks an item as coming from a bundled or imported Room Viewer library. */
 export const LIBRARY_MAP_REASON_PREFIX = 'Room Viewer library ';
 
+/** Marks bundled current-production gear drawn from published dimensions. */
+export const MODERN_GEAR_MAP_REASON = 'Groundplan modern gear';
+
 /** Department per library, with the classifier's category refining it. */
 export const DEPARTMENT_BY_FILE: Record<string, string> = {
   'av.add': 'AV',

@@ -21,7 +21,9 @@ import { placeFromLibrary } from '../src/format/place.js';
 import { libraryThumbnail } from '../src/format/thumbnail.js';
 import { outlineFromTracedPaths, placeTracedIcon } from '../src/format/place.js';
 import { createBlankPlan } from '../src/format/blank.js';
-import { indexDocument } from '../src/format/edit.js';
+import { indexDocument, resizeNode, rotateNode } from '../src/format/edit.js';
+import { walk } from '../src/format/rv.js';
+import { verifyWritable } from '../src/format/write.js';
 import { loadBuffer } from '../src/format/index.js';
 
 let failed = 0;
@@ -172,6 +174,22 @@ async function main(): Promise<void> {
       if (result.ok) placedFromLibrary++;
       else failures.push(`${item.name}: ${result.reason}`);
     }
+    // Placed shapes are ordinary objects: they resize and rotate like anything
+    // else, and the plan still saves.
+    const placedIds = new Set<number>();
+    for (const node of walk(target)) if (node.cls === 'RVShape') placedIds.add(node.id);
+    let manipulated = 0;
+    const stuck: string[] = [];
+    for (const node of walk(target)) {
+      if (!placedIds.has(node.id)) continue;
+      const resized = resizeNode(target, node, 1.5, 0.75);
+      const rotated = rotateNode(target, node, Math.PI / 6);
+      if (resized.ok && rotated.ok) manipulated++;
+      else stuck.push(`${node.labels?.[0] ?? node.id}: ${resized.reason ?? rotated.reason}`);
+      if (manipulated + stuck.length >= 200) break;
+    }
+    check('placed library shapes resize and rotate', stuck.length === 0 && manipulated > 0, `${manipulated} ok; ${stuck.slice(0, 3).join('; ')}`);
+    check('and the plan still saves', verifyWritable(target).ok);
     check(
       'every Room Viewer library shape previews and places from the seeded inventory',
       failures.length === 0 && placedFromLibrary > 0,

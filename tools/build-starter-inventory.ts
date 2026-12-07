@@ -24,7 +24,8 @@ import { extname, join } from 'node:path';
 
 import { loadBuffer } from '../src/format/index.js';
 import { loadCatalog } from '../src/format/catalog.js';
-import { libraryHash, libraryItems } from '../src/inventory/library-pack.js';
+import { libraryHash, libraryItems, MODERN_GEAR_MAP_REASON } from '../src/inventory/library-pack.js';
+import { generateSymbol } from '../src/catalog/symbols.js';
 import { normaliseName } from '../src/inventory/model.js';
 import { INVENTORY_ASSET_DIRECTORY } from '../src/inventory/store.js';
 
@@ -43,6 +44,7 @@ function arg(name: string, fallback: string): string {
 const catalogPath = arg('catalog', 'catalog/releases/1.0.0.json');
 const outDir = arg('out', 'resources/starter-inventory');
 const librariesDir = arg('libraries', '');
+const modernGearPath = arg('modern-gear', 'resources/modern-gear.json');
 const LIBRARY_MANIFEST = 'room-viewer-libraries.json';
 
 interface LibraryManifest {
@@ -236,6 +238,56 @@ if (manifest) {
   console.log(`  ${libraryCount} library shapes, replacing ${replaced} catalog items of the same name`);
 }
 
+// Current production gear Room Viewer never had: researched dimensions, drawn
+// by generateSymbol so every item shares one drawing convention.
+let modernCount = 0;
+if (existsSync(modernGearPath)) {
+  const products = JSON.parse(readFileSync(modernGearPath, 'utf8')) as Array<CatalogProduct & { icon?: CatalogIcon }>;
+  const taken = new Set(inventory.items.map((item) => normaliseName(item.name)));
+  for (const product of products) {
+    if (taken.has(normaliseName(product.name))) continue;
+    const icon = generateSymbol(product);
+    if (!icon.paths.length) continue;
+    const category = product.category as Category;
+    const specs = Object.entries(product.specifications ?? {})
+      .filter(([key]) => key !== 'Dimensions source')
+      .map(([key, value]) => `${key}: ${value}`);
+    const source = product.specifications?.['Dimensions source'];
+    inventory.items.push({
+      id: `li_gear_${shortHash(product.id)}`,
+      name: product.name,
+      department: DEPARTMENT_FOR[category] ?? 'Equipment',
+      category,
+      width: icon.width,
+      height: icon.height,
+      sizeSource: 'symbol',
+      timesSeen: 0,
+      legacyTimesSeen: 0,
+      provenanceIds: [],
+      peakQuantity: 0,
+      notes: [
+        `${product.manufacturer} ${product.model}.`,
+        ...specs,
+        product.weightLb ? `Weight: ${product.weightLb} lb` : '',
+        source ? `Dimensions: ${source}` : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      tracedIcon: {
+        paths: icon.paths.map((path) => ({ points: path.points.map((n) => Math.round(n * 10) / 10), closed: path.closed })),
+        width: Math.round(icon.width * 10) / 10,
+        height: Math.round(icon.height * 10) / 10,
+      },
+      mappedBy: 'user',
+      mapReason: MODERN_GEAR_MAP_REASON,
+      addedAt,
+    });
+    taken.add(normaliseName(product.name));
+    modernCount++;
+  }
+  console.log(`  ${modernCount} modern gear items from ${modernGearPath}`);
+}
+
 inventory.items.sort((a, b) => a.name.localeCompare(b.name));
 
 mkdirSync(outDir, { recursive: true });
@@ -258,5 +310,5 @@ writeFileSync(
 );
 
 console.log(
-  `wrote ${inventory.items.length} items to ${outDir} (skipped ${skipped}, catalog icons ${withIcon}, Room Viewer shapes ${libraryCount})`,
+  `wrote ${inventory.items.length} items to ${outDir} (skipped ${skipped}, catalog icons ${withIcon}, Room Viewer shapes ${libraryCount}, modern gear ${modernCount})`,
 );

@@ -6831,7 +6831,7 @@ app.whenReady().then(async () => {
         appPath: app.getAppPath(),
       });
       if (topUp.added > 0) {
-        inventoryMessages.push(`Added ${topUp.added} Room Viewer library shapes to your equipment.`);
+        inventoryMessages.push(`Added ${topUp.added} Room Viewer shapes and current gear to your equipment.`);
       }
     } catch {
       // A failed top-up leaves the inventory exactly as it was loaded.
