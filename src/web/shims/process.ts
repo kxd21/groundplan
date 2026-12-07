@@ -15,6 +15,10 @@ const webProcess = {
   arch: 'x64',
   env: { GROUNDPLAN_WEB: '1' } as Record<string, string | undefined>,
   argv: ['groundplan'],
+  // Libraries bundled for the browser (readable-stream, process-nextick-args)
+  // read these two at load time; without `version` they throw on `.slice`.
+  version: 'v22.0.0',
+  browser: true,
   versions: { node: '22.0.0', electron: 'web', chrome: 'web' } as Record<string, string>,
   resourcesPath: '/app/resources',
   execPath: '/app/Groundplan',
