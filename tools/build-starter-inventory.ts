@@ -497,9 +497,13 @@ const assetDir = join(outDir, 'inventory-assets');
 if (existsSync(assetDir)) {
   const pack = readdirSync(assetDir).find((name) => /card-party-symbols-.*\.rv4$/i.test(name));
   if (pack) {
+    // Run tsx through this same Node rather than `npx`: on Windows `npx` is a
+    // .cmd shim that execFileSync cannot spawn without a shell (ENOENT), which
+    // stopped every Windows package build here.
     execFileSync(
-      'npx',
+      process.execPath,
       [
+        '--import',
         'tsx',
         'tools/harvest-plan-symbols.ts',
         '--plan',
