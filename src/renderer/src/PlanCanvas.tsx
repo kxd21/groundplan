@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import type { Scene, ScenePrimitive } from '../../format/scene.js';
+import { classify } from '../../inventory/classify.js';
 import { resolveStyle, type DrawingStyle } from '../../format/style.js';
 import { formatLength, UNITS_PER_METRE, type UnitSystem } from '../../format/units.js';
 import {
@@ -92,6 +93,12 @@ interface Props {
   fitToken: number;
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
+  /**
+   * When set, only these ids stay fully opaque and selectable — everything else
+   * is dimmed (isolation / solo section). Empty array means “show nothing to pick”.
+   * Null/undefined means no isolation.
+   */
+  focusIds?: number[] | null;
   onSelect: (ids: number[]) => void;
   /**
    * A right-click that did not pan, with whatever sits under it.
@@ -151,6 +158,13 @@ interface Props {
   onDropGear?: (description: string, x: number, y: number) => void;
   /** Grid step to snap to, in logical units. Zero disables snapping. */
   snapStep?: number;
+  /**
+   * Unmodified scroll wheel / trackpad swipe on the plan.
+   * `pan` (default) or `zoom`. Ctrl/⌘+wheel and pinch always zoom.
+   */
+  wheelPrimary?: 'pan' | 'zoom';
+  /** When true, scroll-up zooms out. */
+  wheelInvertZoom?: boolean;
   /** How rulers and temporary measurements are labelled. */
   units?: UnitSystem;
   /**
@@ -339,6 +353,7 @@ export function PlanCanvas({
   sightlineMarkers = [],
   fitToken,
   selection,
+  focusIds = null,
   onSelect,
   onContextMenu,
   onStackCandidates,
@@ -358,6 +373,8 @@ export function PlanCanvas({
   onDropItem,
   onDropGear,
   snapStep = 0,
+  wheelPrimary = 'pan',
+  wheelInvertZoom = false,
   units = 'imperial',
   pointerMode,
   spanFrom,
@@ -536,6 +553,10 @@ export function PlanCanvas({
   }, [scene]);
 
   const selectionSet = useMemo(() => new Set(selection), [selection]);
+  const focusSet = useMemo(
+    () => (focusIds == null ? null : new Set(focusIds)),
+    [focusIds],
+  );
 
   /** Selectable ids on a locked layer, so a rubber band can skip them. */
   const lockedIds = useMemo(() => {
@@ -576,6 +597,26 @@ export function PlanCanvas({
     }
     return result;
   }, [prepared, visibleLayers]);
+
+  /** Round tables use a circular selection ring instead of a square AABB. */
+  const roundSelectionIds = useMemo(() => {
+    const round = new Set<number>();
+    for (const item of prepared) {
+      const name = item.primitive.owner ?? item.primitive.cls ?? '';
+      const cat = classify(name).category;
+      if (cat === 'table-round') {
+        round.add(item.primitive.selectId);
+        continue;
+      }
+      if (/\bhalf.?round\b|\bquarter.?round\b/i.test(name)) continue;
+      if (/\b(circular|round)\b/i.test(name) && /\b(table|top)\b/i.test(name)) {
+        round.add(item.primitive.selectId);
+      } else if (/\bround\b/i.test(name) && /\d/.test(name) && /\btable\b/i.test(name)) {
+        round.add(item.primitive.selectId);
+      }
+    }
+    return round;
+  }, [prepared]);
 
   /**
    * The transform frame for the one selected object, or null.
@@ -896,6 +937,7 @@ export function PlanCanvas({
       const p = item.primitive;
       if (!visibleLayers.has(p.discipline)) continue;
       const isSelected = selectionSet.has(p.selectId);
+      const isIsolatedOut = focusSet != null && !focusSet.has(p.selectId);
       const ox = isSelected && nudge ? nudge.dx : 0;
       const oy = isSelected && nudge ? nudge.dy : 0;
       if (
@@ -908,6 +950,9 @@ export function PlanCanvas({
       }
 
       const isHovered = !isSelected && hover != null && p.selectId === hover;
+
+      ctx.save();
+      if (isIsolatedOut) ctx.globalAlpha = 0.22;
 
       // A door opening is drawn in the sheet's colour, which is what makes it
       // a gap in the wall rather than a box over it.
@@ -1010,6 +1055,7 @@ export function PlanCanvas({
           break;
         }
       }
+      ctx.restore();
     }
 
     // One editable object in select mode gets the real transform frame; every
@@ -1032,12 +1078,19 @@ export function PlanCanvas({
       if (!b) continue;
       // Crowded multi-select: light per-item frames only when the set is small.
       if (selection.length === 1 || selection.length <= 12) {
-        drawSelectionFrame(ctx, b, view, nudge, selection.length > 1 ? 'item' : 'solo');
+        drawSelectionFrame(
+          ctx,
+          b,
+          view,
+          nudge,
+          selection.length > 1 ? 'item' : 'solo',
+          roundSelectionIds.has(id) ? 'circle' : 'rect',
+        );
       }
     }
     if (selection.length > 1) {
       const group = boundsOfMany(objectBounds, selection);
-      if (group) drawSelectionFrame(ctx, group, view, nudge, 'group', selection.length);
+      if (group) drawSelectionFrame(ctx, group, view, nudge, 'group', 'rect', selection.length);
     }
 
     if (placeOnParentId != null) {
@@ -1259,6 +1312,7 @@ export function PlanCanvas({
     units,
     selection,
     selectionSet,
+    focusSet,
     hover,
     nudge,
     spanFrom,
@@ -1333,11 +1387,9 @@ export function PlanCanvas({
   /**
    * Wheel and trackpad.
    *
-   * A two-finger scroll is how anyone moves around a drawing on a laptop, so it
-   * pans. Zoom is the pinch gesture — which Chromium reports as a wheel event
-   * with `ctrlKey` set — or ctrl/cmd with the wheel, matching every other
-   * drawing tool. Zooming on every wheel event left no way to pan at all
-   * without holding Alt, which nobody discovers.
+   * Default: two-finger scroll pans; pinch or Ctrl/⌘+wheel zooms. Users who
+   * prefer a mouse-wheel zoom (CAD style) set Scroll wheel → Zoom in Settings;
+   * Alt then pans so the plan is never stuck without a pan gesture.
    */
   const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
@@ -1348,9 +1400,11 @@ export function PlanCanvas({
     const deltaX = e.deltaX * unit;
     const deltaY = e.deltaY * unit;
 
-    if (e.ctrlKey || e.metaKey) {
+    const zoomGesture = e.ctrlKey || e.metaKey || (wheelPrimary === 'zoom' && !e.altKey);
+    if (zoomGesture) {
       scheduleView((v) => {
-        const factor = Math.exp(-deltaY * 0.0015);
+        const signed = wheelInvertZoom ? deltaY : -deltaY;
+        const factor = Math.exp(signed * 0.0015);
         const scale = Math.min(4, Math.max(0.0015, v.scale * factor));
         const k = scale / v.scale;
         return { scale, offsetX: mx - (mx - v.offsetX) * k, offsetY: my - (my - v.offsetY) * k };
@@ -1543,7 +1597,7 @@ export function PlanCanvas({
       // grid snapping changes the coordinate. This lets a dimension follow the
       // object that was clicked instead of becoming a detached drawing line.
       const nodeId = pointerMode.associate
-        ? (hitTest(prepared, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers) ?? undefined)
+        ? (hitTest(prepared, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
         : undefined;
       const coordinate =
         pointerMode.snap === 'grid'
@@ -1574,7 +1628,7 @@ export function PlanCanvas({
     if (scene) {
       const { x, y } = toPlan(e);
       const tolerance = 8 / view.scale;
-      const candidates = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, lockedLayers);
+      const candidates = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, lockedLayers, focusSet);
 
       if (candidates.length >= 2) {
         onStackCandidates?.(candidates.map((c) => ({ id: c.id, name: c.name })));
@@ -1653,6 +1707,8 @@ export function PlanCanvas({
       x,
       y,
       10 / view.scale,
+      lockedLayers,
+      focusSet,
     );
     if (hit == null) return;
     const textPrimitive = prepared.find(
@@ -1826,6 +1882,8 @@ export function PlanCanvas({
             point.x,
             point.y,
             8 / viewRef.current.scale,
+            lockedLayers,
+            focusSet,
           );
           setHover(candidates[0]?.id ?? null);
           const peek =
@@ -1950,7 +2008,7 @@ export function PlanCanvas({
           planY: at.y,
           clientX: e.clientX,
           clientY: e.clientY,
-          nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers),
+          nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
         });
       }
     }
@@ -2006,7 +2064,11 @@ export function PlanCanvas({
       <canvas
         ref={canvasRef}
         role="application"
-        aria-label="Plan canvas. Click to select, drag to move, press H for the Hand tool, hold Space to pan, and use Control or Command plus the wheel to zoom."
+        aria-label={
+          wheelPrimary === 'zoom'
+            ? 'Plan canvas. Click to select, drag to move, press H for the Hand tool, hold Space to pan, scroll to zoom, and hold Alt while scrolling to pan.'
+            : 'Plan canvas. Click to select, drag to move, press H for the Hand tool, hold Space to pan, and use Control or Command plus the wheel to zoom.'
+        }
         tabIndex={0}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
@@ -2560,11 +2622,14 @@ function drawSelectionFrame(
   view: View,
   nudge: { dx: number; dy: number } | null,
   kind: 'solo' | 'item' | 'group' = 'solo',
+  shape: 'rect' | 'circle' = 'rect',
   count?: number,
 ): void {
   const dx = nudge?.dx ?? 0;
   const dy = nudge?.dy ?? 0;
   const pad = kind === 'group' ? 8 : 5;
+  const cx = ((b.minX + b.maxX) / 2 + dx) * view.scale + view.offsetX;
+  const cy = screenY(view, (b.minY + b.maxY) / 2 + dy);
   const x0 = (b.minX + dx) * view.scale + view.offsetX - pad;
   const y0 = screenY(view, b.maxY + dy) - pad;
   const x1 = (b.maxX + dx) * view.scale + view.offsetX + pad;
@@ -2573,6 +2638,7 @@ function drawSelectionFrame(
   const h = Math.round(y1 - y0);
   const left = Math.round(x0) + 0.5;
   const top = Math.round(y0) + 0.5;
+  const radius = Math.min(w, h) / 2;
 
   ctx.save();
   if (kind === 'group') {
@@ -2592,6 +2658,13 @@ function drawSelectionFrame(
     ctx.fillStyle = '#fff';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, chipX + 6, chipY + chipH / 2);
+  } else if (shape === 'circle' && kind === 'solo') {
+    ctx.strokeStyle = 'rgba(77,148,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(Math.round(cx) + 0.5, Math.round(cy) + 0.5, Math.max(4, radius), 0, Math.PI * 2);
+    ctx.stroke();
   } else if (kind === 'item') {
     ctx.strokeStyle = 'rgba(77,148,255,0.28)';
     ctx.lineWidth = 1;
