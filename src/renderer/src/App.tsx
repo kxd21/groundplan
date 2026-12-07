@@ -3954,6 +3954,23 @@ export function App() {
         activateTextTool();
         return;
       }
+      // V is the Select shortcut the cheat sheet has always listed; it was
+      // never wired. L / R / E give the three draw tools the single-key access
+      // every other canvas tool already had.
+      if (e.key.toLowerCase() === 'v' && !mod && !e.altKey && doc) {
+        e.preventDefault();
+        enterMode('canvas');
+        dispatchTool({ type: 'pick', choice: SELECT });
+        return;
+      }
+      if (!mod && !e.altKey && doc?.editable && /^[lre]$/i.test(e.key)) {
+        e.preventDefault();
+        const shape = ({ l: 'line', r: 'rect', e: 'ellipse' } as const)[e.key.toLowerCase() as 'l' | 'r' | 'e'];
+        enterMode('canvas');
+        const { refusal } = dispatchTool({ type: 'toggle', choice: drawChoice(shape) });
+        if (refusal) notify(refusal);
+        return;
+      }
       if (e.key.toLowerCase() === 'w' && !mod && doc) {
         e.preventDefault();
         toggleEditWalls();
@@ -5038,6 +5055,13 @@ export function App() {
         case 'tool.hand':
           dispatchTool({ type: 'toggle', choice: HAND });
           return;
+        case 'tool.line':
+        case 'tool.rect':
+        case 'tool.ellipse': {
+          const { refusal } = dispatchTool({ type: 'toggle', choice: drawChoice(id.slice('tool.'.length) as 'line' | 'rect' | 'ellipse') });
+          if (refusal) notify(refusal);
+          return;
+        }
         case 'tool.text':
           activateTextTool();
           return;
@@ -5642,7 +5666,7 @@ export function App() {
         </div>
       )}
       <header
-        className={`toolbar${view === 'plan' ? ' is-plan-toolbar' : ''}${welcomeMode ? ' is-welcome-toolbar' : ''}${view === 'plan' && toolDockOpen ? ' is-tool-dock-open' : ''}${!welcomeMode && (view !== 'plan' || !quickbarVisible) ? ' is-single-row' : ''}`}
+        className={`toolbar is-plan-toolbar${view === 'plan' ? '' : ` is-${view}-toolbar`}${welcomeMode ? ' is-welcome-toolbar' : ''}${view === 'plan' && toolDockOpen ? ' is-tool-dock-open' : ''}${!welcomeMode && (view !== 'plan' || !quickbarVisible) ? ' is-single-row' : ''}`}
       >
         <div className="ribbon-titlebar">
           <div className="brand">
@@ -6752,7 +6776,7 @@ export function App() {
               {
                 id: 'select',
                 label: 'Select / move',
-                shortcut: 'Esc',
+                shortcut: 'V',
                 icon: <IconPointer size={16} />,
                 active: isPressed(tool, SELECT),
                 onClick: () => {
@@ -6787,13 +6811,14 @@ export function App() {
               },
               ...(
                 [
-                  ['line', 'Line', IconDrawLine],
-                  ['rect', 'Rectangle', IconDrawRect],
-                  ['ellipse', 'Ellipse', IconDrawEllipse],
+                  ['line', 'Line', 'L', IconDrawLine],
+                  ['rect', 'Rectangle', 'R', IconDrawRect],
+                  ['ellipse', 'Ellipse', 'E', IconDrawEllipse],
                 ] as const
-              ).map(([shape, label, Icon]) => ({
+              ).map(([shape, label, key, Icon]) => ({
                 id: shape,
                 label,
+                shortcut: key,
                 icon: <Icon size={16} />,
                 active: isPressed(tool, drawChoice(shape)),
                 disabled: !doc.editable,
@@ -7608,7 +7633,7 @@ export function App() {
 
         <main
           className={
-            `stage${view === 'plan' && doc?.recovered ? ' has-recovery' : ''}` +
+            `stage is-view-${view}${view === 'plan' && doc?.recovered ? ' has-recovery' : ''}` +
             `${view === 'plan' && doc?.dimensionWarning ? ' has-dimension-warning' : ''}`
           }
         >

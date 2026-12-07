@@ -696,8 +696,32 @@ export function PlanCanvas({
 
   /** Fits the whole room on the sheet. Returns false when there is nothing to fit to yet. */
   const fit = useCallback((): boolean => {
-    const target = scene?.roomExtent ?? scene?.extent;
-    if (!target) return false;
+    const room = scene?.roomExtent ?? scene?.extent;
+    if (!room) return false;
+
+    // Fit the room plus what is drawn just outside it. Fitting the walls alone
+    // put the room's own dimension strings, which sit outside the walls, half
+    // off the sheet on every freshly opened plan. Anything further than a
+    // fifth of the room away (a stray object, a title block) is still ignored
+    // so one outlier cannot shrink the room to a speck. A small margin on top
+    // leaves room for the dimension text itself, which the extent cannot see.
+    const roomW = Math.max(room.maxX - room.minX, 1);
+    const roomH = Math.max(room.maxY - room.minY, 1);
+    const reach = Math.max(roomW, roomH) * 0.2;
+    const all = scene?.extent ?? room;
+    const near = {
+      minX: Math.max(Math.min(room.minX, all.minX), room.minX - reach),
+      minY: Math.max(Math.min(room.minY, all.minY), room.minY - reach),
+      maxX: Math.min(Math.max(room.maxX, all.maxX), room.maxX + reach),
+      maxY: Math.min(Math.max(room.maxY, all.maxY), room.maxY + reach),
+    };
+    const margin = Math.max(near.maxX - near.minX, near.maxY - near.minY) * 0.04;
+    const target = {
+      minX: near.minX - margin,
+      minY: near.minY - margin,
+      maxX: near.maxX + margin,
+      maxY: near.maxY + margin,
+    };
 
     // Measure the sheet here rather than trusting `size`.
     //
