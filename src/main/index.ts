@@ -3082,6 +3082,14 @@ function buildMenu(): void {
           label: 'Keyboard Shortcuts…',
           click: () => mainWindow?.webContents.send('menu:shortcuts'),
         },
+        {
+          label: 'Guide: Draw a Diagram…',
+          click: () => mainWindow?.webContents.send('menu:guide'),
+        },
+        {
+          label: 'Ask AI to Draw…',
+          click: () => mainWindow?.webContents.send('menu:ai-draw'),
+        },
         { type: 'separator' },
         { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
         { label: 'Install Update from USB…', click: () => void runUsbUpdate() },

@@ -1,0 +1,489 @@
+/*
+ * Guide panel. Self-contained tokens (light by default, dark under
+ * .app[data-theme='dark']) so the panel never inherits a half-light scope.
+ */
+
+.gp-guide {
+  --g-bg: #ffffff;
+  --g-bg-2: #f3f5f8;
+  --g-line: #dfe3e8;
+  --g-ink: #16191d;
+  --g-ink-2: #4a525c;
+  --g-ink-3: #66707b;
+  --g-accent: #0b6ecb;
+  --g-accent-ink: #ffffff;
+  --g-accent-soft: rgba(11, 110, 203, 0.1);
+  --g-ok: #1f7a4a;
+
+  position: fixed;
+  top: 92px;
+  right: 12px;
+  bottom: 40px;
+  z-index: 60;
+  width: min(380px, calc(100vw - 24px));
+  display: flex;
+  flex-direction: column;
+  color: var(--g-ink);
+  background: var(--g-bg);
+  border: 1px solid var(--g-line);
+  border-radius: 12px;
+  box-shadow:
+    0 1px 2px rgba(20, 22, 25, 0.06),
+    0 18px 48px rgba(20, 22, 25, 0.2);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.app[data-theme='dark'] .gp-guide {
+  --g-bg: #15181d;
+  --g-bg-2: #1e2228;
+  --g-line: rgba(255, 255, 255, 0.12);
+  --g-ink: #eceef1;
+  --g-ink-2: #b4bbc4;
+  --g-ink-3: #8f98a3;
+  --g-accent: #4d94ff;
+  --g-accent-ink: #0a0b0d;
+  --g-accent-soft: rgba(77, 148, 255, 0.16);
+  --g-ok: #57c98a;
+}
+
+.gp-guide button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.gp-guide button:hover:not(:disabled) {
+  color: var(--g-ink);
+  background: var(--g-bg-2);
+}
+
+.gp-guide .gp-guide-primary:hover:not(:disabled) {
+  color: #fff;
+  background: #095ba8;
+}
+
+.gp-guide .gp-guide-tabs button.is-on:hover {
+  background: var(--g-bg);
+}
+
+.gp-guide button:focus-visible,
+.gp-guide input:focus-visible,
+.gp-guide textarea:focus-visible {
+  outline: 2px solid var(--g-accent);
+  outline-offset: 1px;
+}
+
+.gp-guide kbd {
+  padding: 0 5px;
+  font: 11px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--g-ink-2);
+  background: var(--g-bg-2);
+  border: 1px solid var(--g-line);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.gp-guide-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--g-line);
+}
+
+.gp-guide-head strong {
+  font-size: 14px;
+}
+
+.gp-guide-tabs {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  padding: 2px;
+  background: var(--g-bg-2);
+  border-radius: 8px;
+}
+
+.gp-guide-tabs button {
+  flex: 1;
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--g-ink-2);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.gp-guide-tabs button.is-on {
+  color: var(--g-ink);
+  background: var(--g-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+  font-weight: 600;
+}
+
+.gp-guide-close {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+}
+
+.gp-guide-close:hover {
+  background: var(--g-bg-2);
+}
+
+.gp-guide-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+}
+
+.gp-guide-intro {
+  margin: 0 0 10px;
+  color: var(--g-ink-2);
+}
+
+.gp-guide-progress {
+  height: 4px;
+  margin-bottom: 10px;
+  background: var(--g-bg-2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.gp-guide-progress span {
+  display: block;
+  height: 100%;
+  background: var(--g-ok);
+  transition: width 0.25s ease;
+}
+
+.gp-guide-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-guide-steps > li {
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.gp-guide-steps > li.is-current {
+  background: var(--g-accent-soft);
+  border-color: var(--g-accent);
+}
+
+.gp-guide-step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.gp-guide-step-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--g-ink-2);
+  border: 1px solid var(--g-line);
+  border-radius: 50%;
+  background: var(--g-bg);
+}
+
+.is-current .gp-guide-step-num {
+  color: var(--g-accent-ink);
+  background: var(--g-accent);
+  border-color: var(--g-accent);
+}
+
+.is-done .gp-guide-step-num {
+  color: #fff;
+  background: var(--g-ok);
+  border-color: var(--g-ok);
+}
+
+.gp-guide-step-title {
+  flex: 1;
+  font-weight: 500;
+}
+
+.is-done:not(.is-current) .gp-guide-step-title {
+  color: var(--g-ink-3);
+}
+
+.gp-guide-step-body {
+  padding: 0 10px 10px 36px;
+}
+
+.gp-guide-step-body p {
+  margin: 0 0 6px;
+}
+
+.gp-guide-step-body ul {
+  margin: 0 0 8px;
+  padding-left: 16px;
+  color: var(--g-ink-2);
+}
+
+.gp-guide-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.gp-guide-actions button,
+.gp-guide-foot button,
+.gp-guide-group li button,
+.gp-guide-chips button {
+  padding: 4px 9px;
+  font-size: 12px;
+  background: var(--g-bg);
+  border: 1px solid var(--g-line);
+  border-radius: 6px;
+}
+
+.gp-guide-actions button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gp-guide .gp-guide-primary {
+  color: #fff;
+  background: #0b6ecb;
+  border-color: #0b6ecb;
+  font-weight: 600;
+}
+
+.gp-guide .gp-guide-primary:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.gp-guide-spacer {
+  flex: 1;
+}
+
+.gp-guide-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-line);
+}
+
+.gp-guide-foot button:first-child {
+  color: var(--g-accent);
+  background: none;
+  border: 0;
+  padding-left: 0;
+}
+
+.gp-guide-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 5px 8px;
+  color: var(--g-ink-3);
+  background: var(--g-bg-2);
+  border: 1px solid var(--g-line);
+  border-radius: 8px;
+}
+
+.gp-guide-search input {
+  flex: 1;
+  min-width: 0;
+  color: var(--g-ink);
+  background: none;
+  border: 0;
+  outline: none;
+  font: inherit;
+}
+
+.gp-guide-group h3 {
+  margin: 12px 0 2px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--g-ink-2);
+}
+
+.gp-guide-group > p {
+  margin: 0 0 6px;
+  color: var(--g-ink-3);
+  font-size: 12px;
+}
+
+.gp-guide-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-guide-group li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-top: 1px solid var(--g-line);
+}
+
+.gp-guide-group li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.gp-guide-group li strong {
+  margin-right: 6px;
+}
+
+.gp-guide-group li small {
+  display: block;
+  color: var(--g-ink-2);
+  font-size: 12px;
+}
+
+.gp-guide-empty {
+  color: var(--g-ink-3);
+}
+
+.gp-guide-ai-who {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--g-ink-2);
+  background: var(--g-bg-2);
+  border-radius: 8px;
+}
+
+.gp-guide-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.gp-guide-chips button {
+  border-radius: 999px;
+}
+
+.gp-guide-ai {
+  display: flex;
+  flex-direction: column;
+}
+
+.gp-guide-ai-log {
+  flex: 1;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.gp-guide-ai-log > li {
+  margin-bottom: 10px;
+}
+
+.gp-guide-ai-log p {
+  margin: 0 0 4px;
+}
+
+.gp-guide-ai-prompt {
+  font-weight: 600;
+}
+
+.gp-guide-ai-pending {
+  color: var(--g-ink-3);
+}
+
+.gp-guide-ai-ok {
+  color: var(--g-ink);
+}
+
+.gp-guide-ai-miss {
+  color: var(--g-ink-2);
+}
+
+.gp-guide-ai-log ul {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--g-ink-2);
+  font-size: 12px;
+}
+
+.gp-guide-ai-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gp-guide-ai-form textarea {
+  resize: vertical;
+  padding: 8px;
+  font: inherit;
+  color: var(--g-ink);
+  background: var(--g-bg-2);
+  border: 1px solid var(--g-line);
+  border-radius: 8px;
+}
+
+.gp-guide-ai-form button {
+  align-self: flex-end;
+  padding: 5px 14px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+}
+
+.gp-guide-spotlight {
+  position: fixed;
+  z-index: 65;
+  pointer-events: none;
+  border: 2px solid #0b6ecb;
+  border-radius: 8px;
+  box-shadow: 0 0 0 4px rgba(11, 110, 203, 0.25);
+  animation: gp-guide-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes gp-guide-pulse {
+  50% {
+    box-shadow: 0 0 0 8px rgba(11, 110, 203, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-guide-spotlight {
+    animation: none;
+  }
+}
+
+.gp-guide-launcher {
+  position: relative;
+}
+
+.gp-guide-launcher.has-dot::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  background: #0b6ecb;
+  border-radius: 50%;
+}

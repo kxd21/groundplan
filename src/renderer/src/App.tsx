@@ -75,6 +75,7 @@ import {
   IconGrid,
   IconGroup,
   IconHand,
+  IconHelp,
   IconLayers,
   IconLock,
   IconMagnet,
@@ -128,6 +129,8 @@ import BackgroundImageDialog from './BackgroundImageDialog.js';
 import { scaleBackgroundToSegment } from './background-calibrate.js';
 import PlanFolderWorkspace from './PlanFolderWorkspace.js';
 import WelcomeHome from './WelcomeHome.js';
+import GuidePanel, { GUIDE_SEEN_KEY, type GuideTab } from './guide/GuidePanel.js';
+import type { GuideContext } from './guide/guide-content.js';
 import { flattenInsertLeaves, matchInsertItem, type InsertGroupId } from '../../inventory/insert-catalog.js';
 import { type PlanIdentityFields, type ShowKitInfo } from './ShowSetupPanel.js';
 import { suggestKit } from '../../format/kit-fit.js';
@@ -700,6 +703,15 @@ export function App() {
   const [bulkDeleteWarning, setBulkDeleteWarning] = useState(25);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideTab, setGuideTab] = useState<GuideTab>('quick');
+  const [guideSeen, setGuideSeen] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_SEEN_KEY) === '1';
+    } catch {
+      return true;
+    }
+  });
   const [hoverTip, setHoverTip] = useState<{
     text: string;
     left: number;
@@ -5080,6 +5092,16 @@ export function App() {
         case 'help.shortcuts':
           setShortcutsOpen(true);
           return;
+        case 'guide.open':
+          setGuideTab('quick');
+          setGuideOpen(true);
+          setGuideSeen(true);
+          return;
+        case 'ai.draw':
+          setGuideTab('ai');
+          setGuideOpen(true);
+          setGuideSeen(true);
+          return;
         case 'edit.undo':
           void undo();
           return;
@@ -5194,6 +5216,17 @@ export function App() {
     ],
   );
 
+  const guideContext = useMemo<GuideContext>(
+    () => ({
+      hasDoc: !!doc,
+      editable: !!doc?.editable,
+      hasRoom: !!doc?.hasRoom,
+      revision: doc?.revision ?? 0,
+      lastCommandId,
+    }),
+    [doc, lastCommandId],
+  );
+
   const commandCatalog = useMemo<RunnableCommand[]>(
     () =>
       COMMAND_CATALOG.map((def) => ({
@@ -5281,6 +5314,15 @@ export function App() {
         </div>
       )}
 
+      <GuidePanel
+        open={guideOpen}
+        tab={guideTab}
+        onTab={setGuideTab}
+        onClose={() => setGuideOpen(false)}
+        context={guideContext}
+        onRunCommand={runCommand}
+        notify={notify}
+      />
       <CommandPalette
         open={commandPaletteOpen}
         catalog={commandCatalog}
@@ -5691,6 +5733,19 @@ export function App() {
               onClick={() => setCommandPaletteOpen(true)}
             >
               <span className="command-palette-trigger-label">{shortcut('K')}</span>
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ribbon-action gp-guide-launcher${guideSeen ? '' : ' has-dot'}${guideOpen ? ' is-on' : ''}`}
+              data-tooltip="Guide: draw a diagram step by step, learn every tool, or ask AI"
+              aria-label="Guide"
+              aria-pressed={guideOpen}
+              onClick={() => {
+                setGuideOpen((open) => !open);
+                setGuideSeen(true);
+              }}
+            >
+              <IconHelp size={15} />
             </button>
             {view === 'gear' && gear && (
               <div className="doc-title">
@@ -8127,6 +8182,7 @@ export function App() {
               onOpenShortcuts={() => void runCommand('help.shortcuts')}
               onOpenSettings={() => void runCommand('settings.open')}
               onOpenCommandPalette={() => void runCommand('palette.open')}
+              onOpenGuide={() => void runCommand('guide.open')}
               commandPaletteShortcut={shortcut('K')}
             />
           )}

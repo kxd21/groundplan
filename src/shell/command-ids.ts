@@ -69,6 +69,8 @@ export const COMMAND_IDS = [
   'view.layers-hide-all',
   'view.snap',
   'edit.select-all',
+  'guide.open',
+  'ai.draw',
 ] as const;
 
 export type CommandId = (typeof COMMAND_IDS)[number];
@@ -130,6 +132,8 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'edit.group', title: 'Group selection', section: 'Edit', shortcut: '⌘G' },
   { id: 'edit.ungroup', title: 'Ungroup selection', section: 'Edit', shortcut: '⌘⇧G' },
   { id: 'edit.select-all', title: 'Select all', section: 'Edit', shortcut: '⌘A' },
+  { id: 'guide.open', title: 'Guide: draw a diagram step by step', section: 'Help' },
+  { id: 'ai.draw', title: 'Ask AI to draw', section: 'Help' },
 ];
 
 /** Map legacy menu IPC channels onto structured command IDs. */
@@ -155,6 +159,8 @@ export const MENU_TO_COMMAND: Record<string, CommandId> = {
   'menu:shape-wizard': 'shape.wizard',
   'menu:palette': 'palette.open',
   'menu:shortcuts': 'help.shortcuts',
+  'menu:guide': 'guide.open',
+  'menu:ai-draw': 'ai.draw',
   'menu:mode-browse': 'mode.browse',
   'menu:mode-place': 'mode.place',
   'menu:mode-inspect': 'mode.inspect',

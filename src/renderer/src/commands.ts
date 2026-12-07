@@ -493,6 +493,20 @@ export const COMMAND_CATALOG: CommandDef[] = [
     section: 'Help',
     shortcut: '?',
   },
+  {
+    id: 'guide.open',
+    title: 'Guide',
+    subtitle: 'Draw a diagram step by step, and learn every tool',
+    section: 'Help',
+    keywords: ['help', 'tutorial', 'tour', 'learn', 'onboarding', 'getting started', 'how'],
+  },
+  {
+    id: 'ai.draw',
+    title: 'Ask AI to draw',
+    subtitle: 'Describe what you want on the plan',
+    section: 'Help',
+    keywords: ['ai', 'assistant', 'claude', 'generate', 'auto', 'draw for me'],
+  },
 ];
 
 /** Section order for the Help → Keyboard shortcuts sheet. */

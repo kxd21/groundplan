@@ -940,6 +940,8 @@ const api = {
       'menu:ungroup',
       'menu:palette',
       'menu:shortcuts',
+      'menu:guide',
+      'menu:ai-draw',
       'menu:mode-browse',
       'menu:mode-place',
       'menu:mode-inspect',
