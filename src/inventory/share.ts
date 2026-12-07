@@ -125,6 +125,12 @@ export async function importInventoryPack(
   sourceDir: string,
   inventoryFile: string,
   inventory: Inventory,
+  options: {
+    /** Import only the pack items this accepts. */
+    filter?: (item: InventoryItem) => boolean;
+    /** How the import is listed in the inventory's history. */
+    label?: string;
+  } = {},
 ): Promise<PackImportResult | { ok: false; reason: string }> {
   if (!sourceDir) return reason('choose an inventory pack folder');
 
@@ -146,6 +152,7 @@ export async function importInventoryPack(
   }
 
   const incoming = await loadInventory(packInventoryPath);
+  if (options.filter) incoming.items = incoming.items.filter(options.filter);
   if (!incoming.items.length) return reason('that inventory pack has no items');
 
   // Point symbol paths at the pack's asset copies so manageInventorySymbols
@@ -187,7 +194,7 @@ export async function importInventoryPack(
     {
       id: `inventory-pack:${basename(sourceDir)}:${Date.now()}`,
       type: 'unknown',
-      label: `Inventory pack from ${basename(sourceDir)}`,
+      label: options.label ?? `Inventory pack from ${basename(sourceDir)}`,
       sourcePath: sourceDir,
     },
   );

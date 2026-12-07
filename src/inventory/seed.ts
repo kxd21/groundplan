@@ -9,10 +9,14 @@
  */
 
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-import type { Inventory } from './model.js';
+import { readFile } from 'node:fs/promises';
+
+import { normaliseName, type Inventory } from './model.js';
 import { importInventoryPack } from './share.js';
+import { LIBRARY_MAP_REASON_PREFIX } from './library-pack.js';
+import { atomicWriteJson } from '../main/storage.js';
 
 export const STARTER_INVENTORY_DIRNAME = 'starter-inventory';
 
@@ -91,4 +95,65 @@ export async function seedStarterInventory(options: {
   }
 
   return { ok: true, seeded: true, items: imported.items };
+}
+
+/** Remembers which bundled Room Viewer libraries an install has been offered. */
+export const STARTER_LIBRARIES_MARKER = 'starter-libraries.json';
+
+/**
+ * Adds the bundled Room Viewer library shapes to an inventory that was seeded
+ * before they were bundled.
+ *
+ * First launch gets them through `seedStarterInventory`. An install that
+ * already has an inventory gets only the library shapes whose names it does
+ * not have yet, so nothing the user has edited is touched. Each library is
+ * offered once, by content hash: a shape the user deletes afterwards stays
+ * deleted, and a later build that bundles a changed library offers that one.
+ */
+export async function topUpStarterLibraries(options: {
+  inventoryFile: string;
+  inventory: Inventory;
+  resourcesPath?: string;
+  appPath?: string;
+}): Promise<{ added: number }> {
+  const starterDir = findStarterInventoryDir({ resourcesPath: options.resourcesPath, appPath: options.appPath });
+  if (!starterDir) return { added: 0 };
+
+  let pack: { items?: Array<{ mapReason?: string; symbolAsset?: { hash?: string } }> };
+  try {
+    pack = JSON.parse(await readFile(join(starterDir, 'inventory.json'), 'utf8'));
+  } catch {
+    return { added: 0 };
+  }
+  const bundled = new Set(
+    (pack.items ?? [])
+      .filter((item) => item.mapReason?.startsWith(LIBRARY_MAP_REASON_PREFIX) && item.symbolAsset?.hash)
+      .map((item) => item.symbolAsset!.hash!),
+  );
+  if (bundled.size === 0) return { added: 0 };
+
+  const markerPath = join(dirname(options.inventoryFile), STARTER_LIBRARIES_MARKER);
+  let offered: string[] = [];
+  try {
+    const marker = JSON.parse(await readFile(markerPath, 'utf8')) as { offered?: unknown };
+    if (Array.isArray(marker.offered)) offered = marker.offered.filter((h): h is string => typeof h === 'string');
+  } catch {
+    // No marker yet: nothing offered.
+  }
+  const fresh = [...bundled].filter((hash) => !offered.includes(hash));
+  if (fresh.length === 0) return { added: 0 };
+
+  const have = new Set(options.inventory.items.map((item) => normaliseName(item.name)));
+  const imported = await importInventoryPack(starterDir, options.inventoryFile, options.inventory, {
+    filter: (item) =>
+      !!item.mapReason?.startsWith(LIBRARY_MAP_REASON_PREFIX) &&
+      !!item.symbolAsset &&
+      fresh.includes(item.symbolAsset.hash) &&
+      !have.has(normaliseName(item.name)),
+    label: 'Room Viewer shape libraries',
+  });
+
+  // Recorded even when every name was already present, so this runs once.
+  await atomicWriteJson(markerPath, { offered: [...new Set([...offered, ...fresh])] });
+  return { added: imported.ok ? imported.added : 0 };
 }

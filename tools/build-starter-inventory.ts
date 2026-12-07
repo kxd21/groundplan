@@ -8,10 +8,25 @@
  *   npx tsx tools/build-starter-inventory.ts
  *   npx tsx tools/build-starter-inventory.ts --catalog catalog/releases/1.0.0.json
  *   npx tsx tools/build-starter-inventory.ts --out resources/starter-inventory
+ *   npx tsx tools/build-starter-inventory.ts --libraries ~/Downloads/Shapes
+ *
+ * Room Viewer's own shape libraries are bundled too, and take precedence over
+ * a catalog product of the same name. `--libraries <folder>` (re)imports them
+ * from a Room Viewer install's Shapes folder: every `.add`, `.stk` and `.lib`,
+ * plus `Common/rvtss.mdb` for Room Viewer's categories. The files are stored
+ * in the pack's `inventory-assets/` by content hash and listed in
+ * `room-viewer-libraries.json`, so later runs without `--libraries` rebuild
+ * from what is already bundled.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { extname, join } from 'node:path';
+
+import { loadBuffer } from '../src/format/index.js';
+import { loadCatalog } from '../src/format/catalog.js';
+import { libraryHash, libraryItems } from '../src/inventory/library-pack.js';
+import { normaliseName } from '../src/inventory/model.js';
+import { INVENTORY_ASSET_DIRECTORY } from '../src/inventory/store.js';
 
 import type { Catalog, CatalogProduct } from '../src/catalog/model.js';
 import { straightenIcon, type CatalogIcon } from '../src/catalog/icon.js';
@@ -27,6 +42,15 @@ function arg(name: string, fallback: string): string {
 
 const catalogPath = arg('catalog', 'catalog/releases/1.0.0.json');
 const outDir = arg('out', 'resources/starter-inventory');
+const librariesDir = arg('libraries', '');
+const LIBRARY_MANIFEST = 'room-viewer-libraries.json';
+
+interface LibraryManifest {
+  /** In precedence order: the first library to define a name wins. */
+  libraries: Array<{ fileName: string; hash: string; extension: string }>;
+  /** Room Viewer's category per lower-cased shape name, from rvtss.mdb. */
+  categories: Record<string, string>;
+}
 
 /** Shop-facing department buckets for the starter palette. */
 const DEPARTMENT_FOR: Record<string, string> = {
@@ -145,6 +169,73 @@ for (const product of catalog.products) {
   withIcon++;
 }
 
+// Room Viewer's own libraries. Stock shapes first so the plain names
+// (`Round 60"`, `6' x 30"`) resolve to the stock definition, as in Room Viewer.
+const assetDir = join(outDir, INVENTORY_ASSET_DIRECTORY);
+const manifestPath = join(outDir, LIBRARY_MANIFEST);
+let manifest: LibraryManifest | null = existsSync(manifestPath)
+  ? (JSON.parse(readFileSync(manifestPath, 'utf8')) as LibraryManifest)
+  : null;
+
+if (librariesDir) {
+  const order = (name: string): number => {
+    const ext = extname(name).toLowerCase();
+    return ext === '.stk' ? 0 : ext === '.add' ? 1 : 2;
+  };
+  const files = readdirSync(librariesDir)
+    .filter((name) => ['.add', '.stk', '.lib'].includes(extname(name).toLowerCase()))
+    .sort((a, b) => order(a) - order(b) || a.localeCompare(b));
+  const categories: Record<string, string> = {};
+  const mdb = ['Common/rvtss.mdb', 'rvtss.mdb'].map((p) => join(librariesDir, p)).find(existsSync);
+  if (mdb) {
+    for (const [key, entry] of loadCatalog(mdb).entries) {
+      if (entry.category) categories[key] = entry.category;
+    }
+  }
+  // Drop library assets from an earlier import; catalog-built items carry none.
+  if (manifest) {
+    for (const lib of manifest.libraries) rmSync(join(assetDir, `${lib.hash}${lib.extension}`), { force: true });
+  }
+  mkdirSync(assetDir, { recursive: true });
+  manifest = { libraries: [], categories };
+  for (const fileName of files) {
+    const bytes = readFileSync(join(librariesDir, fileName));
+    const hash = libraryHash(bytes);
+    const extension = extname(fileName).toLowerCase();
+    copyFileSync(join(librariesDir, fileName), join(assetDir, `${hash}${extension}`));
+    manifest.libraries.push({ fileName, hash, extension });
+  }
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
+}
+
+let libraryCount = 0;
+let assetCount = 0;
+if (manifest) {
+  const categories = new Map(Object.entries(manifest.categories));
+  const seen = new Set<string>();
+  const libraryItemsAll: InventoryItem[] = [];
+  for (const lib of manifest.libraries) {
+    const path = join(assetDir, `${lib.hash}${lib.extension}`);
+    const bytes = readFileSync(path);
+    if (libraryHash(bytes) !== lib.hash) {
+      console.error(`bundled library ${lib.fileName} does not match its hash`);
+      process.exit(1);
+    }
+    const document = loadBuffer(bytes, lib.fileName).document;
+    const { items, duplicates } = libraryItems({ ...lib, document, categories }, seen, addedAt);
+    libraryItemsAll.push(...items);
+    assetCount++;
+    console.log(`  ${lib.fileName}: ${items.length} shapes${duplicates ? ` (${duplicates} duplicate names skipped)` : ''}`);
+  }
+  // A Room Viewer definition replaces a catalog icon of the same name.
+  const libraryNames = new Set(libraryItemsAll.map((item) => normaliseName(item.name)));
+  const replaced = inventory.items.filter((item) => libraryNames.has(normaliseName(item.name))).length;
+  inventory.items = inventory.items.filter((item) => !libraryNames.has(normaliseName(item.name)));
+  inventory.items.push(...libraryItemsAll);
+  libraryCount = libraryItemsAll.length;
+  console.log(`  ${libraryCount} library shapes, replacing ${replaced} catalog items of the same name`);
+}
+
 inventory.items.sort((a, b) => a.name.localeCompare(b.name));
 
 mkdirSync(outDir, { recursive: true });
@@ -157,7 +248,7 @@ writeFileSync(
       version: PACK_VERSION,
       exportedAt: addedAt,
       itemCount: inventory.items.length,
-      assetCount: 0,
+      assetCount,
       label: `Groundplan starter equipment (${catalog.meta.version})`,
     },
     null,
@@ -166,4 +257,6 @@ writeFileSync(
   'utf8',
 );
 
-console.log(`wrote ${inventory.items.length} items to ${outDir} (skipped ${skipped}, icons ${withIcon})`);
+console.log(
+  `wrote ${inventory.items.length} items to ${outDir} (skipped ${skipped}, catalog icons ${withIcon}, Room Viewer shapes ${libraryCount})`,
+);
