@@ -15,3 +15,4 @@ dist/
 # they are over two gigabytes of things that are rebuilt from source.
 dist-app/
 release-navigation/
+dist-web/
