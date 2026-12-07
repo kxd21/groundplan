@@ -54,6 +54,24 @@ export interface ScenePrimitive {
   discipline: string;
   /** Catalogue name of the owning shape, e.g. `Round 66"`. */
   owner?: string;
+  /**
+   * Room Viewer's pen width, in logical units, when it is wider than a
+   * hairline. Walls carry 40: four inches, drawn at that size in the room
+   * rather than as a fixed printed weight.
+   */
+  penWidth?: number;
+  /**
+   * Win32 pen style when it is a broken line: 1 dash, 2 dot, 3 dash-dot,
+   * 4 dash-dot-dot. Absent for solid and inside-frame pens.
+   */
+  penStyle?: number;
+  /**
+   * Drawn in the sheet's own colour. Room Viewer marks a door opening with a
+   * white-pen rectangle over the wall; on paper that is a gap in the wall, not
+   * a box. Text is never marked: a white label is a legibility problem, not a
+   * mask.
+   */
+  paperInk?: boolean;
   /** Rendered text, for labels and dimensions. */
   text?: string;
   /** Saved RVLabel typography. Present only for editable text labels. */
@@ -81,6 +99,9 @@ export interface Scene {
   inventory: Array<{ name: string; count: number; category?: string }>;
   title?: string;
 }
+
+/** COLORREF white. */
+const WHITE = 0x00ffffff;
 
 function classify(cls: string, ancestors: string[]): Layer {
   if (cls === 'RVLabel' || cls === 'RVDimensionLine') return 'annotation';
@@ -208,6 +229,13 @@ export function buildScene(doc: RVDocument): Scene {
           layer,
           discipline: disciplineFor(layer, owner),
           owner,
+          ...(type !== 'text' && node.pen && node.pen.width > 1 ? { penWidth: node.pen.width } : {}),
+          ...(type !== 'text' && node.pen && node.pen.style >= 1 && node.pen.style <= 4
+            ? { penStyle: node.pen.style }
+            : {}),
+          ...(type !== 'text' && type !== 'dimension' && node.pen && (node.color ?? 0) === WHITE
+            ? { paperInk: true }
+            : {}),
           text,
           textStyle:
             type === 'text'
@@ -261,8 +289,17 @@ export function buildScene(doc: RVDocument): Scene {
     doc.trailerStrings[TRAILER_VENUE] ||
     doc.roots[0]?.labels.find((s) => s.length > 6);
 
+  // Room Viewer paints the room before what stands in it, which is what lets a
+  // door's white-pen rectangle open a gap in the wall. The walls sit last in
+  // the file, so in file order every door was painted over by its own wall.
+  // A stable partition keeps everything else in file order.
+  const ordered = [
+    ...primitives.filter((p) => p.layer === 'walls'),
+    ...primitives.filter((p) => p.layer !== 'walls'),
+  ];
+
   return {
-    primitives,
+    primitives: ordered,
     extent,
     roomExtent: roomExtent ?? extent,
     counts,
