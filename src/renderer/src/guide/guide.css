@@ -487,3 +487,16 @@
   background: #0b6ecb;
   border-radius: 50%;
 }
+
+.gp-guide .gp-guide-link {
+  padding: 0;
+  color: var(--g-accent);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+}
+
+.gp-guide .gp-guide-link:hover:not(:disabled) {
+  background: none;
+  color: var(--g-accent);
+}

@@ -155,4 +155,4 @@ registerDrawAssistant({
 });
 ```
 
-Outside the bundle the same hook is `window.groundplanDrawAssist.register(...)`. With nothing registered, a built-in "Quick actions" assistant maps plain requests (dimension the room, seating for 200, build a stage, add a door) onto the commands above and says that AI is not connected.
+Outside the bundle the same hook is `window.groundplanDrawAssist.register(...)`. Groundplan ships no AI of its own: users bring their own assistant via Settings → AI assistants, and the Ask AI tab points them there. With nothing registered, a built-in "Quick actions" assistant maps plain requests (dimension the room, seating for 200, build a stage, add a door) onto the commands above.

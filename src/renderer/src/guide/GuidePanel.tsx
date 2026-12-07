@@ -433,16 +433,19 @@ function AskAi({
   return (
     <div className="gp-guide-body gp-guide-ai">
       <p className="gp-guide-intro">
-        Describe what you want on the plan and the assistant will start it for you. You can undo anything it does
-        with ⌘Z.
+        Describe what you want on the plan and Groundplan will start it for you. You can undo anything with ⌘Z.
       </p>
       <p className="gp-guide-ai-who">
         {assistant.ai ? (
           <>Using <strong>{assistant.label}</strong></>
         ) : (
           <>
-            The AI drawing assistant is not connected yet. Until it is, <strong>{assistant.label}</strong> handles
-            simple requests with Groundplan's own automation.
+            Use an AI you already have: turn on <strong>AI assistants</strong> in Settings, paste the setup into
+            Claude, ChatGPT or Cursor, then ask it to draw. It edits this window live and ⌘Z undoes it. Here,{' '}
+            <strong>{assistant.label}</strong> handles simple requests with Groundplan's own automation.{' '}
+            <button type="button" className="gp-guide-link" onClick={() => onRunCommand('settings.open')}>
+              Open Settings
+            </button>
           </>
         )}
       </p>

@@ -18,9 +18,12 @@
  * Code outside the bundle (a dev tool, a preload script) can do the same
  * through `window.groundplanDrawAssist.register(...)`.
  *
- * Until a real assistant registers, the built-in one below maps plain
- * requests ("dimension the room", "seating for 200", "build a stage") onto
- * the app's own automation commands, and says honestly that it is not AI.
+ * Groundplan ships no AI and holds no API key: users bring their own
+ * assistant through Settings → AI assistants (a local MCP bridge). This
+ * registry stays for an in-renderer assistant should one ever be wanted; by
+ * default the built-in one below maps plain requests ("dimension the room",
+ * "seating for 200", "build a stage") onto the app's own automation commands
+ * and points anything bigger at the user's own AI.
  */
 
 import type { CommandId } from '../commands.js';
@@ -92,7 +95,7 @@ export const BUILT_IN_ASSISTANT: DrawAssistant = {
       return {
         ok: false,
         summary:
-          'The AI drawing assistant is not connected yet, and this request does not match a quick action. Try "dimension the room", "seating for 200 guests", "build a stage" or "add a door".',
+          'That needs an AI. Turn on AI assistants in Settings and ask your own assistant (Claude, ChatGPT, Cursor) to draw it. Quick actions here understand "dimension the room", "seating for 200 guests", "build a stage" or "add a door".',
       };
     }
     const done: string[] = [];

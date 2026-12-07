@@ -159,8 +159,8 @@ async function main(): Promise<void> {
     helpers,
   );
   check(
-    "an unknown request is honest that AI is not connected",
-    !miss.ok && /not connected/.test(miss.summary),
+    "an unknown request points to the user's own AI",
+    !miss.ok && /AI assistants in Settings/.test(miss.summary),
   );
 
   console.log("Ask AI: registration");
