@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Catalog, CatalogProduct } from '../src/catalog/model.js';
-import type { CatalogIcon } from '../src/catalog/icon.js';
+import { straightenIcon, type CatalogIcon } from '../src/catalog/icon.js';
 import { emptyInventory, type InventoryItem } from '../src/inventory/model.js';
 import { CATEGORY_LAYER, type Category } from '../src/inventory/classify.js';
 import { PACK_FORMAT, PACK_MANIFEST, PACK_VERSION } from '../src/inventory/share.js';
@@ -95,15 +95,24 @@ for (const product of catalog.products) {
     skipped++;
     continue;
   }
-  const icon = productIcon(product);
-  if (!icon) {
+  const published = productIcon(product);
+  if (!published) {
     skipped++;
     continue;
   }
+  // Catalog 1.0.0 and 1.1.0 carry some icons exactly as they were placed in
+  // their source plan, at an angle. Square them so the starter set places
+  // straight.
+  const icon = straightenIcon(published);
 
+  // The starter item places its icon, so the icon's footprint is the size that
+  // lands on the plan and the size the palette should show. The seeded
+  // catalog dimensions were read from each shape's bounds in its source plan,
+  // which include its label and, when placed at an angle, the tilt — a Mac 600
+  // listed as 4' x 4'2" draws 16in x 19in.
   const category = product.category as Category;
-  const width = product.dimensions?.width ?? icon.width;
-  const height = product.dimensions?.depth ?? icon.height;
+  const width = icon.width;
+  const height = icon.height;
   const item: InventoryItem = {
     id: `li_seed_${shortHash(product.id)}`,
     name: product.name,

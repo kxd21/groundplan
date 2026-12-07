@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { emptyInventory } from '../src/inventory/model.js';
-import { inventoryPath, loadInventory } from '../src/inventory/store.js';
+import { inventoryPath, loadInventory, migrateInventory } from '../src/inventory/store.js';
+import { straightenIcon } from '../src/catalog/icon.js';
 import {
   findStarterInventoryDir,
   seedStarterInventory,
@@ -116,6 +117,42 @@ async function main(): Promise<void> {
   );
   check('traced icon places onto a blank plan', placed.ok, placed.ok ? '' : placed.reason);
   check('placement created a shape id', (placed.created?.length ?? 0) > 0);
+
+  // Starter icons are shipped square, and older installs are squared on load.
+  if (repoStarter) {
+    const pack = JSON.parse(readFileSync(join(repoStarter, 'inventory.json'), 'utf8')) as {
+      items: Array<{ name: string; tracedIcon: { paths: Array<{ points: number[]; closed: boolean }>; width: number; height: number } }>;
+    };
+    const tilted = pack.items.filter((item) => straightenIcon(item.tracedIcon) !== item.tracedIcon);
+    check('no starter icon is shipped at an angle', tilted.length === 0, tilted.map((i) => i.name).join(', '));
+  }
+  {
+    const a = (30 * Math.PI) / 180;
+    const rect = [-102.5, -116.2, 102.5, -116.2, 102.5, 116.2, -102.5, 116.2];
+    const turned: number[] = [];
+    for (let i = 0; i < rect.length; i += 2) {
+      turned.push(
+        Math.round((rect[i] * Math.cos(a) - rect[i + 1] * Math.sin(a)) * 10) / 10,
+        Math.round((rect[i] * Math.sin(a) + rect[i + 1] * Math.cos(a)) * 10) / 10,
+      );
+    }
+    const icon = { paths: [{ points: turned, closed: true }], width: 303.7, height: 293.7 };
+    const base = { width: 303.7, height: 293.7, sizeSource: 'symbol', timesSeen: 1, legacyTimesSeen: 1, provenanceIds: [] };
+    const { inventory, report } = migrateInventory({
+      format: 'groundplan-inventory',
+      version: 3,
+      imports: [],
+      items: [
+        { ...base, id: 'a', name: 'Starter chair', mapReason: 'bundled starter catalog icon', tracedIcon: structuredClone(icon) },
+        { ...base, id: 'b', name: 'My own trace', mapReason: 'traced from photo', tracedIcon: structuredClone(icon) },
+      ],
+    });
+    const [starter, own] = inventory.items;
+    check('an old tilted starter icon is squared on load', Math.round(starter.tracedIcon!.width) === 232 || Math.round(starter.tracedIcon!.width) === 205);
+    check('its tilted footprint size is corrected too', (starter.width ?? 0) < 240);
+    check('a user\'s own trace is left as drawn', own.tracedIcon!.width === 303.7 && own.width === 303.7);
+    check('the migration reports the repair', report.straightenedIcons === 1 && report.changed);
+  }
 
   rmSync(root, { recursive: true, force: true });
   if (failed) {
