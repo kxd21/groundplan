@@ -14644,10 +14644,15 @@ a,
 .calc-keypad button.is-equals {
   grid-column: span 2;
   color: #fff;
-  background: var(--accent);
-  border-color: var(--accent);
+  /* --accent is near-white on the dark theme, so a white "=" on it vanished.
+     --accent-fill is the token chosen for white-text fills in both themes. */
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
 }
-.calc-keypad button.is-equals:hover:not(:disabled) { color: #fff; background: #0878e7; }
+.calc-keypad button.is-equals:hover:not(:disabled) {
+  color: #fff;
+  background: color-mix(in srgb, var(--accent-fill) 86%, #000);
+}
 
 .calc-live-result {
   min-width: 0;
@@ -20126,6 +20131,117 @@ a,
   color: var(--ink-3);
   font-size: 9.5px;
   line-height: 1.35;
+}
+
+/* ---------------------------------------------------- light-theme token gaps
+   :root holds the DARK tokens and every light surface re-declares its own set.
+   These scopes re-declared the ink and surface tokens but not the accent and
+   hairline ones, so the dark values kept inheriting into a white panel:
+   - the selected room shape in Room layout rendered #e8e8e8 text on white
+     (1.13:1, effectively invisible), and "Save room" had a white border;
+   - the calculator's active tab and every operator key (÷ × − + ^) were
+     near-white on white.
+   Scoped to the light theme so the dark theme's own overrides are untouched. */
+.app[data-theme='light'] :is(
+    .print-dialog,
+    .seating-window,
+    .room-refine-workspace,
+    .space-calculator,
+    .discard-prompt,
+    .plan-context-menu
+  ) {
+  --line-strong: rgba(28, 42, 58, 0.18);
+  --accent: #0b6ecb;
+  --accent-fill: #0b6ecb;
+  --hover: rgba(22, 135, 248, 0.07);
+  --hover-strong: rgba(22, 135, 248, 0.12);
+  --press: rgba(22, 135, 248, 0.16);
+  --ring: rgba(22, 135, 248, 0.55);
+}
+
+/* Gear and Inventory are tables, not drawings, yet in the light theme they sat
+   on the canvas stage's black background between two white side panels. Give
+   them the same light chrome as the rest of the light interface. The Plan
+   stage keeps its own sheet colours and is not touched. */
+.app[data-theme='light'] .stage:is(.is-view-gear, .is-view-inventory) {
+  --bg: #f7f9fb;
+  --surface: #ffffff;
+  --danger: #c92a2a;
+  --surface-1: #ffffff;
+  --surface-2: #f1f4f7;
+  --panel: var(--surface);
+  --surface-3: #e7edf3;
+  --line: rgba(28, 42, 58, 0.1);
+  --line-strong: rgba(28, 42, 58, 0.18);
+  --ink: #172334;
+  --ink-1: var(--ink);
+  --ink-2: #526174;
+  --ink-3: #5f6b78;
+  --text: var(--ink);
+  --text-1: var(--ink);
+  --text-2: var(--ink-2);
+  --muted: #5f6b78;
+  --accent: #0b6ecb;
+  --accent-fill: #0b6ecb;
+  --hover: rgba(22, 135, 248, 0.07);
+  --hover-strong: rgba(22, 135, 248, 0.12);
+  --press: rgba(22, 135, 248, 0.16);
+  --ring: rgba(22, 135, 248, 0.55);
+  color: var(--ink);
+  color-scheme: light;
+  background: var(--bg);
+}
+
+/* The New plan dialog's two free-standing inputs (plan name, target
+   attendance) are not inside a .field, so they rendered as bare native boxes
+   next to the styled measurement fields around them. */
+.new-plan-review-section > input,
+.new-plan-guest-row input {
+  min-height: 34px;
+  padding: 6px 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  background: var(--surface-1, var(--surface));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  transition: border-color var(--fast), box-shadow var(--fast);
+}
+
+.new-plan-review-section > input:focus,
+.new-plan-guest-row input:focus {
+  outline: none;
+  border-color: var(--accent-line);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.new-plan-guest-row > button {
+  min-height: 34px;
+}
+
+/* The choice descriptions inherited nowrap and ran out of their card. */
+.new-plan-layout-choice small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Gear and Inventory now share the Plan header's compact layout (the class is
+   applied to every view). Their only right-hand status, "Changes save
+   automatically", no longer needs truncating to fit. */
+.toolbar .autosave-label {
+  max-width: none;
+}
+
+/* With the dock closed, the calculator's dock-closed column set lost to the
+   more specific "rail and inspector hidden" rule above it, so the drawing kept
+   a phantom dock column: the calculator sat in a 340px slot with an empty
+   390px band beside it, and the plan was squeezed for nothing. Match that
+   specificity so the closed-dock layout actually applies. */
+.body.is-plan-dock.is-calculator-open.is-dock-closed,
+.body.is-plan-dock.is-calculator-open.is-dock-closed.is-rail-hidden,
+.body.is-plan-dock.is-calculator-open.is-dock-closed.is-inspector-hidden,
+.body.is-plan-dock.is-calculator-open.is-dock-closed.is-rail-hidden.is-inspector-hidden {
+  grid-template-columns: 72px minmax(0, 1fr) minmax(350px, 390px);
 }
 
 /* ---- Phase 1 UI: Add / view / collision / inspector ---- */
