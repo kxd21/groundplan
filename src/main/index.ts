@@ -305,6 +305,24 @@ import {
   type PlanFolderLibrary,
   type PlanWorkflowStatus,
 } from './plan-folders.js';
+import { agentBridgeStatus, startAgentBridge, stopAgentBridge } from './agent-bridge.js';
+import { createAgentDispatcher } from './agent-tools.js';
+import { runMcpStdio } from '../agent/mcp-stdio.js';
+
+/**
+ * `Groundplan --mcp`: run as the stdio MCP server an AI assistant launches.
+ *
+ * No window, no single-instance lock, no dock icon. The process only relays
+ * tool calls to the Groundplan the user already has open (see agent-bridge).
+ * stdout carries the protocol, so stray logging goes to stderr.
+ */
+const MCP_MODE = process.argv.includes('--mcp');
+if (MCP_MODE) {
+  console.log = console.error;
+  console.info = console.error;
+  app.dock?.hide();
+  void runMcpStdio({ version: app.getVersion() }).then(() => app.exit(0));
+}
 
 /**
  * macOS AppleDouble sidecars.
@@ -1489,12 +1507,20 @@ const RESULT_CHANNELS = new Set([
   'command:run',
 ]);
 
+/**
+ * Every registered handler, by channel, wrapped exactly as IPC sees it.
+ *
+ * The AI-assistant bridge calls these so an assistant's edit takes the same
+ * path, checks and Undo as the user's click.
+ */
+const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
+
 function handle(
   channel: string,
   listener: (event: Electron.IpcMainInvokeEvent, ...args: never[]) => unknown,
   onError?: unknown,
 ): void {
-  ipcMain.handle(channel, async (event, ...args) => {
+  const wrapped = async (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): Promise<unknown> => {
     try {
       if (!mainWindow || event.sender !== mainWindow.webContents) {
         throw new Error('request rejected from an untrusted renderer');
@@ -1512,7 +1538,71 @@ function handle(
       // an actual failure from the user cancelling a native dialog.
       throw err;
     }
-  });
+  };
+  ipcHandlers.set(channel, wrapped);
+  ipcMain.handle(channel, wrapped);
+}
+
+/**
+ * Tool calls from the user's own AI assistant, run through the window's handlers.
+ *
+ * Groundplan has no model and no API key; this only answers an assistant the
+ * user connected themselves, and only while Settings → AI assistants is on.
+ */
+const agentDispatch = createAgentDispatcher({
+  invoke: async (channel, ...args) => {
+    const handler = ipcHandlers.get(channel);
+    if (!handler || !mainWindow) throw new Error('Groundplan has no window open');
+    return handler({ sender: mainWindow.webContents } as Electron.IpcMainInvokeEvent, ...args);
+  },
+  session: () => session,
+  capturePng: async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    let image = await mainWindow.webContents.capturePage();
+    const { width } = image.getSize();
+    if (width > 1600) image = image.resize({ width: 1600 });
+    return image.toPNG();
+  },
+  showDoc: (doc, opened) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agent:doc', { doc, opened });
+  },
+  openPlan: async (path) => {
+    if (typeof path !== 'string' || !PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
+      throw new Error(`only plan files can be opened (${PLAN_EXTENSIONS.join(', ')})`);
+    }
+    if (!existsSync(path)) throw new Error('no file at that path');
+    if (!(await confirmDiscard('plan'))) return null;
+    return openPath(grantPath(path));
+  },
+});
+
+/** Starts or stops the assistant bridge to match the setting. */
+async function syncAgentBridge(): Promise<void> {
+  settings ??= await loadSettings(app.getPath('userData'));
+  if (settings.assistants.allowLocalAgents) {
+    try {
+      await startAgentBridge(app.getPath('userData'), app.getVersion(), agentDispatch);
+    } catch (error) {
+      console.error('[groundplan] could not start the AI assistant bridge:', error);
+    }
+  } else {
+    await stopAgentBridge();
+  }
+}
+
+/** What Settings shows: whether it is listening, and how to connect an assistant. */
+function agentConnectionInfo() {
+  const packaged = app.isPackaged;
+  // A checkout runs the same server under tsx rather than a second Electron.
+  const command = packaged ? process.execPath : 'npx';
+  const args = packaged ? ['--mcp'] : ['tsx', join(app.getAppPath(), 'tools', 'groundplan-mcp-live.ts')];
+  return {
+    enabled: settings?.assistants.allowLocalAgents === true,
+    ...agentBridgeStatus(),
+    command,
+    args,
+    mcpConfig: { mcpServers: { groundplan: { command, args } } },
+  };
 }
 
 function applyEdit(
@@ -3115,10 +3205,10 @@ if (!app.isPackaged) {
 // A developer preview uses its own data and may run beside an installed copy.
 // Production still stays single-instance so two windows cannot overwrite the
 // same plan on Windows.
-const gotTheLock = !app.isPackaged || app.requestSingleInstanceLock();
+const gotTheLock = MCP_MODE || !app.isPackaged || app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
-} else {
+} else if (!MCP_MODE) {
   app.on('second-instance', (_event, argv) => {
     const path = pathFromArgv(argv);
     if (mainWindow) {
@@ -3129,7 +3219,7 @@ if (!gotTheLock) {
   });
 }
 
-app.whenReady().then(async () => {
+if (!MCP_MODE) app.whenReady().then(async () => {
   recoveryRoot = join(app.getPath('userData'), 'recovery');
 
   handle('recovery:list', async (): Promise<RecoveryEntry[]> => listRecoveries(recoveryRoot), []);
@@ -6762,7 +6852,13 @@ app.whenReady().then(async () => {
     settings ??= await loadSettings(app.getPath('userData'));
     settings = applyPatch(settings, patch ?? {});
     await saveSettings(app.getPath('userData'), settings);
+    if (patch && 'assistants' in patch) await syncAgentBridge();
     return { ok: true, settings };
+  });
+
+  handle('agent:status', async () => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    return agentConnectionInfo();
   });
 
   handle('app:check-update', async () => {
@@ -6853,10 +6949,15 @@ app.whenReady().then(async () => {
     })();
   }, 8000);
   createWindow();
+  void syncAgentBridge();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('will-quit', () => {
+  if (!MCP_MODE) void stopAgentBridge();
 });
 
 app.on('window-all-closed', () => {

@@ -19394,3 +19394,17 @@ a,
   font-size: 9.5px;
   line-height: 1.35;
 }
+
+/* Settings → AI assistants: the MCP block a user copies into their assistant. */
+.ai-assistant-connect { margin-top: 10px; }
+.ai-assistant-config {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 180px;
+  overflow: auto;
+  border: 1px solid var(--line-strong, rgba(127, 127, 127, 0.4));
+  border-radius: 6px;
+  font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+  user-select: text;
+}

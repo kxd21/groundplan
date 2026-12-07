@@ -87,6 +87,17 @@ export interface Settings {
     /** Give unshaped items the closest drawn symbol after an import. */
     autoMatchShapes: boolean;
   };
+
+  assistants: {
+    /**
+     * Let an AI assistant the user runs on this computer draw in the open plan.
+     *
+     * Groundplan has no model of its own and never holds an API key: this only
+     * opens a local, token-protected doorway (agent-bridge.ts) that the user's
+     * own assistant connects to over MCP. Off by default.
+     */
+    allowLocalAgents: boolean;
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -110,6 +121,7 @@ export const DEFAULT_SETTINGS: Settings = {
   catalog: { policy: 'notify', smallUpdateLimitMb: 5, checkIntervalHours: 12 },
   app: { checkOnLaunch: true },
   inventory: { autoAbsorbGear: false, autoMatchShapes: false },
+  assistants: { allowLocalAgents: false },
 };
 
 function settingsPath(userDataDir: string): string {
