@@ -212,6 +212,63 @@ async function main() {
   );
   check('stage height is in inches, size in feet', stage.args[2] === 24 * 120 && stage.args[4] === 320, stage.args);
 
+  const missing = await dispatch('set_object', { id: 9001, xFt: 20 });
+  check('set_object refuses an id that is not on the plan', !missing.ok && /get_plan/.test(missing.reason ?? ''), missing);
+  const realId = [...session.index.byId.values()].find((n) => n.cls === 'RVShape' || n.cls === 'RVLabel')?.id;
+  if (realId != null) {
+    invoked.length = 0;
+    const set = await dispatch('set_object', { id: realId, xFt: 20, rotationDeg: 45, widthFt: 6, depthFt: 3, name: 'Bar' });
+    const channels = invoked.map((c) => c.channel);
+    check('set_object resizes, orients, positions and renames', set.ok && channels.join() === 'plan:resize,edit:batch,edit:move-to,edit:relabel', { channels, set });
+    const moveTo = invoked.find((c) => c.channel === 'edit:move-to');
+    check('set_object leaves the untouched axis alone', moveTo?.args[1] === extent.minX + 2400 && moveTo?.args[2] === null, moveTo?.args);
+    const orient = invoked.find((c) => c.channel === 'edit:batch');
+    check('rotation is absolute (orient), not a turn', orient?.args[0] === 'orient' && orient?.args[2] === 45, orient?.args);
+  }
+
+  invoked.length = 0;
+  const run = await dispatch('add_cable_run', { kind: 'audio', points: [{ xFt: 0, yFt: 10 }, { xFt: 20, yFt: 10 }, { xFt: 20, yFt: 30 }] });
+  const cable = invoked.at(-1)!;
+  check(
+    'a cable run goes through every point, named for its kind',
+    run.ok && cable.channel === 'plan:add-cable-path' && cable.args[0] === 'Signal run' &&
+      (cable.args[1] as unknown[]).length === 3 && cable.args[2] === 'audio',
+    cable,
+  );
+  const shortRun = await dispatch('add_cable_run', { points: [{ xFt: 1, yFt: 1 }] });
+  check('a one-point run is refused with a reason', !shortRun.ok && /two points/.test(shortRun.reason ?? ''), shortRun);
+
+  const notText = await dispatch('edit_text', { id: 123456, text: 'x' });
+  check('edit_text refuses things that are not labels', !notText.ok && /not a text label/.test(notText.reason ?? ''), notText);
+
+  // Every edit says what it changed. Wire one handler to really edit the plan.
+  const { createLabel } = await import('../src/format/annotate.js');
+  const live = createAgentDispatcher({
+    invoke: async (channel, ...args) => {
+      if (channel === 'plan:add-label') {
+        const made = createLabel(session.loaded.document, session.index, String(args[0]), Number(args[1]), Number(args[2]));
+        session.refresh();
+        return made;
+      }
+      return { ok: true };
+    },
+    session: () => session,
+    capturePng: async () => null,
+    showDoc: () => undefined,
+    openPlan: async () => null,
+  });
+  const labelled = await live('add_label', { text: 'REGISTRATION', xFt: 10, yFt: 5 });
+  const changes = (labelled.result as { changes?: { added?: Record<string, number>; newObjects?: Array<{ name: string; xFt: number; yFt: number }> } }).changes;
+  check('an edit reports what it added, by name', labelled.ok && changes?.added?.REGISTRATION === 1, labelled);
+  check(
+    'and where the new object landed, in feet',
+    changes?.newObjects?.[0]?.name === 'REGISTRATION' && Math.abs(changes.newObjects[0].xFt - 10) < 0.5 && Math.abs(changes.newObjects[0].yFt - 5) < 0.5,
+    changes?.newObjects,
+  );
+  const near = await live('get_plan', { nearXFt: 10, nearYFt: 5, radiusFt: 1 });
+  const nearby = (near.result as { objects: Array<{ name: string }> }).objects;
+  check('get_plan can list what is near a point', nearby.some((o) => o.name === 'REGISTRATION'), nearby);
+
   const undone = await dispatch('undo', { steps: 5 });
   check('undo stops when there is nothing left', undone.ok && (undone.result as { steps: number }).steps === 2, undone);
 

@@ -112,11 +112,80 @@ function roomSpec(args: Record<string, unknown>): Record<string, unknown> {
   return spec;
 }
 
+/** One object as an assistant sees it: where it is and how big, in feet. */
+function describeObject(node: RVNode, frame: Frame, layer?: string): Record<string, unknown> {
+  const size = measureNode(node);
+  const centre = nodeCentre(node) ?? {
+    x: (node.bounds.left + node.bounds.right) / 2,
+    y: (node.bounds.top + node.bounds.bottom) / 2,
+  };
+  return {
+    id: node.id,
+    name: nameOf(node),
+    layer,
+    xFt: unitsToFeet(centre.x - frame.originX),
+    yFt: unitsToFeet(frame.originY - centre.y),
+    widthFt: unitsToFeet(size.width),
+    depthFt: unitsToFeet(size.height),
+    rotationDeg:
+      node.angle != null && Number.isFinite(node.angle) ? Math.round((node.angle * 180) / Math.PI) : undefined,
+  };
+}
+
+/** How many of each named thing the plan holds, by object, not by drawn piece. */
+function tally(session: Session): Map<string, number> {
+  const counts = new Map<string, number>();
+  const seen = new Set<number>();
+  for (const primitive of session.scene.primitives) {
+    if (seen.has(primitive.selectId)) continue;
+    seen.add(primitive.selectId);
+    const node = session.index.byId.get(primitive.selectId);
+    if (!node) continue;
+    const name = nameOf(node) ?? node.cls.replace(/^RV/, '');
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * What an edit did, so an assistant need not call get_plan after every step:
+ * counts that went up or down by name, and the new objects themselves.
+ */
+function describeChanges(
+  before: Map<string, number>,
+  session: Session,
+  created: number[] | undefined,
+): Record<string, unknown> {
+  const after = tally(session);
+  const added: Record<string, number> = {};
+  const removed: Record<string, number> = {};
+  for (const name of new Set([...before.keys(), ...after.keys()])) {
+    const delta = (after.get(name) ?? 0) - (before.get(name) ?? 0);
+    if (delta > 0) added[name] = delta;
+    if (delta < 0) removed[name] = -delta;
+  }
+  const frame = frameOf(session);
+  const fresh = (created ?? [])
+    .map((id) => session.index.byId.get(id))
+    .filter((node): node is RVNode => node != null);
+  return {
+    added: Object.keys(added).length ? added : undefined,
+    removed: Object.keys(removed).length ? removed : undefined,
+    newObjects: fresh.length && fresh.length <= 20 ? fresh.map((node) => describeObject(node, frame)) : undefined,
+    objectsOnPlan: [...after.values()].reduce((sum, n) => sum + n, 0),
+    unsavedChanges: session.dirty,
+  };
+}
+
 /** The plan as an assistant needs to see it: compact, in feet. */
 function describePlan(session: Session, args: Record<string, unknown>) {
   const frame = frameOf(session);
   const needle = typeof args.nameContains === 'string' ? args.nameContains.toLowerCase() : null;
   const limit = finite(args.limit) && args.limit >= 0 ? Math.min(1000, Math.floor(args.limit)) : 150;
+  const near =
+    finite(args.nearXFt) && finite(args.nearYFt)
+      ? { x: args.nearXFt, y: args.nearYFt, r: finite(args.radiusFt) && args.radiusFt > 0 ? args.radiusFt : 5 }
+      : null;
 
   const seen = new Set<number>();
   const objects: Array<Record<string, unknown>> = [];
@@ -130,22 +199,9 @@ function describePlan(session: Session, args: Record<string, unknown>) {
     const name = nameOf(node);
     if (needle && !(name ?? '').toLowerCase().includes(needle)) continue;
     if (objects.length >= limit) continue;
-    const size = measureNode(node);
-    const centre = nodeCentre(node) ?? {
-      x: (node.bounds.left + node.bounds.right) / 2,
-      y: (node.bounds.top + node.bounds.bottom) / 2,
-    };
-    objects.push({
-      id: node.id,
-      name,
-      layer: String(primitive.layer),
-      xFt: unitsToFeet(centre.x - frame.originX),
-      yFt: unitsToFeet(frame.originY - centre.y),
-      widthFt: unitsToFeet(size.width),
-      depthFt: unitsToFeet(size.height),
-      rotationDeg:
-        node.angle != null && Number.isFinite(node.angle) ? Math.round((node.angle * 180) / Math.PI) : undefined,
-    });
+    const described = describeObject(node, frame, String(primitive.layer));
+    if (near && Math.hypot(Number(described.xFt) - near.x, Number(described.yFt) - near.y) > near.r) continue;
+    objects.push(described);
   }
   const schedule = buildSchedule(session.loaded.document);
   return {
@@ -206,7 +262,27 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
     return session;
   };
 
+  /** Tools that read or switch plans; everything else edits and reports its changes. */
+  const READ_ONLY = new Set(['get_plan', 'get_plan_image', 'search_library', 'copy_objects', 'new_plan', 'open_plan']);
+
   async function dispatch(tool: string, args: Record<string, unknown>): Promise<BridgeCallReply> {
+    const session = READ_ONLY.has(tool) ? null : ctx.session();
+    const before = session ? tally(session) : null;
+    const reply = await run(tool, args);
+    const after = ctx.session();
+    if (!before || !after || !reply.ok) return reply;
+    const result = (reply.result ?? { ok: true }) as Record<string, unknown>;
+    const created = Array.isArray(result.created)
+      ? (result.created as number[])
+      : Array.isArray(result.results)
+        ? (result.results as Array<{ id?: number }>).map((r) => r.id).filter((id): id is number => finite(id))
+        : finite(result.id)
+          ? [result.id]
+          : undefined;
+    return { ...reply, result: { ...result, changes: describeChanges(before, after, created) } };
+  }
+
+  async function run(tool: string, args: Record<string, unknown>): Promise<BridgeCallReply> {
     try {
       switch (tool) {
         case 'get_plan': {
@@ -400,6 +476,97 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const a = at(args.x1Ft, args.y1Ft);
           const b = at(args.x2Ft, args.y2Ft);
           return finish(await call('plan:add-dimension', a.x, a.y, b.x, b.y));
+        }
+
+        case 'set_object': {
+          const session = needPlan();
+          requireNumbers(args, ['id']);
+          const id = Number(args.id);
+          if (!session.index.byId.has(id)) throw new Error(`no object with id ${id}; use get_plan`);
+          const steps: string[] = [];
+          if (finite(args.widthFt) || finite(args.depthFt)) {
+            requireNumbers(args, ['widthFt', 'depthFt']);
+            const sized = await call('plan:resize', id, feetToUnits(args.widthFt), feetToUnits(args.depthFt));
+            if (sized.doc) ctx.showDoc(sized.doc, false);
+            if (!sized.ok) return { ok: false, reason: `size: ${sized.reason ?? 'refused'}` };
+            steps.push('size');
+          }
+          if (finite(args.rotationDeg)) {
+            const turned = await call('edit:batch', 'orient', [id], args.rotationDeg);
+            if (turned.doc) ctx.showDoc(turned.doc, false);
+            if (!turned.ok) return { ok: false, reason: `rotation: ${turned.reason ?? 'refused'}` };
+            steps.push('rotation');
+          }
+          if (finite(args.xFt) || finite(args.yFt)) {
+            const point = at(finite(args.xFt) ? args.xFt : 0, finite(args.yFt) ? args.yFt : 0);
+            const moved = await call(
+              'edit:move-to',
+              id,
+              finite(args.xFt) ? point.x : null,
+              finite(args.yFt) ? point.y : null,
+              { allowOverlap: true },
+            );
+            if (moved.doc) ctx.showDoc(moved.doc, false);
+            if (!moved.ok) return { ok: false, reason: `position: ${moved.reason ?? 'refused'}` };
+            steps.push('position');
+          }
+          if (typeof args.name === 'string' && args.name.trim()) {
+            const renamed = await call('edit:relabel', id, args.name.trim());
+            if (renamed.doc) ctx.showDoc(renamed.doc, false);
+            if (!renamed.ok) return { ok: false, reason: `name: ${renamed.reason ?? 'refused'}` };
+            steps.push('name');
+          }
+          if (!steps.length) throw new Error('give at least one of xFt, yFt, rotationDeg, widthFt+depthFt or name');
+          const now = ctx.session()?.index.byId.get(id);
+          return {
+            ok: true,
+            result: { ok: true, changed: steps, object: now ? describeObject(now, frameOf(ctx.session())) : undefined },
+          };
+        }
+
+        case 'edit_text': {
+          const session = needPlan();
+          requireNumbers(args, ['id']);
+          const id = Number(args.id);
+          const node = session.index.byId.get(id);
+          if (!node || node.cls !== 'RVLabel') throw new Error(`object ${id} is not a text label; use get_plan`);
+          const steps: string[] = [];
+          if (typeof args.text === 'string' && args.text.trim()) {
+            const renamed = await call('edit:relabel', id, args.text);
+            if (renamed.doc) ctx.showDoc(renamed.doc, false);
+            if (!renamed.ok) return { ok: false, reason: `text: ${renamed.reason ?? 'refused'}` };
+            steps.push('text');
+          }
+          const patch: Record<string, unknown> = {};
+          if (finite(args.sizePt)) patch.size = args.sizePt;
+          if (typeof args.bold === 'boolean') patch.bold = args.bold;
+          if (typeof args.italic === 'boolean') patch.italic = args.italic;
+          if (typeof args.underline === 'boolean') patch.underline = args.underline;
+          if (finite(args.rotationDeg)) patch.angleDegrees = args.rotationDeg;
+          if (Object.keys(patch).length) {
+            const styled = await call('edit:text-style', id, patch);
+            if (styled.doc) ctx.showDoc(styled.doc, false);
+            if (!styled.ok) return { ok: false, reason: `style: ${styled.reason ?? 'refused'}` };
+            steps.push(...Object.keys(patch));
+          }
+          if (!steps.length) throw new Error('give text, sizePt, bold, italic, underline or rotationDeg');
+          return { ok: true, result: { ok: true, changed: steps } };
+        }
+
+        case 'add_cable_run': {
+          needPlan();
+          const raw = Array.isArray(args.points) ? (args.points as Array<Record<string, unknown>>) : [];
+          if (raw.length < 2) throw new Error('a run needs at least two points');
+          raw.forEach((point) => requireNumbers(point, ['xFt', 'yFt']));
+          const kinds = ['power', 'audio', 'video', 'network', 'fiber', 'dmx'];
+          const kind = typeof args.kind === 'string' && kinds.includes(args.kind) ? args.kind : 'power';
+          const name =
+            typeof args.name === 'string' && args.name.trim()
+              ? args.name.trim()
+              : kind === 'power'
+                ? 'Power run'
+                : 'Signal run';
+          return finish(await call('plan:add-cable-path', name, raw.map((p) => at(p.xFt, p.yFt)), kind));
         }
 
         case 'move_objects': {

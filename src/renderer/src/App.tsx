@@ -549,6 +549,27 @@ export function App() {
    * connected to a checkbox.
    */
   const [lockedLayers, setLockedLayers] = useState<Set<string>>(new Set(['architecture']));
+
+  // Clicking into a measurement field selects what is there, so typing
+  // replaces it. The fields show their value in place, and a click used to
+  // drop the caret at the end: typing 10' into a spacing that read 10' gave
+  // 10'10', a size the user never asked for. Free text is left alone.
+  useEffect(() => {
+    const MEASUREMENT = /^[\s\d.,'"’”°x×+-]*(ft|in|cm|mm|m|pt|%)?[\s\d.,'"’”°]*$/i;
+    const onFocusIn = (event: FocusEvent) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.type !== 'text' && input.type !== 'number') return;
+      if (input.readOnly || !input.value.trim() || !MEASUREMENT.test(input.value)) return;
+      input.select();
+      // The mouseup that ends the focusing click would put the caret back.
+      const keep = (up: MouseEvent) => up.preventDefault();
+      input.addEventListener('mouseup', keep, { once: true });
+      window.setTimeout(() => input.removeEventListener('mouseup', keep), 500);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    return () => document.removeEventListener('focusin', onFocusIn);
+  }, []);
   /** Layers left off the printed sheet, by id. */
   const [unprintedLayers, setUnprintedLayers] = useState<Set<string>>(new Set());
 
