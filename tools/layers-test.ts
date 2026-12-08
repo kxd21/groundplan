@@ -112,7 +112,11 @@ console.log('\nroom geometry is decided by the file, not by its name');
 {
   check('a wall is architecture', disciplineFor('walls') === 'architecture');
   check('a region is architecture', disciplineFor('region') === 'architecture');
-  check('a dimension is annotation', disciplineFor('annotation') === 'annotation');
+  check('text is on the Text layer', disciplineFor('annotation', undefined, 'text') === 'annotation');
+  check(
+    'a dimension line is on Measurements, apart from text',
+    disciplineFor('annotation', undefined, 'dimension') === 'measurements',
+  );
   check(
     'a named placement follows its name',
     disciplineFor('furniture', 'PTZ Camera') === 'video',

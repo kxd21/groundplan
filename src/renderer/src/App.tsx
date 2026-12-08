@@ -233,7 +233,7 @@ const LAYER_GROUPS: Array<{
 }> = [
   { id: 'structure', label: 'Plan structure', description: 'Room boundaries and zones' },
   { id: 'content', label: 'Placed content', description: 'Equipment and free geometry' },
-  { id: 'markup', label: 'Markup', description: 'Dimensions and plan notes' },
+  { id: 'markup', label: 'Markup', description: 'Measurements and text, each on its own layer' },
 ];
 
 /**
@@ -327,9 +327,16 @@ const LAYERS: Array<{
     group: 'content',
   },
   {
+    id: 'measurements',
+    label: 'Measurements',
+    description: 'Dimension lines and their lengths',
+    tint: '#e5484d',
+    group: 'markup',
+  },
+  {
     id: 'annotation',
-    label: 'Annotation',
-    description: 'Measurements, dimensions, and text',
+    label: 'Text',
+    description: 'Labels and plan notes',
     tint: '#51b879',
     group: 'markup',
   },
@@ -819,6 +826,8 @@ export function App() {
   const [autoFitOnOpen, setAutoFitOnOpen] = useState(true);
   const [wheelPrimary, setWheelPrimary] = useState<'pan' | 'zoom'>('pan');
   const [wheelInvertZoom, setWheelInvertZoom] = useState(false);
+  /** Settings → Default colours → Measurements, for the live Measure readout. */
+  const [measureColor, setMeasureColor] = useState<string | undefined>(undefined);
   const [openPropertiesOnSelect, setOpenPropertiesOnSelect] = useState(true);
   const [showStackPeek, setShowStackPeek] = useState(true);
   const [showSightlineMarkers, setShowSightlineMarkers] = useState(false);
@@ -1845,7 +1854,11 @@ export function App() {
             nudgeStep?: number;
             fineNudgeStep?: number;
           };
+          colors?: { measurements?: string };
         };
+        setMeasureColor(
+          /^#[0-9a-f]{6}$/i.test(s.colors?.measurements ?? '') ? s.colors!.measurements : undefined,
+        );
         setPrintScale(s.print.scale);
         setPrintPaper(s.print.paper);
         setPrintLandscape(s.print.landscape);
@@ -9945,6 +9958,7 @@ export function App() {
               objectSnap={objectSnap}
               wheelPrimary={wheelPrimary}
               wheelInvertZoom={wheelInvertZoom}
+              measureColor={measureColor}
               background={planBackground}
               sightlineMarkers={sightlineMarkers}
               fitToken={fitToken}
@@ -13315,7 +13329,9 @@ export function App() {
                                       title={`Select all ${count.toLocaleString()} objects on ${layer.label}`}
                                     >
                                       <span className="layer-thumbnail" style={{ color: layer.tint }} aria-hidden>
-                                        {layer.id === 'annotation' ? (
+                                        {layer.id === 'measurements' ? (
+                                          <IconDimension size={15} />
+                                        ) : layer.id === 'annotation' ? (
                                           <IconText size={15} />
                                         ) : layer.id === 'architecture' ? (
                                           <IconDrawPolygon size={15} />

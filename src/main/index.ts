@@ -47,6 +47,7 @@ import { buildScene, type Scene } from '../format/scene.js';
 import { libraryThumbnail, symbolThumbnail, type Thumbnail } from '../format/thumbnail.js';
 import { toDxf } from '../format/dxf.js';
 import { applyPatch, loadSettings, saveSettings, type Settings } from './settings.js';
+import { defaultColor, paintPlacedGear, setDefaultColors } from './default-colors.js';
 import {
   checkForAppUpdate,
   cleanStaging,
@@ -1077,6 +1078,12 @@ function placementTurnRadians(options?: PlaceMoveOverlapOptions): number {
   return wrapped === 0 ? 0 : (wrapped * Math.PI) / 180;
 }
 
+/** Paints newly placed gear in its kind's default colour (Settings → Default colours). */
+function paintNew(s: Session, result: EditRunResult, name: string): EditRunResult {
+  if (result.ok) paintPlacedGear(s.loaded.document, result.created, name);
+  return result;
+}
+
 function settlePlacedOverlap(
   doc: RVDocument,
   result: EditRunResult,
@@ -1471,6 +1478,7 @@ async function absorbOpenGearIntoInventory(): Promise<{ added: number; updated: 
 
 async function maybeAutoAbsorbGear(): Promise<string | undefined> {
   settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
   if (!settings.inventory.autoAbsorbGear) return undefined;
   const summary = await absorbOpenGearIntoInventory();
   if (!summary) return undefined;
@@ -2324,6 +2332,7 @@ async function pdfAgentRequest(tool: string, args: Record<string, unknown>): Pro
 /** Starts or stops the assistant bridge to match the setting. */
 async function syncAgentBridge(): Promise<void> {
   settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
   if (settings.assistants.allowLocalAgents) {
     try {
       await startAgentBridge(app.getPath('userData'), app.getVersion(), agentDispatch);
@@ -3272,6 +3281,7 @@ async function catalogPreferences(): Promise<{
   const paths = catalogPaths(root);
   const stored = await loadPreferences(root);
   settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
   return {
     paths,
     preferences: {
@@ -5764,7 +5774,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
     const placeAt = { x: atX, y: atY };
     const guarded = (run: (s: Session) => EditRunResult) =>
-      applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
+      applyEdit((s) => settlePlacedOverlap(s.loaded.document, paintNew(s, run(s), item.name), placeAt, options));
 
     const extraTurn = placementTurnRadians(options);
     const finish = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
@@ -6151,7 +6161,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
     const placeAt = { x: atX, y: atY };
     const guarded = (run: (s: Session) => EditRunResult) =>
-      applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
+      applyEdit((s) => settlePlacedOverlap(s.loaded.document, paintNew(s, run(s), desc), placeAt, options));
 
     const extraTurn = placementTurnRadians(options);
     const alignIfDoor = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
@@ -6644,7 +6654,11 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       text,
       x,
       y,
-      Number.isSafeInteger(color) && color! >= 0 && color! <= 0xffffff ? { color } : {},
+      Number.isSafeInteger(color) && color! >= 0 && color! <= 0xffffff
+        ? { color }
+        : defaultColor('text') != null
+          ? { color: defaultColor('text') }
+          : {},
     )),
   );
 
@@ -6661,7 +6675,9 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     ) => {
       let registered = false;
       const reply = applyEdit((s) => {
-        const created = createDimension(s.loaded.document, s.index, x1, y1, x2, y2);
+        const created = createDimension(s.loaded.document, s.index, x1, y1, x2, y2, undefined, {
+          color: defaultColor('measurements'),
+        });
         if (created.ok && created.created) {
           registered = registerDimensionAssociation(
             s.loaded.document,
@@ -7663,6 +7679,7 @@ function seedSeatingTemplate(
         : undefined;
 
     const built = createBlankPlan({
+      dimensionColor: defaultColor('measurements'),
       roomSpec: options?.room,
       room: !options?.room && width > 0 && depth > 0 ? { width, depth } : undefined,
       sheetSize: !options?.room ? sheet : undefined,
@@ -8897,6 +8914,7 @@ function seedSeatingTemplate(
 
   handle('settings:get', async () => {
     settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
     return settings;
   });
 
@@ -8908,7 +8926,9 @@ function seedSeatingTemplate(
    */
   handle('settings:patch', async (_event, patch: Partial<Settings>) => {
     settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
     settings = applyPatch(settings, patch ?? {});
+    setDefaultColors(settings.colors);
     await saveSettings(app.getPath('userData'), settings);
     if (patch && 'assistants' in patch) await syncAgentBridge();
     return { ok: true, settings };
@@ -8924,6 +8944,7 @@ function seedSeatingTemplate(
 
   handle('agent:status', async () => {
     settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
     return agentConnectionInfo();
   });
 
@@ -9052,6 +9073,7 @@ function seedSeatingTemplate(
   if (!e2eAutomationEnabled()) setTimeout(() => {
     void (async () => {
       settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
       if (settings.app.checkOnLaunch) await runAppUpdate(false);
       else await armScheduledUpdateTimer();
       await runCatalogUpdate(false);

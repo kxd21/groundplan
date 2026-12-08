@@ -200,6 +200,8 @@ interface Props {
   wheelPrimary?: 'pan' | 'zoom';
   /** When true, scroll-up zooms out. */
   wheelInvertZoom?: boolean;
+  /** The Measurements default colour, `#rrggbb`. Red when not given. */
+  measureColor?: string;
   /**
    * How far the VIEW is turned, in degrees clockwise on screen. The plan itself
    * never turns; see view-rotation.ts.
@@ -372,7 +374,10 @@ function colorRefToCss(color: number, paper: boolean): string {
     // Dark pens (navy, maroon, forest green) all but vanish on the black
     // sheet. Lift them toward white, keeping the hue, until they read.
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    if (lum < 0.45) {
+    // A full-strength red or orange already reads on black. Lifting it turned
+    // the red of a dimension into pink. Pure blue still needs the lift.
+    const vivid = Math.max(r, g, b) >= 200 && lum >= 0.2;
+    if (lum < 0.45 && !vivid) {
       const t = Math.min(0.6, (0.45 - lum) / (1 - lum) + 0.15);
       const lift = (c: number) => Math.round(c + (255 - c) * t);
       return `rgb(${lift(r)},${lift(g)},${lift(b)})`;
@@ -439,6 +444,7 @@ export function PlanCanvas({
   snapStep = 0,
   wheelPrimary = 'pan',
   wheelInvertZoom = false,
+  measureColor,
   viewRotation = 0,
   onViewRotationChange,
   levelLabels = false,
@@ -1319,6 +1325,22 @@ export function PlanCanvas({
           ctx.moveTo(tx(p.pts[0] + ox), ty(p.pts[1] + oy));
           for (let i = 2; i < p.pts.length; i += 2) ctx.lineTo(tx(p.pts[i] + ox), ty(p.pts[i + 1] + oy));
           ctx.stroke();
+          // An arrowhead at each end, pointing out to what is measured. Drawn
+          // here only: the file has no arrow of its own to change, so this
+          // costs nothing on save.
+          const n = p.pts.length;
+          if (n >= 4) {
+            const head = dimensionArrowPx(scale);
+            drawArrowhead(ctx, tx(p.pts[0] + ox), ty(p.pts[1] + oy), tx(p.pts[2] + ox), ty(p.pts[3] + oy), head);
+            drawArrowhead(
+              ctx,
+              tx(p.pts[n - 2] + ox),
+              ty(p.pts[n - 1] + oy),
+              tx(p.pts[n - 4] + ox),
+              ty(p.pts[n - 3] + oy),
+              head,
+            );
+          }
           ctx.restore();
           break;
         }
@@ -1580,7 +1602,7 @@ export function PlanCanvas({
       if (pointerMode.preview === 'measure') {
         // Measure chains its legs (the readout holds them); dimension is one pair.
         const chain = readout?.points.length ? readout.points : [spanFrom];
-        drawMeasureChain(ctx, [...chain, to], view, paper, units);
+        drawMeasureChain(ctx, [...chain, to], view, paper, units, measureColor);
       } else if (pointerMode.preview !== 'room' && pointerMode.preview !== 'cable' && pointerMode.preview !== 'arc') {
         drawShapePreview(ctx, spanFrom, to, pointerMode.preview, view);
       }
@@ -1599,7 +1621,7 @@ export function PlanCanvas({
           : pointer;
       drawRoomPathPreview(ctx, pathPoints, live, view, { closed: !cable });
     } else if (readout && readout.points.length >= 2) {
-      drawMeasureChain(ctx, readout.points, view, paper, units);
+      drawMeasureChain(ctx, readout.points, view, paper, units, measureColor);
     }
 
     if (sightlineMarkers.length) {
@@ -1652,6 +1674,7 @@ export function PlanCanvas({
     pathAngleLock,
     shiftHeld,
     readout,
+    measureColor,
     sightlineMarkers,
     pointerMode,
     pointer,
@@ -3219,6 +3242,56 @@ function drawRoomPathPreview(
 }
 
 /**
+ * How long a dimension's arrowhead is on screen: grows a little as you zoom in,
+ * but never so small it reads as a smudge or so big it swamps a short line.
+ */
+function dimensionArrowPx(scale: number): number {
+  return Math.min(18, Math.max(11, 24 * scale));
+}
+
+/**
+ * A filled arrowhead with its tip at (tipX, tipY), pointing away from
+ * (fromX, fromY). Never longer than a third of the line it ends, so a short
+ * dimension still shows its line between the two heads.
+ */
+function drawArrowhead(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  fromX: number,
+  fromY: number,
+  length: number,
+): void {
+  const dx = tipX - fromX;
+  const dy = tipY - fromY;
+  const span = Math.hypot(dx, dy);
+  if (span < 1e-6) return;
+  const size = Math.min(length, span / 3);
+  if (size < 2) return;
+  const ux = dx / span;
+  const uy = dy / span;
+  const half = size * 0.36;
+  const bx = tipX - ux * size;
+  const by = tipY - uy * size;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(bx - uy * half, by + ux * half);
+  ctx.lineTo(bx + uy * half, by - ux * half);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The live Measure readout's colour. The default red is tuned for the sheet it
+ * is drawn on; a colour picked in Settings is used as it is, so the readout
+ * matches the dimensions it will save.
+ */
+function measureRed(paper: boolean, chosen?: string): string {
+  if (chosen && chosen.toLowerCase() !== '#ff0000') return chosen;
+  return paper ? '#d70015' : '#ff453a';
+}
+
+/**
  * Draws a measured chain: every leg labelled with its own length, and once
  * there is more than one leg, a running total beside the last point.
  */
@@ -3228,10 +3301,11 @@ function drawMeasureChain(
   view: View,
   paper: boolean,
   system: UnitSystem,
+  color?: string,
 ): void {
   let total = 0;
   for (let i = 1; i < points.length; i++) {
-    drawMeasurement(ctx, points[i - 1]!, points[i]!, view, paper, system);
+    drawMeasurement(ctx, points[i - 1]!, points[i]!, view, paper, system, color);
     total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
   }
   if (points.length < 3) return;
@@ -3246,11 +3320,11 @@ function drawMeasureChain(
   const width = ctx.measureText(label).width + 16;
   const left = x + 12;
   const top = y + 12;
-  ctx.fillStyle = '#ff9f43';
+  ctx.fillStyle = measureRed(paper, color);
   ctx.beginPath();
   ctx.roundRect(left, top, width, 22, 11);
   ctx.fill();
-  ctx.fillStyle = '#1a1206';
+  ctx.fillStyle = '#ffffff';
   ctx.fillText(label, left + 8, top + 11);
   ctx.restore();
 }
@@ -3265,6 +3339,7 @@ function drawMeasurement(
   view: View,
   paper: boolean,
   system: UnitSystem,
+  color?: string,
 ): void {
   const x0 = from.x * view.scale + view.offsetX;
   const y0 = screenY(view, from.y);
@@ -3274,9 +3349,10 @@ function drawMeasurement(
   const span = Math.hypot(to.x - from.x, to.y - from.y);
   const label = formatLength(span, system);
 
+  const red = measureRed(paper, color);
   ctx.save();
-  ctx.strokeStyle = '#ff9f43';
-  ctx.fillStyle = '#ff9f43';
+  ctx.strokeStyle = red;
+  ctx.fillStyle = red;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 4]);
   ctx.beginPath();
@@ -3284,15 +3360,10 @@ function drawMeasurement(
   ctx.lineTo(x1, y1);
   ctx.stroke();
 
+  // Arrowheads, as the saved dimension will have them.
   ctx.setLineDash([]);
-  for (const [px, py] of [
-    [x0, y0],
-    [x1, y1],
-  ]) {
-    ctx.beginPath();
-    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawArrowhead(ctx, x0, y0, x1, y1, 10);
+  drawArrowhead(ctx, x1, y1, x0, y0, 10);
 
   // Keep the readout upright and legible against either sheet colour.
   const mx = (x0 + x1) / 2;
@@ -3303,10 +3374,10 @@ function drawMeasurement(
   const width = ctx.measureText(label).width + 12;
   ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(16,16,16,0.92)';
   ctx.fillRect(mx - width / 2, my - 10, width, 20);
-  ctx.strokeStyle = '#ff9f43';
+  ctx.strokeStyle = red;
   ctx.lineWidth = 1;
   ctx.strokeRect(mx - width / 2, my - 10, width, 20);
-  ctx.fillStyle = '#ff9f43';
+  ctx.fillStyle = red;
   ctx.fillText(label, mx, my);
   ctx.restore();
 }
