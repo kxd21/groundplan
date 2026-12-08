@@ -921,6 +921,14 @@ button:disabled {
   opacity: 0.68;
 }
 
+/* A recent show on a drive that isn't plugged in: listed, greyed, not clickable. */
+.recent-file.is-unavailable,
+.welcome-recent-card.is-unavailable,
+.open-plan-chooser-list button.is-unavailable {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .plan-folder-status {
   padding: 1px 4px;
   color: var(--ink-3);
