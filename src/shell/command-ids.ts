@@ -92,6 +92,7 @@ export const COMMAND_IDS = [
   'view.panels',
   'view.present',
   'view.focus-layer-exit',
+  'plan.reload-gear',
 ] as const;
 
 export type CommandId = (typeof COMMAND_IDS)[number];
@@ -176,6 +177,7 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'edit.select-all', title: 'Select all', section: 'Edit', shortcut: '⌘A' },
   { id: 'guide.open', title: 'Guide: draw a diagram step by step', section: 'Help' },
   { id: 'ai.draw', title: 'Ask AI to draw', section: 'Help' },
+  { id: 'plan.reload-gear', title: 'Reload gear and shapes', section: 'Plan' },
 ];
 
 /** Map legacy menu IPC channels onto structured command IDs. */
@@ -214,4 +216,5 @@ export const MENU_TO_COMMAND: Record<string, CommandId> = {
   'menu:mode-draw': 'mode.draw',
   'menu:open-beside': 'window.open-beside',
   'menu:new-beside': 'window.new-beside',
+  'menu:reload-gear': 'plan.reload-gear',
 };

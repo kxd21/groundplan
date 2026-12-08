@@ -664,6 +664,14 @@ export const COMMAND_CATALOG: CommandDef[] = [
     keywords: ['help', 'tutorial', 'tour', 'learn', 'onboarding', 'getting started', 'how'],
   },
   {
+    id: 'plan.reload-gear',
+    title: 'Reload gear and shapes',
+    subtitle: 'Read the shape libraries again and redraw tables, chairs and gear',
+    section: 'Plan',
+    keywords: ['reload', 'refresh', 'missing', 'tables', 'chairs', 'gear', 'items', 'library', 'shapes', 'redraw'],
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
     id: 'ai.draw',
     title: 'Ask AI to draw',
     subtitle: 'Describe what you want on the plan',

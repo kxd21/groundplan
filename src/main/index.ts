@@ -373,6 +373,7 @@ import {
   watchVolumes,
   type Unavailable,
 } from './volumes.js';
+import { getDefaultShapeCatalog, type ShapeCatalog } from '../format/shape-catalog.js';
 
 /**
  * `Groundplan --mcp`: run as the stdio MCP server an AI assistant launches.
@@ -584,6 +585,16 @@ async function enforceFileSize(path: string, maximum: number): Promise<void> {
   if (info.size > maximum) {
     throw new Error(`the selected file is too large (${Math.ceil(info.size / 1024 / 1024)} MB)`);
   }
+}
+
+/** What "Reload gear and shapes" found. */
+export interface ReloadShapesResult {
+  /** Library shape definitions now loaded. */
+  shapes: number;
+  /** The redrawn plan, or null when no plan is open in that window. */
+  doc: OpenResult | null;
+  /** Items the plan names that no loaded library defines. */
+  unresolved: Array<{ name: string; count: number }>;
 }
 
 export interface OpenResult {
@@ -1847,6 +1858,18 @@ function scheduleGearRecovery(): void {
 }
 
 /** Builds the payload the renderer renders from, annotating catalogue names. */
+/**
+ * Reads the bundled Room Viewer shape libraries and the user's imported ones,
+ * and makes them the catalogue every plan draws its library shapes from.
+ */
+function loadShapeLibraries(): ShapeCatalog {
+  return installShapeCatalog({
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    userDataDir: app.getPath('userData'),
+  });
+}
+
 function describe(s: Session): OpenResult {
   const catalog = catalogFor(s.path);
   if (catalog) {
@@ -4174,6 +4197,10 @@ function buildMenu(): void {
           label: 'Keep Labels Level When Turned',
           click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
         },
+        {
+          label: 'Reload Gear and Shapes',
+          click: () => focusedPlanWindow()?.webContents.send('menu:reload-gear'),
+        },
         { type: 'separator' },
         {
           label: 'Panels & Tools',
@@ -4293,11 +4320,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
   // Before anything can open a plan: chairs and tables Room Viewer draws from
   // its libraries have no outline in the plan itself.
   try {
-    installShapeCatalog({
-      resourcesPath: process.resourcesPath,
-      appPath: app.getAppPath(),
-      userDataDir: app.getPath('userData'),
-    });
+    loadShapeLibraries();
   } catch (err) {
     console.error('Room Viewer shape libraries could not be loaded:', err);
   }
@@ -8113,6 +8136,28 @@ function seedSeatingTemplate(
         : { ok: false, reason: 'the selected items are already arranged that way' };
     }),
   );
+
+  /**
+   * Reload gear and shapes: read the shape libraries again and redraw.
+   *
+   * Tables, chairs and much of the gear in a Room Viewer plan carry only a
+   * name; the outline comes from the libraries. If those failed to load, or
+   * the user has since imported the library a plan needs, this draws them
+   * without reopening the plan. Other plan windows are told to redraw too.
+   */
+  handle('plan:reload-shapes', (event, options?: { redrawOnly?: boolean } | null): ReloadShapesResult => {
+    let catalog = getDefaultShapeCatalog();
+    if (!options?.redrawOnly || !catalog) {
+      catalog = loadShapeLibraries();
+      for (const ctx of planContexts.values()) {
+        if (ctx.window.isDestroyed() || ctx.window.webContents.id === event.sender.id) continue;
+        ctx.window.webContents.send('plan:shapes-reloaded');
+      }
+    }
+    if (!session) return { shapes: catalog.size, doc: null, unresolved: [] };
+    session.redraw();
+    return { shapes: catalog.size, doc: describe(session), unresolved: session.scene.unresolved ?? [] };
+  });
 
   handle('edit:undo', () => {
     if (!session) return null;
