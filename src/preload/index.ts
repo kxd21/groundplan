@@ -395,6 +395,15 @@ const api = {
     screenY: number,
   ): Promise<{ ok: boolean; reason?: string; count?: number; target?: string }> =>
     ipcRenderer.invoke('window:drop-selection', ids, screenX, screenY),
+  /**
+   * A two-finger twist on a Mac trackpad, in degrees since the last report
+   * (anticlockwise positive, as macOS reports it). Turns the plan view.
+   */
+  onRotateGesture: (fn: (degrees: number) => void): (() => void) => {
+    const listener = (_event: IpcRendererEvent, degrees: number) => fn(degrees);
+    ipcRenderer.on('view:rotate-gesture', listener);
+    return () => ipcRenderer.removeListener('view:rotate-gesture', listener);
+  },
   /** Another plan window dropped copied items here, at a point in this window. */
   onPlanDropObjects: (
     fn: (drop: { clientX: number; clientY: number; count: number; sourceName: string }) => void,
@@ -1101,6 +1110,10 @@ const api = {
       'menu:open',
       'menu:open-folder',
       'menu:fit',
+      'menu:rotate-left',
+      'menu:rotate-right',
+      'menu:rotate-reset',
+      'menu:labels-level',
       'menu:export-svg',
       'menu:export-dxf',
       'menu:select-all',

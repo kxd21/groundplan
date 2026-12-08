@@ -3621,6 +3621,11 @@ function createWindow(): void {
   mainWindow = win;
   const contentsId = win.webContents.id;
 
+  // A two-finger twist on a Mac trackpad turns the plan view. Only macOS
+  // reports it; elsewhere the compass and Option/Alt+[ ] do the same job.
+  win.on('rotate-gesture', (_event, degrees) => {
+    if (!win.isDestroyed() && degrees) win.webContents.send('view:rotate-gesture', degrees);
+  });
   win.on('ready-to-show', () => win.show());
   win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
   win.on('close', (event) => {
@@ -3802,6 +3807,11 @@ function openPlanWindowBeside(
   const contentsId = win.webContents.id;
   planContexts.set(contentsId, ctx);
 
+  // A two-finger twist on a Mac trackpad turns the plan view. Only macOS
+  // reports it; elsewhere the compass and Option/Alt+[ ] do the same job.
+  win.on('rotate-gesture', (_event, degrees) => {
+    if (!win.isDestroyed() && degrees) win.webContents.send('view:rotate-gesture', degrees);
+  });
   win.on('ready-to-show', () => win.show());
   win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
   win.on('close', (event) => {
@@ -4119,6 +4129,30 @@ function buildMenu(): void {
       label: '&View',
       submenu: [
         { label: 'Zoom to Fit', accelerator: 'CmdOrCtrl+0', click: () => focusedPlanWindow()?.webContents.send('menu:fit') },
+        // The plan window handles these keys itself (Option changes the
+        // character a Mac types), so the menu only shows them.
+        {
+          label: 'Turn View Left 90°',
+          accelerator: 'Alt+[',
+          registerAccelerator: false,
+          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-left'),
+        },
+        {
+          label: 'Turn View Right 90°',
+          accelerator: 'Alt+]',
+          registerAccelerator: false,
+          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-right'),
+        },
+        {
+          label: 'Reset View to North Up',
+          accelerator: 'Alt+0',
+          registerAccelerator: false,
+          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-reset'),
+        },
+        {
+          label: 'Keep Labels Level When Turned',
+          click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
+        },
         { type: 'separator' },
         {
           label: 'Panels & Tools',

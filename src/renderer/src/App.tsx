@@ -175,6 +175,7 @@ import {
 import type { CustomRoomPrefs } from './custom-room.js';
 import type { GearList, GearTotals } from '../../gear/model.js';
 import type { GroundplanApi } from '../../preload/index.js';
+import { formatViewAngle, normalizeDegrees, nudgeForView } from './view-rotation.js';
 
 declare global {
   interface Window {
@@ -688,6 +689,42 @@ export function App() {
     }
   });
   const [fitToken, setFitToken] = useState(0);
+  /**
+   * How far this window's plan view is turned, in degrees clockwise on screen.
+   * The plan itself never turns (view-rotation.ts), so this is not saved with
+   * the document and never reaches print or export.
+   */
+  const [viewRotation, setViewRotation] = useState(0);
+  /** Labels keep their north-up angle when the view turns (a preference). */
+  const [levelLabels, setLevelLabels] = useState(() => {
+    try {
+      return window.localStorage.getItem('groundplan.levelLabels') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleLevelLabels = useCallback(() => {
+    setLevelLabels((on) => {
+      const next = !on;
+      try {
+        window.localStorage.setItem('groundplan.levelLabels', next ? '1' : '0');
+      } catch {
+        // Private storage off: the choice lasts this session.
+      }
+      return next;
+    });
+  }, []);
+  const viewRotationRef = useRef(0);
+  viewRotationRef.current = viewRotation;
+  const turnView = useCallback(
+    (to: number, how: 'by' | 'to' = 'to') => {
+      const next = normalizeDegrees(how === 'by' ? viewRotationRef.current + to : to);
+      viewRotationRef.current = next;
+      setViewRotation(next);
+      return next;
+    },
+    [],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
@@ -1479,6 +1516,8 @@ export function App() {
     closeOverlay('seating');
     closeOverlay('calculator');
     setBackgroundOpen(false);
+    // A newly opened plan starts the right way up.
+    turnView(0);
     if (autoFitOnOpen) setFitToken((t) => t + 1);
 
     // Where the plan lands. A tab you already had open keeps the mode you left
@@ -1805,6 +1844,12 @@ export function App() {
       statusTimer.current = null;
     }, duration);
   }, []);
+
+  /** Says where a quarter-turn left the view. */
+  const announceTurn = useCallback(
+    (degrees: number) => showStatus(degrees ? `View turned ${formatViewAngle(degrees)}` : 'North is up', 1500),
+    [showStatus],
+  );
 
   /** Exclusive shell modes: Browse | Place | Inspect | Setup | Draw */
   const setShellMode = useCallback(
@@ -3484,6 +3529,16 @@ export function App() {
     [],
   );
 
+  // A trackpad twist turns the plan view. macOS counts anticlockwise as
+  // positive; the view counts clockwise, the way canvas and CSS do.
+  const hasDoc = doc != null;
+  useEffect(() => {
+    if (view !== 'plan' || planView !== 'top' || !hasDoc) return;
+    return api.onRotateGesture?.((degrees) => {
+      turnView(-degrees, 'by');
+    });
+  }, [view, planView, hasDoc, turnView]);
+
   /** Window pixels to plan units, filled in by the plan canvas. */
   const clientToPlanRef = useRef<((clientX: number, clientY: number) => { x: number; y: number } | null) | null>(null);
 
@@ -4641,6 +4696,25 @@ export function App() {
         return;
       }
 
+      // Option/Alt + [ or ] turns the VIEW a quarter turn; Option/Alt + 0 puts
+      // north back up. Matched by key position, because Option changes the
+      // character a Mac keyboard types.
+      if (
+        e.altKey &&
+        !mod &&
+        doc &&
+        planView === 'top' &&
+        (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.code === 'Digit0')
+      ) {
+        e.preventDefault();
+        if (e.code === 'Digit0') {
+          announceTurn(turnView(0));
+        } else {
+          announceTurn(turnView(e.code === 'BracketLeft' ? -90 : 90, 'by'));
+        }
+        return;
+      }
+
       if ((e.key === '[' || e.key === ']') && doc?.editable && toolRef.current.tool.kind === 'stamp') {
         e.preventDefault();
         turnWhilePlacing(e.key === '[' ? -90 : 90);
@@ -4664,13 +4738,19 @@ export function App() {
         : e.shiftKey
           ? fineNudgeStep
           : nudgeStep;
-      const delta: Record<string, [number, number]> = {
+      // Each arrow moves the selection that way ON SCREEN. The key gives a
+      // screen direction (y down); it is turned back by the view angle and
+      // flipped into plan space (y up). Before views could turn, the up arrow
+      // sent plan y down, which moved items down the screen.
+      const screenDelta: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
         ArrowRight: [step, 0],
         ArrowUp: [0, -step],
         ArrowDown: [0, step],
       };
-      const d = delta[e.key];
+      const arrow = screenDelta[e.key];
+      const turned = arrow ? nudgeForView({ x: arrow[0], y: arrow[1] }, viewRotation) : null;
+      const d: [number, number] | undefined = turned ? [turned.x, -turned.y || 0] : undefined;
       if (
         d &&
         doc?.editable &&
@@ -4695,7 +4775,9 @@ export function App() {
           ArrowUp: [0, -wallStep],
           ArrowDown: [0, wallStep],
         };
-        const wd = wallDelta[e.key]!;
+        const wallArrow = wallDelta[e.key]!;
+        const wallTurned = nudgeForView({ x: wallArrow[0], y: wallArrow[1] }, viewRotation);
+        const wd: [number, number] = [wallTurned.x, -wallTurned.y || 0];
         void (async () => {
           let reply;
           if (wallEditGesture === 'length' && !wall.curved) {
@@ -4817,6 +4899,10 @@ export function App() {
     placeOnParentId,
     isolationFocusIds,
     enterMode,
+    planView,
+    turnView,
+    viewRotation,
+    announceTurn,
   ]);
 
   useEffect(() => {
@@ -5820,6 +5906,24 @@ export function App() {
         case 'view.fit':
           setFitToken((t) => t + 1);
           return;
+        case 'view.rotate-left':
+          announceTurn(turnView(-90, 'by'));
+          return;
+        case 'view.rotate-right':
+          announceTurn(turnView(90, 'by'));
+          return;
+        case 'view.rotate-reset':
+          announceTurn(turnView(0));
+          return;
+        case 'view.labels-level':
+          showStatus(
+            levelLabels
+              ? 'Labels turn with the plan when the view turns'
+              : 'Labels stay as drawn when the view turns',
+            2500,
+          );
+          toggleLevelLabels();
+          return;
         case 'view.grid':
           void toggleGrid();
           return;
@@ -6036,6 +6140,10 @@ export function App() {
       }
     },
     [
+      turnView,
+      announceTurn,
+      levelLabels,
+      toggleLevelLabels,
       openFile,
       openFolder,
       openNewPlanDialog,
@@ -9242,6 +9350,9 @@ export function App() {
               background={planBackground}
               sightlineMarkers={sightlineMarkers}
               fitToken={fitToken}
+              viewRotation={viewRotation}
+              onViewRotationChange={(degrees) => turnView(degrees)}
+              levelLabels={levelLabels}
               selection={selectedIds}
               onSelect={(ids) => {
                 if (
