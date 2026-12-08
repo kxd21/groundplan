@@ -1,0 +1,235 @@
+/**
+ * The "bring your own AI" path, end to end without a window.
+ *
+ *   npx tsx tools/agent-bridge-test.ts
+ *
+ * 1. The tool catalog an assistant sees is well formed.
+ * 2. The stdio MCP server finds the app through the bridge file, relays calls
+ *    with the token, and says plainly when Groundplan is not listening.
+ * 3. The bridge refuses browsers, wrong tokens and unknown tools.
+ * 4. The dispatcher turns feet-from-the-room-corner into the logical units the
+ *    window's handlers take, and reads a real plan back in feet.
+ */
+
+import { existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { AGENT_TOOLS, BRIDGE_FILE_NAME, NOT_LISTENING, readBridgeInfo } from '../src/agent/protocol.js';
+import { handleMcpMessage } from '../src/agent/mcp-stdio.js';
+import { startAgentBridge, stopAgentBridge } from '../src/main/agent-bridge.js';
+import { createAgentDispatcher } from '../src/main/agent-tools.js';
+import { createBlankPlan } from '../src/format/blank.js';
+import { Session } from '../src/main/session.js';
+
+let passed = 0;
+let failed = 0;
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  if (ok) {
+    passed++;
+    console.log(`  ok  ${name}`);
+  } else {
+    failed++;
+    console.log(` FAIL ${name}${detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 300)}`}`);
+  }
+};
+
+function rawPost(port: number, headers: Record<string, string>, body: string): Promise<number> {
+  return new Promise((resolve) => {
+    const req = request({ host: '127.0.0.1', port, path: '/call', method: 'POST', headers }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode ?? 0));
+    });
+    req.on('error', () => resolve(-1));
+    req.end(body);
+  });
+}
+
+type ToolResult = { result: { content: Array<{ type: string; text?: string; data?: string }>; isError: boolean } };
+
+async function main() {
+  // --- 1. catalog ---------------------------------------------------------
+  check('tool names are unique', new Set(AGENT_TOOLS.map((t) => t.name)).size === AGENT_TOOLS.length);
+  check(
+    'every required field is declared',
+    AGENT_TOOLS.every((tool) => {
+      const schema = tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
+      return (schema.required ?? []).every((key) => key in (schema.properties ?? {}));
+    }),
+  );
+  check('descriptions say what to do', AGENT_TOOLS.every((t) => t.description.length > 30));
+
+  // --- 2 & 3. bridge + stdio server --------------------------------------
+  const userData = mkdtempSync(join(tmpdir(), 'gp-agent-'));
+  const bridgeFile = join(userData, BRIDGE_FILE_NAME);
+  const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+
+  const before = (await handleMcpMessage(
+    { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'get_plan', arguments: {} } },
+    { bridgeFiles: [bridgeFile] },
+  )) as ToolResult;
+  check(
+    'with the switch off the assistant is told how to turn it on',
+    before.result.isError && before.result.content[0]?.text === NOT_LISTENING,
+    before,
+  );
+
+  const status = await startAgentBridge(userData, 'test', async (tool, args) => {
+    calls.push({ tool, args });
+    if (tool === 'get_plan_image') return { ok: true, imagePng: 'iVBORw0KGgo=', result: { ok: true } };
+    return { ok: true, result: { echoed: tool } };
+  });
+  check('bridge listens on a port', status.listening && (status.port ?? 0) > 0, status);
+  check('bridge file is written', existsSync(bridgeFile));
+  if (process.platform !== 'win32') {
+    check('bridge file is private to the user', (statSync(bridgeFile).mode & 0o077) === 0);
+  }
+  const info = readBridgeInfo([bridgeFile]);
+  check('bridge file parses', info?.port === status.port && (info?.token.length ?? 0) >= 32, info);
+
+  const init = (await handleMcpMessage({ jsonrpc: '2.0', id: 0, method: 'initialize' })) as {
+    result: { serverInfo: { name: string } };
+  };
+  check('initialize names the server', init.result.serverInfo.name === 'groundplan');
+  const listed = (await handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' })) as {
+    result: { tools: unknown[] };
+  };
+  check('tools/list returns the catalog', listed.result.tools.length === AGENT_TOOLS.length);
+  check(
+    'notifications get no reply',
+    (await handleMcpMessage({ jsonrpc: '2.0', method: 'notifications/initialized' })) === null,
+  );
+
+  const relayed = (await handleMcpMessage(
+    { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'add_label', arguments: { text: 'Hi', xFt: 1, yFt: 2 } } },
+    { bridgeFiles: [bridgeFile] },
+  )) as ToolResult;
+  check('tools/call relays to the app', !relayed.result.isError && calls.at(-1)?.tool === 'add_label', relayed);
+  check('arguments arrive intact', calls.at(-1)?.args.text === 'Hi' && calls.at(-1)?.args.yFt === 2);
+
+  const picture = (await handleMcpMessage(
+    { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'get_plan_image', arguments: {} } },
+    { bridgeFiles: [bridgeFile] },
+  )) as ToolResult;
+  check('screenshots come back as an image block', picture.result.content[0]?.type === 'image', picture);
+
+  const stranger = (await handleMcpMessage(
+    { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'rm_rf', arguments: {} } },
+    { bridgeFiles: [bridgeFile] },
+  )) as ToolResult;
+  check('unknown tools are refused before reaching the app', stranger.result.isError && calls.length === 2);
+
+  const port = status.port!;
+  const body = JSON.stringify({ tool: 'get_plan', args: {} });
+  const good = { authorization: `Bearer ${info!.token}`, 'content-type': 'application/json' };
+  check('a wrong token is refused', (await rawPost(port, { ...good, authorization: 'Bearer nope' }, body)) === 401);
+  check('a browser origin is refused', (await rawPost(port, { ...good, origin: 'https://evil.example' }, body)) === 403);
+  check('the right token is accepted', (await rawPost(port, good, body)) === 200);
+
+  await stopAgentBridge();
+  check('switching off removes the bridge file', !existsSync(bridgeFile));
+  const after = (await handleMcpMessage(
+    { jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'get_plan', arguments: {} } },
+    { bridgeFiles: [bridgeFile] },
+  )) as ToolResult;
+  check('after switching off the assistant is told again', after.result.content[0]?.text === NOT_LISTENING);
+
+  writeFileSync(bridgeFile, '{"format":"groundplan-agent-bridge","port":1,"token":"x"}');
+  const stale = (await handleMcpMessage(
+    { jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'get_plan', arguments: {} } },
+    { bridgeFiles: [bridgeFile] },
+  )) as ToolResult;
+  check('a stale file left by a crash reads as not listening', stale.result.isError, stale);
+
+  // --- 4. dispatcher on a real plan ---------------------------------------
+  const blank = createBlankPlan({ room: { width: 100 * 120, depth: 50 * 120 }, roomName: 'Test Hall' });
+  check('blank plan builds', blank.ok && !!blank.file, blank.reason);
+  const planPath = join(userData, 'Test Hall.rv4');
+  writeFileSync(planPath, blank.file!);
+  const session = new Session(planPath, blank.file!);
+  const extent = session.scene.roomExtent!;
+
+  const invoked: Array<{ channel: string; args: unknown[] }> = [];
+  const shown: Array<{ opened: boolean }> = [];
+  const dispatch = createAgentDispatcher({
+    invoke: async (channel, ...args) => {
+      invoked.push({ channel, args });
+      if (channel === 'plan:place-gear') return { ok: true, created: [9001], method: 'library', doc: { fake: true } };
+      if (channel === 'edit:undo') return invoked.filter((c) => c.channel === 'edit:undo').length <= 2 ? { fake: true } : null;
+      return { ok: true, doc: { fake: true } };
+    },
+    session: () => session,
+    capturePng: async () => null,
+    showDoc: (_doc, opened) => shown.push({ opened }),
+    openPlan: async () => null,
+  });
+
+  const plan = await dispatch('get_plan', {});
+  const room = (plan.result as { room: { widthFt: number; depthFt: number } }).room;
+  check('get_plan reports the room in feet', Math.abs(room.widthFt - 100) < 1 && Math.abs(room.depthFt - 50) < 1, room);
+
+  const placed = await dispatch('place_items', {
+    items: [{ name: 'Double Door', xFt: 10, yFt: 0, rotationDeg: 90 }],
+  });
+  const gear = invoked.find((c) => c.channel === 'plan:place-gear');
+  check('place_items succeeds', placed.ok, placed);
+  check(
+    'feet from the room corner become sheet units',
+    // Stored y points up the sheet, so the on-screen top edge is maxY.
+    gear?.args[1] === extent.minX + 1200 && gear?.args[2] === extent.maxY,
+    { args: gear?.args, extent },
+  );
+  check(
+    'a rotation follows the placement',
+    invoked.some((c) => c.channel === 'plan:rotate' && c.args[0] === 9001 && c.args[1] === 90),
+  );
+  check('the window is shown the result', shown.length > 0 && shown.every((s) => !s.opened));
+
+  await dispatch('move_objects', { ids: [5, 6], dxFt: 2.5, dyFt: -1 });
+  const moved = invoked.at(-1)!;
+  check(
+    'moves go through the batch handler in units',
+    moved.channel === 'edit:batch' && moved.args[0] === 'move' && moved.args[2] === 300 && moved.args[3] === 120,
+    moved,
+  );
+
+  await dispatch('fill_seating', { style: 'banquet', chair: 'Chair', table: '60in Round', seatsPerTable: 10, maxSeats: 200 });
+  const seating = invoked.at(-1)!;
+  const req = seating.args[0] as { focusY: number; maxSeats: number; seatsPerTable: number };
+  check(
+    'seating faces the front wall like the Room panel',
+    seating.channel === 'plan:seating-apply' && req.focusY === extent.minY - 720 && req.maxSeats === 200,
+    req,
+  );
+
+  await dispatch('add_stage', { xFt: 50, yFt: 50, widthFt: 24, depthFt: 12, heightIn: 32 });
+  const stage = invoked.at(-1)!;
+  check(
+    'a stage at y = room depth sits on the front (bottom) wall',
+    stage.channel === 'plan:stage-add' && stage.args[1] === extent.minY,
+    { args: stage.args, extent },
+  );
+  check('stage height is in inches, size in feet', stage.args[2] === 24 * 120 && stage.args[4] === 320, stage.args);
+
+  const undone = await dispatch('undo', { steps: 5 });
+  check('undo stops when there is nothing left', undone.ok && (undone.result as { steps: number }).steps === 2, undone);
+
+  const bad = await dispatch('move_objects', { ids: [], dxFt: 1, dyFt: 1 });
+  check('bad input comes back as a reason, not a crash', !bad.ok && /ids/.test(bad.reason ?? ''), bad);
+
+  const noPlan = createAgentDispatcher({
+    invoke: async () => ({ ok: true }),
+    session: () => null,
+    capturePng: async () => null,
+    showDoc: () => undefined,
+    openPlan: async () => null,
+  });
+  const refused = await noPlan('add_label', { text: 'x', xFt: 0, yFt: 0 });
+  check('drawing with no plan open says what to do', !refused.ok && /new_plan/.test(refused.reason ?? ''), refused);
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  process.exit(failed ? 1 : 0);
+}
+
+void main();

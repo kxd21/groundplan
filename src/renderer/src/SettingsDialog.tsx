@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { IconClose } from './icons.js';
 import { SnappySlider } from './SnappySlider.js';
+import { AiAssistantSettings } from './AiAssistantSettings.js';
 
 const api = window.groundplan;
 const FOOT = 120;
@@ -32,6 +33,7 @@ interface Settings {
   };
   app: { checkOnLaunch: boolean };
   inventory: { autoAbsorbGear: boolean; autoMatchShapes: boolean };
+  assistants?: { allowLocalAgents: boolean };
 }
 
 export interface SettingsAppPreferences {
@@ -535,6 +537,11 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                     <label className="setting-check"><input type="checkbox" checked={settings.inventory.autoMatchShapes} onChange={(event) => void patch({ inventory: { ...settings.inventory, autoMatchShapes: event.target.checked } })} /><span><strong>Auto-match drawn shapes</strong><small>Give unshaped items the closest known symbol.</small></span></label>
                   </div>
                 </section>
+
+                <AiAssistantSettings
+                  enabled={settings.assistants?.allowLocalAgents === true}
+                  onChange={(allowLocalAgents) => void patch({ assistants: { allowLocalAgents } })}
+                />
 
                 <section className="settings-card">
                   <div className="settings-card-title"><strong>Updates</strong><span>Application and equipment-catalog update behaviour.</span></div>

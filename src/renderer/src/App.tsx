@@ -5607,6 +5607,21 @@ export function App() {
     });
   }, [runCommand]);
 
+  // The user's own AI assistant (Settings → AI assistants) drew something. The
+  // main process already applied it through the normal edit path; show it.
+  useEffect(() => {
+    return api.onAgentDoc(({ doc: next, opened }) => {
+      if (!next) return;
+      if (opened) {
+        adopt(next as Doc);
+        return;
+      }
+      setDoc(next as Doc);
+      setSelectedIds([]);
+      setSelection(null);
+    });
+  }, [adopt]);
+
   useEffect(() => {
     return api.onMenu((command, arg) => {
       const mapped = MENU_TO_COMMAND[command];

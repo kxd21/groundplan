@@ -1042,6 +1042,15 @@ const api = {
     return () => listeners.forEach((off) => off());
   },
 
+  /** Settings → AI assistants: whether the local bridge is on, and the MCP config to copy. */
+  agentStatus: (): Promise<unknown> => ipcRenderer.invoke('agent:status'),
+  /** A user's own AI assistant changed the plan; show what it returned. */
+  onAgentDoc: (fn: (payload: { doc: unknown; opened: boolean }) => void): (() => void) => {
+    const listener = (_event: IpcRendererEvent, payload: { doc: unknown; opened: boolean }) => fn(payload);
+    ipcRenderer.on('agent:doc', listener);
+    return () => ipcRenderer.removeListener('agent:doc', listener);
+  },
+
   /** Stable command catalog for agents and automation. */
   commandsList: (): Promise<
     Array<{ id: string; title: string; section: string; shortcut?: string }>
