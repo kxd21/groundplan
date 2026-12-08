@@ -997,7 +997,22 @@ export function solveSeating(plan: SeatingPlan, room: RoomModel): SeatingSolutio
 
   const cap = plan.maxSeats && plan.maxSeats > 0 ? Math.min(plan.maxSeats, MAX_SEATS) : null;
   if (cap != null && acc.seats.length > cap) {
+    // Tables whose every chair was cut would otherwise stay on the floor
+    // empty: "200 seats at rounds of 10" drew 78 tables. Drop them, but only
+    // where every table was seated to begin with, so standing cocktail tables
+    // (which never carry chairs) are left alone.
+    const seatedBefore = new Set(acc.seats.map((seat) => seat.table).filter((t) => t != null));
+    const allTablesSeated = acc.tables.length > 0 && acc.tables.every((table) => seatedBefore.has(table.index));
     acc.seats.length = cap;
+    if (allTablesSeated) {
+      const seatedAfter = new Map<number, number>();
+      for (const seat of acc.seats) {
+        if (seat.table != null) seatedAfter.set(seat.table, (seatedAfter.get(seat.table) ?? 0) + 1);
+      }
+      acc.tables = acc.tables
+        .filter((table) => seatedAfter.has(table.index))
+        .map((table) => ({ ...table, seats: seatedAfter.get(table.index)! }));
+    }
     acc.notes.push(`Stopped at ${cap} seats.`);
   }
 

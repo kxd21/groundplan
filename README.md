@@ -114,6 +114,10 @@ deliberately left unsized rather than becoming room-sized boxes.
 - Footprints you correct once are remembered and used for every later placement
 - Damaged-file recovery: files whose compound-file header or FAT has decayed
   are repaired in memory and carved for whatever geometry survives
+- Bring your own AI: turn on Settings → AI assistants and an assistant you
+  already use (Claude Desktop, ChatGPT desktop, Cursor) can draw in the open
+  plan over MCP. No AI is built in and no API key is needed. See
+  [docs/connect-your-ai.md](docs/connect-your-ai.md)
 
 ## Everyday controls
 

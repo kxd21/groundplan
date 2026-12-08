@@ -9,6 +9,7 @@ import {
   IconFile,
   IconFolder,
   IconHelp,
+  IconPointer,
   IconLayers,
   IconPaste,
   IconPlus,
@@ -29,6 +30,8 @@ interface Props {
   onOpenShortcuts: () => void;
   onOpenSettings: () => void;
   onOpenCommandPalette?: () => void;
+  /** Opens the step-by-step drawing guide. */
+  onOpenGuide?: () => void;
   commandPaletteShortcut?: string;
 }
 
@@ -101,6 +104,7 @@ export default function WelcomeHome({
   onOpenShortcuts,
   onOpenSettings,
   onOpenCommandPalette,
+  onOpenGuide,
   commandPaletteShortcut = '⌘K',
 }: Props) {
   const [featureIndex, setFeatureIndex] = useState(0);
@@ -153,6 +157,7 @@ export default function WelcomeHome({
         <button className="is-current"><Mark size={15} /> Home</button>
         <button onClick={() => onOpenFolderWorkspace()}><IconLayers size={15} /> Folder Workspace</button>
         <div className="welcome-nav-spacer" />
+        {onOpenGuide && <button onClick={onOpenGuide}><IconPointer size={15} /> Learn to draw a plan</button>}
         <button onClick={onOpenShortcuts}><IconHelp size={15} /> Shortcuts & tips</button>
         <button onClick={onOpenSettings}><IconEdit size={15} /> Settings</button>
         <p>Open native Room Viewer files directly. Groundplan never converts your original plan format.</p>

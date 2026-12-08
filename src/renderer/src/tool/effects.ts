@@ -42,6 +42,12 @@ export interface ToolApi {
   ): Promise<EditLike & { text?: string }>;
   draw(shape: 'line' | 'rect' | 'ellipse', x1: number, y1: number, x2: number, y2: number): Promise<EditLike>;
   roomCreatePolygon(points: Array<{ x: number; y: number }>): Promise<EditLike>;
+  drawArc(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    through: { x: number; y: number } | null,
+    bulge?: number | null,
+  ): Promise<EditLike>;
   placeCablePath(name: string, points: Array<{ x: number; y: number }>): Promise<EditLike>;
   placeAvPair(x: number, y: number): Promise<EditLike>;
 }
@@ -137,6 +143,15 @@ export async function runEffect(effect: PendingEffect, api: ToolApi): Promise<Ef
           ? `Drew a ${effect.shape === 'rect' ? 'rectangle' : effect.shape}`
           : undefined,
       };
+    }
+    case 'drawArc': {
+      const reply = await api.drawArc(
+        { x: effect.start.x, y: effect.start.y },
+        { x: effect.end.x, y: effect.end.y },
+        effect.through ? { x: effect.through.x, y: effect.through.y } : null,
+        effect.bulge ?? null,
+      );
+      return { ...reply, status: reply.ok ? 'Drew a curve' : undefined };
     }
     case 'createRoom': {
       const reply = await api.roomCreatePolygon(effect.points.map(({ x, y }) => ({ x, y })));

@@ -300,6 +300,16 @@ import {
   type ReportOptions,
   type SeatingRequestView,
 } from './plan-model.js';
+import { columnsView } from './columns-view.js';
+import {
+  addColumn,
+  addColumnGrid,
+  updateColumn,
+  type ColumnGridSpec,
+  type ColumnPatch,
+  type ColumnSpec,
+} from '../format/columns.js';
+import { drawArc, drawArcThrough } from '../format/arc-draw.js';
 import {
   dimensionAssociationPath,
   loadDimensionAssociations,
@@ -337,6 +347,24 @@ import {
   type PlanFolderLibrary,
   type PlanWorkflowStatus,
 } from './plan-folders.js';
+import { agentBridgeStatus, startAgentBridge, stopAgentBridge } from './agent-bridge.js';
+import { createAgentDispatcher } from './agent-tools.js';
+import { runMcpStdio } from '../agent/mcp-stdio.js';
+
+/**
+ * `Groundplan --mcp`: run as the stdio MCP server an AI assistant launches.
+ *
+ * No window, no single-instance lock, no dock icon. The process only relays
+ * tool calls to the Groundplan the user already has open (see agent-bridge).
+ * stdout carries the protocol, so stray logging goes to stderr.
+ */
+const MCP_MODE = process.argv.includes('--mcp');
+if (MCP_MODE) {
+  console.log = console.error;
+  console.info = console.error;
+  app.dock?.hide();
+  void runMcpStdio({ version: app.getVersion() }).then(() => app.exit(0));
+}
 
 /**
  * macOS AppleDouble sidecars.
@@ -924,6 +952,14 @@ function findDocNode(doc: RVDocument, id: number): RVNode | null {
  * After a successful place inside applyEdit: block, nudge, or allow overlap.
  * Returning ok:false rolls the place back via applyEdit.
  */
+/** The "turn while placing" angle from place options, in radians (0 when unset). */
+function placementTurnRadians(options?: PlaceMoveOverlapOptions): number {
+  const degrees = options?.rotate;
+  if (typeof degrees !== 'number' || !Number.isFinite(degrees)) return 0;
+  const wrapped = ((degrees % 360) + 360) % 360;
+  return wrapped === 0 ? 0 : (wrapped * Math.PI) / 180;
+}
+
 function settlePlacedOverlap(
   doc: RVDocument,
   result: EditRunResult,
@@ -1645,6 +1681,11 @@ const RESULT_CHANNELS = new Set([
   'plan:hang-plot-export',
   'plan:pull-sheet-export',
   'plan:draw',
+  'plan:draw-arc',
+  'plan:column-add',
+  'plan:column-grid',
+  'plan:column-update',
+  'plan:column-delete',
   'plan:add-cable-path',
   'plan:place-av-pair',
   'plan:set-elevation',
@@ -1658,12 +1699,20 @@ const RESULT_CHANNELS = new Set([
   'command:run',
 ]);
 
+/**
+ * Every registered handler, by channel, wrapped exactly as IPC sees it.
+ *
+ * The AI-assistant bridge calls these so an assistant's edit takes the same
+ * path, checks and Undo as the user's click.
+ */
+const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
+
 function handle(
   channel: string,
   listener: (event: Electron.IpcMainInvokeEvent, ...args: never[]) => unknown,
   onError?: unknown,
 ): void {
-  ipcMain.handle(channel, async (event, ...args) => {
+  const wrapped = async (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): Promise<unknown> => {
     try {
       if (!mainWindow || event.sender !== mainWindow.webContents) {
         throw new Error('request rejected from an untrusted renderer');
@@ -1681,7 +1730,71 @@ function handle(
       // an actual failure from the user cancelling a native dialog.
       throw err;
     }
-  });
+  };
+  ipcHandlers.set(channel, wrapped);
+  ipcMain.handle(channel, wrapped);
+}
+
+/**
+ * Tool calls from the user's own AI assistant, run through the window's handlers.
+ *
+ * Groundplan has no model and no API key; this only answers an assistant the
+ * user connected themselves, and only while Settings → AI assistants is on.
+ */
+const agentDispatch = createAgentDispatcher({
+  invoke: async (channel, ...args) => {
+    const handler = ipcHandlers.get(channel);
+    if (!handler || !mainWindow) throw new Error('Groundplan has no window open');
+    return handler({ sender: mainWindow.webContents } as Electron.IpcMainInvokeEvent, ...args);
+  },
+  session: () => session,
+  capturePng: async () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return null;
+    let image = await mainWindow.webContents.capturePage();
+    const { width } = image.getSize();
+    if (width > 1600) image = image.resize({ width: 1600 });
+    return image.toPNG();
+  },
+  showDoc: (doc, opened) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agent:doc', { doc, opened });
+  },
+  openPlan: async (path) => {
+    if (typeof path !== 'string' || !PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
+      throw new Error(`only plan files can be opened (${PLAN_EXTENSIONS.join(', ')})`);
+    }
+    if (!existsSync(path)) throw new Error('no file at that path');
+    if (!(await confirmDiscard('plan'))) return null;
+    return openPath(grantPath(path));
+  },
+});
+
+/** Starts or stops the assistant bridge to match the setting. */
+async function syncAgentBridge(): Promise<void> {
+  settings ??= await loadSettings(app.getPath('userData'));
+  if (settings.assistants.allowLocalAgents) {
+    try {
+      await startAgentBridge(app.getPath('userData'), app.getVersion(), agentDispatch);
+    } catch (error) {
+      console.error('[groundplan] could not start the AI assistant bridge:', error);
+    }
+  } else {
+    await stopAgentBridge();
+  }
+}
+
+/** What Settings shows: whether it is listening, and how to connect an assistant. */
+function agentConnectionInfo() {
+  const packaged = app.isPackaged;
+  // A checkout runs the same server under tsx rather than a second Electron.
+  const command = packaged ? process.execPath : 'npx';
+  const args = packaged ? ['--mcp'] : ['tsx', join(app.getAppPath(), 'tools', 'groundplan-mcp-live.ts')];
+  return {
+    enabled: settings?.assistants.allowLocalAgents === true,
+    ...agentBridgeStatus(),
+    command,
+    args,
+    mcpConfig: { mcpServers: { groundplan: { command, args } } },
+  };
 }
 
 function applyEdit(
@@ -3236,6 +3349,14 @@ function buildMenu(): void {
           label: 'Keyboard Shortcuts…',
           click: () => mainWindow?.webContents.send('menu:shortcuts'),
         },
+        {
+          label: 'Guide: Draw a Diagram…',
+          click: () => mainWindow?.webContents.send('menu:guide'),
+        },
+        {
+          label: 'Ask AI to Draw…',
+          click: () => mainWindow?.webContents.send('menu:ai-draw'),
+        },
         { type: 'separator' },
         { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
         { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
@@ -3269,10 +3390,10 @@ if (!app.isPackaged) {
 // A developer preview uses its own data and may run beside an installed copy.
 // Production still stays single-instance so two windows cannot overwrite the
 // same plan on Windows.
-const gotTheLock = !app.isPackaged || app.requestSingleInstanceLock();
+const gotTheLock = MCP_MODE || !app.isPackaged || app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
-} else {
+} else if (!MCP_MODE) {
   app.on('second-instance', (_event, argv) => {
     const path = pathFromArgv(argv);
     if (mainWindow) {
@@ -3283,7 +3404,7 @@ if (!gotTheLock) {
   });
 }
 
-app.whenReady().then(async () => {
+if (!MCP_MODE) app.whenReady().then(async () => {
   recoveryRoot = join(app.getPath('userData'), 'recovery');
 
   handle('recovery:list', async (): Promise<RecoveryEntry[]> => listRecoveries(recoveryRoot), []);
@@ -4579,12 +4700,14 @@ app.whenReady().then(async () => {
     const guarded = (run: (s: Session) => EditRunResult) =>
       applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
 
+    const extraTurn = placementTurnRadians(options);
     const finish = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
-      if (!reply.ok || alignAngle == null || !reply.created?.length) return reply;
+      const turn = (alignAngle ?? 0) + extraTurn;
+      if (!reply.ok || turn === 0 || !reply.created?.length) return reply;
       const rotated = applyEdit((s) => {
         const node = s.index.byId.get(reply.created![0]!);
         if (!node) return { ok: false, reason: 'placed item missing' };
-        return rotateNode(s.loaded.document, node, alignAngle!);
+        return rotateNode(s.loaded.document, node, turn);
       });
       if (!rotated.ok) return reply;
       return { ...reply, doc: rotated.doc, created: reply.created, method: reply.method };
@@ -4964,12 +5087,14 @@ app.whenReady().then(async () => {
     const guarded = (run: (s: Session) => EditRunResult) =>
       applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
 
+    const extraTurn = placementTurnRadians(options);
     const alignIfDoor = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
-      if (!reply.ok || alignAngle == null || !reply.created?.length) return reply;
+      const turn = (alignAngle ?? 0) + extraTurn;
+      if (!reply.ok || turn === 0 || !reply.created?.length) return reply;
       const rotated = applyEdit((s) => {
         const node = s.index.byId.get(reply.created![0]!);
         if (!node) return { ok: false, reason: 'placed item missing' };
-        return rotateNode(s.loaded.document, node, alignAngle!);
+        return rotateNode(s.loaded.document, node, turn);
       });
       if (!rotated.ok) return reply;
       return {
@@ -6130,6 +6255,71 @@ function seedSeatingTemplate(
 
   handle('plan:draw', (_event, tool: DrawTool, x1: number, y1: number, x2: number, y2: number) =>
     applyEdit((s) => drawShape(s, tool, x1, y1, x2, y2)),
+  );
+
+  /*
+   * Free curves and columns. Both go through applyEdit, so every change is
+   * round-trip verified before the plan is marked dirty, and undo covers it.
+   */
+  handle(
+    'plan:draw-arc',
+    (
+      _event,
+      start: { x: number; y: number },
+      end: { x: number; y: number },
+      through: { x: number; y: number } | null,
+      bulge?: number | null,
+    ) =>
+      applyEdit((s) =>
+        typeof bulge === 'number'
+          ? drawArc(s.loaded.document, start, end, bulge)
+          : through
+            ? drawArcThrough(s.loaded.document, start, end, through)
+            : { ok: false, reason: 'click a point on the curve, or type its size' },
+      ),
+  );
+
+  handle('plan:columns', () => {
+    const s = session;
+    if (!s) return { columns: [], room: null };
+    return columnsView(s.loaded.document);
+  });
+
+  handle('plan:column-add', (_event, spec: ColumnSpec) =>
+    applyEdit((s) => addColumn(s.loaded.document, spec)),
+  );
+
+  handle('plan:column-grid', (_event, grid: ColumnGridSpec) =>
+    applyEdit((s) => addColumnGrid(s.loaded.document, grid)),
+  );
+
+  handle('plan:column-update', (_event, ids: number[], patch: ColumnPatch) =>
+    applyEdit((s) => {
+      const list = Array.isArray(ids) ? ids : [ids as unknown as number];
+      if (!list.length) return { ok: false, reason: 'choose a column first' };
+      const created: number[] = [];
+      for (const id of list) {
+        const node = s.index.byId.get(id);
+        if (!node) return { ok: false, reason: 'that column no longer exists' };
+        const result = updateColumn(s.loaded.document, node, patch ?? {});
+        if (!result.ok) return result;
+        created.push(...(result.created ?? [id]));
+      }
+      return { ok: true, created };
+    }),
+  );
+
+  handle('plan:column-delete', (_event, ids: number[]) =>
+    applyEdit((s) => {
+      for (const id of Array.isArray(ids) ? ids : []) {
+        const index = indexDocument(s.loaded.document);
+        const node = index.byId.get(id);
+        if (!node) continue;
+        const removed = deleteNode(s.loaded.document, index, node);
+        if (!removed.ok) return removed;
+      }
+      return { ok: true };
+    }),
   );
 
   handle('plan:add-cable-path', (_event, name: string, points: Array<{ x: number; y: number }>, kind?: CableKind) =>
@@ -7476,7 +7666,13 @@ function seedSeatingTemplate(
     settings ??= await loadSettings(app.getPath('userData'));
     settings = applyPatch(settings, patch ?? {});
     await saveSettings(app.getPath('userData'), settings);
+    if (patch && 'assistants' in patch) await syncAgentBridge();
     return { ok: true, settings };
+  });
+
+  handle('agent:status', async () => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    return agentConnectionInfo();
   });
 
   handle('app:check-update', async () => {
@@ -7601,10 +7797,15 @@ function seedSeatingTemplate(
     })();
   }, 8000);
   createWindow();
+  void syncAgentBridge();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
+});
+
+app.on('will-quit', () => {
+  if (!MCP_MODE) void stopAgentBridge();
 });
 
 app.on('window-all-closed', () => {

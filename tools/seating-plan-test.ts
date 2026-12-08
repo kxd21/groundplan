@@ -263,6 +263,18 @@ console.log('\nrounds\n');
   );
   check('bigger tables mean fewer of them', bigger.tables.length <= banquet.tables.length);
   check('but more seats each', bigger.tables[0].seats === 10);
+
+  // "10 rounds of 10": a seat cap must not leave rows of empty tables behind.
+  const capped = solveSeating(
+    { ...createSeatingPlan('banquet', stage), tableDiameter: 72 * UNITS_PER_INCH, seatsPerTable: 10, maxSeats: 100 },
+    room,
+  );
+  check('a seat cap seats 100', capped.seats.length === 100, `${capped.seats.length}`);
+  check('and keeps only the 10 tables they sit at', capped.tables.length === 10, `${capped.tables.length}`);
+  check(
+    'every remaining table has its chairs',
+    capped.tables.every((t) => capped.seats.filter((seat) => seat.table === t.index).length === t.seats && t.seats > 0),
+  );
 }
 
 // ---------------------------------------------------------------------------

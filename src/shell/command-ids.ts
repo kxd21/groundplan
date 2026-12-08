@@ -77,6 +77,11 @@ export const COMMAND_IDS = [
   'isolation.exit',
   'seating.variant-save',
   'edit.select-all',
+  'guide.open',
+  'ai.draw',
+  'view.panels',
+  'view.present',
+  'view.focus-layer-exit',
 ] as const;
 
 export type CommandId = (typeof COMMAND_IDS)[number];
@@ -120,6 +125,9 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'view.front', title: 'Front elevation', section: 'View' },
   { id: 'view.side', title: 'Side elevation', section: 'View' },
   { id: 'isolation.exit', title: 'Exit solo / isolation', section: 'View' },
+  { id: 'view.panels', title: 'Hide or show all panels', section: 'View', shortcut: 'Tab' },
+  { id: 'view.present', title: 'Present mode', section: 'View', shortcut: 'F' },
+  { id: 'view.focus-layer-exit', title: 'Exit layer focus', section: 'View' },
   { id: 'seating.variant-save', title: 'Save seating layout variant', section: 'Show' },
   { id: 'tool.select', title: 'Select tool', section: 'Tool', shortcut: 'V' },
   { id: 'tool.hand', title: 'Hand tool', section: 'Tool', shortcut: 'H' },
@@ -146,6 +154,8 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'edit.group', title: 'Group selection', section: 'Edit', shortcut: '⌘G' },
   { id: 'edit.ungroup', title: 'Ungroup selection', section: 'Edit', shortcut: '⌘⇧G' },
   { id: 'edit.select-all', title: 'Select all', section: 'Edit', shortcut: '⌘A' },
+  { id: 'guide.open', title: 'Guide: draw a diagram step by step', section: 'Help' },
+  { id: 'ai.draw', title: 'Ask AI to draw', section: 'Help' },
 ];
 
 /** Map legacy menu IPC channels onto structured command IDs. */
@@ -171,6 +181,8 @@ export const MENU_TO_COMMAND: Record<string, CommandId> = {
   'menu:shape-wizard': 'shape.wizard',
   'menu:palette': 'palette.open',
   'menu:shortcuts': 'help.shortcuts',
+  'menu:guide': 'guide.open',
+  'menu:ai-draw': 'ai.draw',
   'menu:mode-browse': 'mode.browse',
   'menu:mode-place': 'mode.place',
   'menu:mode-inspect': 'mode.inspect',
