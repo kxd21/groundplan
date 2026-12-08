@@ -13,8 +13,8 @@
   },
   "stage": [
     {
-      "xFt": 0,
-      "yFt": -16,
+      "xFt": -12,
+      "yFt": -20,
       "widthFt": 24,
       "depthFt": 8,
       "heightIn": 24,

@@ -3,6 +3,27 @@
 Installers for a first-time setup. Existing copies can update from
 **Help → Check for Updates** or from a signed update folder on a USB drive.
 
+### Room Viewer plans open as Room Viewer drew them
+
+- Walls draw at their real 4″ thickness, door openings cut through them, and
+  dashed lines stay dashed: Groundplan now reads each line's own pen and fill
+  from .rv4/.rs4 files instead of guessing. Files still save back byte for byte.
+- Labels open at the size Room Viewer gave them, and zoom to fit keeps the
+  room's dimension strings on the sheet.
+
+### Equipment and catalog
+
+- Room Viewer's own shape libraries (828 shapes, under their original names
+  and categories) come with the app as starter equipment.
+- Catalog updates download again; they had been reported as "offline".
+- Starter icons such as chairs, 6′ tables and screens no longer drop in tilted.
+- The banquet and arena starting layouts centre the stage and keep it clear of
+  the tables.
+
+### Security
+
+- Updated Electron and Vite to versions with current security fixes.
+
 ### Easier to read, quicker to use
 
 - Every panel is readable in the light theme. The selected room shape, **Save
