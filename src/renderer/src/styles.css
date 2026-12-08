@@ -20903,6 +20903,29 @@ svg.add-item-preview {
   white-space: nowrap;
 }
 
+/* Measure: legs and running total, on its own line under the prompt. */
+.arming.is-measure {
+  width: min(700px, calc(100% - 24px));
+}
+
+.arming.is-measure .tool-state-message {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arming .tool-state-measure {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.arming .tool-state-measure strong {
+  font-size: 13px;
+}
+
 /* ------------------------------------------------------------- add gear */
 
 .add-gear {
