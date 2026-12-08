@@ -3152,3 +3152,10 @@
   justify-content: flex-start;
   width: auto;
 }
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels > * {
+  flex: none;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
+  align-self: flex-start;
+  display: inline-flex;
+}
