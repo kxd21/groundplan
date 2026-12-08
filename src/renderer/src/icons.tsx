@@ -694,3 +694,25 @@ export function IconDimension({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+/** Turn the view a quarter turn anticlockwise: a sheet under a curling arrow. */
+export function IconRotateViewLeft({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <rect x="4.5" y="7" width="7" height="6.5" rx="1" />
+      <path d="M12.6 5.2A5.2 5.2 0 0 0 3.6 4.2" />
+      <path d="M3.4 1.7v2.7h2.7" />
+    </svg>
+  );
+}
+
+/** Turn the view a quarter turn clockwise. */
+export function IconRotateViewRight({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <rect x="4.5" y="7" width="7" height="6.5" rx="1" />
+      <path d="M3.4 5.2A5.2 5.2 0 0 1 12.4 4.2" />
+      <path d="M12.6 1.7v2.7H9.9" />
+    </svg>
+  );
+}

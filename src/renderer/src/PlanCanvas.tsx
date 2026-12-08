@@ -14,7 +14,7 @@ import {
   constrainSpanEnd,
   spanConstraintFor,
 } from './snap.js';
-import { IconPlus, IconMinus, IconFit, IconHand } from './icons.js';
+import { IconPlus, IconMinus, IconFit, IconHand, IconRotateViewLeft, IconRotateViewRight } from './icons.js';
 import type { PlanPoint, PointerSpec } from './tool/machine.js';
 import type { EditablePointPath } from './PointEditor.js';
 import type { PlanBackground } from '../../format/companion.js';
@@ -36,6 +36,17 @@ import {
   type TransformFrame,
 } from './transform-handles.js';
 import { distanceToSegment, hitTest, hitTestCandidates } from './plan-hit.js';
+import {
+  frameToScreen,
+  normalizeDegrees,
+  readableDegrees,
+  readsUpsideDown,
+  rotateVector,
+  screenToFrame,
+  snapDegrees,
+  visibleFrameBox,
+  formatViewAngle,
+} from './view-rotation.js';
 
 const UNITS_PER_FOOT = 120;
 const UNITS_PER_INCH = 10;
@@ -173,6 +184,18 @@ interface Props {
   wheelPrimary?: 'pan' | 'zoom';
   /** When true, scroll-up zooms out. */
   wheelInvertZoom?: boolean;
+  /**
+   * How far the VIEW is turned, in degrees clockwise on screen. The plan itself
+   * never turns; see view-rotation.ts.
+   */
+  viewRotation?: number;
+  /** Asks to turn the view (the compass, its buttons, a trackpad rotate). */
+  onViewRotationChange?: (degrees: number) => void;
+  /**
+   * Plan labels keep the angle they have north-up instead of turning with the
+   * view. Off, they turn with the plan (and flip rather than read upside down).
+   */
+  levelLabels?: boolean;
   /** How rulers and temporary measurements are labelled. */
   units?: UnitSystem;
   /**
@@ -395,6 +418,9 @@ export function PlanCanvas({
   snapStep = 0,
   wheelPrimary = 'pan',
   wheelInvertZoom = false,
+  viewRotation = 0,
+  onViewRotationChange,
+  levelLabels = false,
   units = 'imperial',
   pointerMode,
   spanFrom,
@@ -420,6 +446,88 @@ export function PlanCanvas({
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [view, setView] = useState<View>({ scale: 0.05, offsetX: 0, offsetY: 0 });
   const [size, setSize] = useState({ width: 800, height: 600 });
+  /**
+   * The view angle actually on screen. A quarter-turn step eases over a few
+   * frames so it reads as the sheet turning rather than a jump cut; a trackpad
+   * twist or a compass drag is followed directly.
+   */
+  const [rotation, setShownRotation] = useState(() => normalizeDegrees(viewRotation));
+  const rotationRef = useRef(rotation);
+  rotationRef.current = rotation;
+  /** Where the view is heading, so a fit during a turn fits the final angle. */
+  const targetRotationRef = useRef(normalizeDegrees(viewRotation));
+  targetRotationRef.current = normalizeDegrees(viewRotation);
+  /** Set while the compass or a trackpad drives the angle: follow it directly. */
+  const followRotationRef = useRef(false);
+  useEffect(() => {
+    const target = normalizeDegrees(viewRotation);
+    const from = rotationRef.current;
+    const delta = normalizeDegrees(target - from);
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (Math.abs(delta) < 30 || reduce || followRotationRef.current) {
+      if (from !== target) setShownRotation(target);
+      return;
+    }
+    const start = performance.now();
+    let frame = window.requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - start) / 200);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShownRotation(t >= 1 ? target : normalizeDegrees(from + delta * eased));
+      if (t < 1) frame = window.requestAnimationFrame(step);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [viewRotation]);
+  /**
+   * The compass: click puts north back up, drag turns the view freely
+   * (Shift steps 15°). The drag measures the pointer's bearing about the
+   * compass's own centre, so it turns like a dial under the finger.
+   */
+  const compassDragRef = useRef<{
+    cx: number;
+    cy: number;
+    grab: number;
+    from: number;
+    moved: boolean;
+  } | null>(null);
+  const bearing = (x: number, y: number, cx: number, cy: number) =>
+    (Math.atan2(y - cy, x - cx) * 180) / Math.PI;
+  const onCompassPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const r = e.currentTarget.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    compassDragRef.current = {
+      cx,
+      cy,
+      grab: bearing(e.clientX, e.clientY, cx, cy),
+      from: targetRotationRef.current,
+      moved: false,
+    };
+  };
+  const onCompassPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = compassDragRef.current;
+    if (!drag) return;
+    // A press that barely moves is a click (reset), not a turn.
+    if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < 4) return;
+    const turned = drag.from + normalizeDegrees(bearing(e.clientX, e.clientY, drag.cx, drag.cy) - drag.grab);
+    drag.moved = true;
+    followRotationRef.current = true;
+    onViewRotationChange?.(snapDegrees(turned, e.shiftKey ? 15 : 0));
+  };
+  const onCompassPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = compassDragRef.current;
+    compassDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    followRotationRef.current = false;
+    if (drag && !drag.moved) onViewRotationChange?.(0);
+  };
+
+  /** The view turns about the middle of the canvas. */
+  const pivot = useMemo(() => ({ x: size.width / 2, y: size.height / 2 }), [size.width, size.height]);
+  /** A client point as a point of the upright frame the plan mapping works in. */
+  const clientToFrame = (clientX: number, clientY: number, rect: DOMRect) =>
+    screenToFrame({ x: clientX - rect.left, y: clientY - rect.top }, pivot, rotation);
   const [backgroundImage, setBackgroundImage] = useState<HTMLImageElement | null>(null);
   const panRef = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   /**
@@ -813,18 +921,28 @@ export function PlanCanvas({
     const height = el ? el.clientHeight : size.height;
     if (width < 10 || height < 10) return false;
 
-    const padX = Math.max(width - RULER - 72, 1);
-    const padY = Math.max(height - RULER - 72, 1);
-    const w = Math.max(target.maxX - target.minX, 1);
-    const h = Math.max(target.maxY - target.minY, 1);
+    // A turned view is fitted by the room's footprint as it shows on screen,
+    // and centred on the point the view turns about. Rulers are hidden while
+    // turned, so their gutter is not reserved.
+    const turned = targetRotationRef.current;
+    const gutter = turned ? 0 : RULER;
+    const padX = Math.max(width - gutter - 72, 1);
+    const padY = Math.max(height - gutter - 72, 1);
+    const rawW = Math.max(target.maxX - target.minX, 1);
+    const rawH = Math.max(target.maxY - target.minY, 1);
+    const r = (turned * Math.PI) / 180;
+    const w = Math.abs(rawW * Math.cos(r)) + Math.abs(rawH * Math.sin(r));
+    const h = Math.abs(rawW * Math.sin(r)) + Math.abs(rawH * Math.cos(r));
     const scale = Math.min(4, Math.max(0.0015, Math.min(padX / w, padY / h)));
     const cx = (target.minX + target.maxX) / 2;
     const cy = (target.minY + target.maxY) / 2;
-    setView({
+    const next = {
       scale,
-      offsetX: (width + RULER) / 2 - cx * scale,
-      offsetY: (height + RULER) / 2 + cy * scale,
-    });
+      offsetX: (width + gutter) / 2 - cx * scale,
+      offsetY: (height + gutter) / 2 + cy * scale,
+    };
+    viewRef.current = next;
+    setView(next);
     return true;
   }, [scene, size.width, size.height]);
 
@@ -896,8 +1014,9 @@ export function PlanCanvas({
   }, [view.scale, onZoom]);
 
   const zoomBy = (factor: number) => {
-    const cx = (size.width + RULER) / 2;
-    const cy = (size.height + RULER) / 2;
+    // The middle of the screen, which is also the point a turned view turns about.
+    const cx = rotation ? pivot.x : (size.width + RULER) / 2;
+    const cy = rotation ? pivot.y : (size.height + RULER) / 2;
     scheduleView((v) => {
       const scale = Math.min(4, Math.max(0.0015, v.scale * factor));
       const k = scale / v.scale;
@@ -937,6 +1056,20 @@ export function PlanCanvas({
       return;
     }
 
+    // Everything below draws in the upright frame. A turned view turns the
+    // whole frame about the middle of the canvas, so the drawing code needs no
+    // change; only what can be seen (the corners reach further) and which way
+    // text faces have to know.
+    const box = visibleFrameBox(size.width, size.height, pivot, rotation);
+    ctx.save();
+    let restoreText: (() => void) | null = null;
+    if (rotation) {
+      ctx.translate(pivot.x, pivot.y);
+      ctx.rotate((rotation * Math.PI) / 180);
+      ctx.translate(-pivot.x, -pivot.y);
+      restoreText = keepTextReadable(ctx);
+    }
+
     const { scale, offsetX } = view;
     const tx = (x: number) => x * scale + offsetX;
     const ty = (y: number) => screenY(view, y);
@@ -944,10 +1077,10 @@ export function PlanCanvas({
     // is invisible and need not be sent through the canvas drawing pipeline.
     const viewportPad = 36 / scale;
     const viewport = {
-      minX: (-offsetX - 36) / scale,
-      minY: planY(view, size.height + 36),
-      maxX: (size.width - offsetX + 36) / scale,
-      maxY: planY(view, -36),
+      minX: (box.x - offsetX - 36) / scale,
+      minY: planY(view, box.y + box.height + 36),
+      maxX: (box.x + box.width - offsetX + 36) / scale,
+      maxY: planY(view, box.y - 36),
     };
 
     if (background?.visible && backgroundImage) {
@@ -972,7 +1105,24 @@ export function PlanCanvas({
       ctx.restore();
     }
 
-    drawGrid(ctx, size, view, paper, showGrid, units);
+    if (rotation) {
+      // The grid fills the visible part of the frame, not just the canvas
+      // rectangle, or the corners of a turned view would have no dots.
+      ctx.save();
+      ctx.translate(box.x, box.y);
+      drawGrid(
+        ctx,
+        { width: box.width, height: box.height },
+        { ...view, offsetX: view.offsetX - box.x, offsetY: view.offsetY - box.y },
+        paper,
+        showGrid,
+        units,
+        0,
+      );
+      ctx.restore();
+    } else {
+      drawGrid(ctx, size, view, paper, showGrid, units);
+    }
 
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -1028,7 +1178,17 @@ export function PlanCanvas({
           const lineHeight = fontPx * 1.2;
           ctx.save();
           ctx.translate(tx(p.pts[0] + ox), ty(p.pts[1] + oy));
-          ctx.rotate(((style?.angleDegrees ?? 0) * Math.PI) / 180);
+          // In a turned view a label turns with the plan until it would read
+          // upside down, then flips half a turn, so it can always be read from
+          // the foot of the screen.
+          // With level labels on, a label cancels the view's turn and keeps
+          // the angle it has north-up.
+          {
+            const own = style?.angleDegrees ?? 0;
+            const local = rotation && levelLabels ? own - rotation : own;
+            const flip = rotation && readsUpsideDown(rotation + local) ? 180 : 0;
+            ctx.rotate(((local + flip) * Math.PI) / 180);
+          }
           ctx.font = `${style?.italic ? 'italic ' : ''}${style?.bold ? '700' : '400'} ${fontPx}px "${family}", -apple-system, "Segoe UI", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -1311,7 +1471,16 @@ export function PlanCanvas({
     }
 
     if (marquee) drawMarquee(ctx, marquee, view);
-    if (guides.x != null || guides.y != null) drawGuides(ctx, guides, size, view);
+    if (guides.x != null || guides.y != null) {
+      drawGuides(
+        ctx,
+        guides,
+        rotation
+          ? { x0: box.x, y0: box.y, x1: box.x + box.width, y1: box.y + box.height }
+          : { x0: RULER, y0: RULER, x1: size.width, y1: size.height },
+        view,
+      );
+    }
 
     // One rubber band, chosen by the tool rather than by testing three cells:
     // a draw tool previews its own shape, a measure or dimension previews the
@@ -1363,8 +1532,17 @@ export function PlanCanvas({
       }
     }
 
-    drawRulers(ctx, size, view, paper, units);
+    restoreText?.();
+    ctx.restore();
+
+    // Rulers measure along the screen edges, which no longer run along the
+    // plan's axes once the view is turned, so they step aside until it is
+    // turned back. The compass in the zoom cluster says which way is north.
+    if (!rotation) drawRulers(ctx, size, view, paper, units);
   }, [
+    rotation,
+    pivot,
+    levelLabels,
     scene,
     prepared,
     objectBounds,
@@ -1422,12 +1600,25 @@ export function PlanCanvas({
     const style = editingTextPrimitive.textStyle;
     const fontPx = Math.max(12, labelFontPx(style?.size, view.scale));
     const longest = Math.max(8, ...textEditor!.value.replace(/\r/g, '').split('\n').map((line) => line.length));
+    const at = frameToScreen(
+      {
+        x: editingTextPrimitive.pts[0] * view.scale + view.offsetX,
+        y: screenY(view, editingTextPrimitive.pts[1]),
+      },
+      pivot,
+      rotation,
+    );
+    const angle = rotation
+      ? levelLabels
+        ? (style?.angleDegrees ?? 0)
+        : readableDegrees(rotation + (style?.angleDegrees ?? 0))
+      : (style?.angleDegrees ?? 0);
     return {
-      left: editingTextPrimitive.pts[0] * view.scale + view.offsetX,
-      top: screenY(view, editingTextPrimitive.pts[1]),
+      left: at.x,
+      top: at.y,
       width: Math.max(180, Math.min(560, longest * fontPx * 0.68 + 42)),
       minHeight: Math.max(42, textEditor!.value.replace(/\r/g, '').split('\n').length * fontPx * 1.25 + 18),
-      transform: `translate(-50%, -50%) rotate(${style?.angleDegrees ?? 0}deg)`,
+      transform: `translate(-50%, -50%) rotate(${angle}deg)`,
       fontFamily: `"${(style?.family || 'Arial').replace(/["\\]/g, '')}", sans-serif`,
       fontSize: `${fontPx}px`,
       fontWeight: style?.bold ? 700 : 400,
@@ -1437,7 +1628,7 @@ export function PlanCanvas({
         .join(' ') || 'none',
       color: colorRefToCss(editingTextPrimitive.color, paper),
     };
-  }, [editingTextPrimitive, paper, textEditor, view]);
+  }, [editingTextPrimitive, paper, textEditor, view, pivot, rotation, levelLabels]);
 
   // Lets the window place items dragged in from another plan window.
   useEffect(() => {
@@ -1447,22 +1638,23 @@ export function PlanCanvas({
       if (!canvas) return null;
       const rect = canvas.getBoundingClientRect();
       if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+      const f = screenToFrame({ x: clientX - rect.left, y: clientY - rect.top }, pivot, rotation);
       return {
-        x: (clientX - rect.left - view.offsetX) / view.scale,
-        y: planY(view, clientY - rect.top),
+        x: (f.x - view.offsetX) / view.scale,
+        y: planY(view, f.y),
       };
     };
     return () => {
       clientToPlanRef.current = null;
     };
-  }, [clientToPlanRef, view]);
+  }, [clientToPlanRef, view, pivot, rotation]);
 
   /** Screen pixels to plan coordinates. */
   const toPlan = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
-    const rect = e.currentTarget.getBoundingClientRect();
+    const f = clientToFrame(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
     return {
-      x: (e.clientX - rect.left - view.offsetX) / view.scale,
-      y: planY(view, e.clientY - rect.top),
+      x: (f.x - view.offsetX) / view.scale,
+      y: planY(view, f.y),
     };
   };
 
@@ -1475,9 +1667,7 @@ export function PlanCanvas({
    */
   const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
-    const rect = e.currentTarget.getBoundingClientRect();
-    const mx = e.clientX - rect.left;
-    const my = e.clientY - rect.top;
+    const { x: mx, y: my } = clientToFrame(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect());
     const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? Math.max(size.width, size.height) : 1;
     const deltaX = e.deltaX * unit;
     const deltaY = e.deltaY * unit;
@@ -1495,8 +1685,11 @@ export function PlanCanvas({
     }
 
     // Shift + a conventional mouse wheel pans sideways on both platforms.
-    const panX = e.shiftKey && Math.abs(deltaX) < Math.abs(deltaY) ? deltaY : deltaX;
-    const panY = e.shiftKey && Math.abs(deltaX) < Math.abs(deltaY) ? 0 : deltaY;
+    const screenPanX = e.shiftKey && Math.abs(deltaX) < Math.abs(deltaY) ? deltaY : deltaX;
+    const screenPanY = e.shiftKey && Math.abs(deltaX) < Math.abs(deltaY) ? 0 : deltaY;
+    // A swipe moves the sheet the way the fingers moved on screen, whichever
+    // way the view is turned.
+    const { x: panX, y: panY } = rotateVector({ x: screenPanX, y: screenPanY }, -rotation);
     scheduleView((v) => ({ ...v, offsetX: v.offsetX - panX, offsetY: v.offsetY - panY }));
   };
 
@@ -1553,8 +1746,8 @@ export function PlanCanvas({
       const handle = hitHandle(
         transformFrame,
         view,
-        e.clientX - rect.left,
-        e.clientY - rect.top,
+        clientToFrame(e.clientX, e.clientY, rect).x,
+        clientToFrame(e.clientX, e.clientY, rect).y,
         transformTarget.canRotate,
       );
       const usable = handle === 'rotate' ? transformTarget.canRotate : transformTarget.canResize;
@@ -1832,10 +2025,11 @@ export function PlanCanvas({
       if (right) {
         right.moved = Math.max(right.moved, Math.hypot(e.clientX - right.x, e.clientY - right.y));
       }
+      const moved = rotateVector({ x: e.clientX - pan.x, y: e.clientY - pan.y }, -rotation);
       scheduleView((v) => ({
         ...v,
-        offsetX: pan.ox + (e.clientX - pan.x),
-        offsetY: pan.oy + (e.clientY - pan.y),
+        offsetX: pan.ox + moved.x,
+        offsetY: pan.oy + moved.y,
       }));
       return;
     }
@@ -1941,8 +2135,8 @@ export function PlanCanvas({
       const over = hitHandle(
         transformFrame,
         view,
-        e.clientX - rect.left,
-        e.clientY - rect.top,
+        clientToFrame(e.clientX, e.clientY, rect).x,
+        clientToFrame(e.clientX, e.clientY, rect).y,
         transformTarget.canRotate,
       );
       const usable = over === 'rotate' ? transformTarget.canRotate : transformTarget.canResize;
@@ -2133,7 +2327,7 @@ export function PlanCanvas({
       // has to agree with what a drag from here would actually do.
       style={
         activeHandle && transformFrame
-          ? ({ '--canvas-cursor': cursorFor(activeHandle, transformFrame.angle) } as CSSProperties)
+          ? ({ '--canvas-cursor': cursorFor(activeHandle, transformFrame.angle - rotation) } as CSSProperties)
           : undefined
       }
       data-handle={activeHandle ? 'on' : undefined}
@@ -2308,6 +2502,55 @@ export function PlanCanvas({
         <button className="icon-btn" onClick={fit} title="Zoom to fit (Cmd/Ctrl+0)" aria-label="Zoom to fit">
           <IconFit />
         </button>
+        {onViewRotationChange && (
+          <span className="view-turn" role="group" aria-label="Turn the view">
+            <span className="zoom-divider" aria-hidden />
+            <button
+              className="icon-btn"
+              onClick={() => onViewRotationChange(normalizeDegrees(targetRotationRef.current - 90))}
+              title="Turn view left 90° (Option/Alt+[)"
+              aria-label="Turn view left"
+              aria-keyshortcuts="Alt+BracketLeft"
+            >
+              <IconRotateViewLeft />
+            </button>
+            <button
+              className={`icon-btn view-compass${rotation ? ' is-turned' : ''}`}
+              onPointerDown={onCompassPointerDown}
+              onPointerMove={onCompassPointerMove}
+              onPointerUp={onCompassPointerUp}
+              onPointerCancel={onCompassPointerUp}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onViewRotationChange(0);
+                }
+              }}
+              title={
+                rotation
+                  ? `View turned ${formatViewAngle(rotation)}. Click for north up; drag to turn (Shift steps 15°)`
+                  : 'North is up. Drag to turn the view (Shift steps 15°)'
+              }
+              aria-label={rotation ? `Reset view to north up, now turned ${formatViewAngle(rotation)}` : 'View compass, north up'}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ transform: `rotate(${rotation}deg)` }}>
+                <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
+                <path className="view-compass-north" d="M8 2.2 10.1 8H5.9Z" />
+                <path d="M8 13.8 10.1 8H5.9Z" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+              </svg>
+            </button>
+            {rotation !== 0 && <span className="zoom-level num view-turn-angle">{formatViewAngle(rotation)}</span>}
+            <button
+              className="icon-btn"
+              onClick={() => onViewRotationChange(normalizeDegrees(targetRotationRef.current + 90))}
+              title="Turn view right 90° (Option/Alt+])"
+              aria-label="Turn view right"
+              aria-keyshortcuts="Alt+BracketRight"
+            >
+              <IconRotateViewRight />
+            </button>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -2321,11 +2564,65 @@ export function PlanCanvas({
  * the difference between a drawing that looks drafted and one that looks
  * nudged, so object alignment wins when both are in range.
  */
+/**
+ * Keeps every overlay label readable while the view is turned.
+ *
+ * Measurements, size chips and wall readouts are drawn in the upright frame,
+ * so a turned view turns them too. Each call checks the angle it would really
+ * show at; past a quarter turn either way it is drawn half a turn round
+ * instead, with its alignment mirrored so it still sits in the same place
+ * beside its mark. Returns the function that puts the context back.
+ */
+function keepTextReadable(ctx: CanvasRenderingContext2D): () => void {
+  const flipAlign: Record<string, CanvasTextAlign> = {
+    left: 'right',
+    right: 'left',
+    start: 'end',
+    end: 'start',
+    center: 'center',
+  };
+  const flipBaseline: Record<string, CanvasTextBaseline> = {
+    top: 'bottom',
+    hanging: 'alphabetic',
+    bottom: 'top',
+    alphabetic: 'hanging',
+    ideographic: 'top',
+    middle: 'middle',
+  };
+  const wrap = (draw: CanvasRenderingContext2D['fillText']): CanvasRenderingContext2D['fillText'] =>
+    function readable(this: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth?: number) {
+      const m = ctx.getTransform();
+      const screenDeg = (Math.atan2(m.b, m.a) * 180) / Math.PI;
+      const call = (px: number, py: number) =>
+        maxWidth === undefined ? draw.call(ctx, text, px, py) : draw.call(ctx, text, px, py, maxWidth);
+      if (!readsUpsideDown(screenDeg)) {
+        call(x, y);
+        return;
+      }
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.PI);
+      ctx.textAlign = flipAlign[ctx.textAlign] ?? ctx.textAlign;
+      ctx.textBaseline = flipBaseline[ctx.textBaseline] ?? ctx.textBaseline;
+      call(0, 0);
+      ctx.restore();
+    };
+  const fill = ctx.fillText;
+  const stroke = ctx.strokeText;
+  ctx.fillText = wrap(fill);
+  ctx.strokeText = wrap(stroke);
+  return () => {
+    // The wrappers are own properties over the prototype's methods.
+    delete (ctx as { fillText?: unknown }).fillText;
+    delete (ctx as { strokeText?: unknown }).strokeText;
+  };
+}
+
 /** Alignment guides, drawn only while a snap is actually holding. */
 function drawGuides(
   ctx: CanvasRenderingContext2D,
   guides: { x?: number; y?: number },
-  size: { width: number; height: number },
+  area: { x0: number; y0: number; x1: number; y1: number },
   view: View,
 ): void {
   ctx.save();
@@ -2335,13 +2632,13 @@ function drawGuides(
   ctx.beginPath();
   if (guides.x != null) {
     const x = Math.round(guides.x * view.scale + view.offsetX) + 0.5;
-    ctx.moveTo(x, RULER);
-    ctx.lineTo(x, size.height);
+    ctx.moveTo(x, area.y0);
+    ctx.lineTo(x, area.y1);
   }
   if (guides.y != null) {
     const y = Math.round(screenY(view, guides.y)) + 0.5;
-    ctx.moveTo(RULER, y);
-    ctx.lineTo(size.width, y);
+    ctx.moveTo(area.x0, y);
+    ctx.lineTo(area.x1, y);
   }
   ctx.stroke();
   ctx.restore();
@@ -2650,6 +2947,8 @@ function drawGrid(
   paper: boolean,
   visible = true,
   system: UnitSystem = 'imperial',
+  /** Dots stop short of the ruler gutter; a turned view has none. */
+  gutter = RULER,
 ): void {
   if (!visible) return;
   const minor = gridStepUnits(view.scale, 9, system);
@@ -2669,9 +2968,9 @@ function drawGrid(
       const startX = view.offsetX % gap;
       const startY = view.offsetY % gap;
       for (let x = startX; x < size.width; x += gap) {
-        if (x < RULER) continue;
+        if (x < gutter) continue;
         for (let y = startY; y < size.height; y += gap) {
-          if (y < RULER) continue;
+          if (y < gutter) continue;
           ctx.fillRect(Math.round(x) - radius / 2, Math.round(y) - radius / 2, radius, radius);
         }
       }
