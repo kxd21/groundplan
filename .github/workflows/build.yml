@@ -8,10 +8,20 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+    # `labeled` lets a PR opt in to the Mac build by adding the mac-build label.
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# A newer push to the same PR or to main replaces the run still going. Several
+# merges to main land within seconds of each other, and each queued a macOS
+# runner; those runners are scarce, so the stale runs starved the new ones.
+# Tag builds are never cancelled.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   check:
@@ -42,16 +52,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-latest
-            script: dist:mac
-            artifact: groundplan-macos
-          - os: windows-latest
-            script: dist:win
-            artifact: groundplan-windows
-          - os: ubuntu-latest
-            script: dist:linux
-            artifact: groundplan-linux
+        # Hosted macOS runners are often out of capacity. When none is free
+        # for about 20 minutes GitHub cancels the job ("not acquired by Runner
+        # ... even after multiple attempts") and the whole PR goes red with no
+        # code fault. So pull requests build Windows and Linux only; main,
+        # tags and manual runs still build and launch the Mac app. Add the
+        # mac-build label to a PR that changes Mac packaging to include it.
+        include: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'mac-build')) && '[{"os":"macos-latest","script":"dist:mac","artifact":"groundplan-macos"},{"os":"windows-latest","script":"dist:win","artifact":"groundplan-windows"},{"os":"ubuntu-latest","script":"dist:linux","artifact":"groundplan-linux"}]' || '[{"os":"windows-latest","script":"dist:win","artifact":"groundplan-windows"},{"os":"ubuntu-latest","script":"dist:linux","artifact":"groundplan-linux"}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
