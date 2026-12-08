@@ -1,0 +1,242 @@
+/**
+ * Groundplan buttons for Elgato Stream Deck.
+ *
+ * Each key opens a `groundplan://run/<key>` link. Groundplan registers that
+ * link type, so the press brings Groundplan forward (starting it if it is not
+ * running) and runs the same command as its menu. No network, no account, no
+ * settings: the plugin never talks to anything but the Stream Deck app and
+ * the operating system's "open this link" call.
+ *
+ * Plain Node with no dependencies, so it runs on the Node 20 the Stream Deck
+ * app ships, without a build step. Source: kxd21/groundplan,
+ * resources/stream-deck/.
+ */
+
+'use strict';
+
+const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
+const net = require('node:net');
+
+const ACTION_PREFIX = 'com.groundplan.controls.';
+const KEY_PATTERN = /^[a-z0-9-]+$/;
+
+/** `-port 28196 -pluginUUID X -registerEvent registerPlugin -info {...}` */
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length - 1; i++) {
+    if (argv[i].startsWith('-')) out[argv[i].replace(/^-+/, '')] = argv[i + 1];
+  }
+  return out;
+}
+
+/** The Groundplan link for a Stream Deck action UUID, or null. */
+function linkForAction(action) {
+  if (typeof action !== 'string' || !action.startsWith(ACTION_PREFIX)) return null;
+  const key = action.slice(ACTION_PREFIX.length);
+  return KEY_PATTERN.test(key) ? `groundplan://run/${key}` : null;
+}
+
+/** Asks the OS to open a link; calls back with false if nothing handled it. */
+function openLink(url, done) {
+  let child;
+  try {
+    child =
+      process.platform === 'win32'
+        ? // Hands the link to its registered app without a shell, so no quoting games.
+          spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { windowsHide: true, stdio: 'ignore' })
+        : process.platform === 'darwin'
+          ? spawn('open', [url], { stdio: 'ignore' })
+          : spawn('xdg-open', [url], { stdio: 'ignore' });
+  } catch {
+    done(false);
+    return;
+  }
+  child.once('error', () => done(false));
+  child.once('exit', (code) => done(code === 0));
+}
+
+/* ------------------------------------------------------------------------ */
+/* A small WebSocket client. Node 20 has no WebSocket unless a flag is set,  */
+/* and the Stream Deck app only speaks short JSON text messages on loopback. */
+/* ------------------------------------------------------------------------ */
+
+function connectSocket(port, handlers) {
+  if (typeof globalThis.WebSocket === 'function') {
+    const ws = new globalThis.WebSocket(`ws://127.0.0.1:${port}`);
+    ws.addEventListener('open', () => handlers.open());
+    ws.addEventListener('message', (event) => handlers.message(String(event.data)));
+    ws.addEventListener('close', () => handlers.close());
+    ws.addEventListener('error', () => handlers.close());
+    return { send: (text) => ws.send(text) };
+  }
+  return rawSocket(port, handlers);
+}
+
+function rawSocket(port, handlers) {
+  const key = crypto.randomBytes(16).toString('base64');
+  const expectedAccept = crypto
+    .createHash('sha1')
+    .update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11')
+    .digest('base64');
+  const socket = net.connect(port, '127.0.0.1');
+  let upgraded = false;
+  let buffer = Buffer.alloc(0);
+  let fragments = [];
+  let closed = false;
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    socket.destroy();
+    handlers.close();
+  };
+
+  const writeFrame = (opcode, payload) => {
+    const mask = crypto.randomBytes(4);
+    const length = payload.length;
+    let header;
+    if (length < 126) {
+      header = Buffer.from([0x80 | opcode, 0x80 | length]);
+    } else if (length < 65536) {
+      header = Buffer.alloc(4);
+      header[0] = 0x80 | opcode;
+      header[1] = 0x80 | 126;
+      header.writeUInt16BE(length, 2);
+    } else {
+      header = Buffer.alloc(10);
+      header[0] = 0x80 | opcode;
+      header[1] = 0x80 | 127;
+      header.writeBigUInt64BE(BigInt(length), 2);
+    }
+    const masked = Buffer.alloc(length);
+    for (let i = 0; i < length; i++) masked[i] = payload[i] ^ mask[i % 4];
+    socket.write(Buffer.concat([header, mask, masked]));
+  };
+
+  const readFrames = () => {
+    for (;;) {
+      if (buffer.length < 2) return;
+      const fin = (buffer[0] & 0x80) !== 0;
+      const opcode = buffer[0] & 0x0f;
+      const isMasked = (buffer[1] & 0x80) !== 0;
+      let length = buffer[1] & 0x7f;
+      let offset = 2;
+      if (length === 126) {
+        if (buffer.length < 4) return;
+        length = buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        if (buffer.length < 10) return;
+        length = Number(buffer.readBigUInt64BE(2));
+        offset = 10;
+      }
+      const maskOffset = offset;
+      if (isMasked) offset += 4;
+      if (buffer.length < offset + length) return;
+      let payload = buffer.subarray(offset, offset + length);
+      if (isMasked) {
+        const mask = buffer.subarray(maskOffset, maskOffset + 4);
+        payload = Buffer.from(payload.map((byte, i) => byte ^ mask[i % 4]));
+      }
+      buffer = buffer.subarray(offset + length);
+
+      if (opcode === 0x8) {
+        close();
+        return;
+      }
+      if (opcode === 0x9) {
+        writeFrame(0xa, payload);
+        continue;
+      }
+      if (opcode === 0xa) continue;
+      if (opcode === 0x1 || opcode === 0x0) {
+        fragments.push(Buffer.from(payload));
+        if (fin) {
+          const text = Buffer.concat(fragments).toString('utf8');
+          fragments = [];
+          handlers.message(text);
+        }
+      }
+    }
+  };
+
+  socket.on('connect', () => {
+    socket.write(
+      [
+        'GET / HTTP/1.1',
+        `Host: 127.0.0.1:${port}`,
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        `Sec-WebSocket-Key: ${key}`,
+        'Sec-WebSocket-Version: 13',
+        '',
+        '',
+      ].join('\r\n'),
+    );
+  });
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    if (!upgraded) {
+      const end = buffer.indexOf('\r\n\r\n');
+      if (end < 0) return;
+      const head = buffer.subarray(0, end).toString('latin1');
+      buffer = buffer.subarray(end + 4);
+      const accept = /\r\nsec-websocket-accept:\s*(\S+)/i.exec(head);
+      if (!/^HTTP\/1\.1 101/.test(head) || !accept || accept[1] !== expectedAccept) {
+        close();
+        return;
+      }
+      upgraded = true;
+      handlers.open();
+    }
+    readFrames();
+  });
+  socket.on('error', close);
+  socket.on('close', close);
+
+  return { send: (text) => writeFrame(0x1, Buffer.from(text, 'utf8')) };
+}
+
+/* ------------------------------------------------------------------------ */
+
+function main(argv) {
+  const args = parseArgs(argv);
+  const port = Number(args.port);
+  if (!port || !args.pluginUUID || !args.registerEvent) {
+    console.error('Groundplan buttons: started without Stream Deck arguments.');
+    process.exit(1);
+  }
+
+  const socket = connectSocket(port, {
+    open() {
+      socket.send(JSON.stringify({ event: args.registerEvent, uuid: args.pluginUUID }));
+    },
+    message(text) {
+      let message;
+      try {
+        message = JSON.parse(text);
+      } catch {
+        return;
+      }
+      if (message.event !== 'keyDown' && message.event !== 'dialDown' && message.event !== 'touchTap') return;
+      const url = linkForAction(message.action);
+      if (!url) return;
+      openLink(url, (ok) => {
+        if (ok) return;
+        // Groundplan missing, or this copy never registered its links: say so
+        // on the key, and let the Stream Deck app try the link itself.
+        socket.send(JSON.stringify({ event: 'showAlert', context: message.context }));
+        socket.send(JSON.stringify({ event: 'openUrl', payload: { url } }));
+      });
+    },
+    close() {
+      // The Stream Deck app restarts its plugins; nothing to clean up.
+      process.exit(0);
+    },
+  });
+}
+
+if (require.main === module) main(process.argv.slice(2));
+
+module.exports = { parseArgs, linkForAction, connectSocket };

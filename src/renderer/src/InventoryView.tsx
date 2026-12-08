@@ -72,6 +72,10 @@ interface Props {
   canPlace: boolean;
   onError: (message: string) => void;
   onStatus: (message: string) => void;
+  /** Changes each time something (the New asset command) asks for the new-item form. */
+  newItemRequest?: number;
+  /** Called once the form is open, so returning to the inventory later does not reopen it. */
+  onNewItemOpened?: () => void;
   onDrawElevation?: (request: {
     baseName: string;
     view: 'front' | 'side';
@@ -178,6 +182,8 @@ export function InventoryView({
   canPlace,
   onError,
   onStatus,
+  newItemRequest = 0,
+  onNewItemOpened,
   onDrawElevation,
 }: Props) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -187,6 +193,11 @@ export function InventoryView({
   const [wDraft, setWDraft] = useState('');
   const [hDraft, setHDraft] = useState('');
   const [adding, setAdding] = useState(false);
+  useEffect(() => {
+    if (newItemRequest <= 0) return;
+    setAdding(true);
+    onNewItemOpened?.();
+  }, [newItemRequest, onNewItemOpened]);
   const [showAddGear, setShowAddGear] = useState(false);
   const [newName, setNewName] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
