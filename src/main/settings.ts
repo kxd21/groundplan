@@ -54,6 +54,12 @@ export interface Settings {
     showGrid: boolean;
     /** Start newly opened plans on a white sheet instead of a dark sheet. */
     paperSheet: boolean;
+    /**
+     * Which sheet the plan sits on. `auto` follows the app's appearance: a
+     * black sheet in dark mode, white paper in light mode. Absent on settings
+     * written before this existed; `paperSheet: false` then still means dark.
+     */
+    sheet?: 'auto' | 'paper' | 'dark';
     /** Fit the room to the available canvas when a plan opens. */
     autoFitOnOpen: boolean;
     /** Switch the inspector to Properties after clicking an object. */
