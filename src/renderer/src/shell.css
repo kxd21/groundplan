@@ -3085,3 +3085,70 @@
   background: var(--sh-ink-4);
 }
 .app[data-theme] .toolbar .ribbon-quickbar { color: var(--sh-ink); }
+
+/* ── Properties: explanations behind an ⓘ ──────────────────────────────── */
+
+/* Prince: the explanation text made the panel look busy. Each explanation now
+   sits behind a small ⓘ beside its heading and opens on hover, or while you
+   are working inside that section. It stays in the page for screen readers. */
+.app[data-theme] .inspector .selected-item-section :is(.tool-group, .field) {
+  position: relative;
+}
+.app[data-theme] .inspector .selected-item-section .tool-group:has(> .hint) > .tool-label,
+.app[data-theme] .inspector .selected-item-section .field:has(> .field-help) > label,
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: help;
+}
+.app[data-theme] .inspector .selected-item-section .tool-group:has(> .hint) > .tool-label::after,
+.app[data-theme] .inspector .selected-item-section .field:has(> .field-help) > label::after,
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels::after {
+  content: 'i';
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--sh-ink-4);
+  border-radius: 50%;
+  color: var(--sh-ink-3);
+  font: italic 600 9.5px/1 Georgia, 'Times New Roman', serif;
+  text-transform: none;
+}
+.app[data-theme] .inspector .selected-item-section :is(.tool-group > .hint, .field > .field-help, .transform-row > .hint) {
+  position: absolute;
+  z-index: 30;
+  top: 30px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 10px;
+  background: var(--sh-panel-solid);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.app[data-theme] .inspector .selected-item-section .field > .field-help { top: 22px; }
+.app[data-theme] .inspector .selected-item-section .transform-row > .hint { top: 22px; }
+.app[data-theme] .inspector .selected-item-section .tool-group:has(> .tool-label:hover) > .hint,
+.app[data-theme] .inspector .selected-item-section .field:has(> label:hover) > .field-help,
+.app[data-theme] .inspector .selected-item-section .transform-row:has(.transform-labels:hover) > .hint {
+  opacity: 1;
+  visibility: visible;
+}
+/* The closing "drag to move…" line repeated what the bar above shows. */
+.app[data-theme] .inspector .selected-item-section > section > .hint:last-child {
+  display: none;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
+  justify-content: flex-start;
+  width: auto;
+}
