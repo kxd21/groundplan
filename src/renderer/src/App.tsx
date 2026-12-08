@@ -549,12 +549,19 @@ export function App() {
     [visible, unprintedLayers],
   );
   const [paper, setPaper] = useState(true);
+  /** The sheet preference from settings; `auto` follows the appearance. */
+  const [sheetPreference, setSheetPreference] = useState<'auto' | 'paper' | 'dark'>('auto');
   const [appearance, setAppearance] = useState<SettingsAppPreferences['appearance']>(() => {
     const saved = localStorage.getItem('groundplan:appearance');
     return saved === 'dark' || saved === 'light' || saved === 'system' ? saved : 'system';
   });
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const darkMode = appearance === 'dark' || (appearance === 'system' && systemDark);
+  // On `auto` the sheet follows the appearance: black in dark mode, paper in
+  // light mode. The toolbar's sheet button still flips it for the session.
+  useEffect(() => {
+    if (sheetPreference === 'auto') setPaper(!darkMode);
+  }, [darkMode, sheetPreference]);
   const [density, setDensity] = useState<SettingsAppPreferences['density']>(
     () => localStorage.getItem('groundplan:density') === 'compact' ? 'compact' : 'comfortable',
   );
@@ -1655,6 +1662,7 @@ export function App() {
             bulkDeleteWarning: number;
             objectSnap?: boolean;
             paperSheet?: boolean;
+            sheet?: 'auto' | 'paper' | 'dark';
             autoFitOnOpen?: boolean;
             wheelPrimary?: 'pan' | 'zoom';
             wheelInvertZoom?: boolean;
@@ -1678,7 +1686,14 @@ export function App() {
         setUnitSystem(s.drawing.units === 'metric' ? 'metric' : 'imperial');
         setShowGrid(s.drawing.showGrid !== false);
         setObjectSnap(s.drawing.objectSnap !== false);
-        setPaper(s.drawing.paperSheet !== false);
+        const sheet =
+          s.drawing.sheet === 'paper' || s.drawing.sheet === 'dark' || s.drawing.sheet === 'auto'
+            ? s.drawing.sheet
+            : s.drawing.paperSheet === false
+              ? 'dark'
+              : 'auto';
+        setSheetPreference(sheet);
+        if (sheet !== 'auto') setPaper(sheet === 'paper');
         setAutoFitOnOpen(s.drawing.autoFitOnOpen !== false);
         setWheelPrimary(s.drawing.wheelPrimary === 'zoom' ? 'zoom' : 'pan');
         setWheelInvertZoom(s.drawing.wheelInvertZoom === true);

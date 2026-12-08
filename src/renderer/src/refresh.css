@@ -425,3 +425,160 @@
   padding: 0 6px;
   font-size: 11px;
 }
+
+/* ══ Mockup pass: the "new interface concept" look ══════════════════════
+ *
+ * Inter on Mac and Linux; pure black behind floating rounded panels in dark
+ * mode; the selected workspace pill is a lit white key; panel tabs are quiet
+ * pills that light up when chosen. Windows keeps Segoe UI.
+ * ─────────────────────────────────────────────────────────────────────── */
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('./assets/fonts/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+.app:not([data-platform='win32']) {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-feature-settings: 'cv11';
+}
+
+/* Dialogs and menus portal outside .app on some paths; give them the face too. */
+body:not(:has(.app[data-platform='win32'])) {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+
+/* ── Dark: black window, panels float on it ────────────────────────────── */
+
+.app[data-theme='dark'],
+.app[data-theme='dark'] .body,
+.app[data-theme='dark'] .statusbar {
+  background: #000000;
+}
+
+.app[data-theme='dark'] .toolbar {
+  --surface: #000000;
+  background: #000000;
+  border-bottom-color: transparent;
+  box-shadow: none;
+}
+
+.app[data-theme='dark'] .body.is-plan-dock {
+  gap: 8px;
+  padding: 4px 8px 6px;
+}
+
+.app[data-theme='dark'] .body.is-plan-dock > :is(.editor-tool-rail, .stage, .rail, .inspector, .create-setup-pane, .plan-tool-dock) {
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.app[data-theme='dark'] .body.is-plan-dock > :is(.editor-tool-rail, .rail, .inspector, .create-setup-pane, .plan-tool-dock) {
+  --surface: #0c0c0c;
+  --bg: #080808;
+  background: #0c0c0c;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.app[data-theme='dark'] .body.is-plan-dock > .stage {
+  background: #000000;
+}
+
+/* The resize grip sits in the gutter between the canvas and the dock. */
+.app[data-theme='dark'] .body.is-plan-dock .dock-resize {
+  right: calc(var(--dock-w) + 12px);
+}
+
+/* ── Workspace switcher: the chosen tab is a lit white key ─────────────── */
+
+.app[data-theme='dark'] .toolbar .seg.tabs.workspace-tabs {
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app[data-theme='dark'] .toolbar .seg.tabs.workspace-tabs button {
+  padding: 0 14px;
+  color: #c2c2c2;
+  font-weight: 500;
+}
+
+.app[data-theme='dark'] .toolbar .seg.tabs.workspace-tabs button.active,
+.app[data-theme='dark'] .toolbar .seg.tabs.workspace-tabs button.active:hover:not(:disabled) {
+  background: linear-gradient(180deg, #ffffff, #d9d9d9);
+  color: #000000;
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(255, 255, 255, 0.28);
+}
+
+/* ── Panel tabs: quiet pills, the chosen one lifts ─────────────────────── */
+
+.app[data-theme='dark'] :is(.equipment-source-tabs, .inspector-tabs, .rail-source-tabs) {
+  display: flex;
+  gap: 2px;
+  margin: 8px 8px 4px;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.app[data-theme='dark'] :is(.equipment-source-tabs, .inspector-tabs, .rail-source-tabs) button {
+  flex: 1;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #b0b0b0;
+  font-weight: 500;
+}
+
+.app[data-theme='dark'] :is(.equipment-source-tabs, .inspector-tabs, .rail-source-tabs) button:hover:not(:disabled) {
+  border: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+}
+
+.app[data-theme='dark'] :is(.equipment-source-tabs, .inspector-tabs, .rail-source-tabs) button.active,
+.app[data-theme='dark'] :is(.equipment-source-tabs, .inspector-tabs, .rail-source-tabs) button.active:hover:not(:disabled) {
+  border: 0;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* ── Search fields read as one rounded well ────────────────────────────── */
+
+.app[data-theme='dark'] :is(.equipment-panel, .plan-items-palette, .rail) .search {
+  border-color: rgba(255, 255, 255, 0.11);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.app[data-theme='dark'] :is(.equipment-panel, .plan-items-palette, .rail) .search:focus-within {
+  border-color: #0a84ff;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
+}
+
+/* The mockup's panel tabs are words only; the icons made them two lines tall. */
+.app[data-theme='dark'] .inspector-tabs button svg {
+  display: none;
+}

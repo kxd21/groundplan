@@ -909,7 +909,7 @@ export function PlanCanvas({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const sheet = paper ? '#fbfbfb' : '#0e1013';
+    const sheet = paper ? '#fbfbfb' : '#000000';
     ctx.fillStyle = sheet;
     ctx.fillRect(0, 0, size.width, size.height);
 
@@ -2630,8 +2630,44 @@ function drawGrid(
     ctx.restore();
   };
 
-  draw(minor, paper ? 0.05 : 0.045);
-  if (spacing * 5 < Math.max(size.width, size.height)) draw(minor * 5, paper ? 0.11 : 0.09);
+  if (!paper) {
+    // The dark sheet is a black field with a dot at every grid crossing, so
+    // the walls and gear read first and the grid recedes.
+    drawDots(ctx, size, view, minor, 'rgba(255,255,255,0.16)', spacing >= 10 ? 1 : 0.75);
+    if (spacing * 5 < Math.max(size.width, size.height)) {
+      drawDots(ctx, size, view, minor * 5, 'rgba(255,255,255,0.32)', 1.1);
+    }
+    return;
+  }
+  draw(minor, 0.05);
+  if (spacing * 5 < Math.max(size.width, size.height)) draw(minor * 5, 0.11);
+}
+
+function drawDots(
+  ctx: CanvasRenderingContext2D,
+  size: { width: number; height: number },
+  view: View,
+  step: number,
+  color: string,
+  radius: number,
+): void {
+  const gap = step * view.scale;
+  if (gap < 5) return;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  const startX = view.offsetX % gap;
+  const startY = view.offsetY % gap;
+  for (let x = startX; x < size.width; x += gap) {
+    if (x < RULER) continue;
+    for (let y = startY; y < size.height; y += gap) {
+      if (y < RULER) continue;
+      ctx.moveTo(x + radius, y);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
+  }
+  ctx.fill();
+  ctx.restore();
 }
 
 /**
