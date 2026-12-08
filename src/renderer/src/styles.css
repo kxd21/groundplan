@@ -19582,76 +19582,130 @@ a,
   gap: 10px;
 }
 
-/* ── Right-click menu on the plan ───────────────────────────────────────────
- * The canvas is a dark or light drafting sheet depending on the sheet mode, so
- * the menu declares its own light chrome the way the dock panels do rather
- * than inheriting whatever is under the pointer. */
+/* ── Right-click menus (plan, layer rows) ────────────────────────────────────
+ * Laid out like Figma's: compact rows, quiet shortcuts on the right, rules
+ * between groups, ▸ submenus. It follows the app theme (it is portaled to
+ * <body>, so it reads :root[data-theme]), not the sheet under the pointer.
+ * The only colour is the blue highlight on the row under the pointer or
+ * keyboard, the system way of saying "this one", and red on Delete. */
 
 .plan-context-menu {
-  --surface: #ffffff;
-  --surface-2: #f4f4f4;
-  --surface-3: #ececec;
-  --line: rgba(40, 40, 40, 0.1);
-  --ink: #222222;
-  --ink-2: #5f5f5f;
-  --danger: #c92a2a;
+  --cm-surface: rgba(30, 30, 30, 0.96);
+  --cm-line: rgba(255, 255, 255, 0.12);
+  --cm-rule: rgba(255, 255, 255, 0.1);
+  --cm-ink: #f2f2f2;
+  --cm-ink-2: #a8a8a8;
+  --cm-hover: #0071e3;
+  --cm-hover-ink: #ffffff;
+  --cm-danger: #ff6b6b;
   position: fixed;
   z-index: 400;
-  min-width: 220px;
-  padding: 6px;
-  color: var(--ink);
+  min-width: 232px;
+  max-width: 320px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 5px;
+  color: var(--cm-ink);
+  color-scheme: dark;
+  font-family: inherit;
+  background: var(--cm-surface);
+  border: 1px solid var(--cm-line);
+  border-radius: 9px;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.6),
+    0 12px 32px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  outline: none;
+  animation: plan-context-in 90ms ease-out;
+}
+
+:root[data-theme='light'] .plan-context-menu {
+  --cm-surface: rgba(255, 255, 255, 0.97);
+  --cm-line: rgba(0, 0, 0, 0.14);
+  --cm-rule: rgba(0, 0, 0, 0.1);
+  --cm-ink: #1d1d1d;
+  --cm-ink-2: #6b6b6b;
+  --cm-danger: #c92a2a;
   color-scheme: light;
-  background: var(--surface);
-  border: 1px solid #d3d3d3;
-  border-radius: var(--radius);
-  box-shadow: 0 16px 40px rgba(13, 13, 13, 0.22);
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+@keyframes plan-context-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-context-menu {
+    animation: none;
+  }
 }
 
 .plan-context-menu button {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   width: 100%;
-  padding: 7px 10px;
+  min-height: 24px;
+  padding: 3px 8px 3px 4px;
   font: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
   text-align: left;
-  color: var(--ink);
+  color: var(--cm-ink);
   background: transparent;
   border: 0;
-  border-radius: var(--radius-sm);
-  cursor: pointer;
+  border-radius: 5px;
+  box-shadow: none;
+  cursor: default;
 }
 
 .plan-context-menu button:hover:not(:disabled),
-.plan-context-menu button:focus-visible {
-  background: #f2f2f2;
+.plan-context-menu button:focus-visible,
+.plan-context-menu button:focus,
+.plan-context-menu button.is-open {
+  color: var(--cm-hover-ink);
+  background: var(--cm-hover);
   outline: none;
 }
 
 .plan-context-menu button:disabled {
-  color: var(--ink-2);
-  opacity: 0.5;
-  cursor: default;
+  color: var(--cm-ink-2);
+  opacity: 0.55;
+  background: transparent;
 }
 
-.plan-context-menu button.is-danger:hover:not(:disabled) {
-  color: var(--danger);
-  background: rgba(201, 42, 42, 0.08);
+.plan-context-menu button.is-danger {
+  color: var(--cm-danger);
 }
 
+.plan-context-menu button.is-danger:hover:not(:disabled),
+.plan-context-menu button.is-danger:focus {
+  color: #ffffff;
+  background: #c92a2a;
+}
+
+/* The tick / layer-dot column, the way macOS menus keep one. */
 .plan-context-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 16px;
   flex: none;
-  color: var(--ink-2);
+  color: inherit;
 }
 
-.plan-context-menu button.is-danger:hover:not(:disabled) .plan-context-icon {
-  color: var(--danger);
+.plan-context-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
 }
 
 .plan-context-label {
@@ -19664,16 +19718,48 @@ a,
 
 .plan-context-menu kbd {
   flex: none;
+  margin-left: 18px;
+  padding: 0;
   font-family: inherit;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--cm-ink-2);
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.plan-context-menu button:hover:not(:disabled) kbd,
+.plan-context-menu button:focus kbd,
+.plan-context-menu button.is-open kbd {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.plan-context-chevron {
+  display: inline-flex;
+  flex: none;
+  margin-left: 18px;
+  color: var(--cm-ink-2);
+}
+
+.plan-context-menu button:hover:not(:disabled) .plan-context-chevron,
+.plan-context-menu button:focus .plan-context-chevron,
+.plan-context-menu button.is-open .plan-context-chevron {
+  color: inherit;
 }
 
 .plan-context-separator {
   height: 1px;
-  margin: 5px 6px;
-  background: #e7e7e7;
+  margin: 5px 8px;
+  background: var(--cm-rule);
+}
+
+.plan-context-heading {
+  padding: 4px 8px 2px 26px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cm-ink-2);
 }
 
 /* Lock and print sit with "Only" as the three things you do to a layer that
