@@ -7,6 +7,21 @@ Installers for a first-time setup. Existing copies can update from
 > Privacy & Security**, scroll to the bottom and click **Open Anyway**. You
 > only do this once. Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
 
+### New in this build
+
+- **The plan window matches the new design:** a top bar with Plan, Gear and
+  Inventory, a tool row, and a refreshed Room panel and New Plan dialog.
+- **Open plan works again.** It could be refused with "request rejected from
+  an untrusted renderer". The top bar no longer overlaps the Mac window
+  buttons.
+- **Groundplan remembers the files you open,** so it doesn't ask you to pick
+  them again after a restart. A plan can no longer get stuck on "Opening…".
+- **Updates show their progress:** the percent downloaded, then Verify and
+  Restart.
+- **Quit brings the save prompt to the front,** so a hidden window can't
+  block it.
+- **Moving several selected items together** works again after an Undo.
+
 ### A cleaner, faster workspace
 
 - A new look throughout, with a Guide panel that walks through quick drawing
