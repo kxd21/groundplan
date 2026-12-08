@@ -129,9 +129,11 @@ export function addSeating(doc: RVDocument, index: DocumentIndex, request: Seati
     const size = sizeOf(table as PlaceResult, 5 * UNITS_PER_FOOT);
     const radius = Math.max(size.width, size.height) / 2 + CHAIR_STANDOFF;
 
+    // `angle` turns the ring, so chairs can match a drawing they came from.
+    const turn = ((request.angle ?? 0) * Math.PI) / 180;
     for (let i = 0; i < seats; i++) {
       // Start at the top of the table and work clockwise.
-      const bearing = -Math.PI / 2 + (i * 2 * Math.PI) / seats;
+      const bearing = -Math.PI / 2 + turn + (i * 2 * Math.PI) / seats;
       const x = request.x + radius * Math.cos(bearing);
       const y = request.y + radius * Math.sin(bearing);
       // A chair drawn facing up must turn to face the centre.

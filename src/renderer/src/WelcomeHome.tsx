@@ -24,6 +24,8 @@ interface Props {
   onNewPlan: () => void;
   onOpenPlan: () => void;
   onOpenFolder: () => void;
+  /** Build plan from PDF. */
+  onImportPdf?: () => void;
   onOpenPath: (path: string) => void;
   onDuplicatePath?: (path: string) => void;
   onOpenFolderWorkspace: (folderId?: string) => void;
@@ -98,6 +100,7 @@ export default function WelcomeHome({
   onNewPlan,
   onOpenPlan,
   onOpenFolder,
+  onImportPdf,
   onOpenPath,
   onDuplicatePath,
   onOpenFolderWorkspace,
@@ -150,6 +153,7 @@ export default function WelcomeHome({
         <button className="welcome-new" onClick={onNewPlan}><IconPlus size={16} /> New plan</button>
         <button onClick={onOpenPlan}><IconFile size={15} /> Open plan</button>
         <button onClick={onOpenFolder}><IconFolder size={15} /> Browse a folder</button>
+        {onImportPdf ? <button onClick={onImportPdf}><IconLayers size={15} /> Build from a PDF</button> : null}
         {onOpenCommandPalette ? (
           <button onClick={onOpenCommandPalette}><IconSearch size={15} /> Commands ({commandPaletteShortcut})</button>
         ) : null}

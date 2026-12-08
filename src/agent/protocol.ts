@@ -382,6 +382,62 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     inputSchema: { type: 'object', properties: {} },
   },
   {
+    name: 'read_pdf_plan',
+    description:
+      'Read a venue floor plan PDF without changing anything: page count, whether the page is drawn lines or only a picture, ' +
+      'and, for drawn plans, the room size, scale (from its dimension labels), airwalls, round tables with seat counts, stages ' +
+      'and screens, in feet. A picture page needs roomPoints (where the room is) and roomWidthFt (one real length) to be read.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: str('Absolute path to the .pdf on this computer'),
+        page: num('Page number, from 1 (default 1)'),
+        roomPoints: {
+          type: 'array',
+          description:
+            'For a picture page, or to pick a different room: points inside the room, as percentages of the page ' +
+            'from its top-left corner. Two points either side of an airwall join both halves.',
+          items: {
+            type: 'object',
+            properties: { xPct: num('0 = left edge, 100 = right edge'), yPct: num('0 = top edge, 100 = bottom edge') },
+            required: ['xPct', 'yPct'],
+          },
+        },
+        roomWidthFt: num('The room’s real width, left to right on the page; sets the scale when the page has no dimension labels'),
+      },
+      required: ['path'],
+    },
+  },
+  {
+    name: 'build_from_pdf',
+    description:
+      'Build a plan from a venue floor plan PDF, the same as File → Build Plan from PDF: walls from the room outline at true ' +
+      'size, the PDF locked underneath, airwall lines, and the tables, chairs and stage drawn on it. Opens a new plan unless ' +
+      'intoOpenPlan is true. Call read_pdf_plan first to check what will be built.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        path: str('Absolute path to the .pdf on this computer'),
+        page: num('Page number, from 1 (default 1)'),
+        roomPoints: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { xPct: { type: 'number' }, yPct: { type: 'number' } },
+            required: ['xPct', 'yPct'],
+          },
+        },
+        roomWidthFt: { type: 'number' },
+        name: str('Plan name (default: the room name on the page, or the file name)'),
+        intoOpenPlan: { type: 'boolean', description: 'Replace the open plan’s room instead of starting a new plan' },
+        underlay: { type: 'boolean', description: 'Place the PDF underneath (default true)' },
+        furniture: { type: 'boolean', description: 'Tables, chairs and stages from the drawing (default true)' },
+        screens: { type: 'boolean', description: 'Screens named on the page, e.g. "9 x 16 SCREEN" (default false)' },
+      },
+      required: ['path'],
+    },
+  },
+  {
     name: 'save_plan',
     description: 'Save the open plan to its file on disk. Ask the user before saving over a plan they opened.',
     inputSchema: { type: 'object', properties: {} },

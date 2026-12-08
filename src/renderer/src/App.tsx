@@ -148,6 +148,8 @@ import { flattenInsertLeaves, matchInsertItem } from '../../inventory/insert-cat
 import { type PlanIdentityFields, type ShowKitInfo } from './ShowSetupPanel.js';
 import { suggestKit } from '../../format/kit-fit.js';
 import NewPlanDialog from './NewPlanDialog.js';
+import PdfImportDialog from './PdfImportDialog.js';
+import { runPdfAgentRequest } from './pdf-import.js';
 import OpenPlanChooser from './OpenPlanChooser.js';
 import { SnappySlider } from './SnappySlider.js';
 import { ScrubLabel } from './ScrubLabel.js';
@@ -513,6 +515,7 @@ export function App() {
   const [activePlanPath, setActivePlanPath] = useState<string | null>(null);
   const [planClipboard, setPlanClipboard] = useState<{ count: number; sourceName: string } | null>(null);
   const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
   const [openPlanChooserOpen, setOpenPlanChooserOpen] = useState(false);
   const [startNewRoomOutline, setStartNewRoomOutline] = useState(false);
   const [customRoomPrefs, setCustomRoomPrefs] = useState<CustomRoomPrefs | null>(null);
@@ -5853,6 +5856,9 @@ export function App() {
         case 'plan.open':
           void openFile();
           return;
+        case 'plan.import-pdf':
+          setPdfImportOpen(true);
+          return;
         case 'plan.open-folder':
           void openFolder();
           return;
@@ -6228,6 +6234,28 @@ export function App() {
     });
   }, [runCommand]);
 
+  // The user's own AI assistant asked to read or build from a PDF floor plan.
+  // The page has to be drawn to be read, so the window does it and answers.
+  useEffect(() => {
+    return api.onPdfAgentRequest((request) => {
+      void (async () => {
+        try {
+          const reply = await runPdfAgentRequest(request, api as never);
+          if (reply.ok && reply.doc) {
+            if (reply.newPlan) adopt(reply.doc as Doc, 'canvas');
+            else setDoc(reply.doc as Doc);
+          }
+          await api.pdfAgentReply(request.id, { ok: reply.ok, reason: reply.reason, result: reply.result });
+        } catch (error) {
+          await api.pdfAgentReply(request.id, {
+            ok: false,
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+      })();
+    });
+  }, [adopt]);
+
   // The user's own AI assistant (Settings → AI assistants) drew something. The
   // main process already applied it through the normal edit path; show it.
   useEffect(() => {
@@ -6319,6 +6347,22 @@ export function App() {
         onClose={() => setCommandPaletteOpen(false)}
         platform={api.platform}
       />
+      {pdfImportOpen && (
+        <PdfImportDialog
+          units={unitSystem}
+          canReplaceRoom={!!doc?.editable}
+          onClose={() => setPdfImportOpen(false)}
+          onError={notify}
+          onBuilt={(result) => {
+            setPdfImportOpen(false);
+            if (result.doc) {
+              if (result.newPlan) adopt(result.doc as Doc, 'canvas');
+              else setDoc(result.doc as Doc);
+            }
+            showStatus(result.notes.join(' '), 8000);
+          }}
+        />
+      )}
       {newPlanOpen && (
         <NewPlanDialog
           units={unitSystem}
@@ -9705,6 +9749,7 @@ export function App() {
               onNewPlan={() => void openNewPlanDialog()}
               onOpenPlan={() => void openFile()}
               onOpenFolder={() => void openFolder()}
+              onImportPdf={() => setPdfImportOpen(true)}
               onOpenPath={(path) => void load(path)}
               onDuplicatePath={(path) => {
                 void (async () => {
