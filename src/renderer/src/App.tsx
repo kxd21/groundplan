@@ -1053,6 +1053,7 @@ export function App() {
   });
   const [openItemLayers, setOpenItemLayers] = useState<Set<string>>(new Set());
   const [layerItemLimits, setLayerItemLimits] = useState<Record<string, number>>({});
+  const [showEmptyLayers, setShowEmptyLayers] = useState(false);
   const [inventory, setInventory] = useState<InventoryState | null>(null);
   /** Full inventory for Insert/ObjectPalette matching — never filtered by palette search. */
   const [catalogInventory, setCatalogInventory] = useState<InventoryState | null>(null);
@@ -12490,6 +12491,9 @@ export function App() {
                       (total, layer) => total + (layerCounts.get(layer.id) ?? 0),
                       0,
                     );
+                    const emptyLayerCount = group.layers.filter(
+                      (layer) => (layerCounts.get(layer.id) ?? 0) === 0,
+                    ).length;
                     const groupOpen = !!layerQuery.trim() || openLayerGroups.has(group.id);
                     const groupPanelId = `layer-group-${group.id}`;
                     return (
@@ -12537,6 +12541,9 @@ export function App() {
                               const count = layerCounts.get(layer.id) ?? 0;
                               const isVisible = visible.has(layer.id);
                               const query = layerQuery.trim().toLowerCase();
+                              // Empty layers took most of the list as dimmed rows. They stay
+                              // reachable through the "Show empty layers" toggle below.
+                              if (count === 0 && !showEmptyLayers && !query) return null;
                               const items = layerItems.get(layer.id) ?? [];
                               const matchingItems = query
                                 ? items.filter((item) => item.searchText.includes(query))
@@ -12621,6 +12628,29 @@ export function App() {
                                     >
                                       <IconPrint size={13} />
                                     </button>
+                                  </div>
+                                  <div className="layer-row-actions">
+                                    <button
+                                      type="button"
+                                      className="layer-items-disclosure"
+                                      onClick={() => toggleLayerItemsOpen(layer.id)}
+                                      disabled={!doc || items.length === 0}
+                                      aria-expanded={itemsOpen}
+                                      aria-controls={itemPanelId}
+                                    >
+                                      <span className="layer-items-chevron" aria-hidden>›</span>
+                                      Items
+                                      <span className="num">{items.length.toLocaleString()}</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="layer-select"
+                                      onClick={() => selectLayer(layer.id)}
+                                      disabled={!doc || count === 0}
+                                      title={`Select every object on the ${layer.label.toLowerCase()} layer`}
+                                    >
+                                      Select
+                                    </button>
                                     <button
                                       type="button"
                                       className={`layer-only layer-focus${focusLayerId === layer.id ? ' is-on' : ''}`}
@@ -12643,29 +12673,6 @@ export function App() {
                                       title={`Hide every layer except ${layer.label}`}
                                     >
                                       Only
-                                    </button>
-                                  </div>
-                                  <div className="layer-row-actions">
-                                    <button
-                                      type="button"
-                                      className="layer-items-disclosure"
-                                      onClick={() => toggleLayerItemsOpen(layer.id)}
-                                      disabled={!doc || items.length === 0}
-                                      aria-expanded={itemsOpen}
-                                      aria-controls={itemPanelId}
-                                    >
-                                      <span className="layer-items-chevron" aria-hidden>›</span>
-                                      Items line by line
-                                      <span className="num">{items.length.toLocaleString()}</span>
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="layer-select"
-                                      onClick={() => selectLayer(layer.id)}
-                                      disabled={!doc || count === 0}
-                                      title={`Select every object on the ${layer.label.toLowerCase()} layer`}
-                                    >
-                                      Select layer
                                     </button>
                                   </div>
                                   <div className="layer-item-panel" id={itemPanelId} hidden={!itemsOpen}>
@@ -12721,6 +12728,17 @@ export function App() {
                               );
                             })}
                           </ul>
+                          {!layerQuery.trim() && emptyLayerCount > 0 && (
+                            <button
+                              type="button"
+                              className="layer-empty-toggle"
+                              onClick={() => setShowEmptyLayers((value) => !value)}
+                            >
+                              {showEmptyLayers
+                                ? 'Hide empty layers'
+                                : `Show ${emptyLayerCount} empty layer${emptyLayerCount === 1 ? '' : 's'}`}
+                            </button>
+                          )}
                         </div>
                       </section>
                     );
