@@ -326,7 +326,17 @@ function colorRefToCss(color: number, paper: boolean): string {
   // White strokes vanish on a light sheet and near-black vanishes on a dark
   // one; flip only those two extremes so plans stay legible either way.
   if (paper && r > 235 && g > 235 && b > 235) return '#31353b';
-  if (!paper && r < 40 && g < 40 && b < 40) return '#dfe4ea';
+  if (!paper && r < 40 && g < 40 && b < 40) return '#ffffff';
+  if (!paper) {
+    // Dark pens (navy, maroon, forest green) all but vanish on the black
+    // sheet. Lift them toward white, keeping the hue, until they read.
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    if (lum < 0.45) {
+      const t = Math.min(0.6, (0.45 - lum) / (1 - lum) + 0.15);
+      const lift = (c: number) => Math.round(c + (255 - c) * t);
+      return `rgb(${lift(r)},${lift(g)},${lift(b)})`;
+    }
+  }
   return `rgb(${r},${g},${b})`;
 }
 
@@ -1001,7 +1011,12 @@ export function PlanCanvas({
         ? 2.2
         : isHovered
           ? 1.6
-          : Math.max(pointsToScreenPixels(item.style.strokePoints), (item.style.strokeUnits ?? 0) * scale);
+          : Math.max(
+              pointsToScreenPixels(item.style.strokePoints),
+              (item.style.strokeUnits ?? 0) * scale,
+              // Hairlines on the black sheet read as grey; give them body.
+              paper ? 0 : 1.35,
+            );
 
       switch (p.type) {
         case 'text': {
@@ -2663,8 +2678,8 @@ function drawGrid(
       ctx.restore();
     };
     const fine = spacing >= 14 ? minor : minor * 5;
-    dots(fine, `rgba(${ink},${paper ? 0.16 : 0.13})`, 1.5);
-    if (fine === minor && spacing * 5 < Math.max(size.width, size.height)) dots(minor * 5, `rgba(${ink},${paper ? 0.3 : 0.24})`, 2);
+    dots(fine, `rgba(${ink},${paper ? 0.2 : 0.2})`, 1.5);
+    if (fine === minor && spacing * 5 < Math.max(size.width, size.height)) dots(minor * 5, `rgba(${ink},${paper ? 0.36 : 0.38})`, 2);
   }
 }
 
@@ -2982,8 +2997,8 @@ function drawRulers(
   system: UnitSystem,
 ): void {
   const bg = paper ? '#f1f1ef' : '#0a0a0a';
-  const line = paper ? 'rgba(20,26,36,0.16)' : 'rgba(255,255,255,0.1)';
-  const text = paper ? 'rgba(20,26,36,0.6)' : 'rgba(200,200,200,0.72)';
+  const line = paper ? 'rgba(20,26,36,0.16)' : 'rgba(255,255,255,0.2)';
+  const text = paper ? 'rgba(20,26,36,0.78)' : 'rgba(235,235,235,0.9)';
 
   ctx.save();
   ctx.fillStyle = bg;
