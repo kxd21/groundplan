@@ -7653,7 +7653,13 @@ function seedSeatingTemplate(
   // a plan, and it says nothing unless there is an update. Off if asked.
   // A previously scheduled reminder is also re-armed here so it still fires if
   // the app was quit and reopened before the chosen time.
-  setTimeout(() => {
+  //
+  // Not under UI automation: since catalog downloads were fixed, a fresh
+  // profile finds catalog v1.1.0 and opens an "Equipment catalog … is
+  // available" message box about eight seconds in, which landed on whichever
+  // step the UI gate was timing and failed its speed budget at random. The
+  // gate tests this build's UI, not what happens to be published on GitHub.
+  if (!e2eAutomationEnabled()) setTimeout(() => {
     void (async () => {
       settings ??= await loadSettings(app.getPath('userData'));
       if (settings.app.checkOnLaunch) await runAppUpdate(false);
