@@ -33,6 +33,7 @@ import { downloadPackage, fetchJson } from '../catalog/download.js';
 import { canonicalise, sha256 } from '../catalog/manifest.js';
 import { CATALOG_PUBLIC_KEYS } from '../catalog/keys.js';
 import { compareVersions } from '../catalog/model.js';
+import { locateReleaseAsset } from '../catalog/release-locator.js';
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 
 /** Where application releases are published. */
@@ -111,7 +112,17 @@ export interface CheckInput {
 export async function checkForAppUpdate(input: CheckInput): Promise<AppUpdatePlan> {
   const base: AppUpdatePlan = { available: false, currentVersion: input.currentVersion };
 
-  const manifest = await fetchJson<AppManifest>(input.url ?? APP_MANIFEST_URL, input.signal);
+  // The repository also publishes catalog releases, so `latest` can point at
+  // one of those; look up the newest `app-v*` release instead.
+  const url =
+    input.url ??
+    (await locateReleaseAsset({
+      tagPrefix: 'app-v',
+      asset: 'app-manifest.json',
+      fallbackUrl: APP_MANIFEST_URL,
+      signal: input.signal,
+    }));
+  const manifest = await fetchJson<AppManifest>(url, input.signal);
   if (!manifest) return { ...base, reason: 'could not reach the update server' };
 
   // Signature first: nothing else in the manifest means anything until it holds.

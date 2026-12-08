@@ -40,6 +40,12 @@ export interface DrawingStyle {
   stroke: string;
   /** Fill colour as CSS, when the object is a solid. */
   fill?: string;
+  /**
+   * The file's own pen width in logical units, when wider than a hairline.
+   * Renderers draw at least this wide at the drawing's scale, so a four-inch
+   * wall is four inches thick on paper the way Room Viewer prints it.
+   */
+  strokeUnits?: number;
   /** Dash pattern in printed points. Absent means solid. */
   dash?: number[];
   /** Where the appearance came from, so the UI can be honest about it. */
@@ -79,6 +85,20 @@ export function enclosesArea(primitive: ScenePrimitive): boolean {
   return primitive.pts[0] === primitive.pts[n - 2] && primitive.pts[1] === primitive.pts[n - 1];
 }
 
+/**
+ * Win32's broken pen styles, as printed dash patterns in points. GDI draws
+ * them at roughly these proportions — 18-6 dash, 3-3 dot — for a cosmetic pen.
+ */
+const PEN_DASHES: Record<number, number[]> = {
+  1: [6, 2],
+  2: [1, 2],
+  3: [6, 2, 1, 2],
+  4: [6, 2, 1, 2, 1, 2],
+};
+
+/** The sheet colour a `paperInk` primitive is drawn in. */
+export const PAPER = '#ffffff';
+
 function css(color: number): string {
   const r = color & 0xff;
   const g = (color >> 8) & 0xff;
@@ -104,24 +124,29 @@ function deckFill(owner: string): string {
   return inches >= UPPER_TIER_INCHES ? DECK_FILL_HIGH : DECK_FILL_LOW;
 }
 
-/**
- * The appearance of one primitive.
- *
- * `source` is always `class-default` today: the pen and brush block the file
- * carries at bytes +26..+54 is not decoded yet, so there is no imported value
- * to prefer. The field exists so that when it is decoded, a value read from the
- * file can take precedence and be told apart from one this invented.
- */
 /** Names that mean "this is a cable run", not a piece of equipment. */
 const CABLE_RUN = /\b(run|cable|feeder|snake|soca|dmx|sdi|fib(re|er)|xlr|cat ?[56]|drop)\b/i;
 
+/**
+ * The appearance of one primitive.
+ *
+ * The line colour is the pen Room Viewer stored (`rv.ts` decodes the LOGPEN at
+ * +32). A pen wider than a hairline, and a white "paper" pen that masks a door
+ * opening, are taken from the file and reported as `imported`; the printed
+ * weight grades below are this module's own and stay `class-default`.
+ */
 export function resolveStyle(primitive: ScenePrimitive): DrawingStyle {
   const grade = gradeFor(primitive);
   const style: DrawingStyle = {
     strokePoints: Math.max(MIN_STROKE_POINTS, GRADE[grade]),
-    stroke: css(primitive.color),
-    source: 'class-default',
+    stroke: primitive.paperInk ? PAPER : css(primitive.color),
+    source: primitive.paperInk || primitive.penWidth ? 'imported' : 'class-default',
   };
+  if (primitive.penWidth) style.strokeUnits = primitive.penWidth;
+  if (primitive.penStyle && PEN_DASHES[primitive.penStyle]) {
+    style.dash = PEN_DASHES[primitive.penStyle];
+    style.source = 'imported';
+  }
 
   // A closed outline belonging to a deck is a surface, so it is filled.
   if (primitive.owner && DECK.test(primitive.owner) && enclosesArea(primitive)) {

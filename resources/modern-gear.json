@@ -1,0 +1,1554 @@
+[
+  {
+    "id": "gp:projector:barco-udx-w22",
+    "manufacturer": "Barco",
+    "model": "UDX-W22",
+    "name": "Barco UDX-W22",
+    "category": "projector",
+    "dimensions": {
+      "width": 259.8,
+      "depth": 326.8,
+      "height": 137.8
+    },
+    "weightLb": 193,
+    "specifications": {
+      "Brightness": "21,000 center lumens",
+      "Resolution": "WUXGA",
+      "Dimensions source": "https://www.barco.com/manuals/R5906112/bgfycg1xifo7.html"
+    }
+  },
+  {
+    "id": "gp:projector:barco-udx-4k40",
+    "manufacturer": "Barco",
+    "model": "UDX-4K40",
+    "name": "Barco UDX-4K40",
+    "category": "projector",
+    "dimensions": {
+      "width": 259.8,
+      "depth": 326.8,
+      "height": 137.8
+    },
+    "weightLb": 202,
+    "specifications": {
+      "Brightness": "37,500 center lumens",
+      "Resolution": "4K UHD",
+      "Dimensions source": "https://www.barco.com/manuals/R5906112/o7imrw4wd1q2.html"
+    }
+  },
+  {
+    "id": "gp:projector:panasonic-pt-rq35k",
+    "manufacturer": "Panasonic",
+    "model": "PT-RQ35K",
+    "name": "Panasonic PT-RQ35K",
+    "category": "projector",
+    "dimensions": {
+      "width": 235.4,
+      "depth": 307.1,
+      "height": 139.0
+    },
+    "weightLb": 153.9,
+    "specifications": {
+      "Brightness": "30,500 lumens",
+      "Resolution": "4K",
+      "Dimensions source": "https://docs.connect.panasonic.com/projector/products/rq35k/spec/"
+    }
+  },
+  {
+    "id": "gp:moving-light:high-end-systems-solaframe-750",
+    "manufacturer": "High End Systems",
+    "model": "SolaFrame 750",
+    "name": "High End Systems SolaFrame 750",
+    "category": "moving-light",
+    "dimensions": {
+      "width": 175.2,
+      "depth": 127.2,
+      "height": 261.7
+    },
+    "weightLb": 63,
+    "specifications": {
+      "Type": "LED moving head with framing shutters",
+      "Dimensions source": "https://cdn.shopify.com/s/files/1/2260/0347/files/SolaFrame750-datasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:moving-light:high-end-systems-solaframe-1000",
+    "manufacturer": "High End Systems",
+    "model": "SolaFrame 1000",
+    "name": "High End Systems SolaFrame 1000",
+    "category": "moving-light",
+    "dimensions": {
+      "width": 181.1,
+      "depth": 127.6,
+      "height": 285.8
+    },
+    "weightLb": 69.9,
+    "specifications": {
+      "Type": "LED moving head with framing shutters",
+      "Dimensions source": "https://cdn.shopify.com/s/files/1/2260/0347/files/SolaFrame_1000_Datasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:moving-light:high-end-systems-solaframe-3000",
+    "manufacturer": "High End Systems",
+    "model": "SolaFrame 3000",
+    "name": "High End Systems SolaFrame 3000",
+    "category": "moving-light",
+    "dimensions": {
+      "width": 193.3,
+      "depth": 144.9,
+      "height": 323.2
+    },
+    "weightLb": 106,
+    "specifications": {
+      "Type": "LED moving head with framing shutters",
+      "Dimensions source": "https://cdn.shopify.com/s/files/1/2260/0347/files/SolaFrame_3000_Datasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-52x92",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 52\" x 92\"",
+    "name": "Fastfold 16:9 4'4\" x 7'8\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 960,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "4'4\" x 7'8\" (H x W)",
+      "Overall width": "8'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-58x104",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 58\" x 104\"",
+    "name": "Fastfold 16:9 4'10\" x 8'8\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 1080,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "4'10\" x 8'8\" (H x W)",
+      "Overall width": "9'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-65x116",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 65\" x 116\"",
+    "name": "Fastfold 16:9 5'5\" x 9'8\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 1200,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "5'5\" x 9'8\" (H x W)",
+      "Overall width": "10'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-79x140",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 79\" x 140\"",
+    "name": "Fastfold 16:9 6'7\" x 11'8\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 1440,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "6'7\" x 11'8\" (H x W)",
+      "Overall width": "12'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-92x164",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 92\" x 164\"",
+    "name": "Fastfold 16:9 7'8\" x 13'8\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 1680,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "7'8\" x 13'8\" (H x W)",
+      "Overall width": "14'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-90x160",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 90\" x 160\"",
+    "name": "Fastfold 16:9 7'6\" x 13'4\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 1720,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "7'6\" x 13'4\" (H x W)",
+      "Overall width": "14'4\"",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-108x192",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 108\" x 192\"",
+    "name": "Fastfold 16:9 9' x 16'",
+    "category": "screen",
+    "dimensions": {
+      "width": 2040,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "9' x 16' (H x W)",
+      "Overall width": "17'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-126x224",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 126\" x 224\"",
+    "name": "Fastfold 16:9 10'6\" x 18'8\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 2360,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "10'6\" x 18'8\" (H x W)",
+      "Overall width": "19'8\"",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-135x240",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 135\" x 240\"",
+    "name": "Fastfold 16:9 11'3\" x 20'",
+    "category": "screen",
+    "dimensions": {
+      "width": 2520,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "11'3\" x 20' (H x W)",
+      "Overall width": "21'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-144x256",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 144\" x 256\"",
+    "name": "Fastfold 16:9 12' x 21'4\"",
+    "category": "screen",
+    "dimensions": {
+      "width": 2680,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "12' x 21'4\" (H x W)",
+      "Overall width": "22'4\"",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:screen:fastfold-16x9-162x288",
+    "manufacturer": "Da-Lite",
+    "model": "Fast-Fold Deluxe 16:9 162\" x 288\"",
+    "name": "Fastfold 16:9 13'6\" x 24'",
+    "category": "screen",
+    "dimensions": {
+      "width": 3000,
+      "depth": 30
+    },
+    "specifications": {
+      "Format": "16:9 (HDTV)",
+      "Viewing area": "13'6\" x 24' (H x W)",
+      "Overall width": "25'",
+      "Plan depth": "3in screen frame; legs not drawn",
+      "Dimensions source": "https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf"
+    }
+  },
+  {
+    "id": "gp:lighting-console:ma-grandma3-light",
+    "manufacturer": "MA Lighting",
+    "model": "grandMA3 light",
+    "name": "MA Lighting grandMA3 light",
+    "category": "lighting-console",
+    "dimensions": {
+      "width": 336.2,
+      "depth": 212.2,
+      "height": 71.3
+    },
+    "weightLb": 73,
+    "specifications": {
+      "Parameters": "16,384",
+      "Outputs": "6 x 5-pin XLR",
+      "Note": "Folded; deeper in use",
+      "Source": "grandMA3 light \u2014 854 x 539 x 181 mm folded, 33 kg"
+    },
+    "tags": [
+      "researched"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -168.1,
+            -106.1,
+            168.1,
+            -106.1,
+            168.1,
+            106.1,
+            -168.1,
+            106.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -142.885,
+            47.745,
+            142.885,
+            47.745
+          ],
+          "closed": false
+        }
+      ],
+      "width": 336.2,
+      "height": 212.2
+    }
+  },
+  {
+    "id": "gp:mixer:digico-sd12",
+    "manufacturer": "DiGiCo",
+    "model": "SD12",
+    "name": "DiGiCo SD12",
+    "category": "mixer",
+    "dimensions": {
+      "width": 442.5,
+      "depth": 313,
+      "height": 153.1
+    },
+    "weightLb": 96,
+    "specifications": {
+      "Channels": "72",
+      "Type": "Digital mixing console",
+      "Source": "DiGiCo SD12 data sheet \u2014 1124 x 795 x 389 mm, 42 kg"
+    },
+    "tags": [
+      "researched"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -221.25,
+            -156.5,
+            221.25,
+            -156.5,
+            221.25,
+            156.5,
+            -221.25,
+            156.5
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -188.0625,
+            70.425,
+            188.0625,
+            70.425
+          ],
+          "closed": false
+        }
+      ],
+      "width": 442.5,
+      "height": 313
+    }
+  },
+  {
+    "id": "gp:moving-light:chauvet-maverick-mk3-spot",
+    "manufacturer": "Chauvet Professional",
+    "model": "Maverick MK3 Spot",
+    "name": "Chauvet Maverick MK3 Spot",
+    "category": "moving-light",
+    "weightLb": 72.9,
+    "specifications": {
+      "Source": "Chauvet Maverick MK3 Spot \u2014 weight published, footprint not found",
+      "Colour": "CMY"
+    },
+    "tags": [
+      "researched",
+      "needs-dimensions"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            70,
+            0,
+            68.65496962822613,
+            13.656322541128977,
+            64.67156727579007,
+            26.787840265556284,
+            58.202872861178164,
+            38.889916311372154,
+            49.49747468305833,
+            49.49747468305832,
+            38.88991631137216,
+            58.202872861178164,
+            26.787840265556287,
+            64.67156727579007,
+            13.656322541128983,
+            68.65496962822613,
+            4.2862637970157365e-15,
+            70,
+            -13.656322541128974,
+            68.65496962822613,
+            -26.78784026555628,
+            64.67156727579007,
+            -38.88991631137214,
+            58.20287286117817,
+            -49.49747468305832,
+            49.49747468305833,
+            -58.20287286117817,
+            38.889916311372154,
+            -64.67156727579007,
+            26.78784026555629,
+            -68.65496962822613,
+            13.656322541129002,
+            -70,
+            8.572527594031473e-15,
+            -68.65496962822613,
+            -13.656322541128985,
+            -64.67156727579008,
+            -26.787840265556273,
+            -58.20287286117818,
+            -38.88991631137214,
+            -49.497474683058336,
+            -49.49747468305832,
+            -38.889916311372154,
+            -58.202872861178164,
+            -26.787840265556323,
+            -64.67156727579005,
+            -13.656322541129006,
+            -68.65496962822613,
+            -1.2858791391047208e-14,
+            -70,
+            13.656322541128981,
+            -68.65496962822613,
+            26.7878402655563,
+            -64.67156727579007,
+            38.889916311372126,
+            -58.20287286117818,
+            49.497474683058314,
+            -49.497474683058336,
+            58.202872861178164,
+            -38.889916311372154,
+            64.67156727579005,
+            -26.787840265556326,
+            68.65496962822613,
+            -13.656322541129011
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -70,
+            -35,
+            -70,
+            35
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            70,
+            -35,
+            70,
+            35
+          ],
+          "closed": false
+        }
+      ],
+      "width": 140,
+      "height": 140
+    }
+  },
+  {
+    "id": "gp:moving-light:martin-mac-aura-xb",
+    "manufacturer": "Martin",
+    "model": "MAC Aura XB",
+    "name": "Martin MAC Aura XB",
+    "category": "moving-light",
+    "dimensions": {
+      "width": 118.9,
+      "depth": 64.2,
+      "height": 153.5
+    },
+    "weightLb": 14.4,
+    "specifications": {
+      "Source": "Martin MAC Aura XB specifications \u2014 302 mm across yoke, 163 mm head depth, 6.5 kg",
+      "Type": "Moving head wash with zoom"
+    },
+    "tags": [
+      "researched"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            32.1,
+            0,
+            31.4832075009437,
+            6.262399336717717,
+            29.656532993612306,
+            12.284138178919383,
+            26.690174554911703,
+            17.83380447992923,
+            22.698127676088177,
+            22.698127676088173,
+            17.833804479929235,
+            26.690174554911703,
+            12.284138178919385,
+            29.656532993612306,
+            6.26239933671772,
+            31.4832075009437,
+            1.965558112631502e-15,
+            32.1,
+            -6.262399336717715,
+            31.4832075009437,
+            -12.284138178919381,
+            29.656532993612306,
+            -17.833804479929224,
+            26.690174554911707,
+            -22.698127676088173,
+            22.698127676088177,
+            -26.690174554911707,
+            17.83380447992923,
+            -29.656532993612306,
+            12.284138178919386,
+            -31.4832075009437,
+            6.262399336717729,
+            -32.1,
+            3.931116225263004e-15,
+            -31.4832075009437,
+            -6.262399336717721,
+            -29.65653299361231,
+            -12.284138178919378,
+            -26.69017455491171,
+            -17.833804479929224,
+            -22.69812767608818,
+            -22.698127676088173,
+            -17.83380447992923,
+            -26.690174554911703,
+            -12.2841381789194,
+            -29.6565329936123,
+            -6.26239933671773,
+            -31.483207500943696,
+            -5.8966743378945054e-15,
+            -32.1,
+            6.262399336717719,
+            -31.4832075009437,
+            12.28413817891939,
+            -29.656532993612302,
+            17.83380447992922,
+            -26.69017455491171,
+            22.69812767608817,
+            -22.69812767608818,
+            26.690174554911703,
+            -17.83380447992923,
+            29.6565329936123,
+            -12.284138178919402,
+            31.483207500943696,
+            -6.262399336717732
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -59.45,
+            -16.05,
+            -59.45,
+            16.05
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            59.45,
+            -16.05,
+            59.45,
+            16.05
+          ],
+          "closed": false
+        }
+      ],
+      "width": 118.9,
+      "height": 64.2
+    }
+  },
+  {
+    "id": "gp:moving-light:robe-bmfl-spot",
+    "manufacturer": "Robe",
+    "model": "BMFL Spot",
+    "name": "Robe BMFL Spot",
+    "category": "moving-light",
+    "dimensions": {
+      "width": 190.2,
+      "depth": 131.9,
+      "height": 320.1
+    },
+    "weightLb": 79.4,
+    "specifications": {
+      "Source": "Robe BMFL Spot datasheet \u2014 483 x 335 x 813 mm, 36 kg",
+      "Type": "Moving head spot"
+    },
+    "tags": [
+      "researched"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            65.95,
+            0,
+            64.68278924259305,
+            12.866206736963658,
+            60.929855169119364,
+            25.237972364477674,
+            54.83542093135286,
+            36.63985686764276,
+            46.633692219252815,
+            46.63369221925281,
+            36.63985686764277,
+            54.83542093135286,
+            25.237972364477677,
+            60.929855169119364,
+            12.866206736963663,
+            64.68278924259305,
+            4.038272820188398e-15,
+            65.95,
+            -12.866206736963655,
+            64.68278924259305,
+            -25.237972364477667,
+            60.929855169119364,
+            -36.63985686764275,
+            54.83542093135287,
+            -46.63369221925281,
+            46.633692219252815,
+            -54.83542093135287,
+            36.63985686764276,
+            -60.929855169119364,
+            25.23797236447768,
+            -64.68278924259305,
+            12.866206736963683,
+            -65.95,
+            8.076545640376795e-15,
+            -64.68278924259305,
+            -12.866206736963665,
+            -60.92985516911937,
+            -25.23797236447766,
+            -54.83542093135288,
+            -36.63985686764275,
+            -46.63369221925282,
+            -46.63369221925281,
+            -36.63985686764276,
+            -54.83542093135286,
+            -25.23797236447771,
+            -60.92985516911935,
+            -12.866206736963687,
+            -64.68278924259305,
+            -1.211481846056519e-14,
+            -65.95,
+            12.866206736963662,
+            -64.68278924259305,
+            25.237972364477688,
+            -60.92985516911936,
+            36.63985686764274,
+            -54.83542093135288,
+            46.6336922192528,
+            -46.63369221925282,
+            54.83542093135286,
+            -36.63985686764276,
+            60.92985516911935,
+            -25.237972364477713,
+            64.68278924259305,
+            -12.86620673696369
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -95.1,
+            -32.975,
+            -95.1,
+            32.975
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            95.1,
+            -32.975,
+            95.1,
+            32.975
+          ],
+          "closed": false
+        }
+      ],
+      "width": 190.2,
+      "height": 131.9
+    }
+  },
+  {
+    "id": "gp:projector:barco-udx-4k32",
+    "manufacturer": "Barco",
+    "model": "UDX-4K32",
+    "name": "Barco UDX-4K32",
+    "category": "projector",
+    "dimensions": {
+      "width": 259.8,
+      "depth": 326.8,
+      "height": 137.8
+    },
+    "weightLb": 202,
+    "specifications": {
+      "Brightness": "31,000 lumens",
+      "Resolution": "4K UHD / WQXGA",
+      "Light": "3-chip DLP laser phosphor",
+      "Source": "Barco UDX-4K32 spec sheet \u2014 660 x 830 x 350 mm, 92 kg"
+    },
+    "tags": [
+      "researched",
+      "large-venue"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -129.9,
+            -163.4,
+            129.9,
+            -163.4,
+            129.9,
+            163.4,
+            -129.9,
+            163.4
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            51.96000000000001,
+            101.048,
+            50.96160316975186,
+            111.18489313195803,
+            48.00478050928647,
+            120.93223114569007,
+            43.20316105524026,
+            129.91542930769853,
+            36.74126835045302,
+            137.78926835045303,
+            28.86742930769854,
+            144.25116105524026,
+            19.88423114569007,
+            149.05278050928646,
+            10.136893131958029,
+            152.00960316975187,
+            3.1816323841848242e-15,
+            153.008,
+            -10.136893131958022,
+            152.00960316975187,
+            -19.884231145690066,
+            149.05278050928646,
+            -28.867429307698522,
+            144.25116105524026,
+            -36.74126835045301,
+            137.78926835045303,
+            -43.203161055240265,
+            129.91542930769853,
+            -48.00478050928647,
+            120.93223114569008,
+            -50.96160316975186,
+            111.18489313195805,
+            -51.96000000000001,
+            101.048,
+            -50.96160316975186,
+            90.91110686804197,
+            -48.00478050928647,
+            81.16376885430995,
+            -43.203161055240265,
+            72.18057069230147,
+            -36.741268350453026,
+            64.30673164954699,
+            -28.867429307698533,
+            57.84483894475974,
+            -19.884231145690098,
+            53.04321949071355,
+            -10.136893131958047,
+            50.08639683024815,
+            -9.544897152554472e-15,
+            49.087999999999994,
+            10.136893131958027,
+            50.08639683024814,
+            19.88423114569008,
+            53.04321949071354,
+            28.867429307698515,
+            57.844838944759736,
+            36.741268350453005,
+            64.30673164954698,
+            43.20316105524026,
+            72.18057069230147,
+            48.004780509286455,
+            81.1637688543099,
+            50.961603169751854,
+            90.91110686804195
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            0,
+            163.4,
+            0,
+            310.46000000000004
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -25.980000000000004,
+            245.10000000000002,
+            0,
+            310.46000000000004
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            25.980000000000004,
+            245.10000000000002,
+            0,
+            310.46000000000004
+          ],
+          "closed": false
+        }
+      ],
+      "width": 259.8,
+      "height": 326.8
+    }
+  },
+  {
+    "id": "gp:speaker:db-audiotechnik-v8",
+    "manufacturer": "d&b audiotechnik",
+    "model": "V8",
+    "name": "d&b audiotechnik V8",
+    "category": "speaker",
+    "dimensions": {
+      "width": 275.6,
+      "depth": 181.1,
+      "height": 122
+    },
+    "weightLb": 75,
+    "specifications": {
+      "Type": "3-way passive line array",
+      "Dispersion": "80 degrees",
+      "Max SPL": "142 dB",
+      "Source": "d&b V-Series brochure \u2014 310 x 700 x 460 mm (H x W x D), 34 kg"
+    },
+    "tags": [
+      "researched",
+      "line-array"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -137.8,
+            -90.55,
+            137.8,
+            -90.55,
+            85.436,
+            90.55,
+            -85.436,
+            90.55
+          ],
+          "closed": true
+        }
+      ],
+      "width": 275.6,
+      "height": 181.1
+    }
+  },
+  {
+    "id": "gp:speaker:l-acoustics-k2",
+    "manufacturer": "L-Acoustics",
+    "model": "K2",
+    "name": "L-Acoustics K2",
+    "category": "speaker",
+    "dimensions": {
+      "width": 531.5,
+      "depth": 204.7,
+      "height": 137.8
+    },
+    "weightLb": 123.2,
+    "specifications": {
+      "Type": "3-way active line array",
+      "Low frequency": "Dual 12 inch",
+      "Max SPL": "147 dB",
+      "Source": "L-Acoustics K2 specifications \u2014 1350 x 350 x 520 mm, 56 kg"
+    },
+    "tags": [
+      "researched",
+      "line-array"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -265.75,
+            -102.35,
+            265.75,
+            -102.35,
+            164.765,
+            102.35,
+            -164.765,
+            102.35
+          ],
+          "closed": true
+        }
+      ],
+      "width": 531.5,
+      "height": 204.7
+    }
+  },
+  {
+    "id": "gp:speaker:meyer-sound-leopard",
+    "manufacturer": "Meyer Sound",
+    "model": "LEOPARD",
+    "name": "Meyer Sound LEOPARD",
+    "category": "speaker",
+    "dimensions": {
+      "width": 269.3,
+      "depth": 216.6,
+      "height": 111.1
+    },
+    "weightLb": 75,
+    "specifications": {
+      "Type": "Compact linear line array",
+      "Power": "Self-powered",
+      "Source": "Meyer Sound LEOPARD datasheet \u2014 26.93 x 11.11 x 21.66 in, 75 lb"
+    },
+    "tags": [
+      "researched",
+      "line-array"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -134.65,
+            -108.3,
+            134.65,
+            -108.3,
+            83.483,
+            108.3,
+            -83.483,
+            108.3
+          ],
+          "closed": true
+        }
+      ],
+      "width": 269.3,
+      "height": 216.6
+    }
+  },
+  {
+    "id": "gp:truss:global-truss-f34-1-64ft",
+    "manufacturer": "Global Truss",
+    "model": "F34 1.64 ft",
+    "name": "Global Truss F34 12\" \u2014 1.64 ft",
+    "category": "truss",
+    "dimensions": {
+      "width": 196.8,
+      "depth": 114.2,
+      "height": 114.2
+    },
+    "specifications": {
+      "Section": "12 inch square",
+      "Tube": "2 inch OD",
+      "Bracing": "20 mm diagonal",
+      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+    },
+    "tags": [
+      "researched",
+      "truss-segment"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -98.4,
+            -57.1,
+            98.4,
+            -57.1,
+            98.4,
+            57.1,
+            -98.4,
+            57.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -98.4,
+            -57.1,
+            98.4,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -98.4,
+            57.1,
+            98.4,
+            -57.1
+          ],
+          "closed": false
+        }
+      ],
+      "width": 196.8,
+      "height": 114.2
+    }
+  },
+  {
+    "id": "gp:truss:global-truss-f34-3-28ft",
+    "manufacturer": "Global Truss",
+    "model": "F34 3.28 ft",
+    "name": "Global Truss F34 12\" \u2014 3.28 ft",
+    "category": "truss",
+    "dimensions": {
+      "width": 393.6,
+      "depth": 114.2,
+      "height": 114.2
+    },
+    "specifications": {
+      "Section": "12 inch square",
+      "Tube": "2 inch OD",
+      "Bracing": "20 mm diagonal",
+      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+    },
+    "tags": [
+      "researched",
+      "truss-segment"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -196.8,
+            -57.1,
+            196.8,
+            -57.1,
+            196.8,
+            57.1,
+            -196.8,
+            57.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -196.8,
+            -57.1,
+            0,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -196.8,
+            57.1,
+            0,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            0,
+            -57.1,
+            196.8,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            0,
+            57.1,
+            196.8,
+            -57.1
+          ],
+          "closed": false
+        }
+      ],
+      "width": 393.6,
+      "height": 114.2
+    }
+  },
+  {
+    "id": "gp:truss:global-truss-f34-4-92ft",
+    "manufacturer": "Global Truss",
+    "model": "F34 4.92 ft",
+    "name": "Global Truss F34 12\" \u2014 4.92 ft",
+    "category": "truss",
+    "dimensions": {
+      "width": 590.4,
+      "depth": 114.2,
+      "height": 114.2
+    },
+    "specifications": {
+      "Section": "12 inch square",
+      "Tube": "2 inch OD",
+      "Bracing": "20 mm diagonal",
+      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+    },
+    "tags": [
+      "researched",
+      "truss-segment"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -295.2,
+            -57.1,
+            295.2,
+            -57.1,
+            295.2,
+            57.1,
+            -295.2,
+            57.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -295.2,
+            -57.1,
+            0,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -295.2,
+            57.1,
+            0,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            0,
+            -57.1,
+            295.2,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            0,
+            57.1,
+            295.2,
+            -57.1
+          ],
+          "closed": false
+        }
+      ],
+      "width": 590.4,
+      "height": 114.2
+    }
+  },
+  {
+    "id": "gp:truss:global-truss-f34-6-56ft",
+    "manufacturer": "Global Truss",
+    "model": "F34 6.56 ft",
+    "name": "Global Truss F34 12\" \u2014 6.56 ft",
+    "category": "truss",
+    "dimensions": {
+      "width": 787.2,
+      "depth": 114.2,
+      "height": 114.2
+    },
+    "specifications": {
+      "Section": "12 inch square",
+      "Tube": "2 inch OD",
+      "Bracing": "20 mm diagonal",
+      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+    },
+    "tags": [
+      "researched",
+      "truss-segment"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -393.6,
+            -57.1,
+            393.6,
+            -57.1,
+            393.6,
+            57.1,
+            -393.6,
+            57.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -393.6,
+            -57.1,
+            -131.2,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -393.6,
+            57.1,
+            -131.2,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -131.2,
+            -57.1,
+            131.20000000000005,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -131.2,
+            57.1,
+            131.20000000000005,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            131.20000000000005,
+            -57.1,
+            393.60000000000014,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            131.20000000000005,
+            57.1,
+            393.60000000000014,
+            -57.1
+          ],
+          "closed": false
+        }
+      ],
+      "width": 787.2,
+      "height": 114.2
+    }
+  },
+  {
+    "id": "gp:truss:global-truss-f34-8-2ft",
+    "manufacturer": "Global Truss",
+    "model": "F34 8.2 ft",
+    "name": "Global Truss F34 12\" \u2014 8.2 ft",
+    "category": "truss",
+    "dimensions": {
+      "width": 984,
+      "depth": 114.2,
+      "height": 114.2
+    },
+    "specifications": {
+      "Section": "12 inch square",
+      "Tube": "2 inch OD",
+      "Bracing": "20 mm diagonal",
+      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+    },
+    "tags": [
+      "researched",
+      "truss-segment"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -492,
+            -57.1,
+            492,
+            -57.1,
+            492,
+            57.1,
+            -492,
+            57.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -492,
+            -57.1,
+            -246,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -492,
+            57.1,
+            -246,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -246,
+            -57.1,
+            0,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -246,
+            57.1,
+            0,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            0,
+            -57.1,
+            246,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            0,
+            57.1,
+            246,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            246,
+            -57.1,
+            492,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            246,
+            57.1,
+            492,
+            -57.1
+          ],
+          "closed": false
+        }
+      ],
+      "width": 984,
+      "height": 114.2
+    }
+  },
+  {
+    "id": "gp:truss:global-truss-f34-9-84ft",
+    "manufacturer": "Global Truss",
+    "model": "F34 9.84 ft",
+    "name": "Global Truss F34 12\" \u2014 9.84 ft",
+    "category": "truss",
+    "dimensions": {
+      "width": 1180.8,
+      "depth": 114.2,
+      "height": 114.2
+    },
+    "specifications": {
+      "Section": "12 inch square",
+      "Tube": "2 inch OD",
+      "Bracing": "20 mm diagonal",
+      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+    },
+    "tags": [
+      "researched",
+      "truss-segment"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -590.4,
+            -57.1,
+            590.4,
+            -57.1,
+            590.4,
+            57.1,
+            -590.4,
+            57.1
+          ],
+          "closed": true
+        },
+        {
+          "points": [
+            -590.4,
+            -57.1,
+            -354.24,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -590.4,
+            57.1,
+            -354.24,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -354.24,
+            -57.1,
+            -118.07999999999998,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -354.24,
+            57.1,
+            -118.07999999999998,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -118.07999999999998,
+            -57.1,
+            118.07999999999993,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            -118.07999999999998,
+            57.1,
+            118.07999999999993,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            118.07999999999993,
+            -57.1,
+            354.24,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            118.07999999999993,
+            57.1,
+            354.24,
+            -57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            354.24,
+            -57.1,
+            590.4,
+            57.1
+          ],
+          "closed": false
+        },
+        {
+          "points": [
+            354.24,
+            57.1,
+            590.4,
+            -57.1
+          ],
+          "closed": false
+        }
+      ],
+      "width": 1180.8,
+      "height": 114.2
+    }
+  }
+]

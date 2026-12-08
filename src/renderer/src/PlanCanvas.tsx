@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import type { Scene, ScenePrimitive } from '../../format/scene.js';
+import { classify } from '../../inventory/classify.js';
 import { resolveStyle, type DrawingStyle } from '../../format/style.js';
 import { formatLength, UNITS_PER_METRE, type UnitSystem } from '../../format/units.js';
 import {
@@ -92,6 +93,12 @@ interface Props {
   fitToken: number;
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
+  /**
+   * When set, only these ids stay fully opaque and selectable — everything else
+   * is dimmed (isolation / solo section). Empty array means “show nothing to pick”.
+   * Null/undefined means no isolation.
+   */
+  focusIds?: number[] | null;
   onSelect: (ids: number[]) => void;
   /**
    * A right-click that did not pan, with whatever sits under it.
@@ -151,6 +158,13 @@ interface Props {
   onDropGear?: (description: string, x: number, y: number) => void;
   /** Grid step to snap to, in logical units. Zero disables snapping. */
   snapStep?: number;
+  /**
+   * Unmodified scroll wheel / trackpad swipe on the plan.
+   * `pan` (default) or `zoom`. Ctrl/⌘+wheel and pinch always zoom.
+   */
+  wheelPrimary?: 'pan' | 'zoom';
+  /** When true, scroll-up zooms out. */
+  wheelInvertZoom?: boolean;
   /** How rulers and temporary measurements are labelled. */
   units?: UnitSystem;
   /**
@@ -281,6 +295,22 @@ function hitTestWall(
 }
 
 /** COLORREF (0x00BBGGRR) to a CSS colour. */
+/**
+ * On-screen size of a label, in pixels.
+ *
+ * Room Viewer draws a label at its LOGFONT height in logical units — a
+ * `-400` dimension string is 40in tall in the room — so text keeps its size
+ * relative to the walls at every zoom. `size` is that height in tenths
+ * (`scene.ts`). This used to be `max(9, 130·scale)·size/9`, whose floor grew
+ * with the font: zoomed out to a whole ballroom, a 40in label drew at 40px and
+ * covered the room. The floor here is the same for every label, and only
+ * keeps small text readable at overview zoom.
+ */
+const LABEL_MIN_PX = 9;
+function labelFontPx(size: number | undefined, scale: number): number {
+  return Math.min(4000, Math.max(LABEL_MIN_PX, (size ?? 9) * 10 * scale));
+}
+
 function colorRefToCss(color: number, paper: boolean): string {
   const r = color & 0xff;
   const g = (color >> 8) & 0xff;
@@ -323,6 +353,7 @@ export function PlanCanvas({
   sightlineMarkers = [],
   fitToken,
   selection,
+  focusIds = null,
   onSelect,
   onContextMenu,
   onStackCandidates,
@@ -342,6 +373,8 @@ export function PlanCanvas({
   onDropItem,
   onDropGear,
   snapStep = 0,
+  wheelPrimary = 'pan',
+  wheelInvertZoom = false,
   units = 'imperial',
   pointerMode,
   spanFrom,
@@ -520,6 +553,10 @@ export function PlanCanvas({
   }, [scene]);
 
   const selectionSet = useMemo(() => new Set(selection), [selection]);
+  const focusSet = useMemo(
+    () => (focusIds == null ? null : new Set(focusIds)),
+    [focusIds],
+  );
 
   /** Selectable ids on a locked layer, so a rubber band can skip them. */
   const lockedIds = useMemo(() => {
@@ -560,6 +597,26 @@ export function PlanCanvas({
     }
     return result;
   }, [prepared, visibleLayers]);
+
+  /** Round tables use a circular selection ring instead of a square AABB. */
+  const roundSelectionIds = useMemo(() => {
+    const round = new Set<number>();
+    for (const item of prepared) {
+      const name = item.primitive.owner ?? item.primitive.cls ?? '';
+      const cat = classify(name).category;
+      if (cat === 'table-round') {
+        round.add(item.primitive.selectId);
+        continue;
+      }
+      if (/\bhalf.?round\b|\bquarter.?round\b/i.test(name)) continue;
+      if (/\b(circular|round)\b/i.test(name) && /\b(table|top)\b/i.test(name)) {
+        round.add(item.primitive.selectId);
+      } else if (/\bround\b/i.test(name) && /\d/.test(name) && /\btable\b/i.test(name)) {
+        round.add(item.primitive.selectId);
+      }
+    }
+    return round;
+  }, [prepared]);
 
   /**
    * The transform frame for the one selected object, or null.
@@ -696,8 +753,32 @@ export function PlanCanvas({
 
   /** Fits the whole room on the sheet. Returns false when there is nothing to fit to yet. */
   const fit = useCallback((): boolean => {
-    const target = scene?.roomExtent ?? scene?.extent;
-    if (!target) return false;
+    const room = scene?.roomExtent ?? scene?.extent;
+    if (!room) return false;
+
+    // Fit the room plus what is drawn just outside it. Fitting the walls alone
+    // put the room's own dimension strings, which sit outside the walls, half
+    // off the sheet on every freshly opened plan. Anything further than a
+    // fifth of the room away (a stray object, a title block) is still ignored
+    // so one outlier cannot shrink the room to a speck. A small margin on top
+    // leaves room for the dimension text itself, which the extent cannot see.
+    const roomW = Math.max(room.maxX - room.minX, 1);
+    const roomH = Math.max(room.maxY - room.minY, 1);
+    const reach = Math.max(roomW, roomH) * 0.2;
+    const all = scene?.extent ?? room;
+    const near = {
+      minX: Math.max(Math.min(room.minX, all.minX), room.minX - reach),
+      minY: Math.max(Math.min(room.minY, all.minY), room.minY - reach),
+      maxX: Math.min(Math.max(room.maxX, all.maxX), room.maxX + reach),
+      maxY: Math.min(Math.max(room.maxY, all.maxY), room.maxY + reach),
+    };
+    const margin = Math.max(near.maxX - near.minX, near.maxY - near.minY) * 0.04;
+    const target = {
+      minX: near.minX - margin,
+      minY: near.minY - margin,
+      maxX: near.maxX + margin,
+      maxY: near.maxY + margin,
+    };
 
     // Measure the sheet here rather than trusting `size`.
     //
@@ -880,6 +961,7 @@ export function PlanCanvas({
       const p = item.primitive;
       if (!visibleLayers.has(p.discipline)) continue;
       const isSelected = selectionSet.has(p.selectId);
+      const isIsolatedOut = focusSet != null && !focusSet.has(p.selectId);
       const ox = isSelected && nudge ? nudge.dx : 0;
       const oy = isSelected && nudge ? nudge.dy : 0;
       if (
@@ -893,7 +975,13 @@ export function PlanCanvas({
 
       const isHovered = !isSelected && hover != null && p.selectId === hover;
 
-      ctx.strokeStyle = isSelected ? '#4d94ff' : isHovered ? '#8bb9ff' : paper ? item.paperColor : item.darkColor;
+      ctx.save();
+      if (isIsolatedOut) ctx.globalAlpha = 0.22;
+
+      // A door opening is drawn in the sheet's colour, which is what makes it
+      // a gap in the wall rather than a box over it.
+      const ink = p.paperInk ? sheet : paper ? item.paperColor : item.darkColor;
+      ctx.strokeStyle = isSelected ? '#4d94ff' : isHovered ? '#8bb9ff' : ink;
       ctx.fillStyle = ctx.strokeStyle;
       // The same pen grades the export uses. A point of paper is a different
       // number of screen pixels at every zoom, so it is converted here rather
@@ -903,13 +991,13 @@ export function PlanCanvas({
         ? 2.2
         : isHovered
           ? 1.6
-          : pointsToScreenPixels(item.style.strokePoints);
+          : Math.max(pointsToScreenPixels(item.style.strokePoints), (item.style.strokeUnits ?? 0) * scale);
 
       switch (p.type) {
         case 'text': {
           if (!p.text || textEditor?.nodeId === p.nodeId) break;
           const style = p.textStyle;
-          const fontPx = Math.max(7, Math.min(96, Math.max(9, 130 * scale) * ((style?.size ?? 9) / 9)));
+          const fontPx = labelFontPx(style?.size, scale);
           const family = (style?.family || 'Arial').replace(/["\\]/g, '');
           const lines = p.text.replace(/\r/g, '').split('\n');
           const lineHeight = fontPx * 1.2;
@@ -980,11 +1068,18 @@ export function PlanCanvas({
             ctx.fillStyle = item.style.fill;
             ctx.fill();
             ctx.fillStyle = ctx.strokeStyle;
+          } else if (p.paperInk && p.type === 'polygon' && !isSelected && !isHovered) {
+            ctx.fillStyle = sheet;
+            ctx.fill();
           }
+          // Dashed and dotted pens, from the file or a cable's convention.
+          if (item.style.dash) ctx.setLineDash(item.style.dash.map(pointsToScreenPixels));
           ctx.stroke();
+          if (item.style.dash) ctx.setLineDash([]);
           break;
         }
       }
+      ctx.restore();
     }
 
     // One editable object in select mode gets the real transform frame; every
@@ -1007,12 +1102,19 @@ export function PlanCanvas({
       if (!b) continue;
       // Crowded multi-select: light per-item frames only when the set is small.
       if (selection.length === 1 || selection.length <= 12) {
-        drawSelectionFrame(ctx, b, view, nudge, selection.length > 1 ? 'item' : 'solo');
+        drawSelectionFrame(
+          ctx,
+          b,
+          view,
+          nudge,
+          selection.length > 1 ? 'item' : 'solo',
+          roundSelectionIds.has(id) ? 'circle' : 'rect',
+        );
       }
     }
     if (selection.length > 1) {
       const group = boundsOfMany(objectBounds, selection);
-      if (group) drawSelectionFrame(ctx, group, view, nudge, 'group', selection.length);
+      if (group) drawSelectionFrame(ctx, group, view, nudge, 'group', 'rect', selection.length);
     }
 
     if (placeOnParentId != null) {
@@ -1234,6 +1336,7 @@ export function PlanCanvas({
     units,
     selection,
     selectionSet,
+    focusSet,
     hover,
     nudge,
     spanFrom,
@@ -1277,7 +1380,7 @@ export function PlanCanvas({
   const inlineTextStyle = useMemo<CSSProperties | undefined>(() => {
     if (!editingTextPrimitive) return undefined;
     const style = editingTextPrimitive.textStyle;
-    const fontPx = Math.max(12, Math.min(72, Math.max(12, 130 * view.scale) * ((style?.size ?? 9) / 9)));
+    const fontPx = Math.max(12, labelFontPx(style?.size, view.scale));
     const longest = Math.max(8, ...textEditor!.value.replace(/\r/g, '').split('\n').map((line) => line.length));
     return {
       left: editingTextPrimitive.pts[0] * view.scale + view.offsetX,
@@ -1308,11 +1411,9 @@ export function PlanCanvas({
   /**
    * Wheel and trackpad.
    *
-   * A two-finger scroll is how anyone moves around a drawing on a laptop, so it
-   * pans. Zoom is the pinch gesture — which Chromium reports as a wheel event
-   * with `ctrlKey` set — or ctrl/cmd with the wheel, matching every other
-   * drawing tool. Zooming on every wheel event left no way to pan at all
-   * without holding Alt, which nobody discovers.
+   * Default: two-finger scroll pans; pinch or Ctrl/⌘+wheel zooms. Users who
+   * prefer a mouse-wheel zoom (CAD style) set Scroll wheel → Zoom in Settings;
+   * Alt then pans so the plan is never stuck without a pan gesture.
    */
   const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
     e.preventDefault();
@@ -1323,9 +1424,11 @@ export function PlanCanvas({
     const deltaX = e.deltaX * unit;
     const deltaY = e.deltaY * unit;
 
-    if (e.ctrlKey || e.metaKey) {
+    const zoomGesture = e.ctrlKey || e.metaKey || (wheelPrimary === 'zoom' && !e.altKey);
+    if (zoomGesture) {
       scheduleView((v) => {
-        const factor = Math.exp(-deltaY * 0.0015);
+        const signed = wheelInvertZoom ? deltaY : -deltaY;
+        const factor = Math.exp(signed * 0.0015);
         const scale = Math.min(4, Math.max(0.0015, v.scale * factor));
         const k = scale / v.scale;
         return { scale, offsetX: mx - (mx - v.offsetX) * k, offsetY: my - (my - v.offsetY) * k };
@@ -1518,7 +1621,7 @@ export function PlanCanvas({
       // grid snapping changes the coordinate. This lets a dimension follow the
       // object that was clicked instead of becoming a detached drawing line.
       const nodeId = pointerMode.associate
-        ? (hitTest(prepared, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers) ?? undefined)
+        ? (hitTest(prepared, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
         : undefined;
       const coordinate =
         pointerMode.snap === 'grid'
@@ -1549,7 +1652,7 @@ export function PlanCanvas({
     if (scene) {
       const { x, y } = toPlan(e);
       const tolerance = 8 / view.scale;
-      const candidates = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, lockedLayers);
+      const candidates = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, lockedLayers, focusSet);
 
       if (candidates.length >= 2) {
         onStackCandidates?.(candidates.map((c) => ({ id: c.id, name: c.name })));
@@ -1628,6 +1731,8 @@ export function PlanCanvas({
       x,
       y,
       10 / view.scale,
+      lockedLayers,
+      focusSet,
     );
     if (hit == null) return;
     const textPrimitive = prepared.find(
@@ -1801,6 +1906,8 @@ export function PlanCanvas({
             point.x,
             point.y,
             8 / viewRef.current.scale,
+            lockedLayers,
+            focusSet,
           );
           setHover(candidates[0]?.id ?? null);
           const peek =
@@ -1925,7 +2032,7 @@ export function PlanCanvas({
           planY: at.y,
           clientX: e.clientX,
           clientY: e.clientY,
-          nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers),
+          nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
         });
       }
     }
@@ -1981,7 +2088,11 @@ export function PlanCanvas({
       <canvas
         ref={canvasRef}
         role="application"
-        aria-label="Plan canvas. Click to select, drag to move, press H for the Hand tool, hold Space to pan, and use Control or Command plus the wheel to zoom."
+        aria-label={
+          wheelPrimary === 'zoom'
+            ? 'Plan canvas. Click to select, drag to move, press H for the Hand tool, hold Space to pan, scroll to zoom, and hold Alt while scrolling to pan.'
+            : 'Plan canvas. Click to select, drag to move, press H for the Hand tool, hold Space to pan, and use Control or Command plus the wheel to zoom.'
+        }
         tabIndex={0}
         onWheel={onWheel}
         onPointerDown={onPointerDown}
@@ -2535,11 +2646,14 @@ function drawSelectionFrame(
   view: View,
   nudge: { dx: number; dy: number } | null,
   kind: 'solo' | 'item' | 'group' = 'solo',
+  shape: 'rect' | 'circle' = 'rect',
   count?: number,
 ): void {
   const dx = nudge?.dx ?? 0;
   const dy = nudge?.dy ?? 0;
   const pad = kind === 'group' ? 8 : 5;
+  const cx = ((b.minX + b.maxX) / 2 + dx) * view.scale + view.offsetX;
+  const cy = screenY(view, (b.minY + b.maxY) / 2 + dy);
   const x0 = (b.minX + dx) * view.scale + view.offsetX - pad;
   const y0 = screenY(view, b.maxY + dy) - pad;
   const x1 = (b.maxX + dx) * view.scale + view.offsetX + pad;
@@ -2548,6 +2662,7 @@ function drawSelectionFrame(
   const h = Math.round(y1 - y0);
   const left = Math.round(x0) + 0.5;
   const top = Math.round(y0) + 0.5;
+  const radius = Math.min(w, h) / 2;
 
   ctx.save();
   if (kind === 'group') {
@@ -2567,6 +2682,13 @@ function drawSelectionFrame(
     ctx.fillStyle = '#fff';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, chipX + 6, chipY + chipH / 2);
+  } else if (shape === 'circle' && kind === 'solo') {
+    ctx.strokeStyle = 'rgba(77,148,255,0.55)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(Math.round(cx) + 0.5, Math.round(cy) + 0.5, Math.max(4, radius), 0, Math.PI * 2);
+    ctx.stroke();
   } else if (kind === 'item') {
     ctx.strokeStyle = 'rgba(77,148,255,0.28)';
     ctx.lineWidth = 1;

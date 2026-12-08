@@ -291,6 +291,13 @@ Three details cost real effort and are worth knowing before changing anything:
    parent pointer — which is ignored to avoid building a cycle.
 3. **Arcs store a cubic Bézier in their last four points.** A circle is two of
    them, with controls at 4/3·r.
+4. **A segment's line colour is its LOGPEN at +32, not the COLORREF at +54.**
+   +32 holds the pen (style, width, colour) and +54 the brush colour, which is
+   white on almost everything. Reading +54 made every line "white", lost wall
+   thickness (walls are a 40-unit, four-inch pen), and drew the white-pen
+   rectangles Room Viewer uses to open a door in a wall as boxes over it.
+   Schema-2 `RVSegmentRect` also keeps the direction of its first edge as a
+   double at +62, which is why its points start at +70.
 
 Point arrays are located by searching for the alignment that fits a whole
 number of plausible coordinate pairs *and ends exactly on a valid tag*, because
@@ -327,6 +334,7 @@ npm run inspect -- "<file>" --tree         # object tree, warnings, hex window
 npx tsx tools/coverage.ts "<file>"         # bytes no object accounts for
 npx tsx tools/hidden.ts "<file>"           # objects buried inside another span
 npx tsx tools/export-svg.ts <in> <out>     # render to SVG without the UI
+npx tsx tools/segment-style.ts "<file>"    # distinct pen/brush blocks in a plan
 npm run typecheck
 ```
 
