@@ -39,7 +39,8 @@ Mac or compromise your privacy."**
 
 This is expected, and it is not a warning about Groundplan specifically. Apple
 shows it for any app that has not been through their paid notarisation service.
-Groundplan is distributed without it, so the message appears for every copy.
+Groundplan is free, so the developer doesn't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
+So the message appears for every copy, and you approve it once.
 
 **You approve the app once. It opens normally forever after.**
 
@@ -53,7 +54,7 @@ Control-clicking no longer works on these versions. Use System Settings:
 1. Double-click **Groundplan**. A dialog says it cannot be opened. Click
    **Done**.
 2. Open **System Settings → Privacy & Security**.
-3. Scroll down to the **Security** section. You will see
+3. **Scroll to the bottom**, to the **Security** section. You will see
    *"Groundplan" was blocked to protect your Mac.*
 4. Click **Open Anyway**.
 5. Authenticate with Touch ID or your password.

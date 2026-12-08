@@ -30,9 +30,13 @@ installer for your Mac, Windows, or Linux machine — or grab a file from
 Apple-notarised or Authenticode-signed, so this happens to every copy. You
 approve it once.
 
+**Why:** Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away. The app is
+the same either way; only Apple's check is missing.
+
 - **macOS 15 Sequoia / 26 Tahoe and later** — double-click, click *Done*, then
-  **System Settings → Privacy & Security → Open Anyway**, authenticate, and
-  *Open Anyway* once more. Control-clicking no longer works on these versions.
+  open **System Settings → Privacy & Security**, **scroll to the bottom**, click
+  **Open Anyway**, authenticate, and *Open Anyway* once more. Control-clicking
+  no longer works on these versions.
 - **macOS 14 Sonoma and earlier** — Control-click the app → *Open* → *Open*.
 - **Windows** — *More info* → *Run anyway*.
 
@@ -205,6 +209,18 @@ Output lands in `release/`:
 | `Groundplan-1.0.1-mac-x64.dmg` | macOS, Intel |
 | `Groundplan-Setup-1.0.1-win-x64.exe` | Windows installer, x64 |
 | `Groundplan-Portable-1.0.1-win-x64.exe` | Windows portable, x64 |
+
+### Test installs on a Mac
+
+`npm run mac:reinstall` builds this checkout for the Mac's own architecture and
+makes it the only installed copy, with no clicks: it quits the running app
+(unsaved work goes to recovery, offered on next launch), removes or unregisters
+every other copy, installs `/Applications/Groundplan.app` and opens it. Pass a
+plan path to open it too, or `--no-build` to reinstall the last build.
+
+To quit Groundplan from a script without the "Save changes?" prompt, send
+`pkill -USR2 -x Groundplan`. Builds keep one app identity across rebuilds, so
+macOS remembers folder permissions instead of asking after each install.
 
 The workflow runs the corpus-independent test gate on Ubuntu, macOS, and
 Windows, builds natively, inspects each packaged ASAR, launches the unpacked app

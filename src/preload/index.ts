@@ -94,6 +94,15 @@ export interface PlanFolderReply {
  * beyond the operations listed here. Editing is expressed as intents ("move
  * object 42") rather than byte writes; the main process owns the file model.
  */
+export interface UpdateProgressEvent {
+  kind: 'app' | 'catalog';
+  phase: 'downloading' | 'verifying' | 'installing' | 'done' | 'failed';
+  version?: string;
+  received?: number;
+  total?: number;
+  message?: string;
+}
+
 const api = {
   openFileDialog: (): Promise<OpenResult | null> => ipcRenderer.invoke('dialog:open-file'),
   /** Creates a plan, optionally autosaves to Documents/Groundplan, and opens it. */
@@ -239,6 +248,12 @@ const api = {
     ipcRenderer.invoke('recovery:open', id),
   recoveryDismiss: (id: string): Promise<{ ok: boolean; reason?: string }> =>
     ipcRenderer.invoke('recovery:dismiss', id),
+  /** Download / verify / install steps of an app or catalog update. */
+  onUpdateProgress: (fn: (progress: UpdateProgressEvent) => void): (() => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, progress: UpdateProgressEvent) => fn(progress);
+    ipcRenderer.on('app:update-progress', handler);
+    return () => ipcRenderer.removeListener('app:update-progress', handler);
+  },
   onRecoveryChanged: (fn: () => void): (() => void) => {
     const handler = () => fn();
     ipcRenderer.on('recovery:changed', handler);
