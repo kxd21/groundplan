@@ -9,6 +9,8 @@
       content="Download Groundplan for Mac, Windows, or Linux. Build rooms and event floor plans without legacy software."
     />
     <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
     <link rel="canonical" href="https://kxd21.github.io/groundplan/download/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Groundplan — build the room, plan the show" />
@@ -108,10 +110,10 @@
         width: 28px;
         height: 28px;
         place-items: center;
-        color: #fff;
-        background: linear-gradient(145deg, #1687f8, #0b63b8);
+        color: #121316;
+        background: linear-gradient(180deg, #ffffff, #e8e9ed);
         border-radius: 8px;
-        box-shadow: 0 5px 14px rgba(11, 110, 203, 0.23);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.12);
       }
 
       .mark svg { display: block; }
@@ -570,7 +572,7 @@
       }
 
       /* Black and white look, matching the app. Colour only where it means something. */
-      .mark { color: #000; background: #fff; box-shadow: 0 0 22px rgba(255, 255, 255, 0.25); }
+      .mark { color: #121316; background: linear-gradient(180deg, #ffffff, #e8e9ed); box-shadow: 0 0 18px rgba(255, 255, 255, 0.18); }
       .top-actions > a, .share-button {
         color: var(--ink); background: rgba(255, 255, 255, 0.06); border-color: var(--line-strong);
         -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
@@ -625,9 +627,10 @@
     <header class="shell topbar">
       <a class="wordmark" href="#top" aria-label="Groundplan home">
         <span class="mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M4 13.5V4.5h6.5v3H7v6H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
-            <path d="M8 8.5h6v5H8v-5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+          <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
+            <rect x="1.75" y="3.5" width="12.5" height="9" stroke="currentColor" stroke-width="1.5" />
+            <rect x="4.5" y="5.25" width="7" height="1.75" rx="0.4" fill="#0b6ecb" />
+            <g fill="currentColor"><circle cx="4.9" cy="9.7" r="1.2" /><circle cx="8" cy="9.7" r="1.2" /><circle cx="11.1" cy="9.7" r="1.2" /></g>
           </svg>
         </span>
         Groundplan
