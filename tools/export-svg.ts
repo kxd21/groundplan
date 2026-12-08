@@ -3,7 +3,7 @@
  * output during development and to batch-convert plans.
  *
  *   npm run inspect -- <file>              # numbers
- *   npx tsx tools/export-svg.ts <file> <out.svg>
+ *   npx tsx tools/export-svg.ts <file> <out.svg> [--no-libraries]
  */
 
 import { writeFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { loadFile } from '../src/format/index.js';
 import { buildScene } from '../src/format/scene.js';
 import { LAYER_IDS } from '../src/format/layers.js';
 import { toSvg } from '../src/renderer/src/svg.js';
+import { installShapeCatalog } from '../src/main/shape-libraries.js';
 
 const input = process.argv[2];
 const output = process.argv[3];
@@ -19,6 +20,11 @@ if (!input || !output) {
   console.error('usage: export-svg <input> <output.svg>');
   process.exit(1);
 }
+
+// Library shapes (most chairs and round tables) draw from the bundled Room
+// Viewer libraries, as they do in the app. `--no-libraries` shows the plan
+// without them.
+if (!process.argv.includes('--no-libraries')) installShapeCatalog({ appPath: process.cwd() });
 
 const loaded = loadFile(input);
 const scene = buildScene(loaded.document);

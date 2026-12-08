@@ -248,6 +248,11 @@ export interface RVNode {
   fill?: { style: number; color: number };
   /** Direction of a schema-2 `RVSegmentRect`'s first edge, in radians. */
   rectAngle?: number;
+  /**
+   * A placed `RVShape` whose geometry pointer is null: Room Viewer draws it
+   * from the shape library by name, so the plan holds no outline for it.
+   */
+  libraryShape?: boolean;
   /** Strings recovered from the object body (shape name, label text). */
   labels: string[];
   children: RVNode[];
@@ -624,6 +629,12 @@ class DocumentParser {
    */
   private readonly open = new Set<RVNode>();
   private nextId = 1;
+  /**
+   * True while reading the last slot of a container's child list. What follows
+   * that object is the container's own trailing fields, not a tag, so a check
+   * that an object ends on a tag cannot confirm where it ends.
+   */
+  private lastInList = false;
 
   constructor(private readonly r: ArchiveReader) {}
 
@@ -645,6 +656,8 @@ class DocumentParser {
   readSlot(): RVChildSlot {
     const r = this.r;
     const tag = r.readTag();
+    const lastInList = this.lastInList;
+    this.lastInList = false;
 
     if (tag.kind === 'null') return { kind: 'null', node: null };
     if (tag.kind === 'backref') {
@@ -693,7 +706,7 @@ class DocumentParser {
       } else if (CONTAINER_CLASSES.has(tag.name)) {
         this.readContainerBody(node, start);
       } else if (tag.name === 'RVShape' || tag.name === 'RVLabel') {
-        this.readAnnotatedBody(node, start);
+        this.readAnnotatedBody(node, start, lastInList);
       } else {
         // Unknown class: fall back to bracketing it by the next tag so the rest
         // of the document still parses, and salvage any geometry inside.
@@ -725,7 +738,7 @@ class DocumentParser {
    * field and then verified: if the cursor does not land on a valid tag, the
    * parser falls back to scanning rather than trusting a bad decode.
    */
-  private readAnnotatedBody(node: RVNode, start: number): void {
+  private readAnnotatedBody(node: RVNode, start: number, lastInList = false): void {
     const r = this.r;
     r.u16();
     r.u16();
@@ -746,6 +759,7 @@ class DocumentParser {
 
     const afterPlacement = r.pos;
     let exact = false;
+    let geometryIsNull = false;
 
     try {
       if (node.cls === 'RVShape') {
@@ -757,6 +771,21 @@ class DocumentParser {
           node.labels.push(name);
           node.fields.nameAt = nameAt;
           node.fields.nameLen = name.length;
+        }
+        // The name is followed by the shape's geometry pointer. When the shape
+        // draws straight from the shape library it is MFC's null tag — a zero
+        // WORD — and the outline lives only in `StockShapes.stk` and the
+        // add-on libraries. A quarter of the shapes in the production corpus
+        // are written this way, chairs and round tables most of all. Reading
+        // the null exactly keeps the name (the only thing that says what to
+        // draw) instead of falling back to a string harvest that lost it.
+        // The last shape in a container is followed by the container's own
+        // fields rather than a tag, so there the null is taken on its own.
+        if (!isObjectEndAt(r, r.pos) && r.pos + 2 <= r.buf.length && r.buf.readUInt16LE(r.pos) === 0) {
+          if (isObjectEndAt(r, r.pos + 2) || lastInList) {
+            r.pos += 2;
+            geometryIsNull = true;
+          }
         }
       } else {
         r.i32();
@@ -779,7 +808,7 @@ class DocumentParser {
         r.i32();
         r.f64();
       }
-      exact = isObjectEndAt(r, r.pos);
+      exact = isObjectEndAt(r, r.pos) || geometryIsNull;
     } catch {
       exact = false;
     }
@@ -789,6 +818,7 @@ class DocumentParser {
       // Field offsets from the failed attempt must not be kept: editing them
       // would write into bytes whose meaning is unknown.
       r.pos = afterPlacement;
+      geometryIsNull = false;
       node.labels.length = 0;
       node.fields.textAt = undefined;
       node.fields.textLen = undefined;
@@ -803,7 +833,8 @@ class DocumentParser {
     }
     void start;
 
-    if (node.cls === 'RVShape' && peekTagClass(r, r.pos) === 'RVGeometry') {
+    if (node.cls === 'RVShape' && geometryIsNull) node.libraryShape = true;
+    if (node.cls === 'RVShape' && !geometryIsNull && peekTagClass(r, r.pos) === 'RVGeometry') {
       node.span.headerEnd = r.pos;
       const child = this.readObject();
       if (child) {
@@ -967,6 +998,7 @@ class DocumentParser {
         }
         const at = r.pos;
         try {
+          this.lastInList = i === childCount - 1;
           const slot = this.readSlot();
           node.slots.push(slot);
           if (slot.node && slot.kind === 'object') node.children.push(slot.node);

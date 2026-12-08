@@ -723,6 +723,27 @@ export function rotateNodeAbout(
 }
 
 /**
+ * A placed shape the plan carries no outline for: Room Viewer draws it from
+ * the shape library by name. See `drawLibraryShape` in `scene.ts`.
+ */
+export function isLibraryShape(node: RVNode): boolean {
+  return node.cls === 'RVShape' && !node.children.some((c) => c.cls === 'RVGeometry');
+}
+
+/**
+ * Which way a placed item faces, in radians clockwise on screen, as the
+ * rotate commands count it.
+ *
+ * A library shape's angle is its true facing with the sign Room Viewer uses,
+ * which is the other way round. Any other item keeps the running total
+ * `rotateNode` has always kept.
+ */
+export function shapeFacing(node: RVNode): number | null {
+  if (node.angle == null || !Number.isFinite(node.angle)) return null;
+  return isLibraryShape(node) ? -node.angle : node.angle;
+}
+
+/**
  * Rotates a placed item by `radians`, clockwise on screen.
  *
  * The stored outline is already rotated — an instance turned 90 degrees is
@@ -731,6 +752,23 @@ export function rotateNodeAbout(
  */
 export function rotateNode(doc: RVDocument, node: RVNode, radians: number): EditResult {
   if (!radians) return { ok: true };
+
+  if (isLibraryShape(node)) {
+    // Nothing to transform: Room Viewer draws a library shape from its
+    // definition turned by the opposite of the stored angle, so turning it
+    // clockwise on screen is taking the turn off that field. Transforming the
+    // shape's own points instead would swing its insertion point about the
+    // plan origin.
+    if (node.fields.angleAt == null) return { ok: false, reason: 'this item has no rotation to change' };
+    const header = editableHeader(doc, node);
+    const at = rel(node, node.fields.angleAt);
+    if (at < 0 || at + 8 > header.length) return { ok: false, reason: 'this item has no rotation to change' };
+    const angle = header.readDoubleLE(at) - radians;
+    header.writeDoubleLE(angle, at);
+    node.angle = angle;
+    return { ok: true };
+  }
+
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
 

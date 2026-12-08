@@ -20,6 +20,7 @@ import { walk, UNITS_PER_FOOT, type RVDocument, type RVNode } from './rv.js';
 import { disciplineFor } from './layers.js';
 import { TRAILER_EVENT, TRAILER_VENUE } from './trailer.js';
 import type { Extent } from './index.js';
+import { getDefaultShapeCatalog, type ShapeCatalog } from './shape-catalog.js';
 
 export type PrimitiveType = 'line' | 'polyline' | 'polygon' | 'bezier' | 'text' | 'dimension';
 
@@ -97,7 +98,20 @@ export interface Scene {
    * is filled in from the installation's shape catalogue when one is found.
    */
   inventory: Array<{ name: string; count: number; category?: string }>;
+  /**
+   * Library shapes no catalogue defines, with how many of each. Each is drawn
+   * as a dashed box of its recorded size so it can still be seen and selected.
+   */
+  unresolved?: Array<{ name: string; count: number }>;
   title?: string;
+}
+
+export interface SceneOptions {
+  /**
+   * Where to find the outlines of shapes the plan names but does not carry.
+   * Defaults to the catalogue the app registered at startup.
+   */
+  catalog?: ShapeCatalog | null;
 }
 
 /** COLORREF white. */
@@ -152,7 +166,15 @@ function labelText(node: RVNode): string | undefined {
   return /^(Arial|Times|Courier|Helvetica|Tahoma|Verdana|Symbol)/i.test(only) ? undefined : only;
 }
 
-export function buildScene(doc: RVDocument): Scene {
+/** Segment classes a library definition draws with. */
+const LIBRARY_DRAWABLE = new Set(['RVSegmentLine', 'RVSegmentRect', 'RVSegmentPoly', 'RVSegmentArc']);
+
+/** Bounds-sized stand-in for an unresolved library shape, if the bounds are sane. */
+const MAX_STANDIN_SIDE = 100 * 120;
+
+export function buildScene(doc: RVDocument, options: SceneOptions = {}): Scene {
+  const catalog = options.catalog === undefined ? getDefaultShapeCatalog() : options.catalog;
+  const unresolved = new Map<string, number>();
   const primitives: ScenePrimitive[] = [];
   const counts: Record<string, number> = {};
   const inventory = new Map<string, number>();
@@ -253,6 +275,10 @@ export function buildScene(doc: RVDocument): Scene {
       }
     }
 
+    if (node.cls === 'RVShape' && !node.children.some((c) => c.cls === 'RVGeometry')) {
+      drawLibraryShape(node, childOwner);
+    }
+
     const nextAncestors = [...ancestors, node.cls];
     for (let i = node.children.length - 1; i >= 0; i--) {
       stack.push({
@@ -264,6 +290,95 @@ export function buildScene(doc: RVDocument): Scene {
         depth: depth + 1,
         selectId: childSelectId,
       });
+    }
+  }
+
+  /**
+   * Draws a shape the plan names but carries no outline for, from the library.
+   *
+   * Room Viewer stores such a shape's turn in its angle field and draws the
+   * definition turned by the opposite of it about the insertion point: across
+   * 3,000 shapes that carry both an outline and a library name, the stored
+   * outline matches the definition turned by -angle for 93% of them, and
+   * neither +angle nor no turn comes close.
+   */
+  function drawLibraryShape(node: RVNode, name: string | undefined): void {
+    const at = node.points[0];
+    if (!at || !name) return;
+    const angle = node.angle ?? 0;
+    const cos = Math.cos(-angle);
+    const sin = Math.sin(-angle);
+    const place = (p: { x: number; y: number }): [number, number] => [
+      at.x + p.x * cos - p.y * sin,
+      at.y + p.x * sin + p.y * cos,
+    ];
+
+    const definition = catalog?.get(name);
+    if (!definition) {
+      unresolved.set(name, (unresolved.get(name) ?? 0) + 1);
+      const w = node.bounds.right - node.bounds.left;
+      const h = node.bounds.bottom - node.bounds.top;
+      if (!(w > 0 && h > 0 && w < MAX_STANDIN_SIDE && h < MAX_STANDIN_SIDE)) return;
+      // The rect is the turned outline's box, so it is drawn unturned.
+      const pts: number[] = [];
+      for (const [x, y] of [
+        [at.x - w / 2, at.y - h / 2],
+        [at.x + w / 2, at.y - h / 2],
+        [at.x + w / 2, at.y + h / 2],
+        [at.x - w / 2, at.y + h / 2],
+      ]) {
+        pts.push(x, y);
+        extent = extendExtent(extent, x, y);
+      }
+      primitives.push({
+        id: id++,
+        nodeId: node.id,
+        selectId: node.id,
+        type: 'polygon',
+        pts,
+        color: 0x808080,
+        cls: 'RVSegmentRect',
+        layer: 'furniture',
+        discipline: disciplineFor('furniture', name),
+        owner: name,
+        penStyle: 1,
+      });
+      return;
+    }
+
+    const stack: Array<{ n: RVNode; depth: number }> = [{ n: definition.node, depth: 0 }];
+    while (stack.length) {
+      if (primitives.length >= MAX_PRIMITIVES) return;
+      const { n, depth } = stack.pop()!;
+      if (depth > MAX_DEPTH) continue;
+      if (LIBRARY_DRAWABLE.has(n.cls) && n.points.length >= 2) {
+        const type = primitiveTypeFor(n)!;
+        const source = n.cls === 'RVSegmentArc' && n.points.length >= 4 ? n.points.slice(-4) : n.points;
+        const pts: number[] = [];
+        for (const p of source) {
+          const [x, y] = place(p);
+          pts.push(x, y);
+          extent = extendExtent(extent, x, y);
+        }
+        primitives.push({
+          id: id++,
+          // The definition is not part of this document, so the primitive
+          // belongs to the placed shape: that is what an edit addresses.
+          nodeId: node.id,
+          selectId: node.id,
+          type,
+          pts,
+          color: n.color ?? 0x000000,
+          cls: n.cls,
+          layer: 'furniture',
+          discipline: disciplineFor('furniture', name),
+          owner: name,
+          ...(n.pen && n.pen.width > 1 ? { penWidth: n.pen.width } : {}),
+          ...(n.pen && n.pen.style >= 1 && n.pen.style <= 4 ? { penStyle: n.pen.style } : {}),
+          ...(n.pen && (n.color ?? 0) === WHITE ? { paperInk: true } : {}),
+        });
+      }
+      for (let i = n.children.length - 1; i >= 0; i--) stack.push({ n: n.children[i], depth: depth + 1 });
     }
   }
 
@@ -304,6 +419,9 @@ export function buildScene(doc: RVDocument): Scene {
     roomExtent: roomExtent ?? extent,
     counts,
     inventory: [...inventory.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    unresolved: [...unresolved.entries()]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     title,
