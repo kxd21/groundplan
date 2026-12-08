@@ -23,6 +23,8 @@ import type { Allocation as AllocationLine } from '../format/allocation.js';
 import type { AllocationSummary as AllocationSummaryView } from '../format/allocation.js';
 import type { PlanBackground } from '../format/companion.js';
 import type { NewRoomSpec } from '../format/new-room.js';
+import type { ColumnGridSpec, ColumnPatch, ColumnSpec } from '../format/columns.js';
+import type { ColumnsView } from '../main/columns-view.js';
 
 export interface OverlapHit {
   id: number;
@@ -650,6 +652,21 @@ const api = {
     x2: number,
     y2: number,
   ): Promise<EditReply> => ipcRenderer.invoke('plan:draw', tool, x1, y1, x2, y2),
+
+  /** A free curve: through a third point, or with an exact bulge from a typed size. */
+  drawArc: (
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    through: { x: number; y: number } | null,
+    bulge?: number | null,
+  ): Promise<EditReply> => ipcRenderer.invoke('plan:draw-arc', start, end, through, bulge ?? null),
+
+  columns: (): Promise<ColumnsView> => ipcRenderer.invoke('plan:columns'),
+  columnAdd: (spec: ColumnSpec): Promise<EditReply> => ipcRenderer.invoke('plan:column-add', spec),
+  columnGrid: (grid: ColumnGridSpec): Promise<EditReply> => ipcRenderer.invoke('plan:column-grid', grid),
+  columnUpdate: (ids: number[], patch: ColumnPatch): Promise<EditReply> =>
+    ipcRenderer.invoke('plan:column-update', ids, patch),
+  columnDelete: (ids: number[]): Promise<EditReply> => ipcRenderer.invoke('plan:column-delete', ids),
 
   placeCablePath: (
     name: string,

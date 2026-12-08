@@ -34,6 +34,7 @@ import {
   avPairChoice,
   banner as toolBanner,
   drawChoice,
+  arcChoice,
   isPressed,
   labelChoice,
   opensProperties,
@@ -62,6 +63,7 @@ import {
   IconDirectSelect,
   IconDistributeHorizontal,
   IconDistributeVertical,
+  IconDrawArc,
   IconDrawEllipse,
   IconDrawLine,
   IconDrawPolygon,
@@ -119,6 +121,7 @@ import BuildStageDialog from './BuildStageDialog.js';
 import PointEditor, { type EditablePointPath } from './PointEditor.js';
 import SpaceCalculator from './SpaceCalculator.js';
 import RoomRefineWorkspace from './RoomRefineWorkspace.js';
+import ArcEntry from './ArcEntry.js';
 import WallEditHud from './WallEditHud.js';
 import WallEditToolbar from './WallEditToolbar.js';
 import SheetHeader from './SheetHeader.js';
@@ -7340,6 +7343,19 @@ export function App() {
                 },
               })),
               {
+                id: 'arc',
+                label: 'Arc',
+                icon: <IconDrawArc size={16} />,
+                active: isPressed(tool, arcChoice),
+                disabled: !doc.editable,
+                onClick: () => {
+                  enterMode('canvas');
+                  const { refusal } = dispatchTool({ type: 'toggle', choice: arcChoice });
+                  if (refusal) notify(refusal);
+                  else showStatus('Click the two ends of the curve, then its bow, or type a radius', 4500);
+                },
+              },
+              {
                 id: 'add-text',
                 label: 'Add text',
                 shortcut: 'T',
@@ -9146,6 +9162,21 @@ export function App() {
               )}
             </div>
           )}
+          {tool.tool.kind === 'path' &&
+            tool.tool.path.what === 'arc' &&
+            !tool.tool.closing &&
+            tool.tool.points.length === 2 && (
+              <ArcEntry
+                key={`${tool.epoch}:${tool.tool.points[0]!.x},${tool.tool.points[0]!.y}:${tool.tool.points[1]!.x},${tool.tool.points[1]!.y}`}
+                start={tool.tool.points[0]!}
+                end={tool.tool.points[1]!}
+                units={unitSystem}
+                onPlace={(bulge) => {
+                  const { effect, refusal } = dispatchTool({ type: 'arc-bulge', bulge });
+                  void applyToolEffect(effect, refusal);
+                }}
+              />
+            )}
           <div className="sr-only" role="status" aria-live="polite">{modeAnnouncement}</div>
           {busy && <div className="toast" role="status">{busyMessage ?? 'Working…'}</div>}
           {status && <div className="toast toast-ok" role="status">{status}</div>}
@@ -9521,6 +9552,17 @@ export function App() {
                         if (refusal) notify(refusal);
                       },
                     })),
+                    {
+                      id: 'arc',
+                      label: 'Arc',
+                      icon: <IconDrawArc />,
+                      active: isPressed(tool, arcChoice),
+                      disabled: !doc.editable,
+                      onClick: () => {
+                        const { refusal } = dispatchTool({ type: 'toggle', choice: arcChoice });
+                        if (refusal) notify(refusal);
+                      },
+                    },
                     {
                       id: 'add-text',
                       label: 'Add text',

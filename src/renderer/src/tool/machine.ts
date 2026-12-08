@@ -43,7 +43,7 @@ export type Span =
   | { what: 'draw'; shape: DrawShape };
 
 /** A run of corners that closes into one room when the user finishes it. */
-export type Path = { what: 'room' } | { what: 'cable'; name: string };
+export type Path = { what: 'room' } | { what: 'cable'; name: string } | { what: 'arc' };
 
 /**
  * The tool in hand.
@@ -107,6 +107,8 @@ export type ToolEvent =
   | { type: 'reset' }
   /** The document's permissions changed. */
   | { type: 'capability'; can: Capability }
+  /** A typed size for the arc whose two ends are already clicked. */
+  | { type: 'arc-bulge'; bulge: number }
   /** An effect finished. `epoch` is the one it was minted with. */
   | { type: 'settled'; epoch: number; ok: boolean };
 
@@ -118,6 +120,8 @@ export type ToolEffect =
   | { do: 'draw'; shape: DrawShape; from: PlanPoint; to: PlanPoint }
   | { do: 'createRoom'; points: PlanPoint[] }
   | { do: 'placeCable'; name: string; points: PlanPoint[] }
+  /** A free curve: its two ends, and either a third point on it or an exact bulge. */
+  | { do: 'drawArc'; start: PlanPoint; end: PlanPoint; through: PlanPoint | null; bulge?: number }
   | { do: 'placeAvPair'; at: PlanPoint }
   | { do: 'addDimension'; from: PlanPoint; to: PlanPoint }
   /** Local only — the temporary readout, which never reaches the file. */
@@ -173,7 +177,11 @@ export function choiceId(choice: ToolChoice): string {
     case 'span':
       return choice.span.what === 'draw' ? `span:draw:${choice.span.shape}` : `span:${choice.span.what}`;
     case 'path':
-      return choice.path.what === 'cable' ? `path:cable:${choice.path.name}` : 'path:room';
+      return choice.path.what === 'cable'
+        ? `path:cable:${choice.path.name}`
+        : choice.path.what === 'arc'
+          ? 'path:arc'
+          : 'path:room';
   }
   /* c8 ignore next */
   return 'select';
@@ -229,7 +237,9 @@ export function staysAfterUse(tool: Tool): boolean {
   // — and dropping the tool after every run sent the user back to the rail
   // between each one.
   if (tool.kind !== 'path') return true;
-  return tool.path.what === 'cable';
+  // Curves come in runs too: the two faces of a curved wall, a bowed stage
+  // front and its return.
+  return tool.path.what === 'cable' || tool.path.what === 'arc';
 }
 
 // ---------------------------------------------------------------------------
@@ -337,10 +347,25 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
       };
     }
 
+    case 'arc-bulge': {
+      const tool = state.tool;
+      if (tool.kind !== 'path' || tool.path.what !== 'arc' || tool.closing || tool.points.length !== 2) {
+        return { state, effect: null };
+      }
+      if (!Number.isFinite(event.bulge)) return { state, effect: null, refusal: 'That curve size is not a number.' };
+      const [start, end] = tool.points as [PlanPoint, PlanPoint];
+      return {
+        state: { ...state, tool: { ...tool, closing: true } },
+        effect: { do: 'drawArc', start, end, through: null, bulge: event.bulge, epoch: state.epoch },
+      };
+    }
+
     case 'finish': {
       const tool = state.tool;
       if (tool.kind !== 'path') return { state, effect: null };
       if (tool.closing) return { state, effect: null };
+      // An arc finishes on its third click or a typed size, never on Enter alone.
+      if (tool.path.what === 'arc') return { state, effect: null };
       if (tool.path.what === 'cable') {
         if (tool.points.length < 2) {
           return { state, effect: null, refusal: 'Click at least two points for a cable run.' };
@@ -427,6 +452,17 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
         if (previous && Math.hypot(previous.x - event.at.x, previous.y - event.at.y) <= 1) {
           return { state, effect: null };
         }
+        // An arc is start, end, then a point the curve passes through.
+        if (tool.path.what === 'arc') {
+          if (tool.points.length < 2) {
+            return { state: { ...state, tool: { ...tool, points: [...tool.points, event.at] } }, effect: null };
+          }
+          const [start, end] = tool.points as [PlanPoint, PlanPoint];
+          return {
+            state: { ...state, tool: { ...tool, closing: true } },
+            effect: { do: 'drawArc', start, end, through: event.at, epoch: state.epoch },
+          };
+        }
         // Click near the first corner (with enough points) closes the outline —
         // the same gesture CAD users expect for a polygon.
         //
@@ -512,7 +548,7 @@ export type PointerSpec = {
   /** Whether the raw click is hit-tested for an object to associate with. */
   associate: boolean;
   /** What the canvas rubber-bands while a span is half-made. */
-  preview: 'none' | 'measure' | 'room' | 'cable' | DrawShape;
+  preview: 'none' | 'measure' | 'room' | 'cable' | 'arc' | DrawShape;
   /** Which half of a pair the next click completes; spans only. */
   parity?: 'start' | 'end';
 };
@@ -546,7 +582,7 @@ export function pointerSpec(state: ToolState): PointerSpec {
         mode: 'path',
         snap: 'grid',
         associate: false,
-        preview: tool.path.what === 'cable' ? 'cable' : 'room',
+        preview: tool.path.what === 'cable' ? 'cable' : tool.path.what === 'arc' ? 'arc' : 'room',
       };
     case 'span': {
       const parity = tool.from ? 'end' : 'start';
@@ -613,6 +649,21 @@ export function banner(state: ToolState): Banner | null {
   }
   if (tool.kind === 'path') {
     const count = tool.points.length;
+    if (tool.path.what === 'arc') {
+      return {
+        badge: { text: 'Arc', tone: 'persistent' },
+        message: tool.closing
+          ? 'Drawing the curve…'
+          : count === 0
+            ? 'Click where the curve starts'
+            : count === 1
+              ? 'Click where the curve ends'
+              : 'Move to bow the curve and click, or type its radius, bow or length',
+        actions: tool.closing
+          ? []
+          : [...(count ? [{ id: 'undo-point' as const, label: 'Undo point' }] : []), { id: 'done', label: 'Done' }],
+      };
+    }
     if (tool.path.what === 'cable') {
       return {
         badge: { text: tool.path.name, tone: 'persistent' },
@@ -725,6 +776,7 @@ export const signalCableChoice: ToolChoice = {
   kind: 'path',
   path: { what: 'cable', name: 'Signal run' },
 };
+export const arcChoice: ToolChoice = { kind: 'path', path: { what: 'arc' } };
 export const avPairChoice: ToolChoice = { kind: 'stamp', stamp: { what: 'av-pair' } };
 export const labelChoice = (text: string, color?: number): ToolChoice => ({
   kind: 'stamp',

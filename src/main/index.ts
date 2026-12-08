@@ -300,6 +300,16 @@ import {
   type ReportOptions,
   type SeatingRequestView,
 } from './plan-model.js';
+import { columnsView } from './columns-view.js';
+import {
+  addColumn,
+  addColumnGrid,
+  updateColumn,
+  type ColumnGridSpec,
+  type ColumnPatch,
+  type ColumnSpec,
+} from '../format/columns.js';
+import { drawArc, drawArcThrough } from '../format/arc-draw.js';
 import {
   dimensionAssociationPath,
   loadDimensionAssociations,
@@ -1663,6 +1673,11 @@ const RESULT_CHANNELS = new Set([
   'plan:hang-plot-export',
   'plan:pull-sheet-export',
   'plan:draw',
+  'plan:draw-arc',
+  'plan:column-add',
+  'plan:column-grid',
+  'plan:column-update',
+  'plan:column-delete',
   'plan:add-cable-path',
   'plan:place-av-pair',
   'plan:set-elevation',
@@ -6220,6 +6235,71 @@ function seedSeatingTemplate(
 
   handle('plan:draw', (_event, tool: DrawTool, x1: number, y1: number, x2: number, y2: number) =>
     applyEdit((s) => drawShape(s, tool, x1, y1, x2, y2)),
+  );
+
+  /*
+   * Free curves and columns. Both go through applyEdit, so every change is
+   * round-trip verified before the plan is marked dirty, and undo covers it.
+   */
+  handle(
+    'plan:draw-arc',
+    (
+      _event,
+      start: { x: number; y: number },
+      end: { x: number; y: number },
+      through: { x: number; y: number } | null,
+      bulge?: number | null,
+    ) =>
+      applyEdit((s) =>
+        typeof bulge === 'number'
+          ? drawArc(s.loaded.document, start, end, bulge)
+          : through
+            ? drawArcThrough(s.loaded.document, start, end, through)
+            : { ok: false, reason: 'click a point on the curve, or type its size' },
+      ),
+  );
+
+  handle('plan:columns', () => {
+    const s = session;
+    if (!s) return { columns: [], room: null };
+    return columnsView(s.loaded.document);
+  });
+
+  handle('plan:column-add', (_event, spec: ColumnSpec) =>
+    applyEdit((s) => addColumn(s.loaded.document, spec)),
+  );
+
+  handle('plan:column-grid', (_event, grid: ColumnGridSpec) =>
+    applyEdit((s) => addColumnGrid(s.loaded.document, grid)),
+  );
+
+  handle('plan:column-update', (_event, ids: number[], patch: ColumnPatch) =>
+    applyEdit((s) => {
+      const list = Array.isArray(ids) ? ids : [ids as unknown as number];
+      if (!list.length) return { ok: false, reason: 'choose a column first' };
+      const created: number[] = [];
+      for (const id of list) {
+        const node = s.index.byId.get(id);
+        if (!node) return { ok: false, reason: 'that column no longer exists' };
+        const result = updateColumn(s.loaded.document, node, patch ?? {});
+        if (!result.ok) return result;
+        created.push(...(result.created ?? [id]));
+      }
+      return { ok: true, created };
+    }),
+  );
+
+  handle('plan:column-delete', (_event, ids: number[]) =>
+    applyEdit((s) => {
+      for (const id of Array.isArray(ids) ? ids : []) {
+        const index = indexDocument(s.loaded.document);
+        const node = index.byId.get(id);
+        if (!node) continue;
+        const removed = deleteNode(s.loaded.document, index, node);
+        if (!removed.ok) return removed;
+      }
+      return { ok: true };
+    }),
   );
 
   handle('plan:add-cable-path', (_event, name: string, points: Array<{ x: number; y: number }>, kind?: CableKind) =>
