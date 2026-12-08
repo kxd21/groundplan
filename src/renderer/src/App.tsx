@@ -23,6 +23,7 @@ import { InventoryView, type InventoryState } from './InventoryView.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
+import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
 import { planViewLabel, type PlanViewMode } from './plan-view.js';
 import { SettingsDialog, type SettingsAppPreferences } from './SettingsDialog.js';
@@ -64,6 +65,7 @@ import {
   IconChair,
   IconCopy,
   IconSideBySide,
+  IconChevronDown,
   IconDimension,
   IconDirectSelect,
   IconDistributeHorizontal,
@@ -196,6 +198,20 @@ interface LayerListItem {
   x?: number;
   y?: number;
   searchText: string;
+}
+
+/** Small type glyph for a row in the Layers tree, from its readable kind. */
+function layerItemIcon(kind: string) {
+  const k = kind.toLowerCase();
+  if (k.includes('text') || k.includes('label')) return <IconText size={12} />;
+  if (k.includes('line') || k.includes('wall')) return <IconDrawLine size={12} />;
+  if (k.includes('rect') || k.includes('stage') || k.includes('deck')) return <IconDrawRect size={12} />;
+  if (k.includes('ellipse') || k.includes('circle') || k.includes('round')) return <IconDrawEllipse size={12} />;
+  if (k.includes('arc') || k.includes('curve')) return <IconDrawArc size={12} />;
+  if (k.includes('poly')) return <IconDrawPolygon size={12} />;
+  if (k.includes('dimension')) return <IconDimension size={12} />;
+  if (k.includes('chair') || k.includes('seat')) return <IconChair size={12} />;
+  return <IconStar size={12} />;
 }
 
 const LAYER_ITEM_KINDS: Record<string, string> = {
@@ -549,6 +565,10 @@ export function App() {
    * connected to a checkbox.
    */
   const [lockedLayers, setLockedLayers] = useState<Set<string>>(new Set(['architecture']));
+  // Figma-style eye and lock on single items in the Layers tree. Kept for the
+  // open plan only, like the layer toggles above.
+  const [hiddenObjectIds, setHiddenObjectIds] = useState<Set<number>>(() => new Set());
+  const [lockedObjectIds, setLockedObjectIds] = useState<Set<number>>(() => new Set());
   /** Layers left off the printed sheet, by id. */
   const [unprintedLayers, setUnprintedLayers] = useState<Set<string>>(new Set());
 
@@ -1137,6 +1157,7 @@ export function App() {
   const [annotationColor, setAnnotationColor] = useState('#242424');
   const annotationInputRef = useRef<HTMLTextAreaElement | null>(null);
   const inspectorRef = useRef<HTMLElement | null>(null);
+  useCollapsibleGroups(inspectorRef);
   /** Snap step in logical units; 0 is off. Object alignment always applies. */
   const [snapStep, setSnapStep] = useState(UNITS_PER_INCH);
   /** Last non-zero snap, so the magnet toggle can restore Off ↔ step. */
@@ -1214,6 +1235,12 @@ export function App() {
     if (workspace.mode === 'browse' || workspace.mode === 'room-layout') return;
     modeByPlan.current.set(doc.path, workspace.mode);
   }, [doc?.path, workspace.mode]);
+
+  // Item-level hide and lock belong to one plan; a different file starts clean.
+  useEffect(() => {
+    setHiddenObjectIds((current) => (current.size ? new Set() : current));
+    setLockedObjectIds((current) => (current.size ? new Set() : current));
+  }, [doc?.path]);
 
   /**
    * Say what the workspace is now, from one place, in one wording — to screen
@@ -5138,6 +5165,26 @@ export function App() {
       return next;
     });
     setLayerItemLimits((current) => (current[layer] ? current : { ...current, [layer]: 50 }));
+  }, []);
+
+  const toggleObjectHidden = useCallback((id: number) => {
+    setHiddenObjectIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    // A hidden item cannot stay selected: you would move something you cannot see.
+    setSelectedIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : current));
+  }, []);
+
+  const toggleObjectLocked = useCallback((id: number) => {
+    setLockedObjectIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }, []);
 
   const toggleLayerLock = useCallback((id: string) => {
@@ -9797,6 +9844,8 @@ export function App() {
               ) : (
               <PlanCanvas
               lockedLayers={lockedLayers}
+              hiddenObjectIds={hiddenObjectIds}
+              lockedObjectIds={lockedObjectIds}
               onUnlockLayer={(layer) => {
                 setLockedLayers((current) => {
                   const next = new Set(current);
@@ -11219,7 +11268,7 @@ export function App() {
                   <span className="inspector-context-copy">
                     <strong>
                       {tool.tool.kind === 'stamp'
-                        ? 'Placement active'
+                        ? 'Placing'
                         : tool.tool.kind === 'span'
                           ? 'Drawing tool active'
                         : tool.tool.kind === 'path'
@@ -12424,11 +12473,8 @@ export function App() {
 
                     {selection.cls === 'RVLabel' && selection.textStyle && (
                       <div className="tool-group text-format-inspector">
+                        <span className="tool-label">Text formatting</span>
                         <div className="text-format-heading">
-                          <span>
-                            <small>Typography</small>
-                            <strong>Advanced text formatting</strong>
-                          </span>
                           {textEditingId === selection.nodeId ? (
                             <button className="primary" onClick={() => void commitTextEditing(true)}>Done editing</button>
                           ) : (
@@ -13173,6 +13219,18 @@ export function App() {
                                   <div className="layer-row-main">
                                     <button
                                       type="button"
+                                      className={`layer-tree-toggle${itemsOpen ? ' is-open' : ''}`}
+                                      onClick={() => toggleLayerItemsOpen(layer.id)}
+                                      disabled={!doc || items.length === 0}
+                                      aria-expanded={itemsOpen}
+                                      aria-controls={itemPanelId}
+                                      aria-label={`${itemsOpen ? 'Collapse' : 'Expand'} ${layer.label} items`}
+                                      title={items.length ? `${items.length.toLocaleString()} items` : 'No items'}
+                                    >
+                                      <IconChevronDown size={12} />
+                                    </button>
+                                    <button
+                                      type="button"
                                       className="layer-eye"
                                       onClick={() => toggleLayer(layer.id)}
                                       aria-pressed={isVisible}
@@ -13296,11 +13354,16 @@ export function App() {
                                     </div>
                                     <div className="layer-item-list" role="list" aria-label={`Items on ${layer.label}`}>
                                       {shownItems.map((item, index) => (
-                                        <div role="listitem" key={item.selectId}>
+                                        <div
+                                          role="listitem"
+                                          key={item.selectId}
+                                          className={`layer-tree-item${hiddenObjectIds.has(item.selectId) ? ' is-hidden' : ''}${lockedObjectIds.has(item.selectId) ? ' is-locked' : ''}${selectedIds.includes(item.selectId) ? ' is-selected' : ''}`}
+                                        >
                                           <button
                                             type="button"
                                             className={selectedIds.includes(item.selectId) ? 'is-selected' : ''}
                                             onClick={() => selectLayerItem(layer.id, item)}
+                                            disabled={hiddenObjectIds.has(item.selectId) || lockedObjectIds.has(item.selectId)}
                                             onContextMenu={(event) => {
                                               event.preventDefault();
                                               if (!selectedIds.includes(item.selectId)) selectLayerItem(layer.id, item);
@@ -13315,6 +13378,9 @@ export function App() {
                                             aria-current={selectedIds.includes(item.selectId) ? 'true' : undefined}
                                           >
                                             <span className="layer-item-index num">{index + 1}</span>
+                                            <span className="layer-item-icon" aria-hidden>
+                                              {layerItemIcon(item.kind)}
+                                            </span>
                                             <span className="layer-item-copy">
                                               <strong>{item.label}</strong>
                                               <small>
@@ -13324,6 +13390,26 @@ export function App() {
                                                   : ''}
                                               </small>
                                             </span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={`layer-item-lock${lockedObjectIds.has(item.selectId) ? ' is-on' : ''}`}
+                                            onClick={() => toggleObjectLocked(item.selectId)}
+                                            aria-pressed={lockedObjectIds.has(item.selectId)}
+                                            aria-label={`${lockedObjectIds.has(item.selectId) ? 'Unlock' : 'Lock'} ${item.label}`}
+                                            title={lockedObjectIds.has(item.selectId) ? 'Unlock' : 'Lock: still drawn and snapped to, but not selectable'}
+                                          >
+                                            <IconLock size={12} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={`layer-item-eye${hiddenObjectIds.has(item.selectId) ? ' is-off' : ''}`}
+                                            onClick={() => toggleObjectHidden(item.selectId)}
+                                            aria-pressed={!hiddenObjectIds.has(item.selectId)}
+                                            aria-label={`${hiddenObjectIds.has(item.selectId) ? 'Show' : 'Hide'} ${item.label}`}
+                                            title={hiddenObjectIds.has(item.selectId) ? 'Show' : 'Hide'}
+                                          >
+                                            <IconEye size={12} />
                                           </button>
                                         </div>
                                       ))}

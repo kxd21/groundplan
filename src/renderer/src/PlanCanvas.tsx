@@ -93,6 +93,10 @@ interface Props {
   visibleLayers: Set<string>;
   /** Layers that cannot be selected or dragged, by id. */
   lockedLayers?: Set<string>;
+  /** Single objects hidden from the Layers tree (by select id). */
+  hiddenObjectIds?: Set<number>;
+  /** Single objects locked from the Layers tree: drawn and snapped to, never picked. */
+  lockedObjectIds?: Set<number>;
   /**
    * Unlocks a layer from the plan. When given, resting the pointer on an item
    * of a locked layer offers an Unlock button there, so a door on the locked
@@ -397,6 +401,8 @@ export function PlanCanvas({
   scene,
   visibleLayers,
   lockedLayers,
+  hiddenObjectIds,
+  lockedObjectIds,
   onUnlockLayer,
   paper,
   showGrid = true,
@@ -668,7 +674,7 @@ export function PlanCanvas({
    * Geometry bounds and display colours change only with the document. Keeping
    * them out of the animation loop makes hit-testing and viewport culling cheap.
    */
-  const prepared = useMemo<PreparedPrimitive[]>(() => {
+  const preparedAll = useMemo<PreparedPrimitive[]>(() => {
     if (!scene) return [];
     return scene.primitives.map((primitive) => {
       let minX = Infinity;
@@ -710,6 +716,24 @@ export function PlanCanvas({
     });
   }, [scene]);
 
+  /** What is drawn: everything except objects hidden one by one in Layers. */
+  const prepared = useMemo(
+    () =>
+      hiddenObjectIds?.size
+        ? preparedAll.filter((item) => !hiddenObjectIds.has(item.primitive.selectId))
+        : preparedAll,
+    [preparedAll, hiddenObjectIds],
+  );
+
+  /** What can be clicked: drawn objects minus the ones locked one by one. */
+  const pickable = useMemo(
+    () =>
+      lockedObjectIds?.size
+        ? prepared.filter((item) => !lockedObjectIds.has(item.primitive.selectId))
+        : prepared,
+    [prepared, lockedObjectIds],
+  );
+
   const selectionSet = useMemo(() => new Set(selection), [selection]);
   const focusSet = useMemo(
     () => (focusIds == null ? null : new Set(focusIds)),
@@ -718,13 +742,13 @@ export function PlanCanvas({
 
   /** Selectable ids on a locked layer, so a rubber band can skip them. */
   const lockedIds = useMemo(() => {
-    const out = new Set<number>();
+    const out = new Set<number>(lockedObjectIds ?? []);
     if (!lockedLayers?.size) return out;
     for (const item of prepared) {
       if (lockedLayers.has(item.primitive.discipline)) out.add(item.primitive.selectId);
     }
     return out;
-  }, [prepared, lockedLayers]);
+  }, [prepared, lockedLayers, lockedObjectIds]);
 
   /**
    * One combined bound per selectable object, rebuilt only when layers change.
@@ -1905,7 +1929,7 @@ export function PlanCanvas({
       // grid snapping changes the coordinate. This lets a dimension follow the
       // object that was clicked instead of becoming a detached drawing line.
       const nodeId = pointerMode.associate
-        ? (hitTest(prepared, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
+        ? (hitTest(pickable, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
         : undefined;
       const coordinate =
         pointerMode.snap === 'grid'
@@ -1948,7 +1972,7 @@ export function PlanCanvas({
     if (scene) {
       const { x, y } = toPlan(e);
       const tolerance = 8 / view.scale;
-      const candidates = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, lockedLayers, focusSet);
+      const candidates = hitTestCandidates(pickable, visibleLayers, x, y, tolerance, lockedLayers, focusSet);
 
       if (candidates.length >= 2) {
         onStackCandidates?.(candidates.map((c) => ({ id: c.id, name: c.name })));
@@ -2198,7 +2222,7 @@ export function PlanCanvas({
           const point = hoverPointRef.current;
           if (!point) return;
           const candidates = hitTestCandidates(
-            prepared,
+            pickable,
             visibleLayers,
             point.x,
             point.y,
@@ -2372,8 +2396,8 @@ export function PlanCanvas({
           planY: at.y,
           clientX: e.clientX,
           clientY: e.clientY,
-          nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
-          stack: hitTestCandidates(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet)
+          nodeId: hitTest(pickable, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
+          stack: hitTestCandidates(pickable, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet)
             .slice(0, 12)
             .map((candidate) => ({ id: candidate.id, name: candidate.name })),
         });

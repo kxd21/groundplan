@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 export interface EditorRailAction {
   id: string;
@@ -28,7 +28,29 @@ interface Props {
  * layouts, properties). The compact grid below maps one-for-one to the pointer
  * state machine: picking a button changes what the next canvas gesture does.
  */
+const LABELS_KEY = 'groundplan.railLabels';
+
 export default function EditorToolRail({ workspaces, tools }: Props) {
+  // Names beside the icons by default (Prince asked for labels); one click
+  // at the foot of the rail folds it back to icons only.
+  const [labelled, setLabelled] = useState(() => {
+    try {
+      return localStorage.getItem(LABELS_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleLabels = () => {
+    setLabelled((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem(LABELS_KEY, next ? '1' : '0');
+      } catch {
+        /* storage unavailable: keep the in-memory choice */
+      }
+      return next;
+    });
+  };
   const action = (item: EditorRailAction, compact = false) => {
     const tip = `${item.label}${item.shortcut ? ` (${item.shortcut})` : ''}`;
     const button = (
@@ -48,8 +70,11 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
         <span className="editor-rail-icon" aria-hidden>
           {item.icon}
         </span>
-        {/* Icon-only, as in the agreed design: the name and shortcut are in
-            the tooltip and the accessible name, not printed under the icon. */}
+        {/* The accessible name stays on aria-label (the UI gate finds tools by
+            it); the printed name is decoration and only shows when labelled. */}
+        <span className="editor-rail-label" aria-hidden>
+          {item.label}
+        </span>
       </button>
     );
 
@@ -77,7 +102,7 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
   };
 
   return (
-    <aside className="editor-tool-rail" aria-label="Plan editor">
+    <aside className={`editor-tool-rail${labelled ? ' is-labelled' : ''}`} aria-label="Plan editor">
       <div className="editor-tool-actions" role="toolbar" aria-label="Canvas tools">
         {tools.map((item) => action(item, true))}
       </div>
@@ -85,6 +110,17 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
       <nav className="editor-workspace-actions" aria-label="Plan workspaces">
         {workspaces.map((item) => action(item))}
       </nav>
+      <button
+        type="button"
+        className="editor-rail-toggle"
+        onClick={toggleLabels}
+        aria-pressed={labelled}
+        aria-label={labelled ? 'Hide tool names' : 'Show tool names'}
+        title={labelled ? 'Icons only' : 'Show tool names'}
+      >
+        <span aria-hidden>{labelled ? '«' : '»'}</span>
+        <span className="editor-rail-label" aria-hidden>Icons only</span>
+      </button>
     </aside>
   );
 }
