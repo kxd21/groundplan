@@ -10826,7 +10826,7 @@ export function App() {
                   <span className="inspector-context-copy">
                     <strong>
                       {tool.tool.kind === 'stamp'
-                        ? 'Placement active'
+                        ? 'Placing'
                         : tool.tool.kind === 'span'
                           ? 'Drawing tool active'
                         : tool.tool.kind === 'path'

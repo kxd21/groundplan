@@ -716,3 +716,11 @@ export function IconRotateViewRight({ size = 16, className }: IconProps) {
     </svg>
   );
 }
+
+export function IconChevronDown({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <path d="M4.5 6.25 8 9.75l3.5-3.5" />
+    </svg>
+  );
+}
