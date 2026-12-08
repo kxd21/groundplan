@@ -8,7 +8,7 @@
       name="description"
       content="Download Groundplan for Mac, Windows, or Linux. Build rooms and event floor plans without legacy software."
     />
-    <meta name="theme-color" content="#f5f6f8" />
+    <meta name="theme-color" content="#000000" />
     <link rel="canonical" href="https://kxd21.github.io/groundplan/download/" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Groundplan — build the room, plan the show" />
@@ -33,28 +33,28 @@
     />
     <style>
       :root {
-        --ink: #142033;
-        --ink-2: #46556a;
-        --ink-3: #6d7887;
-        --paper: #f5f6f8;
-        --surface: #ffffff;
-        --surface-2: #eef2f6;
-        --line: #dce2e9;
-        --line-strong: #c8d0da;
-        --blue: #0b6ecb;
-        --blue-dark: #0757a5;
-        --blue-soft: #e7f2fe;
-        --green: #176b43;
-        --green-soft: #e8f5ee;
-        --amber: #80520d;
-        --amber-soft: #fff4dc;
-        --danger: #a8372f;
+        --ink: #f5f5f7;
+        --ink-2: #c7c7cc;
+        --ink-3: #a1a1a6;
+        --paper: #000000;
+        --surface: #111113;
+        --surface-2: #1c1c1f;
+        --line: rgba(255, 255, 255, 0.1);
+        --line-strong: rgba(255, 255, 255, 0.2);
+        --blue: #4aa3ff;
+        --blue-dark: #0a84ff;
+        --blue-soft: rgba(10, 132, 255, 0.14);
+        --green: #30d158;
+        --green-soft: rgba(48, 209, 88, 0.12);
+        --amber: #ffd60a;
+        --amber-soft: rgba(255, 214, 10, 0.08);
+        --danger: #ff6961;
         --radius-sm: 10px;
         --radius: 16px;
         --radius-lg: 24px;
-        --shadow: 0 28px 70px rgba(28, 47, 73, 0.14);
+        --shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
         font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
-        color-scheme: light;
+        color-scheme: dark;
       }
 
       * { box-sizing: border-box; }
@@ -66,8 +66,8 @@
         min-width: 320px;
         color: var(--ink);
         background:
-          radial-gradient(circle at 14% 4%, rgba(45, 132, 224, 0.11), transparent 32rem),
-          radial-gradient(circle at 90% 30%, rgba(71, 171, 126, 0.08), transparent 34rem),
+          radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.09), transparent 34rem),
+          radial-gradient(circle at 85% 22%, rgba(255, 255, 255, 0.05), transparent 30rem),
           var(--paper);
         font-size: 16px;
         line-height: 1.5;
@@ -568,6 +568,57 @@
         html { scroll-behavior: auto; }
         .btn { transition: none; }
       }
+
+      /* Black and white look, matching the app. Colour only where it means something. */
+      .mark { color: #000; background: #fff; box-shadow: 0 0 22px rgba(255, 255, 255, 0.25); }
+      .top-actions > a, .share-button {
+        color: var(--ink); background: rgba(255, 255, 255, 0.06); border-color: var(--line-strong);
+        -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+      }
+      .top-actions > a:hover, .share-button:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
+      .eyebrow::before { background: #fff; box-shadow: 0 0 10px rgba(255, 255, 255, 0.6); }
+      .download-card {
+        background: rgba(28, 28, 31, 0.72); border-color: var(--line-strong);
+        -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
+        box-shadow: 0 30px 80px rgba(0, 0, 0, 0.7), 0 0 60px rgba(255, 255, 255, 0.05);
+      }
+      .download-card::before { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.6), transparent); }
+      .detected { color: var(--ink-2); background: rgba(255, 255, 255, 0.07); border-color: var(--line-strong); }
+      .btn-primary { color: #000; background: #fff; border: 1px solid #fff; box-shadow: 0 0 30px rgba(255, 255, 255, 0.18); }
+      .btn-primary:hover { background: #e8e8ed; box-shadow: 0 0 38px rgba(255, 255, 255, 0.26); }
+      .quick-install .num { color: #000; background: #fff; }
+      .platform { background: rgba(255, 255, 255, 0.04); border-color: var(--line); }
+      .platform.is-detected { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.45); box-shadow: 0 0 40px rgba(255, 255, 255, 0.06); }
+      .platform-badge { color: #000; background: #fff; border-color: #fff; }
+      .platform code { color: var(--ink); background: rgba(255, 255, 255, 0.1); }
+      .platform-callout { color: var(--ink-2); background: rgba(255, 255, 255, 0.05); border-color: var(--line-strong); }
+      .platform-callout strong { color: var(--ink); }
+      .links a { color: var(--ink); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 12px; font-weight: 600; }
+      .first-open-note { color: var(--ink-2); font-size: 12.5px; }
+      .links a:hover { background: rgba(255, 255, 255, 0.14); text-decoration: none; }
+      .share-panel { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line-strong); box-shadow: none; }
+      .share-panel p { color: var(--ink-3); }
+      .share-panel .share-button { color: #000; background: #fff; border-color: #fff; }
+      footer, footer a { color: var(--ink-3); }
+      footer a:hover { color: var(--ink); }
+
+      .app-shot { margin: 8px auto 0; }
+      .app-shot img {
+        display: block; width: 100%; height: auto; border-radius: 14px;
+        border: 1px solid var(--line-strong);
+        box-shadow: 0 40px 120px rgba(0, 0, 0, 0.8), 0 0 90px rgba(255, 255, 255, 0.07);
+      }
+      .app-shot figcaption { margin-top: 12px; color: var(--ink-3); font-size: 13px; text-align: center; }
+
+      .first-launch {
+        margin-top: 18px; padding: 22px 24px; border-radius: var(--radius);
+        background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line-strong);
+      }
+      .first-launch h3 { margin: 0 0 4px; font-size: 17px; }
+      .first-launch > p { margin: 0 0 14px; color: var(--ink-3); font-size: 13.5px; }
+      .first-launch ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 14.5px; }
+      .first-launch ol strong { color: var(--ink); }
+      .first-launch .older { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
     </style>
   </head>
   <body>
@@ -628,8 +679,8 @@
 
           <ol class="quick-install" id="quick-install">
             <li><span class="num">1</span><span><strong>Download</strong>Use the button above for this computer.</span></li>
-            <li><span class="num">2</span><span><strong>Install</strong>Open the installer and follow the short steps.</span></li>
-            <li><span class="num">3</span><span><strong>Start planning</strong>Open a plan or create a new show.</span></li>
+            <li><span class="num">2</span><span><strong>Install</strong>Mac: drag it to Applications. Windows: run Setup.</span></li>
+            <li><span class="num">3</span><span><strong>Open it</strong>Mac asks for a one-time approval. Steps are below.</span></li>
           </ol>
           <p class="first-open-note" id="first-open-note"></p>
           <p class="status" id="status" role="status" aria-live="polite"></p>
@@ -642,13 +693,16 @@
         </aside>
       </section>
 
+      <figure class="shell app-shot">
+        <img src="groundplan-app.jpg" width="1440" height="900" loading="lazy"
+          alt="Groundplan showing a full ballroom plan with seating, stage and gear in the dark theme" />
+        <figcaption>A real Room Viewer ballroom plan, opened in Groundplan.</figcaption>
+      </figure>
+
       <section class="shell section" id="install">
         <div class="section-heading">
-          <h2>Download to first plan.</h2>
-          <p>
-            Pick your computer. The detected option is highlighted, and every installer links to the
-            latest public release.
-          </p>
+          <h2>Install in a minute.</h2>
+          <p>Your computer is highlighted. Every link is the latest release.</p>
         </div>
 
         <div class="platforms">
@@ -660,9 +714,7 @@
               <li>Open Groundplan from Applications.</li>
             </ol>
             <div class="platform-callout">
-              <strong>One-time approval:</strong> the first launch needs a short Privacy &amp; Security
-              approval because the public build is not Apple-notarized. Groundplan is free, so we
-              don't pay Apple's yearly developer subscription that removes the warning. Exact clicks are below.
+              <strong>First launch:</strong> macOS asks you to approve it once. See the steps below.
             </div>
             <div class="links" id="mac-links"></div>
           </article>
@@ -695,25 +747,21 @@
           </article>
         </div>
 
-        <div class="mac-approval" id="mac-approval">
-          <article class="approval-route primary">
-            <h3>macOS 15 Sequoia, 26 Tahoe, and later</h3>
-            <p>Use System Settings once.</p>
-            <ol>
-              <li>Open Groundplan once and click <strong>Done</strong>.</li>
-              <li>Open <strong>System Settings → Privacy &amp; Security</strong> and <strong>scroll to the bottom</strong>.</li>
-              <li>Click <strong>Open Anyway</strong>, authenticate, and confirm.</li>
-            </ol>
-          </article>
-          <article class="approval-route">
-            <h3>macOS 14 Sonoma and earlier</h3>
-            <p>Use the Control-click route.</p>
-            <ol>
-              <li>Open the Applications folder.</li>
-              <li><strong>Control-click</strong> Groundplan and choose <strong>Open</strong>.</li>
-              <li>Click <strong>Open</strong> once more.</li>
-            </ol>
-          </article>
+        <div class="first-launch" id="mac-approval">
+          <h3>First launch on a Mac (one time only)</h3>
+          <p>
+            macOS shows a warning that it "could not verify" Groundplan. That's expected: Groundplan is free,
+            so we don't pay Apple's $99 yearly fee that removes the warning.
+          </p>
+          <ol>
+            <li>Open Groundplan. When the warning appears, click <strong>Done</strong>.</li>
+            <li>Open <strong>System Settings → Privacy &amp; Security</strong> and <strong>scroll to the bottom</strong>.</li>
+            <li>Click <strong>Open Anyway</strong>, enter your password, then click <strong>Open Anyway</strong> again.</li>
+          </ol>
+          <p class="older">
+            On macOS 14 Sonoma or earlier: <strong>Control-click</strong> Groundplan in Applications, choose
+            <strong>Open</strong>, then click <strong>Open</strong>.
+          </p>
         </div>
       </section>
 
