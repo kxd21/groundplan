@@ -28,6 +28,13 @@ the right installer for your computer. Already installed? Use
   here, Paste to replace, and a picker for stacked items.
 - **Dialogs follow dark mode**, and the calculator has a proper title bar and
   tabs.
+- **Build a plan from a PDF:** File → Build Plan from PDF traces a venue
+  drawing into a new plan.
+- **Calmer Layers panel:** a Figma-style layer tree with an eye and a lock on
+  each item, tool names beside the rail icons, and a tidier Properties panel.
+- **Fixes from rebuilding a real show:** Delete works again, chair and table
+  counts are right, Edit stage rebuilds in place, Front and Side views use real
+  heights, and locked doors show an Unlock button when you point at them.
 
 ### Also in 1.3.7
 
