@@ -23,7 +23,7 @@
 
 import type { Point, RVDocument, RVNode } from './rv.js';
 import { UNITS_PER_FOOT, UNITS_PER_INCH } from './rv.js';
-import { addRoot, appendChild, duplicateNode, moveNode, type DocumentIndex, type EditResult } from './edit.js';
+import { addRoot, appendChild, duplicateNode, moveNode, recolorNode, type DocumentIndex, type EditResult } from './edit.js';
 import { boxOutline, circleOutline, createShape, doorOutline, doorSwingFromName, quarterCircleOutline } from './synthesize.js';
 import { libraryOutline, readLibrary } from './library.js';
 import { planBody } from './plan-skeleton.js';
@@ -323,6 +323,10 @@ export function placeGear(
   }
 
   writeBounds(doc, copy, x - size.width / 2, y - size.height / 2, x + size.width / 2, y + size.height / 2);
+  // The template can be a white-pen mask (Room Viewer's door openings are
+  // drawn that way), which would leave the new box invisible on paper. A new
+  // item is drawn in black.
+  inkWhitePens(doc, copy);
   return { ok: true, created: result.created, method: 'box', size };
 }
 
@@ -520,4 +524,12 @@ function findById(doc: RVDocument, id: number): RVNode | null {
     if (found) return found;
   }
   return null;
+}
+
+const WHITE_PEN = 0x00ffffff;
+
+function inkWhitePens(doc: RVDocument, node: RVNode, depth = 0): void {
+  if (depth > 64) return;
+  if (node.color === WHITE_PEN && node.fields.colorAt != null) recolorNode(doc, node, 0, 64);
+  for (const child of node.children) inkWhitePens(doc, child, depth + 1);
 }

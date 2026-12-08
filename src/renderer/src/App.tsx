@@ -120,6 +120,7 @@ import ShapeEditorWizard from './ShapeEditorWizard.js';
 import BuildStageDialog from './BuildStageDialog.js';
 import PointEditor, { type EditablePointPath } from './PointEditor.js';
 import SpaceCalculator from './SpaceCalculator.js';
+import type { ProjectionPlacement } from './calculators/LensCalculator.js';
 import RoomRefineWorkspace from './RoomRefineWorkspace.js';
 import ArcEntry from './ArcEntry.js';
 import WallEditHud from './WallEditHud.js';
@@ -3261,6 +3262,48 @@ export function App() {
       }
     },
     [dispatchTool, doc, inventoryRows, notify, recentInventory, rememberRecentInventory, showStatus, attachPlacedToParent, placeOnParentId],
+  );
+
+  /**
+   * Calculate → Lens: puts the projector at the computed throw in front of the
+   * selected screen (or a new one at the head of the room), with a dimension.
+   */
+  const calculatorScreen = useMemo(() => {
+    if (selectedId == null || !doc) return null;
+    const owner = doc.scene.primitives.find((p) => p.selectId === selectedId && p.owner)?.owner;
+    return owner && /screen|fast\s*fold|e-?z\s*fold|projection|led\s*wall|monitor|display/i.test(owner) ? owner : null;
+  }, [doc, selectedId]);
+  const calculatorScreenHint = calculatorScreen
+    ? `Goes in front of the selected ${calculatorScreen}, facing it.`
+    : 'Adds a screen at the head of the room, or select a screen first to aim at it.';
+  const placeProjectionFromCalculator = useCallback(
+    async (placement: ProjectionPlacement) => {
+      if (!doc?.editable) {
+        notify('This plan is read-only, so gear cannot be placed on it.');
+        return;
+      }
+      const reply = (await api.placeProjection({
+        screenNodeId: calculatorScreen ? selectedId : null,
+        projectorName: placement.projectorName,
+        body: placement.body,
+        throwDistance: placement.throwDistance,
+        screenWidth: placement.screenWidth,
+        screenHeight: placement.screenHeight,
+        aspectLabel: placement.aspectLabel,
+      })) as { ok: boolean; reason?: string; note?: string; doc?: Doc; created?: number[]; primary?: number[] };
+      if (!reply.ok || !reply.doc) {
+        notify(reply.reason ?? 'Could not place the projector');
+        return;
+      }
+      setDoc(reply.doc);
+      const focus = reply.primary?.length ? reply.primary : reply.created;
+      if (focus?.length) {
+        setSelectedIds(focus);
+        setSelection(null);
+      }
+      showStatus(`${reply.note ?? 'Placed the projector'} · ${api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'} to undo`, 4200);
+    },
+    [calculatorScreen, doc, notify, selectedId, showStatus],
   );
 
   /** Places one gear-list line at the drop point without arming repeat placement. */
@@ -12892,6 +12935,8 @@ export function App() {
           roomWidth={doc?.scene.roomExtent ? doc.scene.roomExtent.maxX - doc.scene.roomExtent.minX : undefined}
           roomHeight={doc?.scene.roomExtent ? doc.scene.roomExtent.maxY - doc.scene.roomExtent.minY : undefined}
           onClose={() => closeOverlay('calculator')}
+          onPlaceProjector={doc?.editable ? (placement) => void placeProjectionFromCalculator(placement) : undefined}
+          placeProjectorHint={calculatorScreenHint}
         />
         {doc && wallsEditArmed && !refineRoomOpen && (
           <div className="wall-edit-bridge" hidden aria-hidden>

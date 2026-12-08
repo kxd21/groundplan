@@ -124,7 +124,7 @@ import {
 import { formatArea, formatLength, type UnitSystem } from '../format/units.js';
 import { loadBuffer } from '../format/index.js';
 import { UNITS_PER_FOOT, type Point, type RVDocument, UNITS_PER_INCH } from '../format/rv.js';
-import { addRoot, appendChild, indexDocument } from '../format/edit.js';
+import { addRoot, appendChild, indexDocument, rotateNode, type DocumentIndex } from '../format/edit.js';
 import { planBody, planName } from '../format/plan-skeleton.js';
 import { createSegment, createShape } from '../format/synthesize.js';
 import { companionPathFor, loadCompanion, saveCompanion } from './companion-store.js';
@@ -2078,6 +2078,118 @@ export function placeScreenProjectorPair(
     ok: true,
     created,
     note: `Placed ${screenName} + ${projectorName} with throw dimension`,
+  };
+}
+
+export interface ProjectionRequest {
+  /** The selected item, used as the screen when it looks like one. */
+  screenNodeId?: number | null;
+  projectorName: string;
+  /** Projector footprint in logical units. */
+  body: { width: number; depth: number };
+  /** Lens to screen surface, logical units. */
+  throwDistance: number;
+  screenWidth: number;
+  screenHeight: number;
+  aspectLabel?: string;
+}
+
+const SCREEN_LIKE = /screen|fast\s*fold|e-?z\s*fold|projection|led\s*wall|monitor|display/i;
+
+/**
+ * Puts a projector at a computed throw distance in front of a screen, with a
+ * throw dimension between them, as one undo step.
+ *
+ * The screen is the selected item when it looks like a screen; otherwise a
+ * screen of the calculated width goes at the head of the room. Facing follows
+ * the av module's convention: an unrotated item faces down the page (+y), so
+ * the projector sits that way, turned to match the screen. `placeProjector`
+ * lets the caller use the gear library's real symbol when it has one.
+ */
+export function placeProjection(
+  session: Session,
+  request: ProjectionRequest,
+  placeProjector?: (doc: RVDocument, index: DocumentIndex, x: number, y: number) => ModelEdit,
+): ModelEdit & { primary?: number[] } {
+  const doc = session.loaded.document;
+  const throwDistance = Number(request.throwDistance);
+  if (!Number.isFinite(throwDistance) || throwDistance <= 0) return { ok: false, reason: 'the throw distance is not set' };
+  const created: number[] = [];
+
+  const room = currentRoom(doc);
+  const bounds = room ? roomBounds(room) : null;
+  const roomCentre = bounds ? { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 } : { x: 0, y: 0 };
+
+  // Which way the image throws: perpendicular to the screen's long side, into
+  // the room. Read from the drawn outline rather than the stored rotation,
+  // which depends on how the symbol was drawn in its library.
+  let screen: { x: number; y: number; name: string; facing: { x: number; y: number } } | null = null;
+  if (request.screenNodeId != null) {
+    const item = placedItems(doc).find((p) => p.nodeId === request.screenNodeId);
+    const node = indexDocument(doc).byId.get(Number(request.screenNodeId));
+    if (item && node && (SCREEN_LIKE.test(item.name) || item.aspect)) {
+      const b = node.bounds;
+      const cx = (b.left + b.right) / 2;
+      const cy = (b.top + b.bottom) / 2;
+      const alongX = Math.abs(b.right - b.left) >= Math.abs(b.bottom - b.top);
+      const facing = alongX
+        ? { x: 0, y: roomCentre.y >= cy ? 1 : -1 }
+        : { x: roomCentre.x >= cx ? 1 : -1, y: 0 };
+      screen = { x: cx, y: cy, name: item.name, facing };
+    }
+  }
+
+  if (!screen) {
+    // Head of the room: the bottom of the drawing, facing up the page, which is
+    // how an unrotated screen faces in the sightline checks.
+    const x = roomCentre.x;
+    const y = bounds ? bounds.minY + 3 * UNITS_PER_FOOT : 0;
+    const w = request.screenWidth;
+    const h = request.screenHeight;
+    const ft = (v: number) => {
+      const inches = Math.round(v / UNITS_PER_INCH);
+      const feet = Math.floor(inches / 12);
+      const rest = inches - feet * 12;
+      return rest ? `${feet}' ${rest}"` : `${feet}'`;
+    };
+    const name = `Screen ${ft(h)} x ${ft(w)}${request.aspectLabel ? ` ${request.aspectLabel}` : ''}`;
+    const placed = placeGear(doc, indexDocument(doc), name, x, y, { width: w + 8 * UNITS_PER_INCH, height: 30 });
+    if (!placed.ok) return { ok: false, reason: placed.reason ?? 'could not place the screen' };
+    created.push(...(placed.created ?? []));
+    screen = { x, y, name, facing: { x: 0, y: 1 } };
+  }
+
+  const facing = screen.facing;
+  const lens = { x: screen.x + facing.x * throwDistance, y: screen.y + facing.y * throwDistance };
+  const centre = {
+    x: lens.x + facing.x * (request.body.depth / 2),
+    y: lens.y + facing.y * (request.body.depth / 2),
+  };
+  // Turn the projector so its depth runs along the throw.
+  const radians = facing.x !== 0 ? Math.PI / 2 : facing.y < 0 ? Math.PI : 0;
+
+  const index = indexDocument(doc);
+  const projector = placeProjector
+    ? placeProjector(doc, index, centre.x, centre.y)
+    : placeGear(doc, index, request.projectorName, centre.x, centre.y, { width: request.body.width, height: request.body.depth });
+  if (!projector.ok || !projector.created?.length) {
+    return { ok: false, reason: projector.reason ?? 'could not place the projector' };
+  }
+  created.push(...projector.created);
+  if (radians) {
+    const node = indexDocument(doc).byId.get(projector.created[0]!);
+    if (node) rotateNode(doc, node, radians);
+  }
+
+  const dim = createDimension(doc, indexDocument(doc), screen.x, screen.y, lens.x, lens.y);
+  if (dim.ok && dim.created?.length) created.push(...dim.created);
+
+  const feet = (throwDistance / UNITS_PER_FOOT).toFixed(1);
+  return {
+    ok: true,
+    created,
+    primary: projector.created,
+    note: `Placed ${request.projectorName} ${feet} ft from ${screen.name} (lens to screen)`,
   };
 }
 

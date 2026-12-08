@@ -765,6 +765,17 @@ const api = {
   placeAvPair: (x: number, y: number): Promise<EditReply & { note?: string }> =>
     ipcRenderer.invoke('plan:place-av-pair', x, y),
 
+  /** Lens calculator: a projector at a computed throw in front of a screen. */
+  placeProjection: (request: {
+    screenNodeId?: number | null;
+    projectorName: string;
+    body: { width: number; depth: number };
+    throwDistance: number;
+    screenWidth: number;
+    screenHeight: number;
+    aspectLabel?: string;
+  }): Promise<EditReply & { note?: string; primary?: number[] }> => ipcRenderer.invoke('plan:place-projection', request),
+
   setElevation: (
     key: string,
     elevation: number | null,
