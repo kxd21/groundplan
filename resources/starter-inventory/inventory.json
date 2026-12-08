@@ -26,6 +26,260 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1ywyi2n",
+      "name": "12' A-Frame Ladder",
+      "department": "Staging",
+      "category": "ladder",
+      "view": "plan",
+      "width": 300,
+      "height": 840,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 12ft ladder. Plan footprint: approx. open footprint of a 12ft step ladder Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -150,
+              -420,
+              150,
+              -420,
+              150,
+              420,
+              -150,
+              420
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -150,
+              -300,
+              150,
+              -300
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -150,
+              -180,
+              150,
+              -180
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -150,
+              -60,
+              150,
+              -60
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -150,
+              60,
+              150,
+              60
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -150,
+              180,
+              150,
+              180
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -150,
+              300,
+              150,
+              300
+            ],
+            "closed": false
+          }
+        ],
+        "width": 300,
+        "height": 840
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_s8eujc",
+      "name": "12\" Box Truss Light Tree 14'",
+      "department": "Lighting",
+      "category": "light-tree",
+      "view": "plan",
+      "width": 360,
+      "height": 360,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 12in box truss tree. Truss: 12in box truss, 10ft + 4ft sections Base plate: 36in x 36in Top: 5ft Schedule 40 pipe on tee clamp Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -180,
+              -180,
+              180,
+              -180,
+              180,
+              180,
+              -180,
+              180
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -59.4,
+              -59.4,
+              59.4,
+              -59.4,
+              59.4,
+              59.4,
+              -59.4,
+              59.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -59.4,
+              -59.4,
+              59.4,
+              59.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -59.4,
+              59.4,
+              59.4,
+              -59.4
+            ],
+            "closed": false
+          }
+        ],
+        "width": 360,
+        "height": 360
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1yh9vgh",
+      "name": "16\" Stage Skirt / Hardset Surround (8')",
+      "department": "Drape",
+      "category": "drape",
+      "view": "plan",
+      "width": 960,
+      "height": 20,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 16in hardset stage surround. Height: 16in Sold: per foot; resize to the stage edge Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -480,
+              0,
+              -450,
+              10,
+              -420,
+              0,
+              -390,
+              -10,
+              -360,
+              0,
+              -330,
+              10,
+              -300,
+              0,
+              -270,
+              -10,
+              -240,
+              0,
+              -210,
+              10,
+              -180,
+              0,
+              -150,
+              -10,
+              -120,
+              0,
+              -90,
+              10,
+              -60,
+              0,
+              -30,
+              -10,
+              0,
+              0,
+              30,
+              10,
+              60,
+              0,
+              90,
+              -10,
+              120,
+              0,
+              150,
+              10,
+              180,
+              0,
+              210,
+              -10,
+              240,
+              0,
+              270,
+              10,
+              300,
+              0,
+              330,
+              -10,
+              360,
+              0,
+              390,
+              10,
+              420,
+              0,
+              450,
+              -10,
+              480,
+              0
+            ],
+            "closed": false
+          }
+        ],
+        "width": 960,
+        "height": 20
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_380f2ac93f77",
       "name": "18\" x 18\" (RV)",
       "department": "Rear Views",
@@ -118,6 +372,74 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_gwa37r",
+      "name": "20.5\" Box Truss Tower with 36\" Base",
+      "department": "Rigging",
+      "category": "truss-base",
+      "view": "plan",
+      "width": 360,
+      "height": 360,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 20.5in box truss tower. Truss: 20.5in x 20.5in box truss Base plate: 36in x 36in Use: Projector tower Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -180,
+              -180,
+              180,
+              -180,
+              180,
+              180,
+              -180,
+              180
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -102.6,
+              -102.6,
+              102.6,
+              -102.6,
+              102.6,
+              102.6,
+              -102.6,
+              102.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -102.6,
+              -102.6,
+              102.6,
+              102.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -102.6,
+              102.6,
+              102.6,
+              -102.6
+            ],
+            "closed": false
+          }
+        ],
+        "width": 360,
+        "height": 360
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_4f21c7d4f9f4",
       "name": "20\" W X 22\" D Chair",
       "department": "Chairs",
@@ -138,6 +460,102 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library UserLib.lib",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1tdoly0",
+      "name": "200A Power Distro",
+      "department": "Power",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 240,
+      "height": 180,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 200A distro. Service: 200A, 3 phase Plan footprint: typical road-case distro Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -120,
+              -90,
+              120,
+              -90,
+              120,
+              90,
+              -120,
+              90
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              18,
+              -63,
+              -30,
+              4.5,
+              24,
+              -4.5,
+              -18,
+              63
+            ],
+            "closed": false
+          }
+        ],
+        "width": 240,
+        "height": 180
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1vuvdek",
+      "name": "27\" Monitor",
+      "department": "Video",
+      "category": "flat-panel",
+      "view": "plan",
+      "width": 241,
+      "height": 73,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Dell 27in monitor. Plan footprint: 27in class panel on desk stand Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -120.5,
+              -36.5,
+              120.5,
+              -36.5,
+              120.5,
+              36.5,
+              -120.5,
+              36.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -36.1,
+              36.5,
+              36.2,
+              36.5
+            ],
+            "closed": false
+          }
+        ],
+        "width": 241,
+        "height": 73
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -532,6 +950,52 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_yjf7pj",
+      "name": "55\" Display on Floor Stand",
+      "department": "Video",
+      "category": "flat-panel",
+      "view": "plan",
+      "width": 485,
+      "height": 240,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Samsung QM55C on floor stand. Use: Downstage confidence monitor Panel width: 1232 mm (55in class) Plan depth: 24in stand footprint Dimensions: https://www.samsung.com/my/smart-signage/uhd-4k-signage/crystal-uhd-signage-qmc-55-inch-lh55qmcebgcxxs",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -242.5,
+              -120,
+              242.5,
+              -120,
+              242.5,
+              120,
+              -242.5,
+              120
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -72.7,
+              120,
+              72.8,
+              120
+            ],
+            "closed": false
+          }
+        ],
+        "width": 485,
+        "height": 240
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_3fdb5970a5e0",
       "name": "59th Floor Window Column",
       "department": "Other Room Features",
@@ -762,6 +1226,43 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_d8o44u",
+      "name": "Acrylic Water Table",
+      "department": "Furniture",
+      "category": "table-rect",
+      "view": "plan",
+      "width": 180,
+      "height": 180,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Acrylic water table. Plan footprint: typical side table Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -90,
+              -90,
+              90,
+              -90,
+              90,
+              90,
+              -90,
+              90
+            ],
+            "closed": true
+          }
+        ],
+        "width": 180,
+        "height": 180
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_6ed50cab8319",
       "name": "Air Hockey",
       "department": "Games",
@@ -904,6 +1405,52 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_yy40qz",
+      "name": "ATEM 2 M/E Constellation 4K",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 92.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Blackmagic Design ATEM 2 M/E Constellation 4K. Type: 1RU live production switcher Weight: 6.55 lb Dimensions: https://www.motionmedia.com/blackmagic-design-atem-2-m-e-constellation-4k",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -46.1,
+              95,
+              -46.1,
+              95,
+              46.1,
+              -95,
+              46.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              34.6,
+              95,
+              34.6
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 92.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_4870f5f43fe0",
       "name": "Audio Break Out",
       "department": "Cables",
@@ -924,6 +1471,43 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_2zutqr",
+      "name": "AV Cart 32\" with Skirt",
+      "department": "Video",
+      "category": "desk",
+      "view": "plan",
+      "width": 320,
+      "height": 200,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 32in AV cart. Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -160,
+              -100,
+              160,
+              -100,
+              160,
+              100,
+              -160,
+              100
+            ],
+            "closed": true
+          }
+        ],
+        "width": 320,
+        "height": 200
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -1606,6 +2190,172 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_fuenbw",
+      "name": "Barco RLM-W14",
+      "department": "Video",
+      "category": "projector",
+      "view": "plan",
+      "width": 248.4,
+      "height": 198.4,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Barco RLM-W14. Brightness: 14,500 center lumens Resolution: WUXGA Weight: 73.8 lb Dimensions: https://www.rentex.com/wp-content/uploads/2016/07/Barco-RLM-W14-Mfr-Spec.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -124.2,
+              -99.2,
+              124.2,
+              -99.2,
+              124.2,
+              99.2,
+              -124.2,
+              99.2
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -17.9,
+              99.2,
+              17.9,
+              99.2,
+              17.9,
+              123,
+              -17.9,
+              123
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              20.5,
+              76,
+              19.8,
+              81.3,
+              17.8,
+              86.3,
+              14.5,
+              90.5,
+              10.3,
+              93.8,
+              5.3,
+              95.8,
+              0,
+              96.5,
+              -5.3,
+              95.8,
+              -10.3,
+              93.8,
+              -14.5,
+              90.5,
+              -17.8,
+              86.3,
+              -19.8,
+              81.3,
+              -20.5,
+              76,
+              -19.8,
+              70.7,
+              -17.8,
+              65.7,
+              -14.5,
+              61.5,
+              -10.3,
+              58.2,
+              -5.3,
+              56.2,
+              0,
+              55.5,
+              5.3,
+              56.2,
+              10.3,
+              58.2,
+              14.5,
+              61.5,
+              17.8,
+              65.7,
+              19.8,
+              70.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -74.5,
+              -92.1,
+              74.5,
+              -92.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -74.5,
+              -84.9,
+              74.5,
+              -84.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -74.5,
+              -77.8,
+              74.5,
+              -77.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -74.5,
+              -70.6,
+              74.5,
+              -70.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              123,
+              0,
+              192.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -17.9,
+              167.4,
+              0,
+              192.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              17.9,
+              167.4,
+              0,
+              192.4
+            ],
+            "closed": false
+          }
+        ],
+        "width": 248.4,
+        "height": 198.4
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -5791,6 +6541,170 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1x69k7d",
+      "name": "Cable Ramp 36\" x 17\" Low Profile",
+      "department": "Power",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 360,
+      "height": 170,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Low profile cable ramp. Channels: 0.75in Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -180,
+              -85,
+              180,
+              -85,
+              180,
+              85,
+              -180,
+              85
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -180,
+              -42.5,
+              180,
+              -42.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -180,
+              42.5,
+              180,
+              42.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -90,
+              -42.5,
+              -90,
+              42.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -42.5,
+              0,
+              42.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              90,
+              -42.5,
+              90,
+              42.5
+            ],
+            "closed": false
+          }
+        ],
+        "width": 360,
+        "height": 170
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_2pidwa",
+      "name": "Cable Ramp 36\" x 19.75\"",
+      "department": "Power",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 360,
+      "height": 197.5,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Standard cable ramp. Channels: 1.25in Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -180,
+              -98.7,
+              180,
+              -98.7,
+              180,
+              98.8,
+              -180,
+              98.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -180,
+              -49.4,
+              180,
+              -49.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -180,
+              49.4,
+              180,
+              49.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -90,
+              -49.4,
+              -90,
+              49.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -49.4,
+              0,
+              49.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              90,
+              -49.4,
+              90,
+              49.4
+            ],
+            "closed": false
+          }
+        ],
+        "width": 360,
+        "height": 197.5
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_a96bb4a05162",
       "name": "Cake Knife",
       "department": "Utensils",
@@ -6892,6 +7806,117 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_17atpcq",
+      "name": "Chauvet Freedom Flex H4 IP",
+      "department": "Lighting",
+      "category": "par-light",
+      "view": "plan",
+      "width": 57.1,
+      "height": 54.3,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Chauvet DJ Freedom Flex H4 IP. Type: Battery powered wireless uplight Dimensions: https://www.chauvetdj.com/wp-content/uploads/pdf/en/freedom-flex-h4-ip.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              27.2,
+              0,
+              26.6,
+              5.3,
+              25.1,
+              10.4,
+              22.6,
+              15.1,
+              19.2,
+              19.2,
+              15.1,
+              22.6,
+              10.4,
+              25.1,
+              5.3,
+              26.6,
+              0,
+              27.2,
+              -5.3,
+              26.6,
+              -10.4,
+              25.1,
+              -15.1,
+              22.6,
+              -19.2,
+              19.2,
+              -22.6,
+              15.1,
+              -25.1,
+              10.4,
+              -26.6,
+              5.3,
+              -27.1,
+              0,
+              -26.6,
+              -5.3,
+              -25.1,
+              -10.4,
+              -22.6,
+              -15.1,
+              -19.2,
+              -19.2,
+              -15.1,
+              -22.6,
+              -10.4,
+              -25.1,
+              -5.3,
+              -26.6,
+              0,
+              -27.1,
+              5.3,
+              -26.6,
+              10.4,
+              -25.1,
+              15.1,
+              -22.6,
+              19.2,
+              -19.2,
+              22.6,
+              -15.1,
+              25.1,
+              -10.4,
+              26.6,
+              -5.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -28.5,
+              -13.6,
+              -28.5,
+              13.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              28.6,
+              -13.6,
+              28.6,
+              13.6
+            ],
+            "closed": false
+          }
+        ],
+        "width": 57.1,
+        "height": 54.3
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -8986,6 +10011,99 @@
       }
     },
     {
+      "id": "li_gear_12u42ck",
+      "name": "Drape Upright 7'-17' on 18\" Base",
+      "department": "Drape",
+      "category": "drape-upright",
+      "view": "plan",
+      "width": 180,
+      "height": 180,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Upright 7'-17' with 18\" base. Height: 7ft to 17ft telescoping Base plate: 18in x 18in heavy duty Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              90,
+              0,
+              88.3,
+              17.6,
+              83.1,
+              34.4,
+              74.8,
+              50,
+              63.6,
+              63.6,
+              50,
+              74.8,
+              34.4,
+              83.1,
+              17.6,
+              88.3,
+              0,
+              90,
+              -17.6,
+              88.3,
+              -34.4,
+              83.1,
+              -50,
+              74.8,
+              -63.6,
+              63.6,
+              -74.8,
+              50,
+              -83.1,
+              34.4,
+              -88.3,
+              17.6,
+              -90,
+              0,
+              -88.3,
+              -17.6,
+              -83.1,
+              -34.4,
+              -74.8,
+              -50,
+              -63.6,
+              -63.6,
+              -50,
+              -74.8,
+              -34.4,
+              -83.1,
+              -17.6,
+              -88.3,
+              0,
+              -90,
+              17.6,
+              -88.3,
+              34.4,
+              -83.1,
+              50,
+              -74.8,
+              63.6,
+              -63.6,
+              74.8,
+              -50,
+              83.1,
+              -34.4,
+              88.3,
+              -17.6
+            ],
+            "closed": true
+          }
+        ],
+        "width": 180,
+        "height": 180
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_d9d9d36caac0",
       "name": "Dunk Tank",
       "department": "Games",
@@ -9006,6 +10124,89 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Game.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1lkel9u",
+      "name": "Elation Stage Setter-24",
+      "department": "Lighting",
+      "category": "lighting-console",
+      "view": "plan",
+      "width": 150,
+      "height": 87.5,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Elation Stage Setter-24. Type: 24 channel DMX dimming console Weight: 8 lb Dimensions: https://d295jznhem2tn9.cloudfront.net/ItemRelatedFiles/10322/elation_stage_setter-24_specification_sheet_050516.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -75,
+              -43.7,
+              75,
+              -43.7,
+              75,
+              43.8,
+              -75,
+              43.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -63.7,
+              19.7,
+              63.8,
+              19.7
+            ],
+            "closed": false
+          }
+        ],
+        "width": 150,
+        "height": 87.5
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_gaqleg",
+      "name": "Elgato Stream Deck XL",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 71.7,
+      "height": 44.1,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Elgato Stream Deck XL. Dimensions: https://help.elgato.com/hc/en-us/articles/18170516758157-Elgato-Stream-Deck-XL-Technical-Specifications",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -35.8,
+              -22,
+              35.9,
+              -22,
+              35.9,
+              22.1,
+              -35.8,
+              22.1
+            ],
+            "closed": true
+          }
+        ],
+        "width": 71.7,
+        "height": 44.1
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -9052,6 +10253,168 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Game.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_ha1nrm",
+      "name": "ETC ColorSource Linear 1",
+      "department": "Lighting",
+      "category": "light-batten",
+      "view": "plan",
+      "width": 196.5,
+      "height": 60.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "ETC ColorSource Linear 1. Type: RGBL LED linear wash Weight: 6.4 lb Dimensions: https://www.etcconnect.com/Products/Entertainment-Fixtures/ColorSource-Linear/Tech-Specs.aspx",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -98.2,
+              -30.1,
+              98.3,
+              -30.1,
+              98.3,
+              30.1,
+              -98.2,
+              30.1
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -32.7,
+              -30.1,
+              -32.7,
+              30.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              32.8,
+              -30.1,
+              32.8,
+              30.1
+            ],
+            "closed": false
+          }
+        ],
+        "width": 196.5,
+        "height": 60.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_m857ix",
+      "name": "ETC Source Four LED Series 2 Lustr",
+      "department": "Lighting",
+      "category": "ellipsoidal",
+      "view": "plan",
+      "width": 121,
+      "height": 248,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "ETC Source Four LED Series 2 Lustr. Type: LED ellipsoidal (leko) Plan length: approx. 24.8in with shutter barrel and lens; lens tube changes length Weight: 18.3 lb Dimensions: https://www.fullcompass.com/common/files/36229-S4LEDS2LSDataSheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -60.5,
+              -124,
+              60.5,
+              -124,
+              60.5,
+              24.8,
+              -60.5,
+              24.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -33.3,
+              24.8,
+              33.3,
+              24.8,
+              33.3,
+              124,
+              -33.3,
+              124
+            ],
+            "closed": true
+          }
+        ],
+        "width": 121,
+        "height": 248
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_17wdcxl",
+      "name": "Exit Sign",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 140,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Exit sign. Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -70,
+              -20,
+              70,
+              -20,
+              70,
+              20,
+              -70,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -42,
+              0,
+              42,
+              0
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              21,
+              -12,
+              42,
+              0,
+              21,
+              12
+            ],
+            "closed": false
+          }
+        ],
+        "width": 140,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -14064,6 +15427,43 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_wf3mtn",
+      "name": "HP Color LaserJet Pro M479fdw",
+      "department": "Production office",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 163.8,
+      "height": 185.8,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "HP Color LaserJet Pro MFP M479fdw. Weight: 51.6 lb Dimensions: https://hp.com/bd-en/products/printers/product-details/product-specifications/19202523",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -81.9,
+              -92.9,
+              81.9,
+              -92.9,
+              81.9,
+              92.9,
+              -81.9,
+              92.9
+            ],
+            "closed": true
+          }
+        ],
+        "width": 163.8,
+        "height": 185.8
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_56d89dc9cb6d",
       "name": "Human Bowling",
       "department": "Games",
@@ -14271,6 +15671,132 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_aqywm0",
+      "name": "K&M 210/9 Boom Stand",
+      "department": "Audio",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 240,
+      "height": 240,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "K&M 210/9. Height: 35.4in to 63.2in Boom: 17.1in to 29.3in Plan footprint: approx. 24in leg spread Weight: 7.1 lb Dimensions: https://k-m.de/us/detail/index/sArticle/1728",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              14.4,
+              0,
+              13.3,
+              5.5,
+              10.2,
+              10.2,
+              5.5,
+              13.3,
+              0,
+              14.4,
+              -5.5,
+              13.3,
+              -10.2,
+              10.2,
+              -13.3,
+              5.5,
+              -14.4,
+              0,
+              -13.3,
+              -5.5,
+              -10.2,
+              -10.2,
+              -5.5,
+              -13.3,
+              0,
+              -14.4,
+              5.5,
+              -13.3,
+              10.2,
+              -10.2,
+              13.3,
+              -5.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              0,
+              0,
+              0,
+              120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              0,
+              -103.9,
+              -60
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              0,
+              103.9,
+              -60
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              0,
+              0,
+              -120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              9.6,
+              -120,
+              8.3,
+              -115.2,
+              4.8,
+              -111.7,
+              0,
+              -110.4,
+              -4.8,
+              -111.7,
+              -8.3,
+              -115.2,
+              -9.6,
+              -120,
+              -8.3,
+              -124.8,
+              -4.8,
+              -128.3,
+              0,
+              -129.6,
+              4.8,
+              -128.3,
+              8.3,
+              -124.8
+            ],
+            "closed": true
+          }
+        ],
+        "width": 240,
+        "height": 240
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_e621ff554890",
       "name": "Keg Racers",
       "department": "Games",
@@ -14423,6 +15949,56 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_12gjyoa",
+      "name": "L21-30 to Edison Breakered Box",
+      "department": "Power",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 120,
+      "height": 80,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic L21-30 breakered box. Outlets: (3) or (6) duplex Edison Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -60,
+              -40,
+              60,
+              -40,
+              60,
+              40,
+              -60,
+              40
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              9,
+              -28,
+              -15,
+              2,
+              12,
+              -2,
+              -9,
+              28
+            ],
+            "closed": false
+          }
+        ],
+        "width": 120,
+        "height": 80
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_78ee0234d3cb",
       "name": "Ladle",
       "department": "Utensils",
@@ -14489,6 +16065,61 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_14jxamd",
+      "name": "Large Work Box",
+      "department": "Production",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 480,
+      "height": 240,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Large work box. Plan footprint: typical large work box Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -240,
+              -120,
+              240,
+              -120,
+              240,
+              120,
+              -240,
+              120
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -240,
+              -120,
+              240,
+              120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -240,
+              120,
+              240,
+              -120
+            ],
+            "closed": false
+          }
+        ],
+        "width": 480,
+        "height": 240
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -15460,6 +17091,112 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1z0cngz",
+      "name": "Mini Camera on Tripod",
+      "department": "Video",
+      "category": "camera",
+      "view": "plan",
+      "width": 360,
+      "height": 360,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Marshall CV503 on tripod. Plan footprint: approx. 36in tripod leg spread Camera: Marshall CV503 miniature HD camera Dimensions: https://marshall-usa.com/cameras/CV503-U3/",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -180,
+              -180,
+              180,
+              -180,
+              180,
+              72,
+              -180,
+              72
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              63,
+              117,
+              61.8,
+              129.3,
+              58.2,
+              141.1,
+              52.4,
+              152,
+              44.5,
+              161.5,
+              35,
+              169.4,
+              24.1,
+              175.2,
+              12.3,
+              178.8,
+              0,
+              180,
+              -12.3,
+              178.8,
+              -24.1,
+              175.2,
+              -35,
+              169.4,
+              -44.5,
+              161.5,
+              -52.4,
+              152,
+              -58.2,
+              141.1,
+              -61.8,
+              129.3,
+              -63,
+              117,
+              -61.8,
+              104.7,
+              -58.2,
+              92.9,
+              -52.4,
+              82,
+              -44.5,
+              72.5,
+              -35,
+              64.6,
+              -24.1,
+              58.8,
+              -12.3,
+              55.2,
+              0,
+              54,
+              12.3,
+              55.2,
+              24.1,
+              58.8,
+              35,
+              64.6,
+              44.5,
+              72.5,
+              52.4,
+              82,
+              58.2,
+              92.9,
+              61.8,
+              104.7
+            ],
+            "closed": true
+          }
+        ],
+        "width": 360,
+        "height": 360
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -17768,6 +19505,43 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_145norp",
+      "name": "QSC K8.2",
+      "department": "Audio",
+      "category": "speaker",
+      "view": "plan",
+      "width": 110.2,
+      "height": 105.9,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "QSC K8.2. Type: Powered 8in 2-way loudspeaker Weight: 27 lb Dimensions: https://www.qscaudio.com/resource-files/productresources/spk/k.2/q_spk_k2_specs.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -55.1,
+              -52.9,
+              55.1,
+              -52.9,
+              34.2,
+              53,
+              -34.2,
+              53
+            ],
+            "closed": true
+          }
+        ],
+        "width": 110.2,
+        "height": 105.9
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_62b86d653bbc",
       "name": "Quarter Round",
       "department": "Other Tables",
@@ -17880,6 +19654,43 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Game.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_i8wf2l",
+      "name": "RCF EVOX 12 Array System",
+      "department": "Audio",
+      "category": "speaker",
+      "view": "plan",
+      "width": 161.4,
+      "height": 220.5,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "RCF EVOX 12. Type: Active 2-way column array, 15in sub with 8 x 4in column, pole mounted Weight: 80.25 lb Dimensions: https://www.markertek.com/Attachments/Specifications/RCF/EVOX-12-SYSTEM-Specifications.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -80.7,
+              -110.2,
+              80.7,
+              -110.2,
+              50,
+              110.3,
+              -50,
+              110.3
+            ],
+            "closed": true
+          }
+        ],
+        "width": 161.4,
+        "height": 220.5
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -20335,6 +22146,52 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1l6qjjk",
+      "name": "Screen Works E-Z Fold 16:9 9' x 16'",
+      "department": "Video",
+      "category": "screen",
+      "view": "plan",
+      "width": 1960,
+      "height": 30,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "The Screen Works E-Z Fold 9' x 16' 16:9. Format: 16:9 Viewing area: 9' x 16' (H x W) Overall width: approx. 16'4\" (viewing width plus frame) Surface: Front or rear projection Plan depth: 3in screen frame; legs not drawn Dimensions: https://static1.squarespace.com/static/5c507d372714e55708488a3c/t/5c65aa65c830256aa8241d54/1550166645873/TheScreenWorks_Catalog_English.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -980,
+              -15,
+              980,
+              -15,
+              980,
+              15,
+              -980,
+              15
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -980,
+              -15,
+              980,
+              -15
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1960,
+        "height": 30
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_9c2f7b13d42e",
       "name": "Serpentine 24\"x48\"",
       "department": "Serpentines",
@@ -22288,6 +24145,79 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_10cp14e",
+      "name": "Stage 12' x 24' x 16\"",
+      "department": "Staging",
+      "category": "riser",
+      "view": "plan",
+      "width": 2880,
+      "height": 1440,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Stage 12' x 24' x 16\". Height: 16in Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1440,
+              -720,
+              1440,
+              -720,
+              1440,
+              720,
+              -1440,
+              720
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1440,
+              -547.2,
+              -1267.2,
+              -720
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1267.2,
+              -720,
+              1440,
+              -547.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1440,
+              547.2,
+              -1267.2,
+              720
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1267.2,
+              720,
+              1440,
+              547.2
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2880,
+        "height": 1440
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_989c37fb1c1b",
       "name": "Stanchion",
       "department": "Other Miscellaneous",
@@ -22676,6 +24606,99 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_4nb9ka",
+      "name": "Tech Drape Upright 3'-5'",
+      "department": "Drape",
+      "category": "drape-upright",
+      "view": "plan",
+      "width": 120,
+      "height": 120,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Tech drape upright 3'-5'. Height: 3ft to 5ft Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              60,
+              0,
+              58.8,
+              11.7,
+              55.4,
+              23,
+              49.9,
+              33.3,
+              42.4,
+              42.4,
+              33.3,
+              49.9,
+              23,
+              55.4,
+              11.7,
+              58.8,
+              0,
+              60,
+              -11.7,
+              58.8,
+              -23,
+              55.4,
+              -33.3,
+              49.9,
+              -42.4,
+              42.4,
+              -49.9,
+              33.3,
+              -55.4,
+              23,
+              -58.8,
+              11.7,
+              -60,
+              0,
+              -58.8,
+              -11.7,
+              -55.4,
+              -23,
+              -49.9,
+              -33.3,
+              -42.4,
+              -42.4,
+              -33.3,
+              -49.9,
+              -23,
+              -55.4,
+              -11.7,
+              -58.8,
+              0,
+              -60,
+              11.7,
+              -58.8,
+              23,
+              -55.4,
+              33.3,
+              -49.9,
+              42.4,
+              -42.4,
+              49.9,
+              -33.3,
+              55.4,
+              -23,
+              58.8,
+              -11.7
+            ],
+            "closed": true
+          }
+        ],
+        "width": 120,
+        "height": 120
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -23323,6 +25346,371 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_17sww9c",
+      "name": "Velour Drape 16'H x 14'6\"W",
+      "department": "Drape",
+      "category": "drape",
+      "view": "plan",
+      "width": 1740,
+      "height": 20,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Velour drape 16'H x 14.5'W. Height: 16ft Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -870,
+              0,
+              -841,
+              10,
+              -812,
+              0,
+              -783,
+              -10,
+              -754,
+              0,
+              -725,
+              10,
+              -696,
+              0,
+              -667,
+              -10,
+              -638,
+              0,
+              -609,
+              10,
+              -580,
+              0,
+              -551,
+              -10,
+              -522,
+              0,
+              -493,
+              10,
+              -464,
+              0,
+              -435,
+              -10,
+              -406,
+              0,
+              -377,
+              10,
+              -348,
+              0,
+              -319,
+              -10,
+              -290,
+              0,
+              -261,
+              10,
+              -232,
+              0,
+              -203,
+              -10,
+              -174,
+              0,
+              -145,
+              10,
+              -116,
+              0,
+              -87,
+              -10,
+              -58,
+              0,
+              -29,
+              10,
+              0,
+              0,
+              29,
+              -10,
+              58,
+              0,
+              87,
+              10,
+              116,
+              0,
+              145,
+              -10,
+              174,
+              0,
+              203,
+              10,
+              232,
+              0,
+              261,
+              -10,
+              290,
+              0,
+              319,
+              10,
+              348,
+              0,
+              377,
+              -10,
+              406,
+              0,
+              435,
+              10,
+              464,
+              0,
+              493,
+              -10,
+              522,
+              0,
+              551,
+              10,
+              580,
+              0,
+              609,
+              -10,
+              638,
+              0,
+              667,
+              10,
+              696,
+              0,
+              725,
+              -10,
+              754,
+              0,
+              783,
+              10,
+              812,
+              0,
+              841,
+              -10,
+              870,
+              0
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1740,
+        "height": 20
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_4dogni",
+      "name": "Velour Drape 16'H x 5'W",
+      "department": "Drape",
+      "category": "drape",
+      "view": "plan",
+      "width": 600,
+      "height": 20,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Velour drape 16'H x 5'W. Height: 16ft Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -300,
+              0,
+              -270,
+              10,
+              -240,
+              0,
+              -210,
+              -10,
+              -180,
+              0,
+              -150,
+              10,
+              -120,
+              0,
+              -90,
+              -10,
+              -60,
+              0,
+              -30,
+              10,
+              0,
+              0,
+              30,
+              -10,
+              60,
+              0,
+              90,
+              10,
+              120,
+              0,
+              150,
+              -10,
+              180,
+              0,
+              210,
+              10,
+              240,
+              0,
+              270,
+              -10,
+              300,
+              0
+            ],
+            "closed": false
+          }
+        ],
+        "width": 600,
+        "height": 20
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1btogko",
+      "name": "Velour Skirt Drape 7'H x 14'W",
+      "department": "Drape",
+      "category": "drape",
+      "view": "plan",
+      "width": 1680,
+      "height": 20,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Velour skirt 7'H x 14'W. Height: 7ft Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -840,
+              0,
+              -810,
+              10,
+              -780,
+              0,
+              -750,
+              -10,
+              -720,
+              0,
+              -690,
+              10,
+              -660,
+              0,
+              -630,
+              -10,
+              -600,
+              0,
+              -570,
+              10,
+              -540,
+              0,
+              -510,
+              -10,
+              -480,
+              0,
+              -450,
+              10,
+              -420,
+              0,
+              -390,
+              -10,
+              -360,
+              0,
+              -330,
+              10,
+              -300,
+              0,
+              -270,
+              -10,
+              -240,
+              0,
+              -210,
+              10,
+              -180,
+              0,
+              -150,
+              -10,
+              -120,
+              0,
+              -90,
+              10,
+              -60,
+              0,
+              -30,
+              -10,
+              0,
+              0,
+              30,
+              10,
+              60,
+              0,
+              90,
+              -10,
+              120,
+              0,
+              150,
+              10,
+              180,
+              0,
+              210,
+              -10,
+              240,
+              0,
+              270,
+              10,
+              300,
+              0,
+              330,
+              -10,
+              360,
+              0,
+              390,
+              10,
+              420,
+              0,
+              450,
+              -10,
+              480,
+              0,
+              510,
+              10,
+              540,
+              0,
+              570,
+              -10,
+              600,
+              0,
+              630,
+              10,
+              660,
+              0,
+              690,
+              -10,
+              720,
+              0,
+              750,
+              10,
+              780,
+              0,
+              810,
+              -10,
+              840,
+              0
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1680,
+        "height": 20
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_fdf29371f912",
       "name": "Video Camera",
       "department": "Video",
@@ -23527,6 +25915,65 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library StockShapes.stk",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_jmgmlp",
+      "name": "White Executive Chair",
+      "department": "Furniture",
+      "category": "chair",
+      "view": "plan",
+      "width": 260,
+      "height": 260,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic White executive chair. Plan footprint: typical executive chair Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -130,
+              -130,
+              130,
+              -130,
+              130,
+              71.5,
+              -130,
+              71.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -130,
+              71.5,
+              130,
+              71.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -130,
+              71.5,
+              130,
+              71.5,
+              130,
+              130,
+              -130,
+              130
+            ],
+            "closed": true
+          }
+        ],
+        "width": 260,
+        "height": 260
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -23803,6 +26250,98 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_173b35z",
+      "name": "Yamaha QL1",
+      "department": "Audio",
+      "category": "mixer",
+      "view": "plan",
+      "width": 184.3,
+      "height": 221.3,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Yamaha QL1. Type: Digital mixing console Weight: 32.4 lb Dimensions: https://www.manualowl.com/m/Yamaha/QL1/Manual/412600?page=51",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -92.1,
+              -110.6,
+              92.2,
+              -110.6,
+              92.2,
+              110.7,
+              -92.1,
+              110.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -78.3,
+              49.8,
+              78.3,
+              49.8
+            ],
+            "closed": false
+          }
+        ],
+        "width": 184.3,
+        "height": 221.3
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_oobkfp",
+      "name": "Yamaha Rio1608-D2 Stage Box",
+      "department": "Audio",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 189,
+      "height": 144.9,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Yamaha Rio1608-D2. Type: Dante I/O rack, 16 in / 8 out Weight: 21.2 lb Dimensions: https://broadcaststoreeurope.com/upload_dir/shop/Rio1608-D2_data_sheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -94.5,
+              -72.4,
+              94.5,
+              -72.4,
+              94.5,
+              72.5,
+              -94.5,
+              72.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -94.5,
+              54.3,
+              94.5,
+              54.3
+            ],
+            "closed": false
+          }
+        ],
+        "width": 189,
+        "height": 144.9
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     }
   ],

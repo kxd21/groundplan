@@ -205,6 +205,7 @@ import { loadInventoryWithStatus, saveInventory, inventoryPath } from '../invent
 import { exportInventoryPack, importInventoryPack } from '../inventory/share.js';
 import { ensureStarterInventory, mergeStarterInventory, topUpStarterLibraries } from '../inventory/seed.js';
 import { inventoryHealth } from '../inventory/health.js';
+import { dxfSymbolItems, readDxfSymbols } from '../inventory/dxf-symbols.js';
 import { applyFullLayoutRecipe, clearGearShapes, clearSeatingShapes } from '../inventory/apply-layout.js';
 import { exportLayoutRecipe } from '../inventory/export-layout-recipe.js';
 import {
@@ -4146,12 +4147,13 @@ app.whenReady().then(async () => {
       filters: [
         {
           name: 'Gear list, spreadsheet, Spotlight inventory or shapes',
-          extensions: ['pdf', 'csv', 'xml', 'rv4', 'rs4', 'se4', 'add', 'stk', 'lib'],
+          extensions: ['pdf', 'csv', 'xml', 'rv4', 'rs4', 'se4', 'add', 'stk', 'lib', 'dxf'],
         },
         { name: 'Gear list PDF', extensions: ['pdf'] },
         { name: 'CSV', extensions: ['csv'] },
         { name: 'Vectorworks Spotlight inventory', extensions: ['xml'] },
         { name: 'Plans and shape libraries', extensions: ['rv4', 'rs4', 'se4', 'add', 'stk', 'lib'] },
+        { name: 'Symbol library exported as DXF (Vectorworks, AutoCAD)', extensions: ['dxf'] },
       ],
     });
     if (result.canceled || result.filePaths.length === 0) return null;
@@ -4180,6 +4182,33 @@ app.whenReady().then(async () => {
             sourcePath: source,
             label: basename(source),
           },
+        );
+        added += summary.added;
+        updated += summary.updated;
+        continue;
+      }
+
+      // A symbol library exported from Vectorworks (or any CAD) as DXF: every
+      // named block becomes a placeable outline.
+      if (lower.endsWith('.dxf')) {
+        const read = readDxfSymbols(await readFile(source));
+        if (!read.ok) return { ok: false, reason: `${basename(source)}: ${read.reason}` };
+        const { items } = dxfSymbolItems(read.symbols, basename(source), []);
+        const summary = mergeItems(
+          inventory,
+          items.map((item) => ({
+            name: item.name,
+            department: item.department,
+            width: item.width,
+            height: item.height,
+            sizeSource: 'symbol' as const,
+            notes: item.notes,
+            tracedIcon: item.tracedIcon,
+            mappedBy: item.mappedBy,
+            mapReason: item.mapReason,
+          })),
+          new Date(),
+          { type: 'symbol-library', sourcePath: source, label: basename(source) },
         );
         added += summary.added;
         updated += summary.updated;
