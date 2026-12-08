@@ -30,6 +30,8 @@ the right installer for your computer. Already installed? Use
   here, Paste to replace, and a picker for stacked items.
 - **Dialogs follow dark mode**, and the calculator has a proper title bar and
   tabs.
+- **Your own AI can do more:** it gets a report of what changed after each
+  command, can make exact edits, and can lay cable runs.
 - **Build a plan from a PDF:** File → Build Plan from PDF traces a venue
   drawing into a new plan.
 - **Calmer Layers panel:** a Figma-style layer tree with an eye and a lock on
