@@ -95,9 +95,9 @@ import {
   IconRotateLeft,
   IconRotateRight,
   IconRuler,
-  IconSave,
   IconSearch,
   IconSendBack,
+  IconSidebarLeft,
   IconSidebarRight,
   IconStageDeck,
   IconStar,
@@ -126,7 +126,6 @@ import WallEditHud from './WallEditHud.js';
 import WallEditToolbar from './WallEditToolbar.js';
 import SheetHeader from './SheetHeader.js';
 import CreateDialog from './CreateDialog.js';
-import DockTitlebar from './DockTitlebar.js';
 import type { ShowBrief } from '../../format/show-brief.js';
 import PlanContextMenu, { type PlanMenuEntry } from './PlanContextMenu.js';
 import InventoryItemEditor, { type EditableInventoryItem } from './InventoryItemEditor.js';
@@ -548,13 +547,25 @@ export function App() {
     () => new Set([...visible].filter((id) => !unprintedLayers.has(id))),
     [visible, unprintedLayers],
   );
-  const [paper, setPaper] = useState(true);
+  /**
+   * The plan sheet. `null` follows the interface theme (black canvas in dark
+   * mode, as the agreed design has it); true or false is the user's choice,
+   * from Settings or the Sheet button.
+   */
+  const [paperChoice, setPaperChoice] = useState<boolean | null>(null);
   const [appearance, setAppearance] = useState<SettingsAppPreferences['appearance']>(() => {
     const saved = localStorage.getItem('groundplan:appearance');
     return saved === 'dark' || saved === 'light' || saved === 'system' ? saved : 'system';
   });
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const darkMode = appearance === 'dark' || (appearance === 'system' && systemDark);
+  const paper = paperChoice ?? !darkMode;
+  const setPaper = useCallback((next: boolean | ((current: boolean) => boolean)) => {
+    setPaperChoice((choice) => {
+      const current = choice ?? !darkMode;
+      return typeof next === 'function' ? next(current) : next;
+    });
+  }, [darkMode]);
   const [density, setDensity] = useState<SettingsAppPreferences['density']>(
     () => localStorage.getItem('groundplan:density') === 'compact' ? 'compact' : 'comfortable',
   );
@@ -998,6 +1009,16 @@ export function App() {
    * client sees only the drawing. Esc or the same key brings everything back.
    */
   const [chrome, setChrome] = useState<'normal' | 'hidden' | 'present'>('normal');
+  /** The right-hand Properties + Layers panel, shown beside the library. */
+  const [rightPanel, setRightPanelState] = useState(() => localStorage.getItem('groundplan.rightPanel') !== '0');
+  const setRightPanel = useCallback((next: boolean) => {
+    setRightPanelState(next);
+    try {
+      localStorage.setItem('groundplan.rightPanel', next ? '1' : '0');
+    } catch {
+      /* only the remembered state is lost */
+    }
+  }, []);
   /** The layer that layer focus is working in, for the on-canvas chip. */
   const [focusLayerId, setFocusLayerId] = useState<string | null>(null);
   const [placeTurn, setPlaceTurn] = useState(0);
@@ -1655,6 +1676,7 @@ export function App() {
             bulkDeleteWarning: number;
             objectSnap?: boolean;
             paperSheet?: boolean;
+            sheet?: 'match' | 'paper' | 'dark';
             autoFitOnOpen?: boolean;
             wheelPrimary?: 'pan' | 'zoom';
             wheelInvertZoom?: boolean;
@@ -1678,7 +1700,7 @@ export function App() {
         setUnitSystem(s.drawing.units === 'metric' ? 'metric' : 'imperial');
         setShowGrid(s.drawing.showGrid !== false);
         setObjectSnap(s.drawing.objectSnap !== false);
-        setPaper(s.drawing.paperSheet !== false);
+        setPaperChoice(s.drawing.sheet === 'paper' ? true : s.drawing.sheet === 'dark' ? false : null);
         setAutoFitOnOpen(s.drawing.autoFitOnOpen !== false);
         setWheelPrimary(s.drawing.wheelPrimary === 'zoom' ? 'zoom' : 'pan');
         setWheelInvertZoom(s.drawing.wheelInvertZoom === true);
@@ -2599,6 +2621,8 @@ export function App() {
       id: item.id,
       name: item.name,
       category: item.category ?? null,
+      department: item.department ?? null,
+      quantityOwned: typeof item.quantityOwned === 'number' ? item.quantityOwned : null,
       view: item.view ?? null,
       width: item.width,
       height: item.height,
@@ -5471,7 +5495,15 @@ export function App() {
    * separate flag could only ever disagree with them.
    */
   const planDock = view === 'plan' && !welcomeMode && !refineRoomOpen;
-  const dockOpen = planDock && (railOpen || inspectorOpen || createDialogOpen || toolDockOpen);
+  /**
+   * The agreed layout keeps the library on the left and Properties + Layers on
+   * the right at the same time. The mode still decides the left panel; the
+   * right panel is its own toggle (the sidebar button and the Properties tool),
+   * remembered between launches.
+   */
+  const inspectorShown = planDock ? inspectorOpen || rightPanel : inspectorOpen;
+  const leftShown = planDock && (railOpen || createDialogOpen || toolDockOpen);
+  const dockOpen = planDock && (leftShown || inspectorShown);
   /**
    * Whether the contextual second row has anything to say.
    *
@@ -6398,13 +6430,62 @@ export function App() {
         </div>
       )}
       <header
-        className={`toolbar is-plan-toolbar${view === 'plan' ? '' : ` is-${view}-toolbar`}${welcomeMode ? ' is-welcome-toolbar' : ''}${view === 'plan' && toolDockOpen ? ' is-tool-dock-open' : ''}${!welcomeMode && (view !== 'plan' || !quickbarVisible) ? ' is-single-row' : ''}`}
+        className={`toolbar is-plan-toolbar${view === 'plan' ? '' : ` is-${view}-toolbar`}${welcomeMode ? ' is-welcome-toolbar' : ''}${view === 'plan' && toolDockOpen ? ' is-tool-dock-open' : ''}${view === 'plan' && doc && !welcomeMode ? ' has-plan-doc' : ''}${!welcomeMode && (view !== 'plan' || !quickbarVisible) ? ' is-single-row' : ''}`}
       >
         <div className="ribbon-titlebar">
-          <div className="brand">
-            <Mark />
-            <span>Groundplan</span>
-          </div>
+          {view === 'plan' && doc && !welcomeMode ? (
+            <div className="titlebar-doc">
+              <button
+                type="button"
+                className="titlebar-sidebar-toggle"
+                aria-label={leftShown ? 'Hide library' : 'Show library'}
+                aria-pressed={leftShown}
+                data-tooltip={leftShown ? 'Hide library' : 'Show library'}
+                onClick={() => runCommand(leftShown ? 'mode.none' : 'mode.place')}
+              >
+                <IconSidebarLeft size={16} />
+              </button>
+              <div className="doc-title">
+                <strong>{doc.name.replace(/\.(rv4|rs4|se4)$/i, '')}</strong>
+                {!doc.editable ? (
+                  <span className="doc-state is-readonly" title="This file does not reproduce byte for byte, so it cannot be saved">
+                    <IconLock size={10} />
+                    Read only · Room Viewer RV4
+                  </span>
+                ) : doc.dirty || textEditDirty ? (
+                  <button
+                    type="button"
+                    className="doc-state is-edited"
+                    onClick={() => save(false)}
+                    data-tooltip={`Save plan (${shortcut('S')})`}
+                  >
+                    <span className="doc-state-dot" aria-hidden />
+                    Edited · Save {shortcut('S')}
+                  </button>
+                ) : (
+                  <span className="doc-state is-saved">
+                    <span className="doc-state-dot" aria-hidden />
+                    Saved · Room Viewer RV4
+                  </span>
+                )}
+              </div>
+            </div>
+          ) : view === 'gear' && gear ? (
+            <div className="titlebar-doc">
+              <div className="doc-title">
+                <strong>{gear.lists[gearIndex]?.title.replace(/^\d{8}-\d{2}_/, '') ?? 'Gear list'}</strong>
+                <span className={`doc-state ${gear.dirty ? 'is-edited' : 'is-saved'}`}>
+                  <span className="doc-state-dot" aria-hidden />
+                  {gear.dirty ? 'Edited' : 'Saved'} · Gear list
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="brand">
+              <Mark />
+              <span>Groundplan</span>
+            </div>
+          )}
 
           <div className="seg tabs workspace-tabs" role="tablist" aria-label="Workspace">
             <button
@@ -6441,62 +6522,146 @@ export function App() {
           <div className="ribbon-title-actions">
             <button
               type="button"
-              className="icon-btn ribbon-action command-palette-trigger"
-              data-tooltip={`Command palette (${shortcut('K')})`}
-              aria-label="Open command palette"
-              onClick={() => setCommandPaletteOpen(true)}
-            >
-              <span className="command-palette-trigger-label">{shortcut('K')}</span>
-            </button>
-            <button
-              type="button"
-              className={`icon-btn ribbon-action gp-guide-launcher${guideSeen ? '' : ' has-dot'}${guideOpen ? ' is-on' : ''}`}
-              data-tooltip="Guide: draw a diagram step by step, learn every tool, or ask AI"
-              aria-label="Guide"
+              className={`titlebar-pill gp-guide-launcher${guideSeen ? '' : ' has-dot'}${guideOpen ? ' is-on' : ''}`}
+              data-tooltip="Guide: draw a diagram step by step and learn every tool"
               aria-pressed={guideOpen}
               onClick={() => {
                 setGuideOpen((open) => !open);
                 setGuideSeen(true);
               }}
             >
-              <IconHelp size={15} />
+              Guide
             </button>
-            {view === 'gear' && gear && (
-              <div className="doc-title">
-                {gear.dirty && <span className="dot" title="Unsaved changes" />}
-                <strong>{gear.lists[gearIndex]?.title.replace(/^\d{8}-\d{2}_/, '') ?? 'Gear list'}</strong>
-              </div>
-            )}
-            {view === 'plan' && doc && (
-              <div className="doc-title">
-                {doc.dirty && <span className="dot" title="Unsaved changes" />}
-                <strong>{doc.name}</strong>
-                {!doc.editable && (
-                  <span className="badge" title="This file does not reproduce byte for byte, so it cannot be saved">
-                    <IconLock />
-                    Read-only
-                  </span>
-                )}
-              </div>
-            )}
-
+            <button
+              type="button"
+              className="titlebar-pill titlebar-ask-ai"
+              data-tooltip="Use your own AI assistant to draw on the plan"
+              onClick={() => runCommand('ai.draw')}
+            >
+              <span className="titlebar-sparkle" aria-hidden>
+                ✦
+              </span>
+              Ask AI
+            </button>
+            <button
+              type="button"
+              className="titlebar-search command-palette-trigger"
+              aria-label="Open command palette"
+              data-tooltip={`Search commands, tools and gear (${shortcut('K')})`}
+              onClick={() => setCommandPaletteOpen(true)}
+            >
+              <IconSearch size={13} />
+              <span className="titlebar-search-label">Search</span>
+              <kbd className="command-palette-trigger-label">{shortcut('K')}</kbd>
+            </button>
             {view === 'inventory' ? (
               <span className="autosave-label" role="status">Changes save automatically</span>
+            ) : view === 'gear' ? (
+              <button
+                className="btn-primary titlebar-primary"
+                onClick={() => saveGear(false)}
+                disabled={!gear?.dirty}
+                data-tooltip={`Save gear list (${shortcut('S')})`}
+              >
+                Save
+              </button>
             ) : (
               <button
-                className="btn-primary"
-                onClick={() => (view === 'gear' ? saveGear(false) : save(false))}
-                disabled={view === 'gear' ? !gear?.dirty : !doc?.editable || (!doc?.dirty && !textEditDirty)}
-                data-tooltip={`Save ${view === 'gear' ? 'gear list' : 'plan'} (${shortcut('S')})`}
+                className="btn-primary titlebar-primary"
+                onClick={() => runCommand('plan.print')}
+                disabled={!doc}
+                data-tooltip={`Export a PDF, print, DXF or SVG (${shortcut('P')})`}
               >
-                <IconSave />
-                Save
+                Export
               </button>
             )}
           </div>
         </div>
 
         <div className={`ribbon-panel${quickbarVisible ? '' : ' is-single-row'}`}>
+        {view === 'plan' && doc && !welcomeMode && (
+          <div className="tool-options" aria-label="Tool options">
+            <span className="tool-options-name">
+              {tool.tool.kind === 'stamp'
+                ? 'Place'
+                : tool.tool.kind === 'hand'
+                  ? 'Pan'
+                  : tool.tool.kind === 'direct-select'
+                    ? 'Edit points'
+                    : tool.tool.kind === 'path'
+                      ? tool.tool.path.what === 'room'
+                        ? 'Room outline'
+                        : tool.tool.path.what === 'arc'
+                          ? 'Arc'
+                          : 'Run'
+                      : tool.tool.kind === 'span'
+                        ? tool.tool.span.what === 'measure'
+                          ? 'Measure'
+                          : tool.tool.span.what === 'dimension'
+                            ? 'Dimension'
+                            : tool.tool.span.shape === 'line'
+                              ? 'Line'
+                              : tool.tool.span.shape === 'rect'
+                                ? 'Rectangle'
+                                : tool.tool.span.shape === 'ellipse'
+                                  ? 'Ellipse'
+                                  : 'Draw'
+                        : 'Select'}
+            </span>
+            <span className="tool-options-sep" aria-hidden />
+            {tool.tool.kind === 'stamp' ? (
+              <>
+                <span className="tool-options-label">Item</span>
+                <span className="tool-options-chip">{toolBannerState?.emphasis ?? 'Item'}</span>
+                <span className="tool-options-label">Rotation</span>
+                <button
+                  type="button"
+                  className="tool-options-chip is-mono"
+                  onClick={() => turnWhilePlacing(15)}
+                  data-tooltip="Turn the next copy 15° (R). Shift+R turns back, [ ] turns 90°"
+                >
+                  {placeTurn}°
+                </button>
+                <label className="tool-options-check">
+                  <input type="checkbox" checked readOnly aria-label="Keep placing" />
+                  Keep placing
+                </label>
+              </>
+            ) : (
+              <span className="tool-options-label">
+                {selectedIds.length
+                  ? `${selectedIds.length.toLocaleString()} selected`
+                  : 'Click to select · drag to move · Alt-click picks what is underneath'}
+              </span>
+            )}
+            <span className="tool-options-label">Snap</span>
+            <span className="tool-options-seg" role="group" aria-label="Snap to">
+              <button
+                type="button"
+                className={snapStep ? 'is-on' : ''}
+                aria-pressed={snapStep > 0}
+                onClick={toggleSnap}
+                data-tooltip={`Snap to the grid (S)`}
+              >
+                Grid
+              </button>
+              <button
+                type="button"
+                className={objectSnap ? 'is-on' : ''}
+                aria-pressed={objectSnap}
+                onClick={() => setObjectSnap((on) => !on)}
+                data-tooltip="Snap to edges and centres of other objects"
+              >
+                Objects
+              </button>
+            </span>
+            <span className="tool-options-hint">
+              {tool.tool.kind === 'stamp'
+                ? `Click to place · drag a tile onto the plan · ${shortcut('Z')} to undo`
+                : ''}
+            </span>
+          </div>
+        )}
         <div className="seg ribbon-group file-controls" aria-label="File">
           <div className="ribbon-create">
             <button
@@ -7361,7 +7526,7 @@ export function App() {
           bar, and Copy / Paste / New are on the quick bar, the inspector, and
           the keyboard. Showing a one-item tab row cost 34px of canvas and a
           third copy of the same three buttons. */}
-      {view === 'plan' && planTabs.length > 1 && (
+      {view === 'plan' && !welcomeMode && planTabs.length >= 1 && (
         <nav className="plan-document-tabs" aria-label="Open plans">
           <div className="plan-document-tabs-scroll" role="tablist">
             {planTabs.map((tab) => {
@@ -7398,28 +7563,6 @@ export function App() {
           <div className="plan-document-tab-actions">
             <button
               type="button"
-              onClick={() => void copyPlanSelection()}
-              disabled={!selectedIds.length}
-              title={`Copy selection (${shortcut('C')})`}
-              aria-label="Copy selected items"
-            >
-              <IconCopy size={14} />
-              <span>Copy</span>
-            </button>
-            <button
-              type="button"
-              className={planClipboard ? 'has-clipboard' : ''}
-              onClick={() => void pastePlanSelection()}
-              disabled={!doc?.editable}
-              title={planClipboard ? `Paste ${planClipboard.count} item${planClipboard.count === 1 ? '' : 's'} from ${planClipboard.sourceName} (${shortcut('V')})` : `Paste copied plan items (${shortcut('V')})`}
-              aria-label="Paste copied plan items"
-            >
-              <IconPaste size={14} />
-              <span>Paste</span>
-              {planClipboard && <small className="num">{planClipboard.count}</small>}
-            </button>
-            <button
-              type="button"
               onClick={() => setOpenPlanChooserOpen(true)}
               disabled={busy}
               title="New plan, browse, or open a recent show"
@@ -7435,10 +7578,12 @@ export function App() {
         className={`body${
           railOpen && !welcomeMode && !refineRoomOpen ? '' : ' is-rail-hidden'
         }${
-          inspectorOpen && !welcomeMode && !refineRoomOpen && !createDialogOpen ? '' : ' is-inspector-hidden'
+          inspectorShown && !welcomeMode && !refineRoomOpen ? '' : ' is-inspector-hidden'
         }${createDialogOpen && doc && !welcomeMode ? ' is-create-open' : ''}${welcomeMode ? ' is-welcome' : ''}${calculatorOpen ? ' is-calculator-open' : ''}${
           refineRoomOpen ? ' is-refine-open' : ''
-        }${planDock ? ' is-plan-dock' : ''}${planDock && !dockOpen ? ' is-dock-closed' : ''}`}
+        }${planDock ? ' is-plan-dock' : ''}${planDock && !dockOpen ? ' is-dock-closed' : ''}${
+          planDock && leftShown ? ' is-left-open' : ''
+        }${planDock && inspectorShown ? ' is-right-open' : ''}`}
         style={planDock ? ({ '--dock-w': `${Math.round(dockWidth)}px` } as CSSProperties) : undefined}
       >
         {planDock && dockOpen && (
@@ -7544,8 +7689,15 @@ export function App() {
                 id: 'properties',
                 label: 'Properties',
                 icon: <IconSidebarRight size={17} />,
-                active: workspace.mode === 'inspect',
-                onClick: () => runCommand(workspace.mode === 'inspect' ? 'mode.none' : 'mode.inspect'),
+                active: inspectorShown,
+                onClick: () => {
+                  if (inspectorShown) {
+                    setRightPanel(false);
+                    if (workspace.mode === 'inspect') runCommand('mode.none');
+                  } else {
+                    setRightPanel(true);
+                  }
+                },
               },
               {
                 id: 'calculator',
@@ -7705,15 +7857,41 @@ export function App() {
         )}
         <aside className="rail" aria-hidden={!railOpen || refineRoomOpen}>
           {planDock && (
-            <DockTitlebar
-              title={workspace.mode === 'place' ? 'Assets' : 'Files'}
-              sub={
-                workspace.mode === 'place'
-                  ? 'Stamp inventory and gear onto the plan'
-                  : 'Recent plans, collections, and folders'
-              }
-              onClose={() => enterMode('canvas')}
-            />
+            <div className="panel-tabs" role="tablist" aria-label="Library">
+              {(
+                [
+                  ['gear', 'Gear', 'Your inventory and stock gear, by category'],
+                  ['lists', 'Lists', 'Gear lists from jobs'],
+                  ['pull', 'Pull sheet', 'What this plan needs against stock'],
+                  ['files', 'Files', 'Recent plans, collections and folders'],
+                ] as const
+              ).map(([id, label, tip]) => {
+                const selected =
+                  id === 'files'
+                    ? workspace.mode !== 'place'
+                    : workspace.mode === 'place' &&
+                      equipmentSource === (id === 'gear' ? 'inventory' : id === 'lists' ? 'gear' : 'plan');
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    data-tooltip={tip}
+                    onClick={() => {
+                      if (id === 'files') {
+                        enterMode('browse');
+                        return;
+                      }
+                      setEquipmentSource(id === 'gear' ? 'inventory' : id === 'lists' ? 'gear' : 'plan');
+                      enterMode('place');
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           )}
           <div className="dock-body">
           {view === 'inventory' ? (
@@ -10018,24 +10196,10 @@ export function App() {
         <aside
           ref={inspectorRef}
           className="inspector"
-          aria-hidden={!(inspectorOpen && !welcomeMode)}
+          aria-hidden={!(inspectorShown && !welcomeMode)}
           aria-label="Properties and layers inspector"
-          tabIndex={inspectorOpen && !welcomeMode ? 0 : -1}
+          tabIndex={inspectorShown && !welcomeMode ? 0 : -1}
         >
-          {planDock && (
-            <DockTitlebar
-              title="Inspect"
-              sub="Layers and properties"
-              trailing={
-                doc ? (
-                  <span className={`inspector-access${doc.editable ? '' : ' is-readonly'}`}>
-                    {doc.editable ? 'Editable' : 'Read only'}
-                  </span>
-                ) : null
-              }
-              onClose={() => enterMode('canvas')}
-            />
-          )}
           <div className="dock-body">
           {view === 'inventory' ? (
             <>
@@ -10165,8 +10329,8 @@ export function App() {
                     carried moved to the titlebar's trailing slot. */}
                 <nav className="inspector-tabs" aria-label="Plan inspector">
                   {([
-                    { id: 'layers', label: 'Layers', icon: <IconLayers size={14} /> },
                     { id: 'properties', label: 'Properties', icon: <IconEdit size={14} /> },
+                    { id: 'layers', label: 'Layers', icon: <IconLayers size={14} /> },
                     { id: 'room', label: 'Room', icon: <IconDrawRect size={14} /> },
                   ] as const).map(({ id, label, icon }) => (
                     <button
@@ -12800,9 +12964,26 @@ export function App() {
       </div>
 
       <footer className={`statusbar${welcomeMode ? ' is-welcome-hidden' : ''}`}>
+        {view === 'plan' && doc && (
+          <span className="status-coords num" aria-label="Pointer position">
+            <span>X {cursor ? formatLength(cursor.x, unitSystem) : '—'}</span>
+            <span>Y {cursor ? formatLength(cursor.y, unitSystem) : '—'}</span>
+          </span>
+        )}
+        {view === 'plan' && doc && (
+          <span className={`status-snap num${snapStep ? ' is-on' : ''}`}>
+            <span className="status-snap-dot" aria-hidden />
+            {snapStep ? `Snap: grid${objectSnap ? ' + objects' : ''}` : 'Snap off'}
+          </span>
+        )}
+        {view === 'plan' && doc && snapStep > 0 && (
+          <span className="status-grid num">Grid {formatLength(snapStep, unitSystem)}</span>
+        )}
         <span className="status-context" title={view === 'plan' ? doc?.path ?? undefined : gear?.path ?? undefined}>
           {view === 'plan'
-            ? doc?.path?.split(/[\\/]/).pop() ?? 'No plan open'
+            ? doc
+              ? ''
+              : 'No plan open'
             : view === 'gear'
               ? gear?.path ?? gear?.lists[gearIndex]?.title ?? 'No gear list open'
               : `${inventory?.total ?? 0} equipment items · saved automatically`}
@@ -12848,14 +13029,15 @@ export function App() {
             <span className="status-sep" />
           </>
         )}
-        {view === 'plan' && cursor && (
-          <>
-            <span className="num">
-              {formatLength(cursor.x, unitSystem)}, {formatLength(cursor.y, unitSystem)}
-            </span>
-            <span className="status-sep" />
-          </>
+        {view === 'plan' && doc && (
+          <span className="status-layers num">
+            {LAYERS.filter((layer) => (layerCounts.get(layer.id) ?? 0) > 0 && layer.id !== 'architecture')
+              .slice(0, 4)
+              .map((layer) => `${layer.label} ${layerCounts.get(layer.id) ?? 0}`)
+              .join(' · ')}
+          </span>
         )}
+        {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (
           <>
             <span>{selection.name ?? selection.cls.replace(/^RV/, '')} selected</span>

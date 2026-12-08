@@ -275,9 +275,10 @@ console.log('title', await ev('document.title'));
 
 const surfaces = [
   { id: 'plan-chrome', open: null },
-  { id: 'layouts', open: { text: 'Show Setup' } },
-  { id: 'properties', open: { text: 'Properties', root: '.editor-workspace-actions' } },
-  { id: 'files', open: { text: 'Files', root: '.editor-workspace-actions' } },
+  // The rail is icon-only, so its buttons are found by accessible name.
+  { id: 'layouts', open: { aria: 'Show Setup', root: '.editor-workspace-actions' } },
+  { id: 'properties', open: { aria: 'Properties', root: '.editor-workspace-actions' } },
+  { id: 'files', open: { aria: 'Files', root: '.editor-workspace-actions' } },
   // Direct tools no longer open a wrapper panel; audit the rail's armed state.
   { id: 'tools', open: { aria: 'Line' } },
   // The welcome screen is the first thing every launch shows and was the one
