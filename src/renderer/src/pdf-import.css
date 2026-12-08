@@ -1,0 +1,224 @@
+/* Build plan from PDF (PdfImportDialog.tsx). Tokens come from .sheet. */
+
+.pdf-import {
+  width: min(1180px, calc(100vw - 48px));
+  height: min(820px, calc(100vh - 48px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+}
+
+.pdf-import-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+  margin: 20px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--radius-lg, 12px);
+  color: var(--ink-2, var(--muted));
+  text-align: center;
+}
+
+.pdf-import-empty-title {
+  margin: 0;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.pdf-import-empty-copy {
+  max-width: 420px;
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.pdf-import-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  min-height: 0;
+}
+
+.pdf-import-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface-2, #f1f4f7);
+  border-right: 1px solid var(--line);
+}
+
+.pdf-import-canvas {
+  position: absolute;
+  inset: 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 28px);
+  object-fit: contain;
+  cursor: crosshair;
+}
+
+.pdf-import-busy {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(23, 35, 52, 0.86);
+  color: #fff;
+  font-size: 12px;
+}
+
+.pdf-import-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.pdf-import-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.pdf-import-file > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-import-link,
+.pdf-import-link:hover:not(:disabled) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fill, #0b6ecb);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  justify-self: start;
+  align-self: flex-start;
+}
+
+.pdf-import-link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.pdf-import-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pdf-import-pages button {
+  padding: 4px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface, #fff);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.pdf-import-pages button.is-active,
+.pdf-import-pages button.is-active:hover:not(:disabled) {
+  border-color: var(--accent-fill, #0b6ecb);
+  background: var(--accent-fill, #0b6ecb);
+  color: #fff;
+}
+
+.pdf-import-step {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pdf-import-step h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pdf-import-found {
+  margin: 0;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.pdf-import-hint {
+  margin: 0;
+  color: var(--ink-2, var(--muted));
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.pdf-import-problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.pdf-import-field {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--ink-2, var(--muted));
+}
+
+.pdf-import-field input[type='text'] {
+  padding: 6px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface, #fff);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.pdf-import-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+.pdf-import-check input {
+  margin-top: 2px;
+}
+
+.pdf-import .pdf-import-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: transparent;
+  border-top: 1px solid var(--line);
+}
+
+.pdf-import-footer .btn-primary:not(:disabled) {
+  border-color: var(--gp-accent-fill, #0062cc);
+  background: var(--gp-accent-fill, #0062cc);
+  color: var(--gp-accent-ink, #fff);
+}
+
+.pdf-import-footer .btn-primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.pdf-import-footer > span {
+  flex: 1;
+  color: var(--ink-2, var(--muted));
+  font-size: 12px;
+}

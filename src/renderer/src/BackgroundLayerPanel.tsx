@@ -4,6 +4,7 @@ import type { PlanBackground } from '../../format/companion.js';
 import type { Extent } from '../../format/index.js';
 import { formatLength, parseLength, type UnitSystem } from '../../format/units.js';
 import {
+  IconChevronDown,
   IconEye,
   IconFit,
   IconFile,
@@ -85,6 +86,27 @@ export default function BackgroundLayerPanel({
   const appearanceRef = useRef(appearance);
   appearanceRef.current = appearance;
   const placementEditingRef = useRef(false);
+  // In the Layers tab the card starts as one row; its controls open on demand.
+  const [open, setOpen] = useState(() => {
+    try {
+      return localStorage.getItem('groundplan.backgroundOpen') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleOpen = () => {
+    setOpen((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem('groundplan.backgroundOpen', next ? '1' : '0');
+      } catch {
+        /* storage unavailable: keep the in-memory state */
+      }
+      return next;
+    });
+  };
+  const collapsible = !expanded && Boolean(background);
+  const showBody = !collapsible || open;
 
   // Sync placement drafts only when geometry changes — not on opacity/appearance preview ticks.
   useEffect(() => {
@@ -272,12 +294,19 @@ export default function BackgroundLayerPanel({
   };
 
   return (
-    <section className={`background-layer-card${expanded ? ' is-expanded' : ''}`} aria-label="Background image layer">
+    <section
+      className={`background-layer-card${expanded ? ' is-expanded' : ''}${collapsible ? ' is-collapsible' : ''}${collapsible && open ? ' is-open' : ''}`}
+      aria-label="Background image layer"
+    >
       <header>
         <span className="background-layer-icon" aria-hidden><IconFile size={15} /></span>
         <span className="background-layer-title">
           <strong>{expanded ? 'Background Studio' : 'Background image'}</strong>
-          <small>{background ? background.name : 'Site plan, venue map, or reference image'}</small>
+          <small>
+            {background
+              ? `${background.name}${collapsible && !open ? ` · ${Math.round(opacity * 100)}%` : ''}`
+              : 'Site plan, venue map, or reference image'}
+          </small>
         </span>
         {background && (
           <span className="background-header-actions">
@@ -309,6 +338,18 @@ export default function BackgroundLayerPanel({
             >
               <IconLock size={14} />
             </button>
+            {collapsible && (
+              <button
+                type="button"
+                className="background-disclosure"
+                onClick={toggleOpen}
+                aria-expanded={open}
+                aria-label={open ? 'Hide background image settings' : 'Show background image settings'}
+                title={open ? 'Hide settings' : 'Opacity, scale and placement'}
+              >
+                <IconChevronDown size={14} />
+              </button>
+            )}
           </span>
         )}
       </header>
@@ -344,7 +385,7 @@ export default function BackgroundLayerPanel({
           </button>
           <small>PDF, SVG, PNG, JPEG, or WebP · up to 25 MB · first PDF page</small>
         </div>
-      ) : (
+      ) : !showBody ? null : (
         <>
           {expanded && (
             <div className="background-preview">
@@ -490,9 +531,19 @@ export default function BackgroundLayerPanel({
                 </button>
               </div>
             )}
-            <p className="hint" style={{ margin: '0 0 10px' }}>
+            <p className="hint background-scale-hint" style={{ margin: '0 0 10px' }}>
               Prefer two-point scale for a measured wall. Or enter the full drawing width below, then trace the room.
             </p>
+            {collapsible && (
+              <div className="background-actions background-quick-actions">
+                <button type="button" onClick={fit} disabled={background.locked}>Fit to plot</button>
+                <button type="button" onClick={centre} disabled={background.locked || !extent}>Center</button>
+                <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}>Replace…</button>
+                <button type="button" className="danger" onClick={() => void remove()}>Remove</button>
+              </div>
+            )}
+            <details className="background-placement-more" open={!collapsible || undefined}>
+              <summary>Position, size and rotation</summary>
             <div className="background-placement-grid">
               {(['x', 'y', 'width', 'height'] as const).map((field) => (
                 <label key={field}>
@@ -536,7 +587,7 @@ export default function BackgroundLayerPanel({
                 </div>
               </label>
             </div>
-            <div className="background-replace-row">
+            <div className="background-replace-row" hidden={collapsible}>
               <button type="button" className="link-btn" disabled={busy} onClick={() => inputRef.current?.click()}>
                 Replace drawing…
               </button>
@@ -549,6 +600,7 @@ export default function BackgroundLayerPanel({
               <button type="button" disabled={background.locked} onClick={() => nudge(0, 1)} aria-label="Nudge down">↓</button>
               <button type="button" disabled={background.locked} onClick={() => nudge(1, 0)} aria-label="Nudge right">→</button>
             </div>
+            </details>
 
             {expanded && (
               <div className="background-transform-tools" aria-label="Rotate and flip background">
@@ -559,6 +611,7 @@ export default function BackgroundLayerPanel({
               </div>
             )}
 
+            {!collapsible && (
             <div className="background-actions">
               <button type="button" onClick={fit} disabled={background.locked}><IconFit size={13} /> Fit to plot</button>
               {expanded && <button type="button" onClick={fillPlot} disabled={background.locked || !extent}>Fill plot</button>}
@@ -566,6 +619,7 @@ export default function BackgroundLayerPanel({
               <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}>Replace</button>
               <button type="button" className="danger" onClick={() => void remove()}><IconTrash size={13} /> Remove</button>
             </div>
+            )}
           </section>
         </>
       )}

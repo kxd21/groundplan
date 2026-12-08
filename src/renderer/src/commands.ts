@@ -56,6 +56,13 @@ export const COMMAND_CATALOG: CommandDef[] = [
     keywords: ['file'],
   },
   {
+    id: 'plan.import-pdf',
+    title: 'Build plan from PDF…',
+    subtitle: 'Walls, scale and furniture from a venue floor plan',
+    section: 'Plan',
+    keywords: ['import', 'pdf', 'floor plan', 'underlay', 'trace', 'background', 'venue'],
+  },
+  {
     id: 'window.open-beside',
     title: 'Open plan beside…',
     subtitle: 'A second plan in a window next to this one',
