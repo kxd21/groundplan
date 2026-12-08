@@ -1442,6 +1442,34 @@
   background: var(--sh-fill-2);
 }
 
+/* Open an inactive tab's plan in its own window, beside this one. */
+.app[data-theme] .plan-document-tab-beside {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  opacity: 0;
+}
+
+.app[data-theme] .plan-document-tab:hover .plan-document-tab-beside,
+.app[data-theme] .plan-document-tab-beside:focus-visible {
+  opacity: 1;
+}
+
+.app[data-theme] .plan-document-tab-beside:hover:not(:disabled) {
+  color: var(--sh-ink);
+  background: var(--sh-hover, rgba(127, 127, 127, 0.16));
+}
+
 /* ── Sheets (dialogs): one surface, one header, no light bar on black ──── */
 
 .app[data-theme] .sheet {

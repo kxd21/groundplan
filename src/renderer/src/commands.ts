@@ -56,6 +56,29 @@ export const COMMAND_CATALOG: CommandDef[] = [
     keywords: ['file'],
   },
   {
+    id: 'window.open-beside',
+    title: 'Open plan beside…',
+    subtitle: 'A second plan in a window next to this one',
+    section: 'Plan',
+    shortcut: '⌥⌘O',
+    keywords: ['side by side', 'split', 'window', 'compare', 'two plans', 'new window'],
+  },
+  {
+    id: 'window.new-beside',
+    title: 'New plan beside',
+    subtitle: 'Start a plan in a window next to this one',
+    section: 'Plan',
+    shortcut: '⌥⌘N',
+    keywords: ['side by side', 'split', 'window', 'new window', 'two plans'],
+  },
+  {
+    id: 'window.next',
+    title: 'Switch to the other plan window',
+    section: 'Plan',
+    shortcut: '⌘`',
+    keywords: ['window', 'side by side', 'cycle'],
+  },
+  {
     id: 'plan.open-folder',
     title: 'Open folder',
     section: 'Plan',
@@ -341,6 +364,13 @@ export const COMMAND_CATALOG: CommandDef[] = [
     title: 'Space calculator',
     section: 'Show',
     when: (c) => c.workspace === 'plan',
+  },
+  {
+    id: 'calc.pop-out',
+    title: 'Calculator in its own window',
+    subtitle: 'Move the calculator beside the plan',
+    section: 'Show',
+    keywords: ['calculator', 'window', 'pop out', 'detach', 'beside', 'math'],
   },
   {
     id: 'edit.undo',

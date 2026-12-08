@@ -131,6 +131,17 @@ export function IconCopy({ size = 16, className }: IconProps) {
   );
 }
 
+/** Two panes side by side: a plan opened beside this one. */
+export function IconSideBySide({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5" />
+      <path d="M8 2.75v10.5" />
+      <path d="M10.25 8h2M11.25 7v2" />
+    </svg>
+  );
+}
+
 export function IconGroup({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size)} className={className}>
