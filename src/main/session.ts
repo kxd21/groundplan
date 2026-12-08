@@ -12,6 +12,7 @@
  */
 
 import { loadBuffer, type LoadedFile } from '../format/index.js';
+import { walk, type RVDocument } from '../format/rv.js';
 import { buildScene, type Scene } from '../format/scene.js';
 import { serializeArchive, roundTrip, packContainer, packFreshContainer } from '../format/write.js';
 import { indexDocument, type DocumentIndex } from '../format/edit.js';
@@ -20,6 +21,55 @@ import { createHash } from 'node:crypto';
 const MAX_HISTORY = 100;
 /** Prevent a large plan from multiplying into gigabytes of undo snapshots. */
 const MAX_HISTORY_BYTES = 256 * 1024 * 1024;
+
+/**
+ * One undo/redo entry: the archive body plus the object ids it had.
+ *
+ * Parsing numbers objects in file order, so re-parsing a snapshot used to hand
+ * out different ids than the ones the renderer (and its selection) knew. After
+ * an undo, or the silent rollback of a refused edit, a selection could point
+ * at nothing ("object no longer exists" on a group move) or, worse, at a
+ * different object. Keeping the ids beside the bytes lets a restore put them
+ * back exactly.
+ */
+interface Snapshot {
+  body: Buffer;
+  /** Node ids in `walk` order. */
+  ids: number[];
+  /** Node classes in `walk` order, to prove the re-parse lines up. */
+  classes: string[];
+  nextId: number;
+}
+
+function captureIds(doc: RVDocument): Pick<Snapshot, 'ids' | 'classes' | 'nextId'> {
+  const ids: number[] = [];
+  const classes: string[] = [];
+  for (const node of walk(doc)) {
+    ids.push(node.id);
+    classes.push(node.cls);
+  }
+  return { ids, classes, nextId: doc.nextId };
+}
+
+/**
+ * Puts a snapshot's ids back onto a freshly parsed copy of it. Returns false
+ * (leaving parse-order ids) if the trees do not line up node for node.
+ */
+export function reapplyIds(doc: RVDocument, snapshot: Pick<Snapshot, 'ids' | 'classes' | 'nextId'>): boolean {
+  const nodes = [...walk(doc)];
+  if (nodes.length !== snapshot.ids.length) return false;
+  for (let i = 0; i < nodes.length; i++) {
+    if (nodes[i]!.cls !== snapshot.classes[i]) return false;
+  }
+  let maxId = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    const id = snapshot.ids[i]!;
+    nodes[i]!.id = id;
+    if (id > maxId) maxId = id;
+  }
+  doc.nextId = Math.max(snapshot.nextId, maxId + 1, doc.nextId);
+  return true;
+}
 
 function digest(bytes: Buffer): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -36,13 +86,13 @@ export class Session {
   /** True when the file reproduces itself byte for byte, so it is safe to save. */
   editable = false;
 
-  private undoStack: Buffer[] = [];
-  private redoStack: Buffer[] = [];
+  private undoStack: Snapshot[] = [];
+  private redoStack: Snapshot[] = [];
   /**
    * Redo is only cleared when an edit commits. Keeping a snapshot while an
    * edit is in flight means a rejected/no-op edit can restore redo exactly.
    */
-  private redoBeforeCheckpoint: Buffer[] | null = null;
+  private redoBeforeCheckpoint: Snapshot[] | null = null;
   /** The body as it was last written to disk, which is what "saved" means. */
   private savedBody!: Buffer;
   /** Hash of the complete file last read or written by this session. */
@@ -144,8 +194,12 @@ export class Session {
       throw new Error('an edit transaction is already active');
     }
     this.redoBeforeCheckpoint = [...this.redoStack];
-    this.undoStack.push(this.body());
+    this.undoStack.push(this.snapshot());
     this.trimHistory();
+  }
+
+  private snapshot(): Snapshot {
+    return { body: this.body(), ...captureIds(this.loaded.document) };
   }
 
   /** Call after mutating, to commit the edit and refresh the derived scene. */
@@ -162,11 +216,13 @@ export class Session {
     this.trimHistory();
   }
 
-  private restore(body: Buffer): void {
+  private restore(snapshot: Snapshot): void {
     const packed = this.loaded.repaired
-      ? packFreshContainer(body)
-      : packContainer(this.originalFile, body);
-    this.adopt(loadBuffer(packed, this.path));
+      ? packFreshContainer(snapshot.body)
+      : packContainer(this.originalFile, snapshot.body);
+    const loaded = loadBuffer(packed, this.path);
+    reapplyIds(loaded.document, snapshot);
+    this.adopt(loaded);
     this.dirtyFlag = null;
   }
 
@@ -182,7 +238,7 @@ export class Session {
     if (this.redoBeforeCheckpoint) return false;
     const previous = this.undoStack.pop();
     if (!previous) return false;
-    this.redoStack.push(this.body());
+    this.redoStack.push(this.snapshot());
     this.restore(previous);
     this.trimHistory();
     return true;
@@ -192,7 +248,7 @@ export class Session {
     if (this.redoBeforeCheckpoint) return false;
     const next = this.redoStack.pop();
     if (!next) return false;
-    this.undoStack.push(this.body());
+    this.undoStack.push(this.snapshot());
     this.restore(next);
     this.trimHistory();
     return true;
@@ -257,8 +313,8 @@ export class Session {
     while (this.redoStack.length > MAX_HISTORY) this.redoStack.shift();
 
     const bytes = () =>
-      this.undoStack.reduce((total, entry) => total + entry.byteLength, 0) +
-      this.redoStack.reduce((total, entry) => total + entry.byteLength, 0);
+      this.undoStack.reduce((total, entry) => total + entry.body.byteLength + entry.ids.length * 16, 0) +
+      this.redoStack.reduce((total, entry) => total + entry.body.byteLength + entry.ids.length * 16, 0);
     // Keep the newest undo/redo state even when one very large plan exceeds
     // the normal budget; discard older snapshots first.
     while (bytes() > MAX_HISTORY_BYTES && this.undoStack.length + this.redoStack.length > 1) {

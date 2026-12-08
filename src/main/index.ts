@@ -6854,8 +6854,13 @@ function seedSeatingTemplate(
         let moveDx = a;
         let moveDy = b;
         let moveText: string | undefined;
-        if (kind === 'move' && ids.length) {
-          const primaryId = ids[0]!;
+        // Lead with an id that still exists: one stale id in a selection
+        // must not refuse the whole group move.
+        const primaryId = kind === 'move' ? ids.find((id) => s.index.byId.has(id)) : undefined;
+        if (kind === 'move' && ids.length && primaryId == null) {
+          return { ok: false, reason: 'object no longer exists' };
+        }
+        if (kind === 'move' && primaryId != null) {
           const resolved = resolveMoveDelta(s.loaded.document, primaryId, a, b, options);
           if (!resolved.ok) {
             return {
