@@ -1000,6 +1000,9 @@ export function App() {
   const [colorDraft, setColorDraft] = useState('#20252b');
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [view, setView] = useState<Workspace>('plan');
+  /** Bumped by the New asset command (menu, palette, Stream Deck) to open the inventory's new-item form. */
+  const [newAssetRequest, setNewAssetRequest] = useState(0);
+  const clearNewAssetRequest = useCallback(() => setNewAssetRequest(0), []);
   const [equipmentSource, setEquipmentSource] = useState<EquipmentSource>('inventory');
   const [planView, setPlanView] = useState<PlanViewMode>('top');
   const [addCategory, setAddCategory] = useState('all');
@@ -5894,6 +5897,21 @@ export function App() {
         case 'calc.pop-out':
           popOutCalculator();
           return;
+        case 'calc.quick':
+          // A button on a Stream Deck or Loupedeck: the calculator over the
+          // plan when one is showing, otherwise its own small window.
+          if (doc && view === 'plan') {
+            openOverlay('calculator');
+            closeOverlay('seating');
+          } else {
+            popOutCalculator();
+          }
+          return;
+        case 'inventory.new-item':
+          setPlanFolderWorkspaceOpen(false);
+          setView('inventory');
+          setNewAssetRequest((n) => n + 1);
+          return;
         case 'window.open-beside':
           void openPlanBeside('open');
           return;
@@ -6033,6 +6051,10 @@ export function App() {
       saveSeatingLayoutVariant,
       isolationFocusIds,
       showStatus,
+      doc,
+      openOverlay,
+      closeOverlay,
+      popOutCalculator,
     ],
   );
 
@@ -8907,6 +8929,8 @@ export function App() {
               }}
               onError={notify}
               onStatus={showStatus}
+              newItemRequest={newAssetRequest}
+              onNewItemOpened={clearNewAssetRequest}
               onDrawElevation={(request) => {
                 setShapeWizardSeed({
                   baseName: request.baseName,

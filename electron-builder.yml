@@ -21,6 +21,9 @@ extraResources:
     to: fixtures
     filter:
       - '*-layout-recipe.json'
+  # Settings → Stream Deck & Loupedeck zips this into a .streamDeckPlugin.
+  - from: resources/stream-deck
+    to: stream-deck
 
 # The legacy Windows editor owned these extensions. Groundplan can open all of
 # them directly, so the desktop packages advertise the same complete set.
@@ -49,6 +52,15 @@ fileAssociations:
   - ext: lib
     name: Event Shape Library
     role: Viewer
+
+# Stream Deck, Loupedeck and other button panels press `groundplan://run/<key>`
+# links (src/shell/control-surface.ts). macOS reads this from Info.plist and
+# Linux from the .desktop file; on Windows the app registers itself at launch
+# (app.setAsDefaultProtocolClient), since the NSIS installer does not.
+protocols:
+  - name: Groundplan buttons
+    schemes:
+      - groundplan
 
 afterPack: build/afterPack.cjs
 
