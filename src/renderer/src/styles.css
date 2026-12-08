@@ -3510,6 +3510,9 @@ button.text-action.is-danger:hover:not(:disabled) {
    controls inside an actionable toast are clickable. */
 .toast {
   position: absolute;
+  /* Above the floating bars that share the bottom edge (Array, measure
+     readouts): an error under the Array bar was an error nobody saw. */
+  z-index: 20;
   left: 50%;
   transform: translateX(-50%);
   bottom: 18px;
@@ -21305,4 +21308,9 @@ svg.add-item-preview {
   flex: 1 1 0;
   min-width: 0;
   padding: 0 4px;
+}
+
+/* When the Array bar holds the bottom edge, messages sit just above it. */
+.app:has(.selection-repeat-hud) .toast {
+  bottom: 96px;
 }

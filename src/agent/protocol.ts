@@ -16,6 +16,10 @@
  * the right and y down, so a screenshot and the numbers agree. The front of the
  * room (stage end, the way seating faces) is the bottom wall, y = room depth:
  * that is where the Room panel already builds stages and points seating.
+ *
+ * Every tool that edits answers with `changes`: the counts that went up or
+ * down by name and, for a handful of new objects, where each one landed. An
+ * assistant can carry on from that without reading the whole plan again.
  */
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
@@ -102,11 +106,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       'Read the plan open in Groundplan: file, room size, what is on it, and object ids. ' +
       'All positions are FEET from the top-left corner of the room as seen on screen (x right, y down). ' +
       'The front of the room (stage end, where seating faces) is the BOTTOM wall, y = room depth. ' +
-      'Call this first, and again after edits to check the result.',
+      'Call this first. Every edit already reports what it changed, so call it again only to look around.',
     inputSchema: {
       type: 'object',
       properties: {
         nameContains: str('Only list objects whose name contains this (case-insensitive)'),
+        nearXFt: num('With nearYFt: only list objects within radiusFt of this point'),
+        nearYFt: num('With nearXFt: only list objects within radiusFt of this point'),
+        radiusFt: num('Search radius for nearXFt/nearYFt (default 5)'),
         limit: num('Most objects to list (default 150)'),
       },
     },
@@ -307,6 +314,62 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         y2Ft: { type: 'number' },
       },
       required: ['x1Ft', 'y1Ft', 'x2Ft', 'y2Ft'],
+    },
+  },
+  {
+    name: 'set_object',
+    description:
+      'Set one object exactly, the way the Properties panel does: its centre (xFt, yFt), its facing ' +
+      '(rotationDeg, absolute, clockwise), its size (widthFt, depthFt) or its name. Give only what should change.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: num('Object id from get_plan'),
+        xFt: num('Centre, feet from the left wall'),
+        yFt: num('Centre, feet down from the top wall'),
+        rotationDeg: num('Absolute facing in degrees, clockwise'),
+        widthFt: num('New width in feet (give depthFt too)'),
+        depthFt: num('New depth in feet (give widthFt too)'),
+        name: str('New name for a shape'),
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'edit_text',
+    description:
+      'Change a text label (id from get_plan or add_label): its wording, size in points, bold, italic, underline, ' +
+      'or rotation (absolute degrees, e.g. 90 to run it up a wall).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: num('Label id'),
+        text: str('New wording'),
+        sizePt: num('Font size in points'),
+        bold: { type: 'boolean' },
+        italic: { type: 'boolean' },
+        underline: { type: 'boolean' },
+        rotationDeg: num('Absolute rotation in degrees'),
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'add_cable_run',
+    description:
+      'Draw a cable run through two or more points in feet, like the Power run and Signal run tools. ' +
+      'kind is power (default), audio, video, network, fiber or dmx.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        kind: { type: 'string', enum: ['power', 'audio', 'video', 'network', 'fiber', 'dmx'] },
+        name: str('Label for the run, e.g. "Power run" or "Signal run"'),
+        points: {
+          type: 'array',
+          items: { type: 'object', properties: { xFt: { type: 'number' }, yFt: { type: 'number' } }, required: ['xFt', 'yFt'] },
+        },
+      },
+      required: ['points'],
     },
   },
   {
