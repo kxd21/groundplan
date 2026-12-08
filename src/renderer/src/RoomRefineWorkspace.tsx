@@ -4,7 +4,7 @@ import ColumnsPanel from './ColumnsPanel.js';
 import RoomPanel from './RoomPanel.js';
 import './curves-columns.css';
 import type { Doc } from './App.js';
-import { IconDrawPolygon, IconRuler } from './icons.js';
+import { IconDrawPolygon } from './icons.js';
 import type { WallEditGesture, WallEditSession } from './wall-edit.js';
 
 export type RoomWorkspaceFocus = 'walls' | 'room';
@@ -62,13 +62,9 @@ export default function RoomRefineWorkspace({
           <IconDrawPolygon size={18} />
         </span>
         <div className="room-refine-title">
-          <small>Workspace</small>
           <strong>Room layout</strong>
-          <span title={doc.name}>{doc.name.replace(/\.[^.]+$/, '')}</span>
+          {!doc.editable && <span>Read only</span>}
         </div>
-        <span className={`inspector-access${doc.editable ? '' : ' is-readonly'}`}>
-          {doc.editable ? 'Editable' : 'Read only'}
-        </span>
         <button
           type="button"
           className="room-refine-close"
@@ -99,17 +95,6 @@ export default function RoomRefineWorkspace({
         >
           Columns
         </button>
-      </div>
-
-      <div className="room-refine-guide" role="note">
-        <IconRuler size={14} />
-        <p>
-          {section === 'columns'
-            ? 'Pick a column to see its exact size, position and clearance, or add one or a whole grid.'
-            : focus === 'walls'
-              ? 'Use Push / Curve / Length in the top bar, then drag the wall handle on the plan. Curve shows radius and arc length as you drag.'
-              : 'Resize the whole room or add/cut area, then drag walls on the plan.'}
-        </p>
       </div>
 
       <div className="room-refine-body">

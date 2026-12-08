@@ -15,6 +15,7 @@
 import type { Category } from './classify.js';
 import { classify } from './classify.js';
 import { normaliseName, type Inventory, type InventoryItem } from './model.js';
+import { fixMiniCameras, isMiniCamera } from './mini-camera.js';
 
 /**
  * Symbol names to look for, best first.
@@ -137,6 +138,8 @@ export function chooseSymbol(
 ): SymbolChoice | null {
   const verdict = classify(description);
   if (verdict.category === 'not-drawn') return null;
+  // A two-inch box camera is not a camera operator: it has its own drawing.
+  if (isMiniCamera(description)) return null;
 
   const wanted = PREFERENCES[verdict.category];
   const symbols = candidates ?? symbolsOf(inventory);
@@ -188,6 +191,9 @@ export function mapSymbols(inventory: Inventory): MapSummary {
     notDrawn: 0,
     examples: [],
   };
+
+  // Miniature cameras get their own drawing before anything is borrowed.
+  fixMiniCameras(inventory);
 
   // Fixed for the whole run, so the order items happen to sit in cannot change
   // what any one of them maps to.
