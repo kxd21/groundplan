@@ -356,7 +356,7 @@ function colorRefToCss(color: number, paper: boolean): string {
   const b = (color >> 16) & 0xff;
   // White strokes vanish on a light sheet and near-black vanishes on a dark
   // one; flip only those two extremes so plans stay legible either way.
-  if (paper && r > 235 && g > 235 && b > 235) return '#31353b';
+  if (paper && r > 235 && g > 235 && b > 235) return '#353535';
   if (!paper && r < 40 && g < 40 && b < 40) return '#ffffff';
   if (!paper) {
     // Dark pens (navy, maroon, forest green) all but vanish on the black
@@ -1405,7 +1405,7 @@ export function PlanCanvas({
               ? (wall.startY + ey) / 2 + oy
               : meta.midY + oy + meta.ny * curveOff;
           ctx.fillStyle = paper ? '#0b6ecb' : '#8ec5ff';
-          ctx.strokeStyle = paper ? '#fff' : '#0d1520';
+          ctx.strokeStyle = paper ? '#fff' : '#141414';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(tx(hx), ty(hy), 6, 0, Math.PI * 2);
@@ -1482,8 +1482,8 @@ export function PlanCanvas({
           const py = ty(point.y);
           ctx.save();
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = path.canEdit ? '#1677e8' : '#8993a1';
-          ctx.fillStyle = point.role === 'control' ? (paper ? '#ffffff' : '#161a20') : '#1677e8';
+          ctx.strokeStyle = path.canEdit ? '#1677e8' : '#929292';
+          ctx.fillStyle = point.role === 'control' ? (paper ? '#ffffff' : '#1a1a1a') : '#1677e8';
           if (point.role === 'control') {
             ctx.beginPath();
             ctx.arc(px, py, 4.5, 0, Math.PI * 2);
@@ -1555,7 +1555,7 @@ export function PlanCanvas({
               ? 'rgba(207, 34, 46, 0.65)'
               : marker.verdict === 'too-far' || marker.verdict === 'too-close'
                 ? 'rgba(210, 153, 34, 0.6)'
-                : 'rgba(88, 96, 105, 0.5)';
+                : 'rgba(95, 95, 95, 0.5)';
         ctx.beginPath();
         ctx.fillStyle = fill;
         ctx.arc(sx, sy, Math.max(3, 4 * view.scale * 12), 0, Math.PI * 2);
@@ -2891,7 +2891,7 @@ function drawArcPreview(
   const x = sx(pointer) + 14;
   let y = sy(pointer) - 8 - (lines.length - 1) * 15;
   const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 12;
-  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(13,21,32,0.88)';
+  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(20,20,20,0.88)';
   ctx.fillRect(x - 6, y - 13, width, lines.length * 15 + 6);
   ctx.fillStyle = paper ? '#0b4f9c' : '#bcdcff';
   for (const line of lines) {
@@ -3076,7 +3076,7 @@ function drawMeasurement(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const width = ctx.measureText(label).width + 12;
-  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(14,16,19,0.92)';
+  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(16,16,16,0.92)';
   ctx.fillRect(mx - width / 2, my - 10, width, 20);
   ctx.strokeStyle = '#ff9f43';
   ctx.lineWidth = 1;
@@ -3446,8 +3446,8 @@ function drawRulers(
   system: UnitSystem,
 ): void {
   const bg = paper ? '#f1f1ef' : '#0a0a0a';
-  const line = paper ? 'rgba(20,26,36,0.16)' : 'rgba(255,255,255,0.2)';
-  const text = paper ? 'rgba(20,26,36,0.78)' : 'rgba(235,235,235,0.9)';
+  const line = paper ? 'rgba(25,25,25,0.16)' : 'rgba(255,255,255,0.2)';
+  const text = paper ? 'rgba(25,25,25,0.78)' : 'rgba(235,235,235,0.9)';
 
   ctx.save();
   ctx.fillStyle = bg;

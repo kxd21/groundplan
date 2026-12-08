@@ -188,6 +188,18 @@ export class Session {
     }
   }
 
+  /**
+   * Draws the plan again from the shape libraries now loaded.
+   *
+   * Not an edit: the file is unchanged, so nothing goes on the undo stack and
+   * the plan is not marked unsaved. The revision moves so panels that key off
+   * it read the new drawing.
+   */
+  redraw(): void {
+    this.scene = buildScene(this.loaded.document);
+    this.revision++;
+  }
+
   /** Call before mutating, so the change can be undone. */
   checkpoint(): void {
     if (this.redoBeforeCheckpoint) {

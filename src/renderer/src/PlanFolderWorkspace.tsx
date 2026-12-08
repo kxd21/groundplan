@@ -10,7 +10,7 @@ type Plan = PlanFolderState['plans'][number];
 type Scope = 'folder' | 'all' | 'starred' | 'missing';
 type Status = Plan['status'];
 
-const COLOURS = ['#1687f8', '#7357d8', '#d44b7c', '#e47b24', '#d2a414', '#28a66a', '#687789'];
+const COLOURS = ['#1687f8', '#7357d8', '#d44b7c', '#e47b24', '#d2a414', '#28a66a', '#757575'];
 const STATUS_LABELS: Record<Status, string> = {
   active: 'Active',
   review: 'In review',
@@ -305,7 +305,7 @@ export default function PlanFolderWorkspace({
             <div className="folder-tree-list">
               {folderRows.map(({ folder, depth, trail }) => (
                 <button key={folder.id} className={scope === 'folder' && folderId === folder.id ? 'active' : ''} style={{ paddingLeft: 10 + depth * 14 }} onClick={() => chooseFolder(folder.id)} title={trail}>
-                  <span className="folder-colour" style={{ background: folder.color ?? '#8793a0' }} />
+                  <span className="folder-colour" style={{ background: folder.color ?? '#919191' }} />
                   <IconFolder size={14} />
                   <span>{folder.name}</span>
                   {folder.favorite && <small title="Favorite"><IconStar size={12} filled /></small>}
