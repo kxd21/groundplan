@@ -2754,3 +2754,17 @@
 }
 .app[data-theme='dark'] { --sh-accent-text: #4ea1ff; }
 .app[data-theme='light'] { --sh-accent-text: #0062cc; }
+
+/* Rail buttons inherited a two-row grid (icon + a hidden label row), so the
+   icon sat at the top and the active tint hung below it into the next button.
+   One row, icon centred; and the little side marker on open panels is gone,
+   the tint already says it. */
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+}
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action)::before {
+  content: none;
+}
