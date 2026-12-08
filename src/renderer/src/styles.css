@@ -20145,6 +20145,8 @@ a,
   font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: pre;
   user-select: text;
+}
+
 /* ---------------------------------------------------- light-theme token gaps
    :root holds the DARK tokens and every light surface re-declares its own set.
    These scopes re-declared the ink and surface tokens but not the accent and
