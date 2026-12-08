@@ -201,7 +201,7 @@ export const COMMAND_CATALOG: CommandDef[] = [
     id: 'view.fit',
     title: 'Zoom to fit',
     section: 'View',
-    shortcut: '0',
+    shortcut: '⌘0',
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {

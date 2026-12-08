@@ -7298,7 +7298,22 @@ function seedSeatingTemplate(
       const reply = applyEdit((s) => {
         if (more?.replace) {
           let live = s.index;
-          const previous = stageNodeIds();
+          let previous = stageNodeIds();
+          if (!previous.length) {
+            // The ids of the built stage only live in memory. After the plan is
+            // reopened the build is restored from the companion but the ids are
+            // not, so Edit stage drew a second stage beside the first. Find the
+            // decks and stairs the builder made by the names it gives them.
+            previous = [...live.byId.values()]
+              .filter(
+                (node) =>
+                  node.cls === 'RVShape' &&
+                  node.labels.some((label) =>
+                    /^(Stairs · )?(Stage \d+' x \d+' x \d+"|Tiered stage \d+' x \d+')$/.test(label),
+                  ),
+              )
+              .map((node) => node.id);
+          }
           for (const id of previous) {
             const node = live.byId.get(id);
             if (!node) continue;
@@ -7947,6 +7962,14 @@ function seedSeatingTemplate(
               result = rotateNode(s.loaded.document, node, delta);
               break;
             }
+            case 'delete': {
+              // The batch sorted deepest-first above and prunes links below,
+              // but the switch had lost this case: every Delete answered
+              // "unknown edit: delete" and removed nothing.
+              result = deleteNode(s.loaded.document, s.index, node);
+              if (result.ok) s.index = indexDocument(s.loaded.document);
+              break;
+            }
             case 'duplicate':
               result = duplicateNode(s.loaded.document, s.index, node, a, b);
               if (result.ok && result.created?.[0] != null) {
@@ -7974,7 +7997,8 @@ function seedSeatingTemplate(
           }
           if (result.ok) {
             touched++;
-            if (result.created) created.push(...result.created);
+            // A duplicate's first id is the copy; the rest are its outline.
+            if (result.created?.length) created.push(result.created[0]!);
           } else if (result.reason && !reasons.includes(result.reason)) reasons.push(result.reason);
         }
 
@@ -8019,7 +8043,8 @@ function seedSeatingTemplate(
       for (let i = 1; i < n; i++) {
         const result = duplicateNode(s.loaded.document, s.index, node, dx, dy);
         if (!result.ok) return result;
-        if (result.created) created.push(...result.created);
+        // The copy, not its outline: these ids become the selection.
+        if (result.created?.length) created.push(result.created[0]!);
         s.index = indexDocument(s.loaded.document);
         const nextId = result.created?.[0];
         const next = nextId != null ? s.index.byId.get(nextId) : undefined;
