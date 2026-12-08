@@ -391,18 +391,85 @@ function shapeOf(pixels: number[], width: number): RasterShape {
 }
 
 /**
+ * A darkness cut that suits this picture: between its paper and its ink
+ * (Otsu's method on the brightness histogram), never darker than the usual
+ * 170 and never within 24 levels of the paper, so paper grain stays paper.
+ * Light grey walls on white (a faint scan, a CAD print with grey walls) come
+ * out as walls.
+ */
+export function inkThreshold(image: RasterImage): number {
+  const histogram = new Float64Array(256);
+  const { data } = image;
+  let total = 0;
+  for (let p = 0; p < data.length; p += 4) {
+    if (data[p + 3]! < 128) continue;
+    histogram[Math.round(0.299 * data[p]! + 0.587 * data[p + 1]! + 0.114 * data[p + 2]!)]!++;
+    total++;
+  }
+  if (!total) return 170;
+  // Paper: the commonest bright value.
+  let paper = 255;
+  for (let v = 128, best = -1; v < 256; v++) {
+    if (histogram[v]! > best) {
+      best = histogram[v]!;
+      paper = v;
+    }
+  }
+  let sum = 0;
+  for (let v = 0; v < 256; v++) sum += v * histogram[v]!;
+  let sumB = 0;
+  let wB = 0;
+  let best = 0;
+  let cut = 170;
+  for (let v = 0; v < 256; v++) {
+    wB += histogram[v]!;
+    if (!wB) continue;
+    const wF = total - wB;
+    if (!wF) break;
+    sumB += v * histogram[v]!;
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > best) {
+      best = between;
+      cut = v + 1;
+    }
+  }
+  return Math.max(170, Math.min(cut, paper - 24));
+}
+
+/**
  * The room under each click, joined into one floor (click both halves of a
  * divided ballroom to get the whole room).
+ *
+ * With no threshold given, the usual cut is tried first; if that finds no
+ * closed room, a cut fitted to this picture is tried, which catches walls
+ * drawn or scanned in light grey.
  */
 export function pickRasterRoom(
   image: RasterImage,
   clicks: PixelPoint[],
   options: RasterRoomOptions = {},
 ): RasterRoomResult {
+  if (options.threshold !== undefined) return pickRasterRoomAt(image, clicks, options, options.threshold);
+  const first = pickRasterRoomAt(image, clicks, options, 170);
+  if (first.ok) return first;
+  const fitted = inkThreshold(image);
+  if (fitted <= 172) return first;
+  const second = pickRasterRoomAt(image, clicks, options, fitted);
+  return second.ok ? second : first;
+}
+
+function pickRasterRoomAt(
+  image: RasterImage,
+  clicks: PixelPoint[],
+  options: RasterRoomOptions,
+  threshold: number,
+): RasterRoomResult {
   const { width, height } = image;
   const empty = { outline: [], area: 0, shapes: [], dividers: [] };
   if (!clicks.length) return { ok: false, reason: 'Click inside the room.', ...empty };
-  const ink = inkMask(image, options.threshold ?? 170);
+  const ink = inkMask(image, threshold);
   const gap = Math.max(1, Math.round(options.gapPx ?? Math.max(width, height) * 0.008));
   const walls = dilate(ink, width, height, gap);
 
