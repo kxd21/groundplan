@@ -3,6 +3,62 @@
 Installers for a first-time setup. Existing copies can update from
 **Help → Check for Updates** or from a signed update folder on a USB drive.
 
+### Room Viewer plans open as Room Viewer drew them
+
+- Walls draw at their real 4″ thickness, door openings cut through them, and
+  dashed lines stay dashed: Groundplan now reads each line's own pen and fill
+  from .rv4/.rs4 files instead of guessing. Files still save back byte for byte.
+- Labels open at the size Room Viewer gave them, and zoom to fit keeps the
+  room's dimension strings on the sheet.
+
+### Equipment and catalog
+
+- Room Viewer's own shape libraries (828 shapes, under their original names
+  and categories) come with the app as starter equipment.
+- Catalog updates download again; they had been reported as "offline".
+- Starter icons such as chairs, 6′ tables and screens no longer drop in tilted.
+- The banquet and arena starting layouts centre the stage and keep it clear of
+  the tables.
+
+### Security
+
+- Updated Electron and Vite to versions with current security fixes.
+
+### Easier to read, quicker to use
+
+- Every panel is readable in the light theme. The selected room shape, **Save
+  room**, the calculator's active tab, and its ÷ × − + ^ keys were near-white on
+  white; the calculator's **=** key was invisible in the dark theme.
+- Gear and Inventory follow the light theme instead of sitting on a black
+  background, and use the same compact header as Plan, which gives the list
+  almost 80px more room.
+- Zoom to fit, and every newly opened plan, frames the room's own dimension
+  strings instead of cutting them off at the sheet edge.
+- New single-key tools: **L** line, **R** rectangle, **E** ellipse. **V**
+  (Select), listed in Keyboard shortcuts all along, now works.
+- The calculator no longer leaves an empty band beside itself when the side
+  panel is closed, so the drawing keeps that width.
+- New Plan's name and attendance fields match the rest of the dialog, and the
+  starting-layout descriptions wrap inside their cards.
+
+### Seating that matches how shows get built
+
+- Three clear intents: **Fill the room**, **Place a bank**, and **One piece**
+  (hands off to Place for a single chair or table).
+- Furniture comes first, with hospitality defaults (banquet chair / round 60″)
+  and a Merge starter path when the library is empty.
+- Clearances stay on Spacing; style picks are chip buttons; Place shows the
+  live seat count on the button.
+- Starter inventory tops up placeable seating on Windows installs so Place
+  seating is not stuck empty after a gear-first setup.
+
+### Cleaner dialogs and menus
+
+- Sheets, docks, Settings, New Plan, Insert, Stage, Trace, and Folder Workspace
+  share one header language: mark, eyebrow, title, and square close.
+- Ribbon Create/More menus, the plan context menu, and the command palette match
+  the same chrome.
+
 ### Seating planner reliability
 
 - Chair and table pickers now show only the correct top-down furniture; front,

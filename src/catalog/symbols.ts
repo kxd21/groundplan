@@ -112,14 +112,23 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
 
   switch (category) {
     case 'projector': {
-      // Body, with the lens and a throw arrow on the front face. Which way a
-      // projector faces is the single most useful thing a plan can say about it.
+      // Chassis, lens barrel standing proud of the front face, rear vent
+      // grille, and a throw arrow. Which way a projector faces is the single
+      // most useful thing a plan can say about it; the barrel says where the
+      // image leaves from, which is what throw distance is measured to.
       paths.push(rect(-hw, -hd, hw, hd));
-      const lens = Math.min(hw * 0.4, hd * 0.4);
-      paths.push(circle(0, hd - lens * 1.2, lens));
-      paths.push(line(0, hd, 0, hd + depth * 0.45));
-      paths.push(line(-lens * 0.5, hd + depth * 0.25, 0, hd + depth * 0.45));
-      paths.push(line(lens * 0.5, hd + depth * 0.25, 0, hd + depth * 0.45));
+      const barrelR = Math.min(hw * 0.22, hd * 0.18);
+      const barrelLength = depth * 0.12;
+      paths.push(rect(-barrelR, hd, barrelR, hd + barrelLength));
+      paths.push(circle(0, hd - barrelR * 1.3, barrelR * 1.15, 24));
+      for (let i = 1; i <= 4; i++) {
+        const y = -hd + (depth * 0.18 * i) / 5;
+        paths.push(line(-hw * 0.6, y, hw * 0.6, y));
+      }
+      const tip = hd + barrelLength + depth * 0.35;
+      paths.push(line(0, hd + barrelLength, 0, tip));
+      paths.push(line(-barrelR, tip - barrelR * 1.4, 0, tip));
+      paths.push(line(barrelR, tip - barrelR * 1.4, 0, tip));
       break;
     }
 
@@ -148,7 +157,18 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       break;
     }
 
-    case 'moving-light':
+    case 'moving-light': {
+      // Seen from above at home position: the base, the yoke arms at the
+      // full width, the head between them, and its front lens.
+      paths.push(rect(-hw * 0.72, -hd, hw * 0.72, hd));
+      paths.push(rect(-hw, -hd * 0.55, -hw * 0.84, hd * 0.55));
+      paths.push(rect(hw * 0.84, -hd * 0.55, hw, hd * 0.55));
+      paths.push(rect(-hw * 0.8, -hd * 0.82, hw * 0.8, hd * 0.82));
+      paths.push(circle(0, 0, Math.min(hw * 0.5, hd * 0.62), 32));
+      paths.push(circle(0, 0, Math.min(hw * 0.3, hd * 0.38), 24));
+      break;
+    }
+
     case 'par-light': {
       paths.push(circle(0, 0, Math.min(hw, hd)));
       // Yoke arms, which is how a fixture is told from a plain circle.
