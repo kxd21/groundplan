@@ -132,6 +132,13 @@ interface Props {
   /** Fired once a drag ends, with the total movement in logical units. */
   onMoveSelection: (dx: number, dy: number) => void;
   /**
+   * A selection drag was let go outside this window. The caller can hand the
+   * items to whichever plan window is under that screen point.
+   */
+  onDragOutOfWindow?: (screenX: number, screenY: number) => void;
+  /** Filled with a converter from window (client) pixels to plan units. */
+  clientToPlanRef?: { current: ((clientX: number, clientY: number) => { x: number; y: number } | null) | null };
+  /**
    * The selected object's own rectangle, when exactly one thing is selected and
    * it can be transformed. Drives the on-canvas resize and rotate handles; null
    * falls back to the plain bounds highlight.
@@ -365,6 +372,8 @@ export function PlanCanvas({
   placeOnLabel = null,
   stackSet = null,
   onMoveSelection,
+  onDragOutOfWindow,
+  clientToPlanRef,
   transformTarget = null,
   onResizeTo,
   onRotateBy,
@@ -1415,6 +1424,24 @@ export function PlanCanvas({
     };
   }, [editingTextPrimitive, paper, textEditor, view]);
 
+  // Lets the window place items dragged in from another plan window.
+  useEffect(() => {
+    if (!clientToPlanRef) return;
+    clientToPlanRef.current = (clientX: number, clientY: number) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return null;
+      const rect = canvas.getBoundingClientRect();
+      if (clientX < rect.left || clientX > rect.right || clientY < rect.top || clientY > rect.bottom) return null;
+      return {
+        x: (clientX - rect.left - view.offsetX) / view.scale,
+        y: planY(view, clientY - rect.top),
+      };
+    };
+    return () => {
+      clientToPlanRef.current = null;
+    };
+  }, [clientToPlanRef, view]);
+
   /** Screen pixels to plan coordinates. */
   const toPlan = (e: { clientX: number; clientY: number; currentTarget: Element }) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -2027,8 +2054,14 @@ export function PlanCanvas({
       moveRef.current = null;
       setNudge(null);
       setGuides({});
-      // Ignore the incidental movement of an ordinary click.
-      if (moved && Math.hypot(moved.dx, moved.dy) * view.scale > 3) {
+      const outside =
+        e.clientX < 0 || e.clientY < 0 || e.clientX > window.innerWidth || e.clientY > window.innerHeight;
+      if (outside && onDragOutOfWindow) {
+        // Let go over another window: the items are offered to the plan there
+        // and stay where they were here.
+        onDragOutOfWindow(e.screenX, e.screenY);
+      } else if (moved && Math.hypot(moved.dx, moved.dy) * view.scale > 3) {
+        // Ignore the incidental movement of an ordinary click.
         onMoveSelection(moved.dx, moved.dy);
       }
     }

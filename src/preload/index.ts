@@ -349,7 +349,56 @@ const api = {
   copyPlanObjects: (ids: number[]): Promise<PlanClipboardReply> =>
     ipcRenderer.invoke('edit:clipboard-copy', ids),
   planClipboardStatus: (): Promise<PlanClipboardReply> => ipcRenderer.invoke('edit:clipboard-status'),
-  pastePlanObjects: (): Promise<EditReply> => ipcRenderer.invoke('edit:clipboard-paste'),
+  /** With `at` (plan units), the copied items land centred on that point. */
+  pastePlanObjects: (at?: { x: number; y: number }): Promise<EditReply> =>
+    at ? ipcRenderer.invoke('edit:clipboard-paste', at) : ipcRenderer.invoke('edit:clipboard-paste'),
+  /** Another window copied plan items; Paste here will insert them. */
+  onPlanClipboardChanged: (fn: (status: { count: number; sourceName: string }) => void): (() => void) => {
+    const listener = (_event: IpcRendererEvent, status: { count: number; sourceName: string }) => fn(status);
+    ipcRenderer.on('plan-clipboard:changed', listener);
+    return () => ipcRenderer.removeListener('plan-clipboard:changed', listener);
+  },
+
+  /**
+   * Opens a second plan window beside this one, each with its own editable
+   * plan. 'open' with no path shows the Open dialog.
+   */
+  openBeside: (
+    kind: 'open' | 'new' | 'empty',
+    path?: string,
+  ): Promise<{ ok: boolean; reason?: string; cancelled?: boolean; windowId?: number }> =>
+    path ? ipcRenderer.invoke('window:open-beside', kind, path) : ipcRenderer.invoke('window:open-beside', kind),
+  planWindows: (): Promise<
+    Array<{ windowId: number; primary: boolean; current: boolean; path: string | null; name: string | null; dirty: boolean }>
+  > => ipcRenderer.invoke('window:list'),
+  focusPlanWindow: (windowId: number): Promise<{ ok: boolean; reason?: string }> =>
+    ipcRenderer.invoke('window:focus', windowId),
+  /** A selection was dragged out of this window and let go at a screen point. */
+  dropSelectionOnWindow: (
+    ids: number[],
+    screenX: number,
+    screenY: number,
+  ): Promise<{ ok: boolean; reason?: string; count?: number; target?: string }> =>
+    ipcRenderer.invoke('window:drop-selection', ids, screenX, screenY),
+  /** Another plan window dropped copied items here, at a point in this window. */
+  onPlanDropObjects: (
+    fn: (drop: { clientX: number; clientY: number; count: number; sourceName: string }) => void,
+  ): (() => void) => {
+    const listener = (
+      _event: IpcRendererEvent,
+      drop: { clientX: number; clientY: number; count: number; sourceName: string },
+    ) => fn(drop);
+    ipcRenderer.on('plan:drop-objects', listener);
+    return () => ipcRenderer.removeListener('plan:drop-objects', listener);
+  },
+  /** Moves the calculator into its own window; `query` carries units and room size. */
+  popOutCalculator: (query: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('window:calculator', query),
+  /** The calculator window was asked to show a different room. */
+  onCalculatorUpdate: (fn: (query: string) => void): (() => void) => {
+    const listener = (_event: IpcRendererEvent, query: string) => fn(query);
+    ipcRenderer.on('calculator:update', listener);
+    return () => ipcRenderer.removeListener('calculator:update', listener);
+  },
   groupPlanObjects: (ids: number[]): Promise<EditReply> => ipcRenderer.invoke('edit:group', ids),
   ungroupPlanObjects: (ids: number[]): Promise<EditReply> => ipcRenderer.invoke('edit:ungroup', ids),
   attachStairs: (stageId: number, stairsId: number): Promise<EditReply> =>
@@ -1052,6 +1101,8 @@ const api = {
       'menu:mode-inspect',
       'menu:mode-setup',
       'menu:mode-draw',
+      'menu:open-beside',
+      'menu:new-beside',
     ];
     const listeners = channels.map((channel) => {
       const listener = (_event: IpcRendererEvent, arg?: string) => handler(channel, arg);

@@ -437,6 +437,18 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           );
         }
 
+        case 'copy_objects': {
+          needPlan();
+          const reply = await call('edit:clipboard-copy', idList(args.ids));
+          return finish(reply, reply.ok ? { copied: (reply as { count?: number }).count } : undefined);
+        }
+
+        case 'paste_objects': {
+          needPlan();
+          const point = finite(args.xFt) && finite(args.yFt) ? at(args.xFt, args.yFt) : undefined;
+          return finish(point ? await call('edit:clipboard-paste', point) : await call('edit:clipboard-paste'));
+        }
+
         case 'delete_objects': {
           needPlan();
           return finish(await call('edit:batch', 'delete', idList(args.ids)));

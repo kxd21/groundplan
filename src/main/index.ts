@@ -16,7 +16,7 @@ import {
   renameVersion,
   saveVersion,
 } from './version-store.js';
-import { app, BrowserWindow, dialog, ipcMain, shell, Menu, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
@@ -288,6 +288,10 @@ import {
   roundAllRoomCorners,
   roundRoomCorner,
   resetPlanModel,
+  capturePlanModel,
+  restorePlanModel,
+  emptyPlanModel,
+  type PlanModelSnapshot,
   savePlanModel,
   scaleCompanionBackground,
   selectionElevation,
@@ -347,7 +351,7 @@ import {
   type PlanFolderLibrary,
   type PlanWorkflowStatus,
 } from './plan-folders.js';
-import { agentBridgeStatus, startAgentBridge, stopAgentBridge } from './agent-bridge.js';
+import { agentBridgeStatus, startAgentBridge, stopAgentBridge, type AgentDispatch } from './agent-bridge.js';
 import { createAgentDispatcher } from './agent-tools.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
 
@@ -874,8 +878,8 @@ let session: Session | null = null;
  */
 let planSidecarPending = false;
 /** Stage↔stairs and grouped items so move/delete/duplicate keep them together. */
-const objectLinks = new Map<number, number[]>();
-const objectLinkKinds = new Map<string, ObjectLinkKind>();
+let objectLinks = new Map<number, number[]>();
+let objectLinkKinds = new Map<string, ObjectLinkKind>();
 /** Last auto-number labels so re-running replace numbers instead of stacking. */
 let lastTableNumberLabelIds: number[] = [];
 
@@ -1123,6 +1127,8 @@ interface PlanObjectClipboard {
   nodes: RVNode[];
   sourcePath: string;
   sourceName: string;
+  /** Centre of the copied items in the source plan, for dropping at a point. */
+  centre: { x: number; y: number } | null;
   /** Consecutive pastes into one plan staircase instead of landing on top of each other. */
   pasteTarget?: string;
   pasteCount: number;
@@ -1130,6 +1136,60 @@ interface PlanObjectClipboard {
 
 /** Exact source-object snapshots used for copy/paste between plan tabs. */
 let planObjectClipboard: PlanObjectClipboard | null = null;
+
+/** Snapshots items of the live plan onto the clipboard every plan window shares. */
+function copyPlanObjects(ids: number[]) {
+  const s = session;
+  if (!s) return { ok: false, reason: 'open a plan first' };
+  if (!Array.isArray(ids) || ids.length === 0) return { ok: false, reason: 'select one or more items first' };
+  if (ids.length > 2_000) return { ok: false, reason: 'copy up to 2,000 items at a time' };
+  if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
+    return { ok: false, reason: 'the selection is invalid' };
+  }
+
+  // Serialize and parse once so the clipboard is a snapshot. Continuing to
+  // move the source objects after Copy must not silently change what Paste
+  // will insert into another show.
+  const source = loadBuffer(s.file(), s.path).document;
+  const nodes = snapshotPlanSelection(s.loaded.document, s.index, ids, source);
+  if (!nodes.length) return { ok: false, reason: 'none of the selected items can be copied' };
+
+  planObjectClipboard = {
+    source,
+    nodes,
+    sourcePath: s.path,
+    sourceName: s.loaded.name,
+    centre: selectionCentre(s, ids),
+    pasteCount: 0,
+  };
+  // Every plan window shows what Paste would insert, not only this one.
+  broadcastToPlanWindows('plan-clipboard:changed', {
+    count: nodes.length,
+    sourceName: s.loaded.name,
+  });
+  return { ok: true, count: nodes.length, sourceName: s.loaded.name, sourcePath: s.path };
+}
+
+/** Middle of the drawn extent of `ids`, in plan units. */
+function selectionCentre(s: Session, ids: number[]): { x: number; y: number } | null {
+  const wanted = new Set(ids);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const primitive of s.scene.primitives) {
+    if (!wanted.has(primitive.selectId) && !wanted.has(primitive.nodeId)) continue;
+    for (let i = 0; i + 1 < primitive.pts.length; i += 2) {
+      const x = primitive.pts[i]!;
+      const y = primitive.pts[i + 1]!;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+  }
+  return Number.isFinite(minX) ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 } : null;
+}
 
 /** How this person likes the application to behave. Loaded once at startup. */
 let settings: Settings | null = null;
@@ -1350,6 +1410,215 @@ let gearRecoveryGeneration = 0;
 let activePlanRecoveryId: string | null = null;
 let activeGearRecoveryId: string | null = null;
 
+// --- plan windows ----------------------------------------------------------
+//
+// Groundplan can show two (or more) plans side by side, each in its own
+// window and each fully editable with its own Undo. The editing code below was
+// written for one open document held in module state (`session`, the object
+// links, the dimension associations, the plan model...). Rather than thread a
+// document parameter through hundreds of handlers, every plan window owns a
+// `PlanWindowContext` holding that state, and exactly one context is "live" in
+// the module variables at a time.
+//
+// A request from a window whose context is not live waits until no handler is
+// running and no sidecar or recovery write is pending, then the live state is
+// parked into its owner's context and the caller's is restored. Handlers never
+// await across a switch, so a handler always sees one document from start to
+// finish. `mainWindow` is part of the swap, so replies, prompts and progress
+// events go to the window whose plan they are about.
+
+interface PlanWindowContext {
+  window: BrowserWindow;
+  /** The first window: the one startup, Finder opens and quit flows talk to. */
+  primary: boolean;
+  session: Session | null;
+  planSidecarPending: boolean;
+  objectLinks: Map<number, number[]>;
+  objectLinkKinds: Map<string, ObjectLinkKind>;
+  lastTableNumberLabelIds: number[];
+  dimensionAssociations: DimensionAssociationFile;
+  dimensionAssociationWarning: string | undefined;
+  dimensionUndoStack: DimensionAssociationFile[];
+  dimensionRedoStack: DimensionAssociationFile[];
+  planSaving: boolean;
+  activePlanRecoveryId: string | null;
+  /** A crash-journal write was due when this context was parked. */
+  recoveryDue: boolean;
+  planModel: PlanModelSnapshot;
+  /** For windows opened beside: what to show once the page has loaded. */
+  initial?: { kind: 'open'; path: string } | { kind: 'new' } | { kind: 'empty' };
+  closeConfirmed: boolean;
+}
+
+/** Every plan window, by webContents id. Anything else is untrusted. */
+const planContexts = new Map<number, PlanWindowContext>();
+/** The context whose document is in the module variables right now. */
+let liveContext: PlanWindowContext | null = null;
+/** Handlers currently running against the live context. */
+let handlersInFlight = 0;
+let idleWaiters: Array<() => void> = [];
+let contextSwitch: Promise<void> | null = null;
+
+function freshPlanContext(window: BrowserWindow, primary: boolean): PlanWindowContext {
+  return {
+    window,
+    primary,
+    session: null,
+    planSidecarPending: false,
+    objectLinks: new Map(),
+    objectLinkKinds: new Map(),
+    lastTableNumberLabelIds: [],
+    dimensionAssociations: { format: 'groundplan-dimension-associations', version: 1, entries: [] },
+    dimensionAssociationWarning: undefined,
+    dimensionUndoStack: [],
+    dimensionRedoStack: [],
+    planSaving: false,
+    activePlanRecoveryId: null,
+    recoveryDue: false,
+    planModel: emptyPlanModel(),
+    closeConfirmed: false,
+  };
+}
+
+function parkLiveContext(): void {
+  const ctx = liveContext;
+  if (!ctx) return;
+  ctx.session = session;
+  ctx.planSidecarPending = planSidecarPending;
+  ctx.objectLinks = objectLinks;
+  ctx.objectLinkKinds = objectLinkKinds;
+  ctx.lastTableNumberLabelIds = lastTableNumberLabelIds;
+  ctx.dimensionAssociations = dimensionAssociations;
+  ctx.dimensionAssociationWarning = dimensionAssociationWarning;
+  ctx.dimensionUndoStack = dimensionUndoStack;
+  ctx.dimensionRedoStack = dimensionRedoStack;
+  ctx.planSaving = planSaving;
+  ctx.activePlanRecoveryId = activePlanRecoveryId;
+  ctx.planModel = capturePlanModel();
+  // The recovery timer's callback reads the live variables, so it must not
+  // fire while another plan is live. Park it as a flag and re-arm on restore.
+  ctx.recoveryDue = planRecoveryTimer !== null;
+  if (planRecoveryTimer) clearTimeout(planRecoveryTimer);
+  planRecoveryTimer = null;
+}
+
+function restorePlanContext(ctx: PlanWindowContext): void {
+  session = ctx.session;
+  planSidecarPending = ctx.planSidecarPending;
+  objectLinks = ctx.objectLinks;
+  objectLinkKinds = ctx.objectLinkKinds;
+  lastTableNumberLabelIds = ctx.lastTableNumberLabelIds;
+  dimensionAssociations = ctx.dimensionAssociations;
+  dimensionAssociationWarning = ctx.dimensionAssociationWarning;
+  dimensionUndoStack = ctx.dimensionUndoStack;
+  dimensionRedoStack = ctx.dimensionRedoStack;
+  planSaving = ctx.planSaving;
+  activePlanRecoveryId = ctx.activePlanRecoveryId;
+  restorePlanModel(ctx.planModel);
+  mainWindow = ctx.window.isDestroyed() ? mainWindow : ctx.window;
+  liveContext = ctx;
+  if (ctx.recoveryDue && session) {
+    ctx.recoveryDue = false;
+    schedulePlanRecovery(session);
+  }
+}
+
+function waitForIdleHandlers(): Promise<void> {
+  if (handlersInFlight === 0) return Promise.resolve();
+  return new Promise((resolve) => idleWaiters.push(resolve));
+}
+
+async function switchToContext(ctx: PlanWindowContext): Promise<void> {
+  for (;;) {
+    if (liveContext === ctx) return;
+    await waitForIdleHandlers();
+    // Background sidecar and journal writes captured the live session when
+    // they were queued, but their error paths still touch live state.
+    await Promise.allSettled([objectLinkWrite, dimensionWrite, planRecoveryWrite]);
+    if (handlersInFlight !== 0) continue;
+    if (ctx.window.isDestroyed()) return;
+    parkLiveContext();
+    restorePlanContext(ctx);
+    return;
+  }
+}
+
+/** Makes `ctx` live and counts a handler as running against it. */
+async function enterPlanContext(ctx: PlanWindowContext): Promise<void> {
+  while (liveContext !== ctx) {
+    if (!contextSwitch) {
+      contextSwitch = switchToContext(ctx).finally(() => {
+        contextSwitch = null;
+      });
+    }
+    await contextSwitch;
+    if (ctx.window.isDestroyed()) throw new Error('that plan window has closed');
+  }
+  handlersInFlight++;
+}
+
+function leavePlanContext(): void {
+  handlersInFlight = Math.max(0, handlersInFlight - 1);
+  if (handlersInFlight === 0) {
+    const waiters = idleWaiters;
+    idleWaiters = [];
+    for (const resolve of waiters) resolve();
+  }
+}
+
+/** Runs `work` with `ctx`'s plan live. */
+async function withPlanContext<T>(ctx: PlanWindowContext, work: () => T | Promise<T>): Promise<T> {
+  await enterPlanContext(ctx);
+  try {
+    return await work();
+  } finally {
+    leavePlanContext();
+  }
+}
+
+function planContextFor(sender: Electron.WebContents): PlanWindowContext | null {
+  if (sender.isDestroyed()) return null;
+  const ctx = planContexts.get(sender.id);
+  if (!ctx || ctx.window.isDestroyed()) return null;
+  return ctx;
+}
+
+/** The plan window the person is looking at, for menu commands. */
+function focusedPlanWindow(): BrowserWindow | null {
+  const focused = BrowserWindow.getFocusedWindow();
+  if (focused && !focused.isDestroyed() && planContexts.has(focused.webContents.id)) return focused;
+  return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null;
+}
+
+function primaryPlanContext(): PlanWindowContext | null {
+  for (const ctx of planContexts.values()) if (ctx.primary && !ctx.window.isDestroyed()) return ctx;
+  return null;
+}
+
+function besidePlanContexts(): PlanWindowContext[] {
+  return [...planContexts.values()].filter((ctx) => !ctx.primary && !ctx.window.isDestroyed());
+}
+
+/** Paths of plans open in windows other than `except`. */
+function planOpenElsewhere(path: string, except: PlanWindowContext | null): PlanWindowContext | null {
+  const identity = pathIdentity(path);
+  for (const ctx of planContexts.values()) {
+    if (ctx === except || ctx.window.isDestroyed()) continue;
+    const open = ctx === liveContext ? session : ctx.session;
+    if (open && pathIdentity(open.path) === identity) return ctx;
+  }
+  return null;
+}
+
+/** Tells every plan window something that is not about one plan (e.g. the clipboard). */
+function broadcastToPlanWindows(channel: string, ...args: unknown[]): void {
+  for (const ctx of planContexts.values()) {
+    if (!ctx.window.isDestroyed() && !ctx.window.webContents.isDestroyed()) {
+      ctx.window.webContents.send(channel, ...args);
+    }
+  }
+}
+
 function notifyRecoveryChanged(): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('recovery:changed');
@@ -1525,9 +1794,22 @@ function restoreDimensionLinks(s: Session): void {
   persistDimensionAssociations(s.path);
 }
 
+/**
+ * Refuses a plan that another window already has open, and brings that window
+ * forward. Two live sessions on one file would each save over the other.
+ */
+function refuseIfOpenElsewhere(path: string): void {
+  const elsewhere = planOpenElsewhere(path, liveContext);
+  if (!elsewhere) return;
+  if (elsewhere.window.isMinimized()) elsewhere.window.restore();
+  elsewhere.window.focus();
+  throw new Error('that plan is already open in another Groundplan window');
+}
+
 async function openPath(path: string): Promise<OpenResult> {
   if (planSaving) throw new Error('wait for the current plan save to finish');
   path = grantPath(path);
+  refuseIfOpenElsewhere(path);
   await enforceFileSize(path, MAX_PLAN_BYTES);
   const buf = await readFile(path);
   clearObjectLinks();
@@ -1710,18 +1992,6 @@ const RESULT_CHANNELS = new Set([
  */
 const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
 
-/**
- * True when an IPC call comes from the app's own plan window.
- *
- * Compared by webContents id rather than object identity, so a fresh wrapper
- * for the same page still counts as the app window.
- */
-function isTrustedSender(sender: Electron.WebContents): boolean {
-  if (!mainWindow || mainWindow.isDestroyed()) return false;
-  const own = mainWindow.webContents;
-  return !own.isDestroyed() && !sender.isDestroyed() && sender.id === own.id;
-}
-
 function handle(
   channel: string,
   listener: (event: Electron.IpcMainInvokeEvent, ...args: never[]) => unknown,
@@ -1729,13 +1999,16 @@ function handle(
 ): void {
   const wrapped = async (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): Promise<unknown> => {
     try {
-      if (!isTrustedSender(event.sender)) {
+      // Only Groundplan's own plan windows may call in. Compared by
+      // webContents id, so a fresh wrapper for the same page still counts.
+      const ctx = planContextFor(event.sender);
+      if (!ctx) {
         throw new Error('request rejected from an untrusted renderer');
       }
       if (!args.every((argument) => isSafeIpcValue(argument))) {
         throw new Error('request rejected because its payload is invalid or too large');
       }
-      return await listener(event, ...(args as never[]));
+      return await withPlanContext(ctx, () => listener(event, ...(args as never[])));
     } catch (err) {
       console.error(`[groundplan] ${channel} failed:`, err);
       if (onError !== undefined) return onError;
@@ -1756,7 +2029,7 @@ function handle(
  * Groundplan has no model and no API key; this only answers an assistant the
  * user connected themselves, and only while Settings → AI assistants is on.
  */
-const agentDispatch = createAgentDispatcher({
+const agentToolDispatch = createAgentDispatcher({
   invoke: async (channel, ...args) => {
     const handler = ipcHandlers.get(channel);
     if (!handler || !mainWindow) throw new Error('Groundplan has no window open');
@@ -1782,6 +2055,90 @@ const agentDispatch = createAgentDispatcher({
     return openPath(grantPath(path));
   },
 });
+
+/** The plan window an assistant last chose (open_plan_beside / use_window). */
+let agentWindowId: number | null = null;
+
+function agentWindowContext(): PlanWindowContext | null {
+  const chosen = agentWindowId !== null ? planContexts.get(agentWindowId) : undefined;
+  if (chosen && !chosen.window.isDestroyed()) return chosen;
+  agentWindowId = null;
+  const focused = BrowserWindow.getFocusedWindow();
+  const focusedCtx = focused && !focused.isDestroyed() ? planContexts.get(focused.webContents.id) : undefined;
+  return focusedCtx ?? liveContext ?? primaryPlanContext();
+}
+
+function describePlanWindows(): Array<Record<string, unknown>> {
+  const target = agentWindowContext();
+  return [...planContexts.entries()]
+    .filter(([, ctx]) => !ctx.window.isDestroyed())
+    .map(([id, ctx]) => {
+      const open = ctx === liveContext ? session : ctx.session;
+      return {
+        windowId: id,
+        first: ctx.primary,
+        yourTarget: ctx === target,
+        file: open?.path ?? null,
+        name: open?.loaded.name ?? null,
+        unsaved: !!open?.dirty,
+      };
+    });
+}
+
+/**
+ * Assistant tool calls, each run with one plan window's plan live from start to
+ * finish so a call never reads one plan and edits another. Which window is the
+ * one the assistant picked with use_window / open_plan_beside, else the one in
+ * front.
+ */
+const agentDispatch: AgentDispatch = async (tool, args) => {
+  if (tool === 'list_windows') return { ok: true, result: { windows: describePlanWindows() } };
+  if (tool === 'use_window') {
+    const id = Number(args.windowId);
+    const ctx = planContexts.get(id);
+    if (!ctx || ctx.window.isDestroyed()) return { ok: false, reason: 'no plan window with that windowId; call list_windows' };
+    agentWindowId = id;
+    return { ok: true, result: { ok: true, windows: describePlanWindows() } };
+  }
+  if (tool === 'open_plan_beside') {
+    const anchor = agentWindowContext()?.window ?? null;
+    const path = typeof args.path === 'string' ? args.path : '';
+    let initial: NonNullable<PlanWindowContext['initial']> = { kind: 'empty' };
+    if (path) {
+      if (!PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
+        return { ok: false, reason: `only plan files can be opened (${PLAN_EXTENSIONS.join(', ')})` };
+      }
+      if (!existsSync(path)) return { ok: false, reason: 'no file at that path' };
+      initial = { kind: 'open', path: grantPath(path) };
+    }
+    const opened = openPlanWindowBeside(anchor, initial);
+    if (!opened.ok) return { ok: false, reason: opened.reason };
+    agentWindowId = opened.windowId;
+    if (path) {
+      // The new window opens the file once its page has loaded; wait for that
+      // so the assistant's next call edits the plan it just asked for.
+      const ctx = planContexts.get(opened.windowId);
+      const deadline = Date.now() + 20_000;
+      while (ctx && !ctx.window.isDestroyed() && Date.now() < deadline) {
+        const open = ctx === liveContext ? session : ctx.session;
+        if (open) break;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+    }
+    return {
+      ok: true,
+      result: {
+        ok: true,
+        windowId: opened.windowId,
+        note: 'Opened beside the current plan. Your next calls go to this window; use_window switches back.',
+        windows: describePlanWindows(),
+      },
+    };
+  }
+  const ctx = agentWindowContext();
+  if (!ctx) return agentToolDispatch(tool, args);
+  return withPlanContext(ctx, () => agentToolDispatch(tool, args));
+};
 
 /** Starts or stops the assistant bridge to match the setting. */
 async function syncAgentBridge(): Promise<void> {
@@ -3043,32 +3400,43 @@ function createWindow(): void {
   // createWindow() used to run first, then startup made a second window and
   // took over mainWindow. The first window stayed on screen, and every button
   // in it was refused as an "untrusted renderer".
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+  const existing = primaryPlanContext();
+  if (existing) {
+    if (existing.window.isMinimized()) existing.window.restore();
+    existing.window.focus();
     return;
   }
   closeConfirmed = false;
   rendererReady = false;
-  mainWindow = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 940,
-    minHeight: 600,
-    backgroundColor: '#11151c',
-    title: 'Groundplan',
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-      webSecurity: true,
-    },
-  });
+  const win = new BrowserWindow(planWindowOptions());
+  // Park whatever plan is live (none, at startup) and make this window's live.
+  parkLiveContext();
+  const ctx = freshPlanContext(win, true);
+  planContexts.set(win.webContents.id, ctx);
+  restorePlanContext(ctx);
+  mainWindow = win;
+  const contentsId = win.webContents.id;
 
-  mainWindow.on('ready-to-show', () => mainWindow?.show());
-  mainWindow.on('close', (event) => {
+  win.on('ready-to-show', () => win.show());
+  win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
+  win.on('close', (event) => {
+    // Plans beside this one close first, each with its own unsaved prompt.
+    const beside = besidePlanContexts();
+    if (beside.length) {
+      event.preventDefault();
+      void closeBesideWindows(beside).then((allClosed) => {
+        if (allClosed && !win.isDestroyed()) win.close();
+      });
+      return;
+    }
+    // The checks below read the live plan, so make this window's plan live.
+    if (liveContext !== ctx) {
+      event.preventDefault();
+      void withPlanContext(ctx, () => undefined).then(() => {
+        if (!win.isDestroyed()) win.close();
+      });
+      return;
+    }
     if (harvestRunning) {
       event.preventDefault();
       harvestCancelled = true;
@@ -3090,44 +3458,226 @@ function createWindow(): void {
       mainWindow.close();
     });
   });
-  mainWindow.on('closed', () => {
+  win.on('closed', () => {
+    planContexts.delete(contentsId);
     // On macOS the process remains alive after its last window closes. Dispose
     // document-scoped state so reopening starts clean and no pending timer can
     // recreate recovery work the user deliberately discarded.
-    cancelPlanRecoverySchedule();
     cancelGearRecoverySchedule();
     harvestCancelled = true;
-    session = null;
-    clearObjectLinks();
     gear = null;
     lastRemovedGear = null;
-    resetPlanModel();
-    planSidecarPending = false;
-    activePlanRecoveryId = null;
     activeGearRecoveryId = null;
-    dimensionAssociations = {
-      format: 'groundplan-dimension-associations',
-      version: 1,
-      entries: [],
-    };
-    resetDimensionHistory();
-    dimensionAssociationWarning = undefined;
+    if (liveContext === ctx) disposeLivePlan();
+    else ctx.session = null;
     rendererReady = false;
-    mainWindow = null;
+    if (mainWindow === win) mainWindow = null;
     closeConfirmed = false;
   });
 
   const startupPath = pathFromArgv(process.argv);
   if (startupPath) dispatchOpenPath(startupPath);
-  mainWindow.webContents.on('did-start-loading', () => {
+  win.webContents.on('did-start-loading', () => {
     rendererReady = false;
   });
-  mainWindow.webContents.on('did-finish-load', () => {
+  win.webContents.on('did-finish-load', () => {
     rendererReady = true;
     flushPendingOpenPath();
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+  hardenAndLoad(win);
+}
+
+/** Drops the live plan's state; the window that owned it has gone. */
+function disposeLivePlan(): void {
+  cancelPlanRecoverySchedule();
+  session = null;
+  clearObjectLinks();
+  resetPlanModel();
+  planSidecarPending = false;
+  activePlanRecoveryId = null;
+  dimensionAssociations = {
+    format: 'groundplan-dimension-associations',
+    version: 1,
+    entries: [],
+  };
+  resetDimensionHistory();
+  dimensionAssociationWarning = undefined;
+  liveContext = null;
+}
+
+function planWindowOptions(bounds?: Electron.Rectangle): Electron.BrowserWindowConstructorOptions {
+  return {
+    width: bounds?.width ?? 1440,
+    height: bounds?.height ?? 900,
+    ...(bounds ? { x: bounds.x, y: bounds.y } : {}),
+    minWidth: 940,
+    minHeight: 600,
+    backgroundColor: '#11151c',
+    title: 'Groundplan',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+    },
+  };
+}
+
+/**
+ * Splits the screen the anchor window is on: the anchor takes the left half and
+ * the new window the right half. On a screen too narrow for two windows at
+ * their minimum width the new one is offset over the anchor instead.
+ */
+function besideBounds(anchor: BrowserWindow | null): { anchor?: Electron.Rectangle; beside: Electron.Rectangle } {
+  const display = anchor && !anchor.isDestroyed()
+    ? screen.getDisplayMatching(anchor.getBounds())
+    : screen.getPrimaryDisplay();
+  const area = display.workArea;
+  const half = Math.floor(area.width / 2);
+  if (half >= 940) {
+    return {
+      anchor: { x: area.x, y: area.y, width: half, height: area.height },
+      beside: { x: area.x + half, y: area.y, width: area.width - half, height: area.height },
+    };
+  }
+  const base = anchor && !anchor.isDestroyed() ? anchor.getBounds() : area;
+  return {
+    beside: {
+      x: Math.min(base.x + 48, area.x + area.width - 940),
+      y: Math.min(base.y + 48, area.y + area.height - 600),
+      width: Math.max(940, Math.min(base.width, area.width - 48)),
+      height: Math.max(600, Math.min(base.height, area.height - 48)),
+    },
+  };
+}
+
+/**
+ * Opens a second plan window beside `anchor`, as its own fully editable plan.
+ *
+ * `initial` says what the new window shows once its page has loaded: a plan
+ * file, the New plan dialog, or the start page.
+ */
+function openPlanWindowBeside(
+  anchor: BrowserWindow | null,
+  initial: NonNullable<PlanWindowContext['initial']>,
+): { ok: true; windowId: number } | { ok: false; reason: string } {
+  if (initial.kind === 'open') {
+    const elsewhere = planOpenElsewhere(initial.path, null);
+    if (elsewhere) {
+      if (elsewhere.window.isMinimized()) elsewhere.window.restore();
+      elsewhere.window.focus();
+      return { ok: false, reason: 'that plan is already open in another window' };
+    }
+  }
+  const bounds = besideBounds(anchor);
+  if (anchor && !anchor.isDestroyed() && bounds.anchor) {
+    if (anchor.isFullScreen()) anchor.setFullScreen(false);
+    if (anchor.isMaximized()) anchor.unmaximize();
+    anchor.setBounds(bounds.anchor, true);
+  }
+  const win = new BrowserWindow(planWindowOptions(bounds.beside));
+  const ctx = freshPlanContext(win, false);
+  ctx.initial = initial;
+  const contentsId = win.webContents.id;
+  planContexts.set(contentsId, ctx);
+
+  win.on('ready-to-show', () => win.show());
+  win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
+  win.on('close', (event) => {
+    if (ctx.closeConfirmed || closeConfirmed) return;
+    event.preventDefault();
+    void withPlanContext(ctx, async () => {
+      if (!(await confirmDiscard('plan'))) return false;
+      ctx.closeConfirmed = true;
+      return true;
+    })
+      .then((close) => {
+        if (close && !win.isDestroyed()) win.close();
+        else settleBesideClose(contentsId, false);
+      })
+      .catch(() => settleBesideClose(contentsId, false));
+  });
+  win.on('closed', () => {
+    planContexts.delete(contentsId);
+    if (liveContext === ctx) disposeLivePlan();
+    ctx.session = null;
+    settleBesideClose(contentsId, true);
+  });
+  win.webContents.on('did-finish-load', () => {
+    const start = ctx.initial;
+    if (!start || win.isDestroyed()) return;
+    if (start.kind === 'open') win.webContents.send('menu:open-path', start.path);
+    else if (start.kind === 'new') win.webContents.send('menu:new');
+    ctx.initial = undefined;
+  });
+  hardenAndLoad(win);
+  return { ok: true, windowId: contentsId };
+}
+
+/** Settles a pending closeBesideWindows step: true closed, false kept open. */
+const besideCloseWaiters = new Map<number, (closed: boolean) => void>();
+
+function settleBesideClose(id: number, closed: boolean): void {
+  const settle = besideCloseWaiters.get(id);
+  besideCloseWaiters.delete(id);
+  settle?.(closed);
+}
+
+/** Closes plan windows opened beside the first; false if the person kept one open. */
+async function closeBesideWindows(contexts: PlanWindowContext[]): Promise<boolean> {
+  for (const ctx of contexts) {
+    if (ctx.window.isDestroyed()) continue;
+    const id = ctx.window.webContents.id;
+    const closed = new Promise<boolean>((resolve) => besideCloseWaiters.set(id, resolve));
+    ctx.window.close();
+    if (!(await closed)) return false;
+  }
+  return true;
+}
+
+/** A small window holding only the calculator, so it can sit beside a plan. */
+let calculatorWindow: BrowserWindow | null = null;
+
+function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void {
+  if (calculatorWindow && !calculatorWindow.isDestroyed()) {
+    calculatorWindow.webContents.send('calculator:update', query);
+    if (calculatorWindow.isMinimized()) calculatorWindow.restore();
+    calculatorWindow.focus();
+    return;
+  }
+  const width = 420;
+  const height = 640;
+  const ref = anchor && !anchor.isDestroyed() ? anchor.getBounds() : screen.getPrimaryDisplay().workArea;
+  const area = screen.getDisplayMatching(ref).workArea;
+  const fitsRight = ref.x + ref.width + width <= area.x + area.width;
+  const x = fitsRight ? ref.x + ref.width : Math.max(area.x, ref.x + ref.width - width - 24);
+  const y = Math.max(area.y, Math.min(ref.y + 80, area.y + area.height - height));
+  const options = planWindowOptions({ x, y, width, height });
+  calculatorWindow = new BrowserWindow({
+    ...options,
+    minWidth: 340,
+    minHeight: 420,
+    title: 'Calculator — Groundplan',
+    titleBarStyle: 'default',
+  });
+  const win = calculatorWindow;
+  // A small tool window: the app menu stays in the plan windows (and the Mac menu bar).
+  if (process.platform !== 'darwin') win.removeMenu();
+  win.on('ready-to-show', () => win.show());
+  win.on('closed', () => {
+    if (calculatorWindow === win) calculatorWindow = null;
+  });
+  // The calculator page makes no plan calls; it is not in planContexts, so any
+  // IPC it attempted would be refused like any other untrusted page.
+  hardenAndLoad(win, `calculator?${query}`);
+}
+
+/** Locks a Groundplan window to its own page and loads the renderer into it. */
+function hardenAndLoad(win: BrowserWindow, hash?: string): void {
+  win.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const protocol = new URL(url).protocol;
       if (protocol === 'https:' || protocol === 'http:' || protocol === 'mailto:') {
@@ -3138,11 +3688,11 @@ function createWindow(): void {
     }
     return { action: 'deny' };
   });
-  mainWindow.webContents.on('will-attach-webview', (event) => event.preventDefault());
+  win.webContents.on('will-attach-webview', (event) => event.preventDefault());
 
   const developmentUrl = process.env.ELECTRON_RENDERER_URL;
   const productionUrl = pathToFileURL(join(__dirname, '../renderer/index.html')).toString();
-  mainWindow.webContents.on('will-navigate', (event, url) => {
+  win.webContents.on('will-navigate', (event, url) => {
     try {
       const requested = new URL(url);
       const allowed = developmentUrl
@@ -3156,9 +3706,9 @@ function createWindow(): void {
   });
 
   if (developmentUrl) {
-    void mainWindow.loadURL(developmentUrl);
+    void win.loadURL(hash ? `${developmentUrl}#${hash}` : developmentUrl);
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+    void win.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash } : undefined);
   }
 }
 
@@ -3167,7 +3717,7 @@ function insertMenuFromTree(nodes: Array<InsertBranch | InsertLeaf>): MenuItemCo
     if (isInsertLeaf(node)) {
       return {
         label: node.label,
-        click: () => mainWindow?.webContents.send('menu:insert-leaf', node.id),
+        click: () => focusedPlanWindow()?.webContents.send('menu:insert-leaf', node.id),
       };
     }
     return {
@@ -3195,7 +3745,7 @@ function buildMenu(): void {
               {
                 label: 'Settings…',
                 accelerator: 'CmdOrCtrl+,',
-                click: () => mainWindow?.webContents.send('menu:settings'),
+                click: () => focusedPlanWindow()?.webContents.send('menu:settings'),
               },
               { type: 'separator' as const },
               { role: 'services' as const },
@@ -3215,45 +3765,56 @@ function buildMenu(): void {
         {
           label: 'New Plan…',
           accelerator: 'CmdOrCtrl+N',
-          click: () => mainWindow?.webContents.send('menu:new'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:new'),
         },
         { type: 'separator' },
         {
           label: 'Open Plan…',
           accelerator: 'CmdOrCtrl+O',
-          click: () => mainWindow?.webContents.send('menu:open'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:open'),
         },
         {
           label: 'Open Folder…',
           accelerator: 'CmdOrCtrl+Shift+O',
-          click: () => mainWindow?.webContents.send('menu:open-folder'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:open-folder'),
+        },
+        { type: 'separator' },
+        {
+          label: 'Open Plan Beside…',
+          accelerator: 'CmdOrCtrl+Alt+O',
+          click: () => focusedPlanWindow()?.webContents.send('menu:open-beside'),
+        },
+        {
+          label: 'New Plan Beside',
+          accelerator: 'CmdOrCtrl+Alt+N',
+          click: () => focusedPlanWindow()?.webContents.send('menu:new-beside'),
         },
         { type: 'separator' },
         {
           label: 'Save',
           accelerator: 'CmdOrCtrl+S',
-          click: () => mainWindow?.webContents.send('menu:save'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:save'),
         },
         {
           label: 'Save As…',
           accelerator: 'CmdOrCtrl+Shift+S',
-          click: () => mainWindow?.webContents.send('menu:save-as'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:save-as'),
         },
         { type: 'separator' },
         {
           label: 'Print to PDF…',
           accelerator: 'CmdOrCtrl+P',
-          click: () => mainWindow?.webContents.send('menu:print'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:print'),
         },
         {
           label: 'Export DXF for CAD…',
           accelerator: 'CmdOrCtrl+Shift+D',
-          click: () => mainWindow?.webContents.send('menu:export-dxf'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:export-dxf'),
         },
         {
           label: 'Export SVG…',
           accelerator: 'CmdOrCtrl+E',
-          click: () => mainWindow?.webContents.send('menu:export-svg'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:export-svg'),
         },
         { type: 'separator' },
         ...(isMac
@@ -3262,7 +3823,7 @@ function buildMenu(): void {
               {
                 label: 'Settings…',
                 accelerator: 'CmdOrCtrl+,',
-                click: () => mainWindow?.webContents.send('menu:settings'),
+                click: () => focusedPlanWindow()?.webContents.send('menu:settings'),
               },
               { type: 'separator' as const },
             ]),
@@ -3282,8 +3843,8 @@ function buildMenu(): void {
        */
       label: '&Edit',
       submenu: [
-        { label: 'Undo', click: () => mainWindow?.webContents.send('menu:undo') },
-        { label: 'Redo', click: () => mainWindow?.webContents.send('menu:redo') },
+        { label: 'Undo', click: () => focusedPlanWindow()?.webContents.send('menu:undo') },
+        { label: 'Redo', click: () => focusedPlanWindow()?.webContents.send('menu:redo') },
         { type: 'separator' },
         { role: 'cut' },
         { role: 'copy' },
@@ -3294,23 +3855,23 @@ function buildMenu(): void {
         {
           label: 'Group',
           accelerator: 'CmdOrCtrl+G',
-          click: () => mainWindow?.webContents.send('menu:group'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:group'),
         },
         {
           label: 'Ungroup',
           accelerator: 'CmdOrCtrl+Shift+G',
-          click: () => mainWindow?.webContents.send('menu:ungroup'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:ungroup'),
         },
         { type: 'separator' },
         {
           label: 'Select All',
           accelerator: 'CmdOrCtrl+A',
-          click: () => mainWindow?.webContents.send('menu:select-all'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:select-all'),
         },
         { type: 'separator' },
         {
           label: 'Edit Walls',
-          click: () => mainWindow?.webContents.send('menu:edit-walls'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:edit-walls'),
         },
       ],
     },
@@ -3320,34 +3881,34 @@ function buildMenu(): void {
         {
           label: 'Browse Insert Catalog…',
           accelerator: 'CmdOrCtrl+I',
-          click: () => mainWindow?.webContents.send('menu:insert'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:insert'),
         },
         { type: 'separator' },
         ...insertMenuFromTree(INSERT_TREE),
         { type: 'separator' },
         {
           label: 'Shape Editor Wizard…',
-          click: () => mainWindow?.webContents.send('menu:shape-wizard'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:shape-wizard'),
         },
         {
           label: 'Build a Stage…',
-          click: () => mainWindow?.webContents.send('menu:build-stage'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:build-stage'),
         },
       ],
     },
     {
       label: '&View',
       submenu: [
-        { label: 'Zoom to Fit', accelerator: 'CmdOrCtrl+0', click: () => mainWindow?.webContents.send('menu:fit') },
+        { label: 'Zoom to Fit', accelerator: 'CmdOrCtrl+0', click: () => focusedPlanWindow()?.webContents.send('menu:fit') },
         { type: 'separator' },
         {
           label: 'Panels & Tools',
           submenu: [
-            { label: 'Files', click: () => mainWindow?.webContents.send('menu:mode-browse') },
-            { label: 'Assets', click: () => mainWindow?.webContents.send('menu:mode-place') },
-            { label: 'Properties', click: () => mainWindow?.webContents.send('menu:mode-inspect') },
-            { label: 'Show Setup', click: () => mainWindow?.webContents.send('menu:mode-setup') },
-            { label: 'All Canvas Tools', click: () => mainWindow?.webContents.send('menu:mode-draw') },
+            { label: 'Files', click: () => focusedPlanWindow()?.webContents.send('menu:mode-browse') },
+            { label: 'Assets', click: () => focusedPlanWindow()?.webContents.send('menu:mode-place') },
+            { label: 'Properties', click: () => focusedPlanWindow()?.webContents.send('menu:mode-inspect') },
+            { label: 'Show Setup', click: () => focusedPlanWindow()?.webContents.send('menu:mode-setup') },
+            { label: 'All Canvas Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
           ],
         },
         ...(!app.isPackaged
@@ -3368,19 +3929,19 @@ function buildMenu(): void {
         {
           label: 'Command Palette…',
           accelerator: 'CmdOrCtrl+K',
-          click: () => mainWindow?.webContents.send('menu:palette'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:palette'),
         },
         {
           label: 'Keyboard Shortcuts…',
-          click: () => mainWindow?.webContents.send('menu:shortcuts'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:shortcuts'),
         },
         {
           label: 'Guide: Draw a Diagram…',
-          click: () => mainWindow?.webContents.send('menu:guide'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:guide'),
         },
         {
           label: 'Ask AI to Draw…',
-          click: () => mainWindow?.webContents.send('menu:ai-draw'),
+          click: () => focusedPlanWindow()?.webContents.send('menu:ai-draw'),
         },
         { type: 'separator' },
         { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
@@ -3533,6 +4094,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       ],
     });
     if (result.canceled || !result.filePaths[0]) return null;
+    refuseIfOpenElsewhere(result.filePaths[0]);
     if (!(await confirmDiscard('plan'))) return null;
     return openPath(grantPath(result.filePaths[0]));
   });
@@ -3694,8 +4256,77 @@ if (!MCP_MODE) app.whenReady().then(async () => {
   });
 
   handle('file:open', async (_event, path: string) => {
+    refuseIfOpenElsewhere(requireGrantedPath(path, ALL_EXTENSIONS));
     if (!(await confirmDiscard('plan'))) return null;
     return openPath(requireGrantedPath(path, ALL_EXTENSIONS));
+  });
+
+  // --- windows ----------------------------------------------------------
+
+  /**
+   * Opens a second plan window beside this one. `kind` is 'open' (a path, or
+   * the Open dialog when none is given), 'new' (the New plan dialog) or
+   * 'empty' (the start page). This window's plan stays open and editable.
+   */
+  handle('window:open-beside', async (event, kind: string, path?: string) => {
+    const anchor = BrowserWindow.fromWebContents(event.sender);
+    if (kind === 'new') return openPlanWindowBeside(anchor, { kind: 'new' });
+    if (kind === 'empty') return openPlanWindowBeside(anchor, { kind: 'empty' });
+    if (kind !== 'open') return { ok: false, reason: 'unknown window kind' };
+    let chosen = typeof path === 'string' && path ? path : null;
+    if (chosen) {
+      chosen = requireGrantedPath(chosen, PLAN_EXTENSIONS);
+    } else {
+      const result = anchor
+        ? await dialog.showOpenDialog(anchor, {
+            title: 'Open a plan beside this one',
+            properties: ['openFile'],
+            filters: [
+              { name: 'Room Viewer plans', extensions: PLAN_EXTENSIONS.map((e) => e.slice(1)) },
+              { name: 'All files', extensions: ['*'] },
+            ],
+          })
+        : { canceled: true, filePaths: [] as string[] };
+      if (result.canceled || !result.filePaths[0]) return { ok: false, cancelled: true };
+      chosen = grantPath(result.filePaths[0]);
+    }
+    if (!PLAN_EXTENSIONS.includes(extname(chosen).toLowerCase())) {
+      return { ok: false, reason: 'only plan files open beside' };
+    }
+    return openPlanWindowBeside(anchor, { kind: 'open', path: chosen });
+  });
+
+  /** The plan windows that are open, for the window menu and AI assistants. */
+  handle('window:list', (event) => {
+    return [...planContexts.entries()]
+      .filter(([, ctx]) => !ctx.window.isDestroyed())
+      .map(([id, ctx]) => {
+        const open = ctx === liveContext ? session : ctx.session;
+        return {
+          windowId: id,
+          primary: ctx.primary,
+          current: id === event.sender.id,
+          path: open?.path ?? null,
+          name: open?.loaded.name ?? null,
+          dirty: !!open?.dirty,
+        };
+      });
+  });
+
+  /** Brings another plan window forward. */
+  handle('window:focus', (_event, windowId: number) => {
+    const ctx = planContexts.get(Number(windowId));
+    if (!ctx || ctx.window.isDestroyed()) return { ok: false, reason: 'no such window' };
+    if (ctx.window.isMinimized()) ctx.window.restore();
+    ctx.window.focus();
+    return { ok: true };
+  });
+
+  /** Moves the calculator into a window of its own beside this one. */
+  handle('window:calculator', (event, query: string) => {
+    const safe = typeof query === 'string' ? query.replace(/[^\w=&.%-]/g, '').slice(0, 300) : '';
+    openCalculatorWindow(BrowserWindow.fromWebContents(event.sender), safe);
+    return { ok: true };
   });
 
   handle('file:close-plan', async () => {
@@ -3767,30 +4398,33 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
   // --- editing ------------------------------------------------------------
 
-  handle('edit:clipboard-copy', (_event, ids: number[]) => {
-    const s = session;
-    if (!s) return { ok: false, reason: 'open a plan first' };
-    if (!Array.isArray(ids) || ids.length === 0) return { ok: false, reason: 'select one or more items first' };
-    if (ids.length > 2_000) return { ok: false, reason: 'copy up to 2,000 items at a time' };
-    if (!ids.every((id) => Number.isSafeInteger(id) && id > 0)) {
-      return { ok: false, reason: 'the selection is invalid' };
-    }
+  handle('edit:clipboard-copy', (_event, ids: number[]) => copyPlanObjects(ids));
 
-    // Serialize and parse once so the clipboard is a snapshot. Continuing to
-    // move the source objects after Copy must not silently change what Paste
-    // will insert into another show.
-    const source = loadBuffer(s.file(), s.path).document;
-    const nodes = snapshotPlanSelection(s.loaded.document, s.index, ids, source);
-    if (!nodes.length) return { ok: false, reason: 'none of the selected items can be copied' };
-
-    planObjectClipboard = {
-      source,
-      nodes,
-      sourcePath: s.path,
-      sourceName: s.loaded.name,
-      pasteCount: 0,
-    };
-    return { ok: true, count: nodes.length, sourceName: s.loaded.name, sourcePath: s.path };
+  /**
+   * A selection dragged out of this window and let go at a screen point. When a
+   * different plan window is under that point the items are copied and that
+   * window is asked to paste them where they were dropped. They stay here.
+   */
+  handle('window:drop-selection', (event, ids: number[], screenX: number, screenY: number) => {
+    if (!Number.isFinite(screenX) || !Number.isFinite(screenY)) return { ok: false, reason: 'invalid drop point' };
+    const target = [...planContexts.entries()].find(([id, ctx]) => {
+      if (id === event.sender.id || ctx.window.isDestroyed() || ctx.window.isMinimized()) return false;
+      const b = ctx.window.getContentBounds();
+      return screenX >= b.x && screenX < b.x + b.width && screenY >= b.y && screenY < b.y + b.height;
+    });
+    if (!target) return { ok: false, reason: 'let go over another plan window to copy the items there' };
+    const copied = copyPlanObjects(ids);
+    if (!copied.ok) return copied;
+    const [, ctx] = target;
+    const b = ctx.window.getContentBounds();
+    ctx.window.focus();
+    ctx.window.webContents.send('plan:drop-objects', {
+      clientX: screenX - b.x,
+      clientY: screenY - b.y,
+      count: copied.count,
+      sourceName: copied.sourceName,
+    });
+    return { ok: true, count: copied.count, target: ctx === liveContext ? session?.loaded.name : ctx.session?.loaded.name };
   });
 
   handle('edit:clipboard-status', () => {
@@ -3805,20 +4439,32 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       : { ok: false };
   });
 
-  handle('edit:clipboard-paste', () => {
+  /**
+   * Pastes the copied items. With `at` (plan units) they land centred on that
+   * point, which is how a drag from the plan in another window drops.
+   */
+  handle('edit:clipboard-paste', (_event, at?: { x: number; y: number }) => {
     const clipboard = planObjectClipboard;
     if (!clipboard) return { ok: false, reason: 'copy items from a plan first' };
     if (!session) return { ok: false, reason: 'open the destination plan first' };
-    if (clipboard.pasteTarget === session.path) clipboard.pasteCount++;
-    else {
-      clipboard.pasteTarget = session.path;
-      clipboard.pasteCount = 1;
+    const drop =
+      at && typeof at === 'object' && Number.isFinite(at.x) && Number.isFinite(at.y) && clipboard.centre
+        ? { dx: Math.round(at.x - clipboard.centre.x), dy: Math.round(at.y - clipboard.centre.y) }
+        : null;
+    if (!drop) {
+      if (clipboard.pasteTarget === session.path) clipboard.pasteCount++;
+      else {
+        clipboard.pasteTarget = session.path;
+        clipboard.pasteCount = 1;
+      }
     }
     const offset = 120 * Math.min(clipboard.pasteCount, 10);
+    const dx = drop ? drop.dx : offset;
+    const dy = drop ? drop.dy : offset;
     const reply = applyEdit((s) => {
       const created: number[] = [];
       for (const node of clipboard.nodes) {
-        const imported = importDetachedObject(s.loaded.document, clipboard.source, node, offset, offset);
+        const imported = importDetachedObject(s.loaded.document, clipboard.source, node, dx, dy);
         if (!imported.ok) return imported;
         if (imported.created) created.push(...imported.created);
       }
@@ -3828,7 +4474,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         text: `${clipboard.nodes.length} item${clipboard.nodes.length === 1 ? '' : 's'} from ${clipboard.sourceName}`,
       };
     });
-    if (!reply.ok) clipboard.pasteCount = Math.max(0, clipboard.pasteCount - 1);
+    if (!reply.ok && !drop) clipboard.pasteCount = Math.max(0, clipboard.pasteCount - 1);
     return reply;
   });
 
