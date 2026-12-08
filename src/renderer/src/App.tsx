@@ -1,3 +1,5 @@
+import { UpdateProgressCard } from './UpdateProgressCard.js';
+import './update-progress.css';
 import {
   useCallback,
   useReducer,
@@ -5974,6 +5976,7 @@ export function App() {
         </div>
       )}
 
+      <UpdateProgressCard subscribe={api.onUpdateProgress} />
       <GuidePanel
         open={guideOpen}
         tab={guideTab}
