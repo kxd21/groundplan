@@ -204,6 +204,7 @@ export interface JointRule {
 
 export const JOINT_FAMILIES: JointRule[] = [
   { family: 'drape', match: isDrapeName, joints: (name, prims) => drapeJoints(name, prims) },
+  { family: 'truss', match: isTrussName, joints: (name, prims) => ({ joints: trussJoints(name, prims), upright: false }) },
 ];
 
 /** Exported for other families: the two ends of an item's long axis on its middle line. */
@@ -460,4 +461,132 @@ export function nextSectionOffset(items: Map<number, JointItem>, id: number): { 
   // Carry on away from the joined end; with neither joined, toward the second.
   const [from, to] = isJoined(b) ? [b, a] : [a, b];
   return { dx: to.x - from.x, dy: to.y - from.y };
+}
+
+/**
+ * True for a placed name that is a piece of truss built in runs: straight
+ * sections, corner blocks and circle-truss arcs. Towers, bases and side or
+ * rear views (Room Viewer's "(SV)" and "(RV)" shapes) are left out.
+ */
+export function isTrussName(name: string | undefined): boolean {
+  if (!name) return false;
+  if (/\((S|R)V?\)|\btower\b|\bbase\b|\btree\b/i.test(name)) return false;
+  return classify(name).category === 'truss';
+}
+
+type Prim = { type: string; pts: number[] };
+
+function polylineLength(pts: number[]): number {
+  let total = 0;
+  for (let i = 2; i + 1 < pts.length; i += 2) total += Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!);
+  return total;
+}
+
+/**
+ * A corner block's joints: the middle of each face that carries a plate line.
+ *
+ * The block is drawn as its outer square with a short line just inside every
+ * face that takes truss (src/catalog/truss-symbols.ts), so a 2-way corner
+ * offers two faces and a 6-way block four, whichever way it is turned.
+ */
+function blockJoints(prims: Prim[]): Point[] {
+  const squares = prims.filter((p) => (p.pts.length === 8 || p.pts.length === 10) && p.type !== 'bezier');
+  if (!squares.length) return [];
+  const outer = squares.reduce((a, b) => (polylineLength(b.pts) > polylineLength(a.pts) ? b : a));
+  const side = polylineLength(outer.pts) / (outer.pts.length === 10 ? 4 : 3);
+  if (!(side > 0)) return [];
+  const corners: Point[] = [0, 1, 2, 3].map((i) => ({ x: outer.pts[i * 2]!, y: outer.pts[i * 2 + 1]! }));
+  const segments = prims.filter((p) => p.pts.length === 4);
+  const joints: Point[] = [];
+  for (let i = 0; i < 4; i++) {
+    const a = corners[i]!;
+    const b = corners[(i + 1) % 4]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (!(len > 0)) continue;
+    const ux = (b.x - a.x) / len;
+    const uy = (b.y - a.y) / len;
+    // A plate: parallel to this face, a few percent of the side inside it.
+    const plated = segments.some((p) => {
+      const [x0, y0, x1, y1] = p.pts as [number, number, number, number];
+      const along = Math.abs((x1 - x0) * ux + (y1 - y0) * uy);
+      const seg = Math.hypot(x1 - x0, y1 - y0);
+      if (!(seg > len * 0.3) || along < seg * 0.98) return false;
+      const off0 = Math.abs((x0 - a.x) * -uy + (y0 - a.y) * ux);
+      const off1 = Math.abs((x1 - a.x) * -uy + (y1 - a.y) * ux);
+      return off0 > 0 && off0 < len * 0.08 && Math.abs(off0 - off1) < len * 0.01;
+    });
+    if (plated) joints.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  }
+  return joints;
+}
+
+/**
+ * An open run of evenly spaced points on one circle, as an arc's chords are
+ * drawn. The zigzag webbing between them alternates radius and fails this.
+ */
+function isArcRun(pts: number[]): boolean {
+  const n = pts.length / 2;
+  if (n < 12) return false;
+  const first = { x: pts[0]!, y: pts[1]! };
+  const last = { x: pts[pts.length - 2]!, y: pts[pts.length - 1]! };
+  if (Math.hypot(first.x - last.x, first.y - last.y) < 1e-6) return false; // closed: a full ring
+  const mi = Math.floor(n / 2) * 2;
+  const mid = { x: pts[mi]!, y: pts[mi + 1]! };
+  // Circle through first, middle and last points.
+  const ax = first.x, ay = first.y, bx = mid.x, by = mid.y, cx = last.x, cy = last.y;
+  const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+  if (Math.abs(d) < 1e-9) return false;
+  const ux = ((ax * ax + ay * ay) * (by - cy) + (bx * bx + by * by) * (cy - ay) + (cx * cx + cy * cy) * (ay - by)) / d;
+  const uy = ((ax * ax + ay * ay) * (cx - bx) + (bx * bx + by * by) * (ax - cx) + (cx * cx + cy * cy) * (bx - ax)) / d;
+  const r = Math.hypot(ax - ux, ay - uy);
+  for (let i = 0; i + 1 < pts.length; i += 2) {
+    if (Math.abs(Math.hypot(pts[i]! - ux, pts[i + 1]! - uy) - r) > r * 0.005 + 0.5) return false;
+  }
+  return true;
+}
+
+/**
+ * A circle-truss arc's joints: the two ends of its centre line.
+ *
+ * The arc's chords are drawn as open polylines that all run from one end to
+ * the other; the longest is the outside edge and the shortest the inside
+ * edge, and each joint sits halfway between their end points. A full circle
+ * has no ends and no joints.
+ */
+function arcJoints(prims: Prim[]): Point[] {
+  const rings = prims.filter((p) => p.type !== 'bezier' && isArcRun(p.pts));
+  if (rings.length < 2) return [];
+  const sorted = [...rings].sort((a, b) => polylineLength(a.pts) - polylineLength(b.pts));
+  const inner = sorted[0]!.pts;
+  const outer = sorted[sorted.length - 1]!.pts;
+  const n = inner.length;
+  const m = outer.length;
+  return [
+    { x: (inner[0]! + outer[0]!) / 2, y: (inner[1]! + outer[1]!) / 2 },
+    { x: (inner[n - 2]! + outer[m - 2]!) / 2, y: (inner[n - 1]! + outer[m - 1]!) / 2 },
+  ];
+}
+
+/** The joints of one placed truss piece, in plan coordinates. */
+export function trussJoints(name: string, prims: Prim[]): Point[] {
+  if (/\bcircle truss\b/i.test(name)) return arcJoints(prims);
+  if (/\b(corner|block|junction)\b/i.test(name)) return blockJoints(prims);
+  return sectionEnds(prims) ?? longAxisEnds(prims);
+}
+
+/**
+ * A straight section's joints: the middles of the two short sides of its
+ * outline, which is the largest closed rectangle it draws. Exact even though
+ * the webbing inside would skew a fitted axis.
+ */
+function sectionEnds(prims: Prim[]): Point[] | null {
+  const rects = prims.filter((p) => p.type !== 'bezier' && (p.pts.length === 8 || p.pts.length === 10));
+  if (!rects.length) return null;
+  const outer = rects.reduce((a, b) => (polylineLength(b.pts) > polylineLength(a.pts) ? b : a));
+  const c: Point[] = [0, 1, 2, 3].map((i) => ({ x: outer.pts[i * 2]!, y: outer.pts[i * 2 + 1]! }));
+  const mid = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const d01 = Math.hypot(c[1]!.x - c[0]!.x, c[1]!.y - c[0]!.y);
+  const d12 = Math.hypot(c[2]!.x - c[1]!.x, c[2]!.y - c[1]!.y);
+  if (!(d01 > 0) || !(d12 > 0)) return null;
+  return d01 < d12 ? [mid(c[0]!, c[1]!), mid(c[2]!, c[3]!)] : [mid(c[1]!, c[2]!), mid(c[3]!, c[0]!)];
 }
