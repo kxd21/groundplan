@@ -6,6 +6,10 @@ import { resolveStyle, type DrawingStyle } from '../../format/style.js';
 import { formatLength, UNITS_PER_METRE, type UnitSystem } from '../../format/units.js';
 import {
   applySnap,
+  collectSnapSegments,
+  snapToFeaturePoint,
+  type SnapFeatures,
+  type SnapGuides,
   boundsOfMany,
   editSnapStep,
   snapDragDelta,
@@ -659,11 +663,13 @@ export function PlanCanvas({
   const [spaceHeld, setSpaceHeld] = useState(false);
   const [shiftHeld, setShiftHeld] = useState(false);
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  /** The wall corner, line end or object corner a drawing click would land on. */
+  const [pointSnap, setPointSnap] = useState<{ x: number; y: number } | null>(null);
   /** Rubber-band rectangle, in plan units, while dragging on empty space. */
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
   const marqueeRef = useRef<{ x0: number; y0: number } | null>(null);
   /** Guides shown while a snap is holding, in plan coordinates. */
-  const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
+  const [guides, setGuides] = useState<SnapGuides>({});
   const viewRef = useRef(view);
   const queuedViewRef = useRef<View | null>(null);
   const viewFrameRef = useRef<number | null>(null);
@@ -779,6 +785,27 @@ export function PlanCanvas({
     }
     return result;
   }, [prepared, visibleLayers]);
+
+  /**
+   * Walls, free lines and dimension ends a drag or a drawing click can snap
+   * to. Built once per layer change, like `objectBounds`.
+   */
+  const snapFeatures = useMemo<SnapFeatures>(
+    () => ({
+      segments: collectSnapSegments(
+        prepared.map((item) => ({
+          type: item.primitive.type,
+          pts: item.primitive.pts,
+          selectId: item.primitive.selectId,
+          layer: item.primitive.layer,
+          owner: item.primitive.owner,
+          penWidth: item.primitive.penWidth,
+          visible: visibleLayers.has(item.primitive.discipline),
+        })),
+      ),
+    }),
+    [prepared, visibleLayers],
+  );
 
   /** Round tables use a circular selection ring instead of a square AABB. */
   const roundSelectionIds = useMemo(() => {
@@ -899,8 +926,8 @@ export function PlanCanvas({
   );
 
   const nudgeFrameRef = useRef<number | null>(null);
-  const queuedNudgeRef = useRef<{ dx: number; dy: number; guides: { x?: number; y?: number } } | null>(null);
-  const scheduleNudge = useCallback((next: { dx: number; dy: number }, guides: { x?: number; y?: number }) => {
+  const queuedNudgeRef = useRef<{ dx: number; dy: number; guides: SnapGuides } | null>(null);
+  const scheduleNudge = useCallback((next: { dx: number; dy: number }, guides: SnapGuides) => {
     queuedNudgeRef.current = { ...next, guides };
     if (nudgeFrameRef.current != null) return;
     nudgeFrameRef.current = window.requestAnimationFrame(() => {
@@ -1525,7 +1552,9 @@ export function PlanCanvas({
     }
 
     if (marquee) drawMarquee(ctx, marquee, view);
-    if (guides.x != null || guides.y != null) {
+    if (guides.lines?.length || guides.gaps?.length || guides.points?.length) {
+      drawSmartGuides(ctx, guides, view, paper, units, rotation);
+    } else if (guides.x != null || guides.y != null) {
       drawGuides(
         ctx,
         guides,
@@ -1534,6 +1563,9 @@ export function PlanCanvas({
           : { x0: RULER, y0: RULER, x1: size.width, y1: size.height },
         view,
       );
+    }
+    if (pointSnap && (pointerMode.mode === 'span' || pointerMode.mode === 'path')) {
+      drawPointSnap(ctx, pointSnap, view);
     }
 
     // One rubber band, chosen by the tool rather than by testing three cells:
@@ -1627,6 +1659,7 @@ export function PlanCanvas({
     directPaths,
     marquee,
     guides,
+    pointSnap,
     background,
     backgroundImage,
     textEditor,
@@ -1931,8 +1964,17 @@ export function PlanCanvas({
       const nodeId = pointerMode.associate
         ? (hitTest(pickable, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
         : undefined;
-      const coordinate =
-        pointerMode.snap === 'grid'
+      // A wall corner, line end or object corner within reach wins over the
+      // grid, the way an endpoint snap does in any CAD tool. Stamps are left
+      // to the grid: a stamped item is placed by its centre, and its centre
+      // on a wall corner is never what was meant.
+      const caught =
+        pointerMode.mode !== 'stamp' && !e.altKey && !e.metaKey && !e.ctrlKey
+          ? snapToFeaturePoint(point, objectBounds, snapFeatures, view.scale)
+          : null;
+      const coordinate = caught
+        ? caught
+        : pointerMode.snap === 'grid'
           ? snapPlanPoint(point, snapStep, units, { shift: e.shiftKey, alt: e.altKey })
           : point;
       const constrained =
@@ -2106,7 +2148,16 @@ export function PlanCanvas({
     const plan = toPlan(e);
     scheduleCursor(plan);
     setShiftHeld(e.shiftKey);
-    if (pointerMode.mode === 'span' || pointerMode.mode === 'path') setPointer(plan);
+    if (pointerMode.mode === 'span' || pointerMode.mode === 'path') {
+      const caught =
+        e.altKey || e.metaKey || e.ctrlKey
+          ? null
+          : snapToFeaturePoint(plan, objectBounds, snapFeatures, view.scale);
+      setPointSnap(caught);
+      setPointer(caught ?? plan);
+    } else if (pointSnap) {
+      setPointSnap(null);
+    }
 
     const transforming = transformRef.current;
     if (transforming) {
@@ -2188,10 +2239,19 @@ export function PlanCanvas({
     if (moving) {
       const raw = { dx: plan.x - moving.startX, dy: plan.y - moving.startY };
       const snapped = scene
-        ? applySnap(objectBounds, selection, raw, snapStep, view.scale, objectSnap, units, {
-            shift: e.shiftKey,
-            alt: e.altKey,
-          })
+        ? applySnap(
+            objectBounds,
+            selection,
+            raw,
+            snapStep,
+            view.scale,
+            objectSnap,
+            units,
+            // Hold Command (Mac) or Control (Windows) to drag past nearby
+            // things without catching on them; the grid still applies.
+            { shift: e.shiftKey, alt: e.altKey, smartOff: e.metaKey || e.ctrlKey },
+            snapFeatures,
+          )
         : { ...raw, guides: {} };
       scheduleNudge({ dx: snapped.dx, dy: snapped.dy }, snapped.guides);
       return;
@@ -2450,6 +2510,7 @@ export function PlanCanvas({
         scheduleCursor(null);
         setHover(null);
         clearStackPeek();
+        setPointSnap(null);
         dropLockedHover();
       }}
     >
@@ -2760,15 +2821,150 @@ function keepTextReadable(ctx: CanvasRenderingContext2D): () => void {
   };
 }
 
+/** The snap colour (Apple system blue), per the app's colour rules. */
+const SNAP_BLUE = '#0a84ff';
+
+/**
+ * Smart guides: a solid blue line from the thing a drag caught to the
+ * selection, a live distance across every clear gap, and a ring where a corner
+ * landed on a corner. Drawn in the upright frame, so a turned view turns them
+ * with the plan, and their labels stay readable through `keepTextReadable`.
+ */
+function drawSmartGuides(
+  ctx: CanvasRenderingContext2D,
+  guides: SnapGuides,
+  view: View,
+  paper: boolean,
+  units: UnitSystem,
+  rotation = 0,
+): void {
+  const sx = (x: number) => x * view.scale + view.offsetX;
+  const sy = (y: number) => screenY(view, y);
+  const labels: { x: number; y: number; text: string }[] = [];
+  // A guide's gap and a neighbour's gap are often the same span measured
+  // twice (the item lined up with the thing beside it); label it once. With
+  // neighbour distances showing, the guides stay unlabelled so the chips
+  // never outnumber the four sides of the selection.
+  const measured = new Set((guides.gaps ?? []).map((gap) => gap.distance.toFixed(3)));
+  const labelGap = (gap: { distance: number }) => !measured.has(gap.distance.toFixed(3));
+
+  ctx.save();
+  ctx.strokeStyle = SNAP_BLUE;
+  ctx.fillStyle = SNAP_BLUE;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  for (const line of guides.lines ?? []) {
+    if (line.axis === 'x') {
+      const x = Math.round(sx(line.at)) + 0.5;
+      ctx.moveTo(x, sy(line.from));
+      ctx.lineTo(x, sy(line.to));
+      if (line.gap && labelGap(line.gap) && !guides.gaps?.length) labels.push({ x, y: sy((line.gap.from + line.gap.to) / 2), text: formatLength(line.gap.distance, units) });
+    } else {
+      const y = Math.round(sy(line.at)) + 0.5;
+      ctx.moveTo(sx(line.from), y);
+      ctx.lineTo(sx(line.to), y);
+      if (line.gap && labelGap(line.gap) && !guides.gaps?.length) labels.push({ x: sx((line.gap.from + line.gap.to) / 2), y, text: formatLength(line.gap.distance, units) });
+    }
+  }
+  ctx.stroke();
+
+  // Gaps: a measured span with end ticks, like a tape between the two.
+  ctx.setLineDash([4, 3]);
+  for (const gap of guides.gaps ?? []) {
+    ctx.beginPath();
+    if (gap.axis === 'x') {
+      const y = Math.round(sy(gap.across)) + 0.5;
+      const x0 = sx(gap.from);
+      const x1 = sx(gap.to);
+      if (Math.abs(x1 - x0) < 6) continue;
+      ctx.moveTo(x0, y);
+      ctx.lineTo(x1, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x0, y - 4);
+      ctx.lineTo(x0, y + 4);
+      ctx.moveTo(x1, y - 4);
+      ctx.lineTo(x1, y + 4);
+      ctx.stroke();
+      ctx.setLineDash([4, 3]);
+      labels.push({ x: (x0 + x1) / 2, y, text: formatLength(gap.distance, units) });
+    } else {
+      const x = Math.round(sx(gap.across)) + 0.5;
+      const y0 = sy(gap.from);
+      const y1 = sy(gap.to);
+      if (Math.abs(y1 - y0) < 6) continue;
+      ctx.moveTo(x, y0);
+      ctx.lineTo(x, y1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y0);
+      ctx.lineTo(x + 4, y0);
+      ctx.moveTo(x - 4, y1);
+      ctx.lineTo(x + 4, y1);
+      ctx.stroke();
+      ctx.setLineDash([4, 3]);
+      labels.push({ x, y: (y0 + y1) / 2, text: formatLength(gap.distance, units) });
+    }
+  }
+  ctx.setLineDash([]);
+
+  for (const point of guides.points ?? []) {
+    ctx.beginPath();
+    ctx.arc(sx(point.x), sy(point.y), 5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Distance chips: blue fill, white text, so they read on either sheet.
+  ctx.font = '600 11px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // The chips stay level on screen however the view is turned: a distance
+  // is read at a glance mid-drag, not studied sideways.
+  for (const label of labels) {
+    const width = ctx.measureText(label.text).width + 10;
+    ctx.save();
+    ctx.translate(label.x, label.y);
+    if (rotation) ctx.rotate((-rotation * Math.PI) / 180);
+    ctx.fillStyle = paper ? '#0062cc' : SNAP_BLUE;
+    ctx.beginPath();
+    ctx.roundRect(-width / 2, -9, width, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(label.text, 0, 0.5);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+/** A blue ring on the corner or line end a drawing click will land on. */
+function drawPointSnap(ctx: CanvasRenderingContext2D, point: { x: number; y: number }, view: View): void {
+  const x = point.x * view.scale + view.offsetX;
+  const y = screenY(view, point.y);
+  ctx.save();
+  ctx.strokeStyle = SNAP_BLUE;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(x, y, 6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = SNAP_BLUE;
+  ctx.beginPath();
+  ctx.arc(x, y, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Alignment guides, drawn only while a snap is actually holding. */
 function drawGuides(
   ctx: CanvasRenderingContext2D,
-  guides: { x?: number; y?: number },
+  guides: SnapGuides,
   area: { x0: number; y0: number; x1: number; y1: number },
   view: View,
 ): void {
   ctx.save();
-  ctx.strokeStyle = '#ff4dd2';
+  ctx.strokeStyle = SNAP_BLUE;
   ctx.lineWidth = 1;
   ctx.setLineDash([5, 4]);
   ctx.beginPath();
