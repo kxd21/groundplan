@@ -7197,7 +7197,22 @@ function seedSeatingTemplate(
       const reply = applyEdit((s) => {
         if (more?.replace) {
           let live = s.index;
-          const previous = stageNodeIds();
+          let previous = stageNodeIds();
+          if (!previous.length) {
+            // The ids of the built stage only live in memory. After the plan is
+            // reopened the build is restored from the companion but the ids are
+            // not, so Edit stage drew a second stage beside the first. Find the
+            // decks and stairs the builder made by the names it gives them.
+            previous = [...live.byId.values()]
+              .filter(
+                (node) =>
+                  node.cls === 'RVShape' &&
+                  node.labels.some((label) =>
+                    /^(Stairs · )?(Stage \d+' x \d+' x \d+"|Tiered stage \d+' x \d+')$/.test(label),
+                  ),
+              )
+              .map((node) => node.id);
+          }
           for (const id of previous) {
             const node = live.byId.get(id);
             if (!node) continue;
@@ -7844,6 +7859,14 @@ function seedSeatingTemplate(
               while (delta > Math.PI) delta -= Math.PI * 2;
               while (delta < -Math.PI) delta += Math.PI * 2;
               result = rotateNode(s.loaded.document, node, delta);
+              break;
+            }
+            case 'delete': {
+              // The batch sorted deepest-first above and prunes links below,
+              // but the switch had lost this case: every Delete answered
+              // "unknown edit: delete" and removed nothing.
+              result = deleteNode(s.loaded.document, s.index, node);
+              if (result.ok) s.index = indexDocument(s.loaded.document);
               break;
             }
             case 'duplicate':

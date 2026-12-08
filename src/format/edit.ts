@@ -127,10 +127,12 @@ export function moveNode(doc: RVDocument, node: RVNode, dx: number, dy: number, 
       // template label's spot, so every new text label measured from there:
       // "SALON I" read 7' 8" x 34' 5" in Properties, its distance from the old label.
       if (node.cls === 'RVLabel' && node.points[1] && canWriteAt(node, header, node.fields.placementAt! + 16, 16)) {
-        const second = at + 16;
-        header.writeDoubleLE(header.readDoubleLE(second) + dx, second);
-        header.writeDoubleLE(header.readDoubleLE(second + 8) + dy, second + 8);
-        node.points[1] = { x: node.points[1].x + dx, y: node.points[1].y + dy };
+        // Write the second anchor onto the first rather than adding the delta,
+        // so a label copied from one that was already stale heals on its move.
+        const first = { x: header.readDoubleLE(at), y: header.readDoubleLE(at + 8) };
+        header.writeDoubleLE(first.x, at + 16);
+        header.writeDoubleLE(first.y, at + 24);
+        node.points[1] = { ...first };
       }
       return { ok: true };
     }

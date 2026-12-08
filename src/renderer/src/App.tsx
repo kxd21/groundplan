@@ -9295,6 +9295,9 @@ export function App() {
                       }
                       const id = prim.selectId || prim.nodeId;
                       if (!id) continue;
+                      // Flat drawing (bare lines, rectangles, arcs) and cable
+                      // runs lie on the floor; they have nothing to stand up.
+                      if (!prim.owner || /^(power|signal) run\b/i.test(prim.owner)) continue;
                       const pts = prim.pts;
                       if (!pts || pts.length < 4) continue;
                       let minX = Infinity;
@@ -10749,7 +10752,9 @@ export function App() {
                         : tool.tool.kind === 'span'
                           ? 'Drawing tool active'
                         : tool.tool.kind === 'path'
-                            ? 'Room outline active'
+                            ? tool.tool.path.what === 'room'
+                              ? 'Room outline active'
+                              : 'Drawing tool active'
                           : tool.tool.kind === 'direct-select'
                             ? 'Edit points active'
                           : tool.tool.kind === 'hand'
@@ -10903,21 +10908,30 @@ export function App() {
                               return;
                             }
                             if (model?.stage?.widthFt != null && model.stage.depthFt != null) {
-                              // Keep origin near current stage centre when rebuilding.
-                              const prim = doc.scene.primitives.find((p) =>
-                                /stage/i.test(p.owner || ''),
-                              );
-                              if (prim?.pts?.length) {
-                                let sx = 0;
-                                let sy = 0;
-                                let n = 0;
+                              // Rebuild in place. The builder takes the stage's
+                              // centre line and its FRONT edge (decks run from y
+                              // to y + depth), so hand it those — the average of
+                              // one outline's points put the front edge at the old
+                              // centre and the stage jumped half its depth.
+                              let best: { minX: number; maxX: number; minY: number; area: number } | null = null;
+                              for (const prim of doc.scene.primitives) {
+                                if (!/stage/i.test(prim.owner || '') || !prim.pts?.length) continue;
+                                let minX = Infinity;
+                                let maxX = -Infinity;
+                                let minY = Infinity;
+                                let maxY = -Infinity;
                                 for (let i = 0; i + 1 < prim.pts.length; i += 2) {
-                                  sx += prim.pts[i]!;
-                                  sy += prim.pts[i + 1]!;
-                                  n++;
+                                  minX = Math.min(minX, prim.pts[i]!);
+                                  maxX = Math.max(maxX, prim.pts[i]!);
+                                  minY = Math.min(minY, prim.pts[i + 1]!);
+                                  maxY = Math.max(maxY, prim.pts[i + 1]!);
                                 }
-                                if (n > 0) setStageRebuildOrigin({ x: sx / n, y: sy / n });
+                                const area = (maxX - minX) * (maxY - minY);
+                                if (Number.isFinite(area) && (!best || area > best.area)) {
+                                  best = { minX, maxX, minY, area };
+                                }
                               }
+                              if (best) setStageRebuildOrigin({ x: (best.minX + best.maxX) / 2, y: best.minY });
                             }
                             setStageRebuild(build);
                             setBuildStageOpen(true);

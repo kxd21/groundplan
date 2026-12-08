@@ -184,7 +184,13 @@ export function createLabel(
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, reason: 'enter some text' };
 
-  const template = findTemplate(doc, 'RVLabel', (n) => n.fields.textAt != null && n.points.length > 0);
+  // Copy an upright label when the plan has one. The copy keeps its template's
+  // angle, so new text came out turned 90 degrees whenever the label found
+  // first was a rotated "PRE FUNCTION SPACE".
+  const usable = (n: RVNode) => n.fields.textAt != null && n.points.length > 0;
+  const template =
+    findTemplate(doc, 'RVLabel', (n) => usable(n) && Math.abs(n.angle ?? 0) < 1e-6) ??
+    findTemplate(doc, 'RVLabel', usable);
   if (!template) {
     // No label to copy: build one. This is the empty-plan case, and refusing
     // it was the single most common reason annotation was unavailable.
