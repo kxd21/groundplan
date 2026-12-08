@@ -3736,7 +3736,7 @@ function planWindowOptions(bounds?: Electron.Rectangle): Electron.BrowserWindowC
     ...(bounds ? { x: bounds.x, y: bounds.y } : {}),
     minWidth: 940,
     minHeight: 600,
-    backgroundColor: '#11151c',
+    backgroundColor: '#141414',
     title: 'Groundplan',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {

@@ -207,10 +207,10 @@ export function ElevationCanvas({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const bg = readCssVar(wrap, '--bg', '#0a0b0d');
-    const surface = readCssVar(wrap, '--surface', '#101216');
-    const ink = readCssVar(wrap, '--ink', '#eceef1');
-    const ink3 = readCssVar(wrap, '--ink-3', '#757d88');
+    const bg = readCssVar(wrap, '--bg', '#0b0b0b');
+    const surface = readCssVar(wrap, '--surface', '#121212');
+    const ink = readCssVar(wrap, '--ink', '#eeeeee');
+    const ink3 = readCssVar(wrap, '--ink-3', '#7c7c7c');
     const line = readCssVar(wrap, '--line-strong', 'rgba(255,255,255,0.13)');
     const soft = readCssVar(wrap, '--accent-soft', 'rgba(77,148,255,0.16)');
     const danger = readCssVar(wrap, '--danger', '#ff6b6b');

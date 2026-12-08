@@ -243,7 +243,7 @@ const LAYERS: Array<{
     id: 'architecture',
     label: 'Architecture',
     description: 'Walls, doors, columns, and room edges',
-    tint: '#8796a8',
+    tint: '#949494',
     group: 'structure',
   },
   {
@@ -1037,7 +1037,7 @@ export function App() {
   const [stackSet, setStackSet] = useState<
     Array<{ id: number; name: string; elevation: number; kind: string }> | null
   >(null);
-  const [colorDraft, setColorDraft] = useState('#20252b');
+  const [colorDraft, setColorDraft] = useState('#242424');
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [view, setView] = useState<Workspace>('plan');
   /** Bumped by the New asset command (menu, palette, Stream Deck) to open the inventory's new-item form. */
@@ -1124,7 +1124,7 @@ export function App() {
   const armedGearDescription =
     tool.tool.kind === 'stamp' && tool.tool.stamp.what === 'gear' ? tool.tool.stamp.description : null;
   const [annotationDraft, setAnnotationDraft] = useState('');
-  const [annotationColor, setAnnotationColor] = useState('#20252b');
+  const [annotationColor, setAnnotationColor] = useState('#242424');
   const annotationInputRef = useRef<HTMLTextAreaElement | null>(null);
   const inspectorRef = useRef<HTMLElement | null>(null);
   /** Snap step in logical units; 0 is off. Object alignment always applies. */
@@ -7324,7 +7324,7 @@ export function App() {
                 <input
                   className="text-context-colour"
                   type="color"
-                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#20252b'}
+                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#242424'}
                   onChange={(event) => {
                     const hex = event.target.value;
                     setColorDraft(hex);

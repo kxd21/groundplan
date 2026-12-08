@@ -71,7 +71,7 @@ export const GEAR_GROUP_COLORS: Record<GearGroup, string> = {
   Video: '#bf5af2',
   Audio: '#64d2ff',
   Lighting: '#ff9f0a',
-  'Rigging & truss': '#98989d',
+  'Rigging & truss': '#989898',
   Staging: '#ff375f',
   Drape: '#da8fff',
   'Power & cable': '#ffd60a',
@@ -80,7 +80,7 @@ export const GEAR_GROUP_COLORS: Record<GearGroup, string> = {
   Catering: '#ff6961',
   'Décor & games': '#ff9fb2',
   Venue: '#0a84ff',
-  Other: '#8e8e93',
+  Other: '#8e8e8e',
 };
 
 function readOpenGroups(): Set<string> {
