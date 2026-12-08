@@ -87,6 +87,8 @@ export interface SnapGuides {
   lines?: GuideLine[];
   gaps?: GapMark[];
   points?: { x: number; y: number }[];
+  /** Drape (or truss) joints that have locked together, drawn as a filled ring. */
+  joints?: { x: number; y: number }[];
 }
 
 /** How close, in screen pixels, a drag has to come before it snaps. */
