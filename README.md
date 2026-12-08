@@ -210,6 +210,18 @@ Output lands in `release/`:
 | `Groundplan-Setup-1.0.1-win-x64.exe` | Windows installer, x64 |
 | `Groundplan-Portable-1.0.1-win-x64.exe` | Windows portable, x64 |
 
+### Test installs on a Mac
+
+`npm run mac:reinstall` builds this checkout for the Mac's own architecture and
+makes it the only installed copy, with no clicks: it quits the running app
+(unsaved work goes to recovery, offered on next launch), removes or unregisters
+every other copy, installs `/Applications/Groundplan.app` and opens it. Pass a
+plan path to open it too, or `--no-build` to reinstall the last build.
+
+To quit Groundplan from a script without the "Save changes?" prompt, send
+`pkill -USR2 -x Groundplan`. Builds keep one app identity across rebuilds, so
+macOS remembers folder permissions instead of asking after each install.
+
 The workflow runs the corpus-independent test gate on Ubuntu, macOS, and
 Windows, builds natively, inspects each packaged ASAR, launches the unpacked app
 with isolated user data, and uploads the installers.

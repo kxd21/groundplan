@@ -7861,6 +7861,41 @@ function seedSeatingTemplate(
   });
 });
 
+/**
+ * Quit on SIGUSR2 without the unsaved-changes prompt, keeping the work.
+ *
+ * `pkill -USR2 -x Groundplan` is how scripts (the Mac reinstall script, an
+ * assistant driving the app) ask it to stop. A normal quit, or SIGTERM, which
+ * Electron turns into a normal quit before Node sees it, shows the modal
+ * "Save changes?" prompt and waits for a click; a force quit then lost the
+ * edits. Unsaved plans and gear lists are already journaled
+ * to recovery 1.5 s after each change; this waits for that journal to land,
+ * then quits, and the next launch offers to restore them.
+ */
+let terminating = false;
+async function quitKeepingRecovery(): Promise<void> {
+  if (terminating) return;
+  terminating = true;
+  try {
+    if (planRecoveryTimer || gearRecoveryTimer) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await Promise.race([
+      Promise.all([planRecoveryWrite.catch(() => undefined), gearRecoveryWrite.catch(() => undefined)]),
+      new Promise((resolve) => setTimeout(resolve, 5_000)),
+    ]);
+  } finally {
+    closeConfirmed = true;
+    harvestCancelled = true;
+    harvestRunning = false;
+    app.quit();
+  }
+}
+if (!MCP_MODE) {
+  process.on('SIGUSR2', () => {
+    console.log('[groundplan] SIGUSR2: quitting, unsaved work kept in recovery');
+    void quitKeepingRecovery();
+  });
+}
+
 app.on('will-quit', () => {
   if (!MCP_MODE) void stopAgentBridge();
 });
