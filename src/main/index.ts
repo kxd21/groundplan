@@ -1442,8 +1442,6 @@ interface PlanWindowContext {
   dimensionRedoStack: DimensionAssociationFile[];
   planSaving: boolean;
   activePlanRecoveryId: string | null;
-  /** A crash-journal write was due when this context was parked. */
-  recoveryDue: boolean;
   planModel: PlanModelSnapshot;
   /** For windows opened beside: what to show once the page has loaded. */
   initial?: { kind: 'open'; path: string } | { kind: 'new' } | { kind: 'empty' };
@@ -1474,7 +1472,6 @@ function freshPlanContext(window: BrowserWindow, primary: boolean): PlanWindowCo
     dimensionRedoStack: [],
     planSaving: false,
     activePlanRecoveryId: null,
-    recoveryDue: false,
     planModel: emptyPlanModel(),
     closeConfirmed: false,
   };
@@ -1495,11 +1492,14 @@ function parkLiveContext(): void {
   ctx.planSaving = planSaving;
   ctx.activePlanRecoveryId = activePlanRecoveryId;
   ctx.planModel = capturePlanModel();
-  // The recovery timer's callback reads the live variables, so it must not
-  // fire while another plan is live. Park it as a flag and re-arm on restore.
-  ctx.recoveryDue = planRecoveryTimer !== null;
-  if (planRecoveryTimer) clearTimeout(planRecoveryTimer);
-  planRecoveryTimer = null;
+  // The recovery timer reads the live plan, so it must not fire once another
+  // plan is live. Journal now instead: a parked plan's unsaved work is then
+  // already safe if the app quits or crashes while the other window is in use.
+  if (planRecoveryTimer) {
+    clearTimeout(planRecoveryTimer);
+    planRecoveryTimer = null;
+    if (session) queuePlanRecoveryWrite(session);
+  }
 }
 
 function restorePlanContext(ctx: PlanWindowContext): void {
@@ -1517,10 +1517,6 @@ function restorePlanContext(ctx: PlanWindowContext): void {
   restorePlanModel(ctx.planModel);
   mainWindow = ctx.window.isDestroyed() ? mainWindow : ctx.window;
   liveContext = ctx;
-  if (ctx.recoveryDue && session) {
-    ctx.recoveryDue = false;
-    schedulePlanRecovery(session);
-  }
 }
 
 function waitForIdleHandlers(): Promise<void> {
@@ -1661,37 +1657,58 @@ function schedulePlanRecovery(s: Session): void {
   const generation = planRecoveryGeneration;
   planRecoveryTimer = setTimeout(() => {
     planRecoveryTimer = null;
-    planRecoveryWrite = planRecoveryWrite
-      .catch(() => undefined)
-      .then(async () => {
-        if (generation !== planRecoveryGeneration || session !== s) return;
-        if (!s.editable) return;
-        const id = recoveryId('plan', canonicalPath(s.path));
-        if (!planNeedsRecovery(s)) {
-          await removeRecovery(recoveryRoot, id);
-        } else {
-          await writeRecovery(
-            recoveryRoot,
-            'plan',
-            canonicalPath(s.path),
-            s.loaded.name,
-            s.file(),
-            s.path,
-            s.savedFileHash,
-          );
-          // Journal every sidecar so room/meta/links survive a crash after the
-          // plan body landed but a companion write failed (any plan extension).
-          const companion = companionSnapshot();
-          await writePlanRecoverySidecars(recoveryRoot, id, {
-            companion: companion ?? undefined,
-            dimensions: cloneDimensionAssociations(),
-            links: snapshotObjectLinks(),
-          });
-        }
-        if (generation === planRecoveryGeneration) notifyRecoveryChanged();
-      })
-      .catch((error) => console.error('[groundplan] could not write plan recovery:', error));
+    if (generation !== planRecoveryGeneration || session !== s) return;
+    queuePlanRecoveryWrite(s);
   }, 1_500);
+}
+
+/**
+ * Journals the live plan now. Everything it writes is captured before this
+ * returns, so the plan window can be switched while the write is in flight.
+ */
+function queuePlanRecoveryWrite(s: Session): void {
+  if (!recoveryRoot || !s.editable) return;
+  const generation = planRecoveryGeneration;
+  const id = recoveryId('plan', canonicalPath(s.path));
+  const needed = planNeedsRecovery(s);
+  const snapshot = needed
+    ? {
+        file: s.file(),
+        name: s.loaded.name,
+        path: s.path,
+        hash: s.savedFileHash,
+        companion: companionSnapshot(),
+        dimensions: cloneDimensionAssociations(),
+        links: snapshotObjectLinks(),
+      }
+    : null;
+  planRecoveryWrite = planRecoveryWrite
+    .catch(() => undefined)
+    .then(async () => {
+      if (generation !== planRecoveryGeneration) return;
+      if (!snapshot) {
+        await removeRecovery(recoveryRoot, id);
+      } else {
+        await writeRecovery(
+          recoveryRoot,
+          'plan',
+          canonicalPath(snapshot.path),
+          snapshot.name,
+          snapshot.file,
+          snapshot.path,
+          snapshot.hash,
+        );
+        // Journal every sidecar so room/meta/links survive a crash after the
+        // plan body landed but a companion write failed (any plan extension).
+        await writePlanRecoverySidecars(recoveryRoot, id, {
+          companion: snapshot.companion ?? undefined,
+          dimensions: snapshot.dimensions,
+          links: snapshot.links,
+        });
+      }
+      if (generation === planRecoveryGeneration) notifyRecoveryChanged();
+    })
+    .catch((error) => console.error('[groundplan] could not write plan recovery:', error));
 }
 
 function scheduleGearRecovery(): void {
@@ -2914,6 +2931,34 @@ async function chooseUpdateSchedule(latestVersion: string): Promise<boolean> {
  * Downloads (or uses a staged package) and installs, quitting only after the
  * user has had a chance to save.
  */
+/**
+ * What the update card in the window shows while an update runs.
+ *
+ * `app` steps: downloading -> verifying -> installing (restart). `catalog`
+ * steps: downloading -> installing -> done. `failed` ends either.
+ */
+interface UpdateProgressEvent {
+  kind: 'app' | 'catalog';
+  phase: 'downloading' | 'verifying' | 'installing' | 'done' | 'failed';
+  version?: string;
+  received?: number;
+  total?: number;
+  message?: string;
+}
+
+function sendUpdateProgress(progress: UpdateProgressEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('app:update-progress', progress);
+  if (progress.phase === 'downloading' && progress.total && progress.total > 0) {
+    mainWindow.setProgressBar(Math.min(1, (progress.received ?? 0) / progress.total));
+  } else if (progress.phase === 'verifying' || progress.phase === 'installing') {
+    // Indeterminate bar on the Dock / taskbar icon.
+    mainWindow.setProgressBar(2);
+  } else {
+    mainWindow.setProgressBar(-1);
+  }
+}
+
 async function installStagedAppUpdate(
   staged: StagedUpdate,
   currentVersion: string,
@@ -2937,8 +2982,10 @@ async function installStagedAppUpdate(
       at: new Date().toISOString(),
     }).catch(() => undefined);
   }
+  sendUpdateProgress({ kind: 'app', phase: 'installing', version: staged.version });
   const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit());
   if (!installed.ok) {
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version: staged.version, message: installed.reason });
     closeConfirmed = false;
     await clearRollback(app.getPath('userData')).catch(() => undefined);
     await dialog.showMessageBox({
@@ -3025,20 +3072,19 @@ async function runAppUpdate(interactive: boolean): Promise<void> {
 
     if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
 
-    mainWindow?.webContents.send('app:update-progress', {
-      phase: 'downloading',
-      received: 0,
-      total: plan.package?.bytes,
-    });
+    const version = latestVersion;
+    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
 
-    const staged = await stageAppUpdate(plan, staging, (received, total) => {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received, total });
-      if (total > 0) mainWindow?.setProgressBar(received / total);
-    });
-    mainWindow?.setProgressBar(-1);
+    const staged = await stageAppUpdate(
+      plan,
+      staging,
+      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+      undefined,
+      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+    );
 
     if (!staged.ok) {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
         message: 'The update could not be downloaded',
@@ -3169,7 +3215,8 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
   }
 
   const applied = await applyUpdate(paths, check.plan, (progress) => {
-    mainWindow?.webContents.send('app:update-progress', progress);
+    if (progress.phase === 'checking') return;
+    sendUpdateProgress({ ...progress, phase: progress.phase, kind: 'catalog', version: check.plan?.toVersion });
   });
 
   if (!applied.ok) {
@@ -3262,20 +3309,19 @@ async function runAppRevert(): Promise<void> {
 
     const staging = join(app.getPath('userData'), 'updates');
     await cleanStaging(staging);
-    mainWindow?.webContents.send('app:update-progress', {
-      phase: 'downloading',
-      received: 0,
-      total: plan.package?.bytes,
-    });
+    const version = target;
+    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
 
-    const staged = await stageAppUpdate(plan, staging, (received, total) => {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received, total });
-      if (total > 0) mainWindow?.setProgressBar(received / total);
-    });
-    mainWindow?.setProgressBar(-1);
+    const staged = await stageAppUpdate(
+      plan,
+      staging,
+      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+      undefined,
+      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+    );
 
     if (!staged.ok) {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
         message: `Groundplan ${target} could not be downloaded`,
@@ -3292,8 +3338,10 @@ async function runAppRevert(): Promise<void> {
     await clearReminder(app.getPath('userData')).catch(() => undefined);
     clearScheduledUpdateTimer();
     closeConfirmed = true;
+    sendUpdateProgress({ kind: 'app', phase: 'installing', version: target });
     const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit());
     if (!installed.ok) {
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version: target, message: installed.reason });
       closeConfirmed = false;
       await dialog.showMessageBox({
         type: 'error',
@@ -3375,13 +3423,13 @@ async function runUsbUpdate(): Promise<void> {
 
   const staging = join(app.getPath('userData'), 'updates');
   await cleanStaging(staging);
-  mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received: 0, total: plan.package?.bytes });
+  // Copying off the drive and checking the signature are one step here.
+  sendUpdateProgress({ kind: 'app', phase: 'verifying', version: latestVersion });
 
   const staged = await stageUsbUpdate(source, plan, staging);
-  mainWindow?.setProgressBar(-1);
 
   if (!staged.ok) {
-    mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version: latestVersion, message: staged.reason });
     await dialog.showMessageBox({
       type: 'error',
       message: 'The update could not be installed',
@@ -8475,6 +8523,41 @@ function seedSeatingTemplate(
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+/**
+ * Quit on SIGUSR2 without the unsaved-changes prompt, keeping the work.
+ *
+ * `pkill -USR2 -x Groundplan` is how scripts (the Mac reinstall script, an
+ * assistant driving the app) ask it to stop. A normal quit, or SIGTERM, which
+ * Electron turns into a normal quit before Node sees it, shows the modal
+ * "Save changes?" prompt and waits for a click; a force quit then lost the
+ * edits. Unsaved plans and gear lists are already journaled
+ * to recovery 1.5 s after each change; this waits for that journal to land,
+ * then quits, and the next launch offers to restore them.
+ */
+let terminating = false;
+async function quitKeepingRecovery(): Promise<void> {
+  if (terminating) return;
+  terminating = true;
+  try {
+    if (planRecoveryTimer || gearRecoveryTimer) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await Promise.race([
+      Promise.all([planRecoveryWrite.catch(() => undefined), gearRecoveryWrite.catch(() => undefined)]),
+      new Promise((resolve) => setTimeout(resolve, 5_000)),
+    ]);
+  } finally {
+    closeConfirmed = true;
+    harvestCancelled = true;
+    harvestRunning = false;
+    app.quit();
+  }
+}
+if (!MCP_MODE) {
+  process.on('SIGUSR2', () => {
+    console.log('[groundplan] SIGUSR2: quitting, unsaved work kept in recovery');
+    void quitKeepingRecovery();
+  });
+}
 
 app.on('will-quit', () => {
   if (!MCP_MODE) void stopAgentBridge();
