@@ -16,7 +16,7 @@ const QUICK_LABELS = [
   'DO NOT BLOCK',
 ];
 
-const TEXT_COLORS = ['#20252b', '#ffffff', '#0877d8', '#d33d3d', '#d58a16', '#248554', '#7952b3'];
+const TEXT_COLORS = ['#242424', '#ffffff', '#0877d8', '#d33d3d', '#d58a16', '#248554', '#7952b3'];
 
 interface Props {
   active: boolean;

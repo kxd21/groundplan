@@ -48,11 +48,11 @@
   --sh-panel-solid: #ffffff;
   --sh-line: rgba(0, 0, 0, 0.12);
   --sh-line-soft: rgba(0, 0, 0, 0.07);
-  --sh-rule: #e3e3e6;
+  --sh-rule: #e3e3e3;
   --sh-ink: #1d1d1f;
   --sh-ink-2: #3a3a3c;
-  --sh-ink-3: #545458;
-  --sh-ink-4: #636366;
+  --sh-ink-3: #545454;
+  --sh-ink-4: #636363;
   --sh-fill: rgba(0, 0, 0, 0.035);
   --sh-fill-2: rgba(0, 0, 0, 0.06);
   --sh-fill-3: rgba(0, 0, 0, 0.09);
@@ -500,7 +500,7 @@
 }
 
 .app[data-theme='light'] .tool-options-sep {
-  background: #d1d1d6;
+  background: #d1d1d1;
 }
 
 .tool-options-label {
@@ -783,7 +783,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail .editor-rail-divider {
-  background: #d1d1d6;
+  background: #d1d1d1;
 }
 
 .app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action) {
@@ -2475,7 +2475,7 @@
 }
 
 :root[data-theme='light'] .command-palette-input::placeholder {
-  color: #636366;
+  color: #636363;
 }
 
 /* Inspector groups are grids; keep their single column inside the card. */
@@ -3157,7 +3157,7 @@
 .app[data-theme] .inspector .selected-item-section > section > .section-title:not(.inspector-kind-chip) { display: none; }
 
 /* Leftover blue-grey ("steel") tints from the old theme: the selected-item
-   card was accent-mixed into the surface (#1d242c), and a few borders were
+   card was accent-mixed into the surface (#232323), and a few borders were
    slate. Panels are neutral; colour only where it means something. */
 .app[data-theme] .inspector .selected-item-section,
 .app[data-theme] .inspector .selected-item-section.has-selection {

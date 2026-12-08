@@ -239,7 +239,7 @@ export default function WelcomeHome({
               const childCount = folders?.folders.filter((candidate) => candidate.parentId === folder.id).length ?? 0;
               return (
                 <button key={folder.id} onClick={() => onOpenFolderWorkspace(folder.id)} title={folderTrail(folders!.folders, folder)}>
-                  <span className="welcome-folder-icon" style={{ '--folder-colour': folder.color ?? '#687789' } as CSSProperties}><IconFolder size={17} /></span>
+                  <span className="welcome-folder-icon" style={{ '--folder-colour': folder.color ?? '#757575' } as CSSProperties}><IconFolder size={17} /></span>
                   <span><strong>{folder.name}</strong><small>{planCount} plan{planCount === 1 ? '' : 's'}{childCount ? ` · ${childCount} subfolder${childCount === 1 ? '' : 's'}` : ''}</small></span>
                   {folder.favorite && <b title="Favorite"><IconStar size={12} filled /></b>}
                 </button>
