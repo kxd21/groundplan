@@ -1,0 +1,351 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.groundplan.controls",
+  "Name": "Groundplan",
+  "Version": "1.0.0.0",
+  "Author": "Groundplan",
+  "Description": "Shortcut buttons for Groundplan event floor plans: new plan, hand tool, quick rotate, export, new asset, quick calculator and more.",
+  "Category": "Groundplan",
+  "CategoryIcon": "imgs/plugin/category",
+  "Icon": "imgs/plugin/icon",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.5"
+  },
+  "Nodejs": {
+    "Version": "20"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.groundplan.controls.new-plan",
+      "Name": "New Plan",
+      "Tooltip": "Start a new plan",
+      "Icon": "imgs/actions/new-plan",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/new-plan-key",
+          "Title": "New\nPlan",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.hand",
+      "Name": "Hand Tool",
+      "Tooltip": "Pan the plan (press again for Select)",
+      "Icon": "imgs/actions/hand",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/hand-key",
+          "Title": "Hand\nTool",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.rotate",
+      "Name": "Quick Rotate",
+      "Tooltip": "Turn the selection 90° right",
+      "Icon": "imgs/actions/rotate",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/rotate-key",
+          "Title": "Quick\nRotate",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.export",
+      "Name": "Export",
+      "Tooltip": "Print or export the plan as a PDF",
+      "Icon": "imgs/actions/export",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/export-key",
+          "Title": "Export",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.new-asset",
+      "Name": "New Asset",
+      "Tooltip": "Add a piece of gear to the inventory",
+      "Icon": "imgs/actions/new-asset",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/new-asset-key",
+          "Title": "New\nAsset",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.calculator",
+      "Name": "Quick Calc",
+      "Tooltip": "Open the quick calculator",
+      "Icon": "imgs/actions/calculator",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/calculator-key",
+          "Title": "Quick\nCalc",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.rotate-left",
+      "Name": "Rotate Left",
+      "Tooltip": "Turn the selection 90° left",
+      "Icon": "imgs/actions/rotate-left",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/rotate-left-key",
+          "Title": "Rotate\nLeft",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.select",
+      "Name": "Select",
+      "Tooltip": "Select tool",
+      "Icon": "imgs/actions/select",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/select-key",
+          "Title": "Select",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.undo",
+      "Name": "Undo",
+      "Tooltip": "Undo the last change",
+      "Icon": "imgs/actions/undo",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/undo-key",
+          "Title": "Undo",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.redo",
+      "Name": "Redo",
+      "Tooltip": "Redo",
+      "Icon": "imgs/actions/redo",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/redo-key",
+          "Title": "Redo",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.fit",
+      "Name": "Zoom to Fit",
+      "Tooltip": "Fit the whole plan in the window",
+      "Icon": "imgs/actions/fit",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/fit-key",
+          "Title": "Zoom\nto Fit",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.save",
+      "Name": "Save",
+      "Tooltip": "Save the plan",
+      "Icon": "imgs/actions/save",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/save-key",
+          "Title": "Save",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.place-gear",
+      "Name": "Place Gear",
+      "Tooltip": "Open the gear list to place items",
+      "Icon": "imgs/actions/place-gear",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/place-gear-key",
+          "Title": "Place\nGear",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.export-dxf",
+      "Name": "Export DXF",
+      "Tooltip": "Export the plan for CAD",
+      "Icon": "imgs/actions/export-dxf",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/export-dxf-key",
+          "Title": "Export\nDXF",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.open-plan",
+      "Name": "Open Plan",
+      "Tooltip": "Open a plan",
+      "Icon": "imgs/actions/open-plan",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/open-plan-key",
+          "Title": "Open\nPlan",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.palette",
+      "Name": "Search",
+      "Tooltip": "Command palette: search every action",
+      "Icon": "imgs/actions/palette",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/palette-key",
+          "Title": "Search",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 12,
+          "TitleColor": "#ffffff"
+        }
+      ]
+    }
+  ]
+}

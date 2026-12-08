@@ -22,7 +22,13 @@ import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
-import { COMMAND_LIST, isCommandId } from '../shell/command-ids.js';
+import { COMMAND_LIST, isCommandId, type CommandId } from '../shell/command-ids.js';
+import {
+  CONTROL_URL_SCHEME,
+  controlUrlFromArgv,
+  parseControlUrl,
+} from '../shell/control-surface.js';
+import { buildStreamDeckPlugin, streamDeckInstalled } from './stream-deck.js';
 
 // Electron shows a modal for every main-process uncaughtException. EPIPE from a
 // closed stdout/stderr is harmless — hide that dialog if one still slips through.
@@ -1944,6 +1950,8 @@ function isSafeIpcValue(value: unknown, depth = 0): boolean {
 
 /** Channels whose public contract is a discriminated `{ok, reason}` result. */
 const RESULT_CHANNELS = new Set([
+  'control-surface:install-stream-deck',
+  'control-surface:reveal-stream-deck',
   'recovery:dismiss',
   'plan-folders:create',
   'plan-folders:rename',
@@ -3514,6 +3522,82 @@ async function runUsbUpdate(): Promise<void> {
   await installStagedAppUpdate(staged, plan.currentVersion);
 }
 
+/** Plan windows whose renderer has installed its command listener. */
+const commandListeners = new Set<number>();
+
+/** Asks a window's renderer to run a command (same path as ⌘K) and waits for its answer. */
+function runCommandInWindow(
+  win: BrowserWindow,
+  id: CommandId,
+): Promise<{ ok: boolean; id?: string; reason?: string }> {
+  const requestId = randomUUID();
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      ipcMain.removeListener('command:run-result', onResult);
+      resolve({ ok: false, reason: 'Command timed out waiting for the UI' });
+    }, 10_000);
+    const onResult = (
+      event: Electron.IpcMainEvent,
+      payload: { requestId?: string; ok?: boolean; id?: string; reason?: string },
+    ) => {
+      if (event.sender !== win.webContents) return;
+      if (!payload || payload.requestId !== requestId) return;
+      clearTimeout(timeout);
+      ipcMain.removeListener('command:run-result', onResult);
+      resolve({ ok: Boolean(payload.ok), id: payload.id, reason: payload.reason });
+    };
+    ipcMain.on('command:run-result', onResult);
+    win.webContents.send('command:run', { id, requestId });
+  });
+}
+
+/**
+ * Stream Deck / Loupedeck buttons arrive as `groundplan://run/<key>` links.
+ *
+ * A press while Groundplan is starting (the button launched it) waits here
+ * until the window's renderer is listening, then runs. Only the latest press
+ * is kept: three presses of New Plan during a cold start mean one new plan.
+ */
+let pendingControlCommand: CommandId | null = null;
+/** Whether this copy registered itself as the `groundplan://` handler. */
+let controlLinksRegistered = false;
+
+function handleControlUrl(url: string): void {
+  const action = parseControlUrl(url);
+  if (!action) {
+    console.warn(`Ignoring unknown Groundplan link: ${url.slice(0, 120)}`);
+    return;
+  }
+  pendingControlCommand = action.command;
+  if (!mainWindow && startupWindowCreated) createWindow();
+  flushPendingControlCommand();
+}
+
+function flushPendingControlCommand(): void {
+  if (!pendingControlCommand) return;
+  const win = focusedPlanWindow();
+  if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
+  if (!commandListeners.has(win.webContents.id)) return;
+  const id = pendingControlCommand;
+  pendingControlCommand = null;
+  if (win.isMinimized()) win.restore();
+  // On macOS the OS already brought us forward to open the link; on Windows a
+  // second launch handed it over and focusing is allowed for that handoff.
+  win.show();
+  win.focus();
+  void runCommandInWindow(win, id).then((reply) => {
+    if (!reply.ok && reply.reason) console.warn(`Control-surface ${id}: ${reply.reason}`);
+  });
+}
+
+/** Where the Stream Deck plugin folder ships: resources/ in a package, the repo in development. */
+function streamDeckPluginSource(): string {
+  const name = 'com.groundplan.controls.sdPlugin';
+  const packaged = join(process.resourcesPath, 'stream-deck', name);
+  if (app.isPackaged && existsSync(packaged)) return packaged;
+  return join(app.getAppPath(), 'resources', 'stream-deck', name);
+}
+
 function createWindow(): void {
   // Only ever one plan window. On macOS, opening a plan from Finder at launch
   // fires 'open-file' while startup is still loading inventory; its own
@@ -3597,6 +3681,7 @@ function createWindow(): void {
   });
   win.on('closed', () => {
     planContexts.delete(contentsId);
+    commandListeners.delete(contentsId);
     // On macOS the process remains alive after its last window closes. Dispose
     // document-scoped state so reopening starts clean and no pending timer can
     // recreate recovery work the user deliberately discarded.
@@ -3616,6 +3701,7 @@ function createWindow(): void {
   if (startupPath) dispatchOpenPath(startupPath);
   win.webContents.on('did-start-loading', () => {
     rendererReady = false;
+    commandListeners.delete(contentsId);
   });
   win.webContents.on('did-finish-load', () => {
     rendererReady = true;
@@ -3744,6 +3830,7 @@ function openPlanWindowBeside(
   });
   win.on('closed', () => {
     planContexts.delete(contentsId);
+    commandListeners.delete(contentsId);
     if (liveContext === ctx) disposeLivePlan();
     ctx.session = null;
     settleBesideClose(contentsId, true);
@@ -4147,6 +4234,13 @@ if (!gotTheLock) {
   app.quit();
 } else if (!MCP_MODE) {
   app.on('second-instance', (_event, argv) => {
+    // A Stream Deck / Loupedeck button on Windows and Linux: the OS starts a
+    // second copy with the link on its command line, and it lands here.
+    const link = controlUrlFromArgv(argv);
+    if (link) {
+      handleControlUrl(link);
+      return;
+    }
     const path = pathFromArgv(argv);
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();
@@ -4154,6 +4248,24 @@ if (!gotTheLock) {
       if (path) dispatchOpenPath(path);
     }
   });
+}
+
+/**
+ * Registers `groundplan://` links for control-surface buttons.
+ *
+ * Installed copies only: a development preview must not take the links over
+ * from the copy people use. The installers also declare the link type
+ * (electron-builder `protocols`), which is what macOS reads; this call keeps
+ * Windows pointing at the copy that last ran after a move or reinstall.
+ */
+function registerControlLinks(): void {
+  if (MCP_MODE || !app.isPackaged) return;
+  try {
+    controlLinksRegistered =
+      app.isDefaultProtocolClient(CONTROL_URL_SCHEME) || app.setAsDefaultProtocolClient(CONTROL_URL_SCHEME);
+  } catch (err) {
+    console.warn('Could not register groundplan:// links:', err);
+  }
 }
 
 if (!MCP_MODE) app.whenReady().then(async () => {
@@ -4170,6 +4282,10 @@ if (!MCP_MODE) app.whenReady().then(async () => {
   }
   recoveryRoot = join(app.getPath('userData'), 'recovery');
   loadSavedGrants(join(app.getPath('userData'), 'file-access.json'));
+  registerControlLinks();
+  // Launched by a button press (Windows, Linux): run it once the window is up.
+  const startupLink = controlUrlFromArgv(process.argv);
+  if (startupLink) handleControlUrl(startupLink);
 
   handle('recovery:list', async (): Promise<RecoveryEntry[]> => listRecoveries(recoveryRoot), []);
 
@@ -8547,29 +8663,57 @@ function seedSeatingTemplate(
     if (!win || win.isDestroyed()) {
       return { ok: false, reason: 'No plan window' };
     }
-    const requestId = randomUUID();
-    return await new Promise<{ ok: boolean; id?: string; reason?: string }>((resolve) => {
-      const timeout = setTimeout(() => {
-        ipcMain.removeListener('command:run-result', onResult);
-        resolve({ ok: false, reason: 'Command timed out waiting for the UI' });
-      }, 10_000);
-      const onResult = (
-        event: Electron.IpcMainEvent,
-        payload: { requestId?: string; ok?: boolean; id?: string; reason?: string },
-      ) => {
-        if (event.sender !== win.webContents) return;
-        if (!payload || payload.requestId !== requestId) return;
-        clearTimeout(timeout);
-        ipcMain.removeListener('command:run-result', onResult);
-        resolve({
-          ok: Boolean(payload.ok),
-          id: payload.id,
-          reason: payload.reason,
-        });
-      };
-      ipcMain.on('command:run-result', onResult);
-      win.webContents.send('command:run', { id, requestId });
-    });
+    return await runCommandInWindow(win, id);
+  });
+
+  ipcMain.on('command:listening', (event) => {
+    if (!planContexts.has(event.sender.id)) return;
+    commandListeners.add(event.sender.id);
+    flushPendingControlCommand();
+  });
+
+  handle('control-surface:status', async () => ({
+    streamDeckInstalled: streamDeckInstalled(app.getPath('home'), process.platform),
+    linksRegistered: controlLinksRegistered,
+    platform: process.platform,
+  }));
+
+  handle('control-surface:install-stream-deck', async () => {
+    try {
+      const file = await buildStreamDeckPlugin(
+        streamDeckPluginSource(),
+        join(app.getPath('userData'), 'stream-deck'),
+        app.getVersion(),
+      );
+      if (!streamDeckInstalled(app.getPath('home'), process.platform)) {
+        shell.showItemInFolder(file);
+        return {
+          ok: false,
+          file,
+          reason: 'The Stream Deck app is not installed on this computer. Install it from elgato.com, then double-click this file.',
+        };
+      }
+      // The Stream Deck app owns .streamDeckPlugin files: it installs the
+      // buttons and shows them under "Groundplan" in its action list.
+      const failure = await shell.openPath(file);
+      if (failure) {
+        shell.showItemInFolder(file);
+        return { ok: false, file, reason: failure };
+      }
+      return { ok: true, file };
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  handle('control-surface:reveal-stream-deck', async () => {
+    const file = await buildStreamDeckPlugin(
+      streamDeckPluginSource(),
+      join(app.getPath('userData'), 'stream-deck'),
+      app.getVersion(),
+    );
+    shell.showItemInFolder(file);
+    return { ok: true, file };
   });
 
   handle('settings:get', async () => {
@@ -8770,6 +8914,14 @@ app.on('will-quit', () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+
+// A Stream Deck / Loupedeck button on macOS (`groundplan://run/<key>`). Like
+// open-file, this can arrive before startup has made the window.
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  if (MCP_MODE) return;
+  handleControlUrl(url);
 });
 
 // Opening a plan by double-click / "Open With" on macOS.

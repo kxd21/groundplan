@@ -407,6 +407,20 @@ export const COMMAND_CATALOG: CommandDef[] = [
     keywords: ['calculator', 'window', 'pop out', 'detach', 'beside', 'math'],
   },
   {
+    id: 'calc.quick',
+    title: 'Quick calculator',
+    subtitle: 'Calculator in the plan, or in its own window when no plan is open',
+    section: 'Show',
+    keywords: ['calculator', 'math', 'stream deck', 'loupedeck'],
+  },
+  {
+    id: 'inventory.new-item',
+    title: 'New asset',
+    subtitle: 'Add a piece of gear to the inventory',
+    section: 'Workspace',
+    keywords: ['gear', 'equipment', 'inventory', 'item', 'asset', 'create'],
+  },
+  {
     id: 'edit.undo',
     title: 'Undo',
     section: 'Edit',

@@ -1183,8 +1183,25 @@ const api = {
       handler({ id: payload.id, requestId: payload.requestId });
     };
     ipcRenderer.on('command:run', listener);
+    // Lets main run a Stream Deck press that arrived while this window loaded.
+    ipcRenderer.send('command:listening');
     return () => ipcRenderer.removeListener('command:run', listener);
   },
+
+  /** Settings → Stream Deck & Loupedeck. */
+  controlSurfaceStatus: (): Promise<{
+    streamDeckInstalled: boolean;
+    linksRegistered: boolean;
+    platform: string;
+  }> => ipcRenderer.invoke('control-surface:status'),
+
+  /** Builds the Stream Deck plugin file and hands it to the Stream Deck app. */
+  installStreamDeckButtons: (): Promise<{ ok: boolean; file?: string; reason?: string }> =>
+    ipcRenderer.invoke('control-surface:install-stream-deck'),
+
+  /** Shows the Stream Deck plugin file in Finder / Explorer. */
+  revealStreamDeckPlugin: (): Promise<{ ok: boolean; file?: string }> =>
+    ipcRenderer.invoke('control-surface:reveal-stream-deck'),
 
   replyCommandRun: (result: {
     requestId: string;
