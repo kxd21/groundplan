@@ -9338,6 +9338,15 @@ export function App() {
               ) : (
               <PlanCanvas
               lockedLayers={lockedLayers}
+              onUnlockLayer={(layer) => {
+                setLockedLayers((current) => {
+                  const next = new Set(current);
+                  next.delete(layer);
+                  return next;
+                });
+                const label = layer.charAt(0).toUpperCase() + layer.slice(1);
+                showStatus(`${label} unlocked · lock it again in Layers`);
+              }}
               onContextMenu={(info) => {
                 // Right-clicking an object that is not in the selection selects
                 // it first. Anything else means the menu acts on something the
