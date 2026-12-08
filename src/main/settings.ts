@@ -54,6 +54,12 @@ export interface Settings {
     showGrid: boolean;
     /** Start newly opened plans on a white sheet instead of a dark sheet. */
     paperSheet: boolean;
+    /**
+     * Which sheet the plan is drawn on. `match` follows the interface theme:
+     * black in dark mode, white in light mode. `paperSheet` is kept for
+     * settings files written before this existed.
+     */
+    sheet?: 'match' | 'paper' | 'dark';
     /** Fit the room to the available canvas when a plan opens. */
     autoFitOnOpen: boolean;
     /** Switch the inspector to Properties after clicking an object. */
@@ -119,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
     objectSnap: true,
     showGrid: true,
     paperSheet: true,
+    sheet: 'match',
     autoFitOnOpen: true,
     openPropertiesOnSelect: true,
     showStackPeek: true,

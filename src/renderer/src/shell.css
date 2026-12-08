@@ -1,0 +1,1423 @@
+/*
+ * The agreed Groundplan shell (design board "Main", Dec 2026).
+ *
+ * Pure black with frosted floating panels: a unified title bar (plan title and
+ * saved state, Plan / Gear / Inventory pill, Guide, Ask AI, Search, Export),
+ * open plans as window tabs, one tool options row, an icon-only tool strip,
+ * the gear library on the left, Properties and Layers on the right, a black
+ * dot-grid canvas, and a monospace status line.
+ *
+ * Loaded last. Colour is only used where it means something: blue for
+ * selection, snap and the primary action; a dot per gear category; green for
+ * Saved. Light mode and Windows re-declare the same tokens below.
+ */
+
+.app {
+  --sh-bg: #000;
+  --sh-panel: rgba(22, 22, 24, 0.94);
+  --sh-panel-solid: #161618;
+  --sh-line: rgba(255, 255, 255, 0.13);
+  --sh-line-soft: rgba(255, 255, 255, 0.08);
+  --sh-rule: #262626;
+  --sh-ink: #f4f4f4;
+  --sh-ink-2: #c7c7c7;
+  --sh-ink-3: #adadad;
+  --sh-ink-4: #959595;
+  --sh-fill: rgba(255, 255, 255, 0.04);
+  --sh-fill-2: rgba(255, 255, 255, 0.08);
+  --sh-fill-3: rgba(255, 255, 255, 0.12);
+  --sh-on: linear-gradient(180deg, #fff, #d9d9d9);
+  --sh-on-ink: #000;
+  --sh-on-glow: 0 0 18px rgba(255, 255, 255, 0.28);
+  --sh-accent: #0a84ff;
+  --sh-accent-fill: #0071e3;
+  --sh-accent-ink: #fff;
+  --sh-accent-soft: rgba(10, 132, 255, 0.32);
+  --sh-accent-ring: rgba(10, 132, 255, 0.6);
+  --sh-ok: #30d158;
+  --sh-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 50px rgba(0, 0, 0, 0.6);
+  --sh-canvas: #030303;
+  --sh-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  --sh-font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif;
+}
+
+.app[data-theme='light'] {
+  --sh-bg: #ececee;
+  --sh-panel: rgba(255, 255, 255, 0.94);
+  --sh-panel-solid: #ffffff;
+  --sh-line: rgba(0, 0, 0, 0.12);
+  --sh-line-soft: rgba(0, 0, 0, 0.07);
+  --sh-rule: #e3e3e6;
+  --sh-ink: #1d1d1f;
+  --sh-ink-2: #3a3a3c;
+  --sh-ink-3: #545458;
+  --sh-ink-4: #636366;
+  --sh-fill: rgba(0, 0, 0, 0.035);
+  --sh-fill-2: rgba(0, 0, 0, 0.06);
+  --sh-fill-3: rgba(0, 0, 0, 0.09);
+  --sh-on: linear-gradient(180deg, #ffffff, #f4f4f5);
+  --sh-on-ink: #000;
+  --sh-on-glow: 0 1px 2px rgba(0, 0, 0, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+  --sh-accent: #007aff;
+  --sh-accent-fill: #0062cc;
+  --sh-accent-soft: rgba(0, 122, 255, 0.14);
+  --sh-accent-ring: rgba(0, 122, 255, 0.5);
+  --sh-ok: #248a3d;
+  --sh-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 12px 32px rgba(0, 0, 0, 0.1);
+  --sh-canvas: #fbfbfb;
+}
+
+.app[data-platform='win32'] {
+  --sh-font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --sh-accent: #4cc2ff;
+  --sh-accent-fill: #4cc2ff;
+  --sh-accent-ink: #000;
+  --sh-accent-soft: rgba(76, 194, 255, 0.28);
+  --sh-accent-ring: rgba(76, 194, 255, 0.6);
+}
+
+.app[data-platform='win32'][data-theme='light'] {
+  --sh-accent: #0067c0;
+  --sh-accent-fill: #0067c0;
+  --sh-accent-ink: #fff;
+  --sh-accent-soft: rgba(0, 103, 192, 0.14);
+  --sh-accent-ring: rgba(0, 103, 192, 0.5);
+}
+
+/* ── Frame ─────────────────────────────────────────────────────────────── */
+
+.app[data-theme] {
+  font-family: var(--sh-font);
+  background:
+    radial-gradient(900px 520px at 50% 45%, rgba(255, 255, 255, 0.07), transparent 70%),
+    radial-gradient(600px 400px at 12% 100%, rgba(255, 255, 255, 0.04), transparent 70%),
+    var(--sh-bg);
+  color: var(--sh-ink);
+}
+
+.app[data-theme='light'] {
+  background: var(--sh-bg);
+}
+
+/* ── Title bar ─────────────────────────────────────────────────────────── */
+
+.app[data-theme] .toolbar,
+.app[data-theme] .toolbar.is-plan-toolbar {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink);
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+.app[data-theme] .toolbar .ribbon-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  min-height: 46px;
+  padding: 0 10px 0 16px;
+  border-bottom: 1px solid var(--sh-line-soft);
+  background: transparent;
+}
+
+.app[data-platform='darwin'][data-theme] .toolbar .ribbon-titlebar {
+  padding-left: 86px;
+  -webkit-app-region: drag;
+}
+
+.app[data-platform='darwin'] .toolbar .ribbon-titlebar :is(button, input, a, select, label) {
+  -webkit-app-region: no-drag;
+}
+
+.titlebar-doc {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 0;
+}
+
+.app[data-theme] .titlebar-sidebar-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .titlebar-sidebar-toggle:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .toolbar .titlebar-doc .doc-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 1.2;
+}
+
+.app[data-theme] .toolbar .titlebar-doc .doc-title strong {
+  max-width: 340px;
+  overflow: hidden;
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app[data-theme] .doc-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sh-ink-3);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.app[data-theme] button.doc-state:hover:not(:disabled) {
+  background: none;
+  color: var(--sh-ink);
+  text-decoration: underline;
+}
+
+.doc-state-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sh-ok);
+}
+
+.doc-state.is-edited .doc-state-dot {
+  background: #ff9f0a;
+}
+
+.app[data-theme] .toolbar .ribbon-titlebar .brand {
+  flex: 1 1 0;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .toolbar .ribbon-title-actions {
+  display: flex;
+  flex: 1 1 0;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Workspace switcher: the white pill. */
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  height: auto;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 999px;
+  background: var(--sh-fill);
+  box-shadow: none;
+}
+
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button,
+.app[data-theme] .toolbar .workspace-tabs button {
+  min-width: 0;
+  height: 24px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-2);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: none;
+}
+
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button:hover:not(:disabled):not(.active) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button.active,
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button.active:hover:not(:disabled) {
+  background: var(--sh-on);
+  color: var(--sh-on-ink);
+  font-weight: 600;
+  box-shadow: var(--sh-on-glow);
+}
+
+.app[data-theme] .toolbar .workspace-tabs button .num {
+  margin-left: 6px;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.app[data-theme] .titlebar-pill,
+.app[data-theme] .titlebar-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.app[data-theme] .titlebar-pill:hover:not(:disabled),
+.app[data-theme] .titlebar-search:hover:not(:disabled) {
+  background: var(--sh-fill-3);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .titlebar-pill.is-on {
+  background: var(--sh-on);
+  color: var(--sh-on-ink);
+}
+
+.titlebar-pill.has-dot::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sh-accent);
+}
+
+.titlebar-sparkle {
+  background: linear-gradient(135deg, #bf5af2, #0a84ff 60%, #64d2ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.app[data-theme] .titlebar-search {
+  width: 200px;
+  justify-content: flex-start;
+  color: var(--sh-ink-3);
+  font-weight: 400;
+}
+
+.titlebar-search-label {
+  flex: 1;
+  text-align: left;
+}
+
+.app[data-theme] .titlebar-search kbd {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--sh-ink-4);
+  font: 11px var(--sh-font);
+}
+
+.app[data-theme] .toolbar .btn-primary.titlebar-primary,
+.app[data-theme] .toolbar .ribbon-title-actions .btn-primary.titlebar-primary:not(:disabled) {
+  height: 28px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sh-accent-fill);
+  color: var(--sh-accent-ink);
+  font-weight: 600;
+  box-shadow: 0 0 18px rgba(10, 132, 255, 0.35);
+}
+
+.app[data-theme] .toolbar .btn-primary.titlebar-primary:disabled {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink-4);
+  box-shadow: none;
+}
+
+/* ── Window tabs (open plans) ──────────────────────────────────────────── */
+
+.app[data-theme] .plan-document-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  height: 30px;
+  min-height: 30px;
+  padding: 3px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--sh-line-soft);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.app[data-theme] .plan-document-tabs-scroll {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-width: 0;
+}
+
+.app[data-theme] .plan-document-tab {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: none;
+  height: auto;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app[data-theme] .plan-document-tab.is-active {
+  background: var(--sh-fill-3);
+}
+
+.app[data-theme] .plan-document-tab-main {
+  flex: 1;
+  justify-content: center;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app[data-theme] .plan-document-tab.is-active .plan-document-tab-main {
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .plan-document-tab-main svg {
+  display: none;
+}
+
+.app[data-theme] .plan-document-tab-close {
+  position: absolute;
+  left: 6px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .plan-document-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.app[data-theme] .plan-document-tab-actions button {
+  width: 28px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sh-ink-3);
+}
+
+/* ── Tool options row (was the ribbon) ─────────────────────────────────── */
+
+.app[data-theme] .toolbar .ribbon-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 36px;
+  height: auto;
+  margin: 0;
+  padding: 0 14px;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .toolbar.has-plan-doc .ribbon-panel > .file-controls,
+.app[data-theme] .toolbar.has-plan-doc .ribbon-panel > .history-controls,
+.app[data-theme] .toolbar.has-plan-doc .plan-snap-controls > button.ribbon-action {
+  display: none;
+}
+
+.tool-options {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 36px;
+  order: -1;
+  color: var(--sh-ink-3);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tool-options-name {
+  color: var(--sh-ink);
+  font-weight: 600;
+}
+
+.tool-options-sep {
+  width: 1px;
+  height: 16px;
+  background: #303030;
+}
+
+.app[data-theme='light'] .tool-options-sep {
+  background: #d1d1d6;
+}
+
+.tool-options-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app[data-theme] .tool-options-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  min-width: 44px;
+  max-width: 220px;
+  padding: 0 11px;
+  overflow: hidden;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app[data-theme] .tool-options-chip.is-mono {
+  justify-content: center;
+  font-family: var(--sh-mono);
+  font-size: 11px;
+}
+
+.tool-options-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sh-ink-3);
+}
+
+.tool-options-check input {
+  accent-color: #fff;
+}
+
+.app[data-theme] .tool-options-seg,
+.app[data-theme] .toolbar .plan-view-mode {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 999px;
+  background: var(--sh-fill);
+}
+
+.app[data-theme] .tool-options-seg button,
+.app[data-theme] .toolbar .plan-view-mode button {
+  height: 20px;
+  min-width: 0;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-2);
+  font-size: 13px;
+  font-weight: 400;
+  box-shadow: none;
+}
+
+.app[data-theme] .tool-options-seg button.is-on,
+.app[data-theme] .tool-options-seg button.is-on:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2b8cff, #0071e3);
+  color: #fff;
+  box-shadow: 0 0 14px rgba(10, 132, 255, 0.45);
+}
+
+.app[data-platform='win32'] .tool-options-seg button.is-on {
+  background: var(--sh-accent-fill);
+  color: var(--sh-accent-ink);
+}
+
+.app[data-theme] .toolbar .plan-view-mode button.active,
+.app[data-theme] .toolbar .plan-view-mode button.active:hover:not(:disabled) {
+  background: var(--sh-on);
+  color: var(--sh-on-ink);
+  font-weight: 600;
+  box-shadow: var(--sh-on-glow);
+}
+
+.tool-options-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sh-ink-4);
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+/* The remaining view switches read as quiet text, not boxed buttons. */
+.app[data-theme] .toolbar .ribbon-panel > .seg.ribbon-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action.is-on,
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action.is-on span,
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action.is-on svg {
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action.is-on {
+  background: var(--sh-fill-3);
+}
+
+.app[data-theme] .toolbar .ribbon-panel .ribbon-action svg {
+  width: 13px;
+  height: 13px;
+}
+
+.app[data-theme] .toolbar .toolbar-select {
+  height: 22px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background-color: var(--sh-fill);
+  color: var(--sh-ink);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+}
+
+.app[data-theme] .toolbar .ribbon-panel > .utility-controls {
+  margin-left: auto;
+}
+
+.app[data-theme] .toolbar .ribbon-quickbar {
+  flex-basis: 100%;
+  margin: 0 -14px;
+  padding: 4px 14px;
+  border-top: 1px solid var(--sh-line-soft);
+  background: transparent;
+}
+
+/* ── Body: floating panels ─────────────────────────────────────────────── */
+
+.app[data-theme] .body,
+.app[data-theme] .body.is-plan-dock {
+  background: transparent;
+}
+
+.app[data-theme] .body.is-plan-dock {
+  gap: 8px;
+  padding: 2px 8px 8px;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: 46px minmax(0, 1fr);
+  grid-template-areas: 'tools canvas';
+}
+
+.app[data-theme] .body.is-plan-dock.is-left-open {
+  grid-template-columns: 46px 284px minmax(0, 1fr);
+  grid-template-areas: 'tools left canvas';
+}
+
+.app[data-theme] .body.is-plan-dock.is-right-open {
+  grid-template-columns: 46px minmax(0, 1fr) 276px;
+  grid-template-areas: 'tools canvas right';
+}
+
+.app[data-theme] .body.is-plan-dock.is-left-open.is-right-open {
+  grid-template-columns: 46px 284px minmax(0, 1fr) 276px;
+  grid-template-areas: 'tools left canvas right';
+}
+
+.app[data-theme] .body.is-plan-dock > .editor-tool-rail {
+  grid-area: tools;
+}
+
+.app[data-theme] .body.is-plan-dock > .stage {
+  grid-area: canvas;
+}
+
+.app[data-theme] .body.is-plan-dock > :is(.rail, .plan-tool-dock, .create-setup-pane) {
+  grid-area: left;
+}
+
+.app[data-theme] .body.is-plan-dock > .inspector {
+  grid-area: right;
+}
+
+.app[data-theme] .body.is-plan-dock > .dock-resize {
+  display: none;
+}
+
+.app[data-theme] .body.is-plan-dock:not(.is-left-open) > :is(.rail, .plan-tool-dock, .create-setup-pane),
+.app[data-theme] .body.is-plan-dock:not(.is-right-open) > .inspector {
+  display: none;
+}
+
+/* The floating card every panel shares. */
+.app[data-theme] .body.is-plan-dock > :is(.editor-tool-rail, .rail, .inspector, .plan-tool-dock, .create-setup-pane) {
+  min-height: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 14px;
+  background: var(--sh-panel);
+  box-shadow: var(--sh-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+  overflow: hidden;
+}
+
+.app[data-theme] .body.is-plan-dock > :is(.rail, .inspector) {
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: none;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .body.is-plan-dock > .stage {
+  min-width: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 14px;
+  background: var(--sh-canvas);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.app[data-theme='light'] .body.is-plan-dock > .stage {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+/* ── Tool strip ────────────────────────────────────────────────────────── */
+
+.app[data-theme] .body > .editor-tool-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: start;
+  gap: 2px;
+  width: 46px;
+  max-height: 100%;
+  padding: 7px 0;
+  overflow: hidden auto;
+}
+
+.app[data-theme] .editor-tool-rail .editor-tool-actions,
+.app[data-theme] .editor-tool-rail .editor-workspace-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 0;
+}
+
+.app[data-theme] .editor-tool-rail .editor-rail-divider {
+  flex: none;
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+  background: #303030;
+}
+
+.app[data-theme='light'] .editor-tool-rail .editor-rail-divider {
+  background: #d1d1d6;
+}
+
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action) {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  box-shadow: none;
+}
+
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action):hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active,
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active:hover:not(:disabled) {
+  background: var(--sh-on);
+  color: var(--sh-on-ink);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.97),
+    0 0 22px rgba(255, 255, 255, 0.35);
+}
+
+.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active {
+  background: #1d1d1f;
+  color: #fff;
+  box-shadow: none;
+}
+
+.app[data-theme] .editor-tool-rail .editor-rail-icon svg {
+  width: 17px;
+  height: 17px;
+}
+
+.app[data-theme] .editor-tool-rail .editor-workspace-split {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  background: transparent;
+}
+
+.app[data-theme] .editor-tool-rail .editor-workspace-secondary {
+  display: none;
+}
+
+/* ── Panel tabs (both sides) ───────────────────────────────────────────── */
+
+.app[data-theme] .panel-tabs,
+.app[data-theme] .inspector .inspector-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin: 8px 8px 0;
+  padding: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.app[data-theme='light'] :is(.panel-tabs, .inspector .inspector-tabs) {
+  border-color: var(--sh-line);
+  background: var(--sh-fill-2);
+}
+
+.app[data-theme] .panel-tabs button,
+.app[data-theme] .inspector .inspector-tabs button {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  box-shadow: none;
+}
+
+.app[data-theme] :is(.panel-tabs, .inspector .inspector-tabs) button:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .panel-tabs button[aria-selected='true'],
+.app[data-theme] .panel-tabs button[aria-selected='true']:hover:not(:disabled),
+.app[data-theme] .inspector .inspector-tabs button.active,
+.app[data-theme] .inspector .inspector-tabs button.active:hover:not(:disabled) {
+  background: var(--sh-fill-3);
+  color: var(--sh-ink);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.app[data-theme='light'] :is(.panel-tabs button[aria-selected='true'], .inspector .inspector-tabs button.active) {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+.app[data-theme] .inspector .inspector-tabs .inspector-tab-icon {
+  display: none;
+}
+
+.app[data-theme] .rail .equipment-source-tabs {
+  display: none;
+}
+
+.app[data-theme] .body.is-plan-dock > :is(.rail, .inspector) .dock-body {
+  flex: 1;
+  min-height: 0;
+  background: transparent;
+}
+
+/* ── Gear library ──────────────────────────────────────────────────────── */
+
+.app[data-theme] .rail .add-panel {
+  background: transparent;
+}
+
+.app[data-theme] .rail .search,
+.app[data-theme] .rail .inventory-palette-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  margin: 10px 10px 8px;
+  padding: 0 11px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: var(--sh-fill);
+  color: var(--sh-ink-4);
+}
+
+.app[data-theme] .rail .search input {
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 13px;
+}
+
+.app[data-theme] .rail .search:focus-within {
+  outline: 2px solid var(--sh-accent);
+  outline-offset: 2px;
+}
+
+.app[data-theme] .rail .file-list.palette {
+  padding: 0 0 8px;
+}
+
+.app[data-theme] .rail .file-list.palette .palette-group + .palette-group {
+  border-top: 1px solid #202020;
+}
+
+.app[data-theme='light'] .rail .file-list.palette .palette-group + .palette-group {
+  border-top-color: var(--sh-rule);
+}
+
+.app[data-theme] .rail .file-list.palette .palette-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #cfcfcf;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.app[data-theme='light'] .rail .file-list.palette .palette-group-head {
+  color: var(--sh-ink-2);
+}
+
+.app[data-theme] .rail .file-list.palette .palette-group.is-open > .palette-group-head {
+  color: var(--sh-ink);
+  font-weight: 600;
+}
+
+.app[data-theme] .rail .file-list.palette .palette-group-caret {
+  width: 10px;
+  color: var(--sh-ink-4);
+  font-size: 10px;
+}
+
+.app[data-theme] .rail .file-list.palette .palette-group-dot {
+  width: 7px;
+  height: 7px;
+}
+
+.app[data-theme] .rail .file-list.palette .palette-group-count {
+  margin-left: auto;
+  color: var(--sh-ink-4);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.palette-subgroup {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 10px 0 25px;
+  color: var(--sh-ink-4);
+  font-size: 11px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.app[data-theme] .rail .add-item-row {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.app[data-theme] .rail .add-item-row .palette-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 12px);
+  height: 28px;
+  min-height: 28px;
+  margin: 0 6px;
+  padding: 0 4px 0 19px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #dedede;
+  font-size: 13px;
+  text-align: left;
+  box-shadow: none;
+}
+
+.app[data-theme='light'] .rail .add-item-row .palette-place {
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .rail .add-item-row .palette-place:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+}
+
+.app[data-theme] .rail .add-item-row.is-armed .palette-place,
+.app[data-theme] .rail .add-item-row.is-armed .palette-place:hover:not(:disabled) {
+  background: var(--sh-accent-soft);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px var(--sh-accent-ring);
+}
+
+.app[data-theme='light'] .rail .add-item-row.is-armed .palette-place {
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .rail .add-item-row .palette-place > :first-child {
+  flex: none;
+  width: 22px !important;
+  height: 22px !important;
+  min-width: 22px;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.app[data-theme='light'] .rail .add-item-row .palette-place > :first-child {
+  border-color: var(--sh-line);
+  background: #fff;
+}
+
+.app[data-theme] .rail .add-item-row.is-armed .palette-place > :first-child {
+  border-color: #fff;
+  background: #0d0d0d;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+}
+
+.app[data-theme] .rail .add-item-row .add-item-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.app[data-theme] .rail .add-item-row .fname {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.add-item-size {
+  flex: none;
+  color: var(--sh-ink-3);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.add-item-stock {
+  flex: none;
+  width: 18px;
+  color: var(--sh-ink-4);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  text-align: right;
+}
+
+.app[data-theme] .rail .add-item-row .add-item-meta,
+.app[data-theme] .rail .add-item-row .add-item-action {
+  display: none;
+}
+
+.app[data-theme] .rail .add-placement-status {
+  margin: 8px 10px 0;
+  border: 1px solid var(--sh-accent-ring);
+  border-radius: 12px;
+  background: var(--sh-accent-soft);
+}
+
+.app[data-theme] .rail .add-panel-footer {
+  border-top: 1px solid var(--sh-line-soft);
+  background: transparent;
+}
+
+.app[data-theme] .rail .add-panel-footer button {
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: var(--sh-fill);
+  color: var(--sh-ink-2);
+}
+
+/* ── Inspector ─────────────────────────────────────────────────────────── */
+
+.app[data-theme] .inspector .inspector-chrome {
+  background: transparent;
+  border: 0;
+}
+
+.app[data-theme] .inspector .inspector-context {
+  margin: 0;
+  padding: 12px 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--sh-rule);
+  border-radius: 0;
+  background: transparent;
+}
+
+.app[data-theme] .inspector .section-title,
+.app[data-theme] .inspector .tool-label {
+  color: var(--sh-ink-4);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .inspector .tool-group {
+  border-color: var(--sh-rule);
+}
+
+.app[data-theme] .inspector :is(input, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+  border: 1px solid #333;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sh-ink);
+  font-family: var(--sh-mono);
+  font-size: 12px;
+}
+
+.app[data-theme='light'] .inspector :is(input, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']) {
+  border-color: var(--sh-line);
+  background: #fff;
+}
+
+/* ── Canvas chrome ─────────────────────────────────────────────────────── */
+
+.app[data-theme] .zoom-cluster {
+  right: 12px;
+  bottom: 12px;
+  gap: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(28, 28, 30, 0.95);
+  overflow: hidden;
+}
+
+.app[data-theme='light'] .zoom-cluster {
+  border-color: var(--sh-line);
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.app[data-theme] .zoom-cluster button {
+  width: 28px;
+  height: 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .zoom-cluster .zoom-level {
+  min-width: 44px;
+  border-right: 1px solid #333;
+  border-left: 1px solid #333;
+  color: var(--sh-ink);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.app[data-theme='light'] .zoom-cluster .zoom-level {
+  border-color: var(--sh-rule);
+}
+
+/* ── Status line ───────────────────────────────────────────────────────── */
+
+.app[data-theme] .statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink-4);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+}
+
+.app[data-theme] .statusbar .num,
+.app[data-theme] .statusbar span {
+  color: var(--sh-ink-4);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+}
+
+.app[data-theme] .statusbar .status-sep {
+  display: none;
+}
+
+.status-coords {
+  display: inline-flex;
+  gap: 14px;
+}
+
+.status-snap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-snap-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sh-ink-4);
+}
+
+.status-snap.is-on .status-snap-dot {
+  background: var(--sh-accent);
+}
+
+.app[data-theme] .statusbar .status-context:empty {
+  display: none;
+}
+
+/* ── Fixes after first side-by-side ───────────────────────────────────── */
+
+/* Header: title left, workspace switcher centred, actions right. */
+.app[data-theme] .toolbar .ribbon-titlebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+
+.app[data-theme] .toolbar .ribbon-titlebar > .ribbon-title-actions {
+  justify-self: end;
+  margin-left: 0;
+}
+
+.app[data-theme] .toolbar .ribbon-titlebar > .titlebar-doc,
+.app[data-theme] .toolbar .ribbon-titlebar > .brand {
+  justify-self: start;
+}
+
+/* Window tabs: flat, text centred, no underline. */
+.app[data-theme] .plan-document-tabs .plan-document-tab,
+.app[data-theme] .plan-document-tabs .plan-document-tab.is-active {
+  box-shadow: none;
+  outline: 0;
+}
+
+.app[data-theme] .plan-document-tab-main > span {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tool options: one row. File and history buttons live in menus and ⌘ keys. */
+.app[data-theme] .toolbar .ribbon-panel {
+  flex-wrap: nowrap;
+  height: 36px;
+  border-bottom: 0;
+}
+
+.app[data-theme] .toolbar.has-plan-doc .ribbon-panel > .seg.ribbon-group.file-controls,
+.app[data-theme] .toolbar.has-plan-doc .ribbon-panel > .seg.ribbon-group.history-controls {
+  display: none;
+}
+
+/* View controls stay reachable but quiet: icon only, at the right end. */
+.app[data-theme] .toolbar.has-plan-doc .ribbon-panel > .seg.ribbon-group:is(.plan-view-controls, .plan-snap-controls, .utility-controls) {
+  flex: none;
+  gap: 2px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.app[data-theme] .toolbar.has-plan-doc .plan-view-controls > button.ribbon-action > span,
+.app[data-theme] .toolbar.has-plan-doc .utility-controls > button.ribbon-action > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.app[data-theme] .toolbar.has-plan-doc .plan-view-controls > button.ribbon-action,
+.app[data-theme] .toolbar.has-plan-doc .utility-controls > button.ribbon-action {
+  width: 26px;
+  min-width: 26px;
+  height: 24px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 7px;
+}
+
+.app[data-theme] .toolbar.has-plan-doc .tool-options {
+  flex: 1 1 0;
+}
+
+.app[data-theme] .toolbar.has-plan-doc .tool-options-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+}
+
+/* Selection actions sit inline in the tool options row, not over it. */
+.app[data-theme] .toolbar.is-plan-toolbar .ribbon-panel > .ribbon-quickbar {
+  position: static;
+  flex: 0 1 auto;
+  order: 0;
+  min-width: 0;
+  height: 36px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+}
+
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar) .tool-options :is(.tool-options-label, .tool-options-hint) {
+  display: none;
+}
+
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar) .tool-options {
+  flex: none;
+}
+
+.app[data-theme] .toolbar .ribbon-panel > .ribbon-quickbar .icon-btn {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--sh-ink-2);
+}
+
+.app[data-theme] .toolbar .ribbon-panel > .ribbon-quickbar .icon-btn:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+/* Inspector never scrolls sideways. */
+.app[data-theme] .inspector,
+.app[data-theme] .inspector .inspector-body {
+  overflow-x: hidden;
+}
+
+.app[data-theme] .inspector .dock-body {
+  overflow-x: hidden;
+}
+
+.app[data-theme] .inspector .colour-row {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.app[data-theme] .inspector .tool-label {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.app[data-theme='dark'] .inspector .inspector-context .link-btn {
+  color: #4ea1ff;
+}
+
+/* Canvas HUDs follow the interface theme (light inputs on the light board). */
+.app[data-theme='light'] :is(.selection-repeat-hud, .table-quick-hud) :is(input, .icon-btn, .seg) {
+  border-color: var(--sh-line);
+  background: #fff;
+  color: var(--sh-ink);
+}
+
+.app[data-theme='light'] :is(.selection-repeat-hud, .table-quick-hud) .icon-btn:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+}

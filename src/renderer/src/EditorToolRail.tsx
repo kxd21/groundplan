@@ -48,12 +48,8 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
         <span className="editor-rail-icon" aria-hidden>
           {item.icon}
         </span>
-        {compact && item.shortcut && (
-          <span className="editor-tool-shortcut" aria-hidden>
-            {item.shortcut}
-          </span>
-        )}
-        {!compact && <span className="editor-rail-label">{item.label}</span>}
+        {/* Icon-only, as in the agreed design: the name and shortcut are in
+            the tooltip and the accessible name, not printed under the icon. */}
       </button>
     );
 
@@ -82,15 +78,13 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
 
   return (
     <aside className="editor-tool-rail" aria-label="Plan editor">
-      <span className="editor-workspaces-label">Workspaces</span>
-      <nav className="editor-workspace-actions" aria-label="Plan workspaces">
-        {workspaces.map((item) => action(item))}
-      </nav>
-      <div className="editor-rail-divider" />
-      <span className="editor-tools-label">Tools</span>
       <div className="editor-tool-actions" role="toolbar" aria-label="Canvas tools">
         {tools.map((item) => action(item, true))}
       </div>
+      <div className="editor-rail-divider" />
+      <nav className="editor-workspace-actions" aria-label="Plan workspaces">
+        {workspaces.map((item) => action(item))}
+      </nav>
     </aside>
   );
 }

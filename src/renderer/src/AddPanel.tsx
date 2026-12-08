@@ -10,8 +10,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { classify, type ItemView } from '../../inventory/classify.js';
 import { formatLength, type UnitSystem } from '../../format/units.js';
+import { UNITS_PER_INCH } from '../../format/constants.js';
 import {
-  ADD_CATEGORY_OPTIONS,
   addBucket,
   type AddCategoryId,
 } from './add-categories.js';
@@ -28,6 +28,10 @@ export interface AddPanelItem {
   /** Actual stamped name; stock rows may have a friendlier browser label. */
   placeName?: string;
   category?: string | null;
+  /** Room Viewer / inventory department, used for the subgroup heading. */
+  department?: string | null;
+  /** How many the company owns, when recorded. */
+  quantityOwned?: number | null;
   view?: string | null;
   width?: number;
   height?: number;
@@ -156,6 +160,12 @@ function placeItem(
   else if (item.leafId) onPlaceStock(item.leafId);
 }
 
+/** "flat-panel" or "FLAT PANELS" → "Flat panels", for a quiet subgroup heading. */
+function subgroupLabel(raw: string): string {
+  const text = raw.replace(/[-_]+/g, ' ').trim().toLowerCase();
+  return text ? text[0]!.toUpperCase() + text.slice(1) : 'Other';
+}
+
 function itemLabel(item: AddPanelItem): string {
   return item.category ? item.category.replace(/-/g, ' ') : itemBucket(item);
 }
@@ -163,6 +173,20 @@ function itemLabel(item: AddPanelItem): string {
 function itemSize(item: AddPanelItem, units: UnitSystem): string | null {
   if (!item.width || !item.height) return null;
   return `${formatLength(item.width, units)} × ${formatLength(item.height, units)}`;
+}
+
+/** Footprint for the list column: whole inches, no spaces (`5'-11"×7'-5"`). */
+function compactSize(item: AddPanelItem, units: UnitSystem): string | null {
+  if (!item.width || !item.height) return null;
+  const one = (value: number) => {
+    if (units === 'metric') return formatLength(value, units, { precision: 1 }).replace(' ', '');
+    const inches = Math.round(value / UNITS_PER_INCH);
+    const feet = Math.floor(inches / 12);
+    const rest = inches - feet * 12;
+    if (feet === 0) return `${rest}\u2033`;
+    return rest === 0 ? `${feet}\u2032` : `${feet}\u2032-${rest}\u2033`;
+  };
+  return `${one(item.width)}\u00d7${one(item.height)}`;
 }
 
 /** Draw the outline that will be stamped; fall back to a quiet category tile. */
@@ -214,12 +238,10 @@ function AssetPreview({ item }: { item: AddPanelItem }) {
  */
 export function AddPanel({
   items,
-  recentNames,
   planView,
   query,
   onQuery,
   category,
-  onCategory,
   onPlaceInventory,
   onPlaceStock,
   armedInventoryId,
@@ -268,43 +290,32 @@ export function AddPanel({
   // long alphabetical list. A search or a category chip still gives the flat list.
   const grouped = useMemo(() => {
     if (query.trim() || (category && category !== 'all')) return null;
-    const byGroup = new Map<GearGroup, AddPanelItem[]>();
+    const byGroup = new Map<GearGroup, Array<{ item: AddPanelItem; subgroup: string }>>();
     for (const item of filtered) {
-      const { group } = gearGroup({ name: item.name, category: item.category ?? null });
+      const { group, subgroup } = gearGroup({
+        name: item.name,
+        category: item.category ?? null,
+        department: item.department ?? null,
+      });
+      const label = subgroupLabel(subgroup === group ? itemLabel(item) : subgroup);
       const list = byGroup.get(group);
-      if (list) list.push(item);
-      else byGroup.set(group, [item]);
+      if (list) list.push({ item, subgroup: label });
+      else byGroup.set(group, [{ item, subgroup: label }]);
     }
-    return GEAR_GROUPS.filter((group) => byGroup.has(group)).map((group) => ({
-      group,
-      items: byGroup.get(group)!,
-    }));
+    return GEAR_GROUPS.filter((group) => byGroup.has(group)).map((group) => {
+      const rows = byGroup.get(group)!;
+      rows.sort((a, b) => a.subgroup.localeCompare(b.subgroup) || a.item.name.localeCompare(b.item.name));
+      return { group, rows, items: rows.map((row) => row.item) };
+    });
   }, [filtered, query, category]);
+
+  const rowsByGroup = useMemo(
+    () => new Map((grouped ?? []).map((entry) => [entry.group, entry.rows])),
+    [grouped],
+  );
 
   // Reset pagination when the visible set shrinks for a new filter.
   const shown = filtered.slice(0, visibleCount);
-  const activeCategory = (category || 'all') as string;
-
-  const recentRows = useMemo(() => {
-    if (recentNames.length === 0) return [];
-    const byName = new Map(viewItems.map((item) => [item.name, item]));
-    return recentNames
-      .map((name) => byName.get(name) ?? { name })
-      .filter((item) => {
-        // Recents still respect the active view — no FV chip in Top.
-        return filterItemsForPlanView([item], planView).length > 0;
-      });
-  }, [recentNames, viewItems, planView]);
-
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<AddCategoryId, number>();
-    counts.set('all', viewItems.length);
-    for (const item of viewItems) {
-      const bucket = itemBucket(item);
-      counts.set(bucket, (counts.get(bucket) ?? 0) + 1);
-    }
-    return counts;
-  }, [viewItems]);
 
   const armedItem = viewItems.find(
     (item) =>
@@ -349,15 +360,21 @@ export function AddPanel({
                 <AssetPreview item={item} />
                 <span className="add-item-copy">
                   <span className="fname">{item.name}</span>
-                  <span className="add-item-meta">
-                    <span>{itemLabel(item)}</span>
-                    {size && <span className="num">{size}</span>}
-                    {item.leafId && <span>Stock</span>}
-                    {!item.tracedIcon && !item.symbolPath && item.id && <span className="is-warning">No outline</span>}
-                  </span>
                 </span>
-                <span className="add-item-action" aria-hidden>
-                  {armed ? <IconCheck size={13} /> : 'Place'}
+                <span className="add-item-size num" title={size ? `Footprint ${size}` : 'No size recorded'}>
+                  {compactSize(item, units) ?? '—'}
+                </span>
+                <span
+                  className="add-item-stock num"
+                  title={
+                    typeof item.quantityOwned === 'number'
+                      ? `${item.quantityOwned} in stock`
+                      : item.leafId
+                        ? 'Stock shape from the library'
+                        : 'No stock count recorded'
+                  }
+                >
+                  {typeof item.quantityOwned === 'number' ? item.quantityOwned : ''}
                 </span>
               </button>
             </li>
@@ -385,50 +402,10 @@ export function AddPanel({
         <IconSearch size={13} />
         <input
           aria-label="Search items to add"
-          placeholder="Search"
+          placeholder={`Search ${viewItems.length.toLocaleString()} items`}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
         />
-      </div>
-
-      {recentRows.length > 0 && (
-        <div className="equipment-recent" aria-label="Recently placed">
-          <div className="section-title">
-            <span>Recent</span>
-          </div>
-          <div className="equipment-recent-chips">
-            {recentRows.map((item) => (
-              <button
-                key={`recent:${item.id ?? item.name}`}
-                type="button"
-                className="equipment-recent-chip"
-                disabled={!editable}
-                title={editable ? `Place ${item.name}` : 'Open an editable plan to place items'}
-                onClick={() => editable && placeItem(item, onPlaceInventory, onPlaceStock)}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      <div className="equipment-recent" aria-label="Add categories">
-        <div className="equipment-recent-chips" role="tablist">
-          {ADD_CATEGORY_OPTIONS.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              role="tab"
-              aria-selected={activeCategory === opt.id}
-              className={`equipment-recent-chip${activeCategory === opt.id ? ' is-armed' : ''}`}
-              onClick={() => onCategory(opt.id)}
-            >
-              <span>{opt.label}</span>
-              <small className="num">{categoryCounts.get(opt.id) ?? 0}</small>
-            </button>
-          ))}
-        </div>
       </div>
 
       <ul className="file-list palette">
@@ -458,7 +435,22 @@ export function AddPanel({
                   </button>
                   {open && (
                     <ul className="palette-group-items">
-                      {groupShown.map(renderRow)}
+                      {groupShown.map((item, index) => {
+                        const subgroup = grouped
+                          ? (rowsByGroup.get(group)?.[index]?.subgroup ?? '')
+                          : '';
+                        const previous = index > 0 ? (rowsByGroup.get(group)?.[index - 1]?.subgroup ?? '') : null;
+                        return subgroup && subgroup !== previous ? (
+                          [
+                            <li key={`sub:${group}:${subgroup}`} className="palette-subgroup" aria-hidden>
+                              {subgroup}
+                            </li>,
+                            renderRow(item),
+                          ]
+                        ) : (
+                          renderRow(item)
+                        );
+                      })}
                       {groupShown.length < groupItems.length && (
                         <li className="list-more">
                           <button

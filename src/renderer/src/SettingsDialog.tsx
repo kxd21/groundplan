@@ -16,6 +16,7 @@ interface Settings {
     objectSnap: boolean;
     showGrid: boolean;
     paperSheet: boolean;
+    sheet?: 'match' | 'paper' | 'dark';
     autoFitOnOpen: boolean;
     openPropertiesOnSelect: boolean;
     showStackPeek: boolean;
@@ -78,6 +79,7 @@ const PLAN_DEFAULTS: Pick<Settings, 'print' | 'dxf' | 'drawing'> = {
     objectSnap: true,
     showGrid: true,
     paperSheet: true,
+    sheet: 'match',
     autoFitOnOpen: true,
     openPropertiesOnSelect: true,
     showStackPeek: true,
@@ -297,9 +299,13 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                       <label htmlFor="s-sheet">Default sheet</label>
                       <select
                         id="s-sheet"
-                        value={drawing.paperSheet ? 'paper' : 'dark'}
-                        onChange={(event) => void patch({ drawing: { ...drawing, paperSheet: event.target.value === 'paper' } })}
+                        value={drawing.sheet ?? 'match'}
+                        onChange={(event) => {
+                          const sheet = event.target.value === 'paper' ? 'paper' : event.target.value === 'dark' ? 'dark' : 'match';
+                          void patch({ drawing: { ...drawing, sheet, paperSheet: sheet === 'paper' } });
+                        }}
                       >
+                        <option value="match">Match the interface (black in dark mode)</option>
                         <option value="paper">White paper</option>
                         <option value="dark">Dark drafting sheet</option>
                       </select>

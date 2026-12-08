@@ -909,7 +909,7 @@ export function PlanCanvas({
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const sheet = paper ? '#fbfbfb' : '#0e1013';
+    const sheet = paper ? '#fbfbfb' : '#030303';
     ctx.fillStyle = sheet;
     ctx.fillRect(0, 0, size.width, size.height);
 
@@ -2608,30 +2608,31 @@ function drawGrid(
   const spacing = minor * view.scale;
   if (spacing < 5) return;
 
-  const draw = (step: number, alpha: number) => {
-    ctx.save();
-    ctx.strokeStyle = paper ? `rgba(20,26,36,${alpha})` : `rgba(150,180,220,${alpha})`;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const gap = step * view.scale;
-    const startX = view.offsetX % gap;
-    for (let x = startX; x < size.width; x += gap) {
-      if (x < RULER) continue;
-      ctx.moveTo(Math.round(x) + 0.5, RULER);
-      ctx.lineTo(Math.round(x) + 0.5, size.height);
-    }
-    const startY = view.offsetY % gap;
-    for (let y = startY; y < size.height; y += gap) {
-      if (y < RULER) continue;
-      ctx.moveTo(RULER, Math.round(y) + 0.5);
-      ctx.lineTo(size.width, Math.round(y) + 0.5);
-    }
-    ctx.stroke();
-    ctx.restore();
-  };
-
-  draw(minor, paper ? 0.05 : 0.045);
-  if (spacing * 5 < Math.max(size.width, size.height)) draw(minor * 5, paper ? 0.11 : 0.09);
+  // A drafting table, not graph paper: dots at the grid intersections, with
+  // the major ones a little stronger, so the plan's own lines are the only
+  // lines on screen. Same on the white sheet, in grey.
+  {
+    const ink = paper ? '0,0,0' : '255,255,255';
+    const dots = (step: number, color: string, radius: number) => {
+      const gap = step * view.scale;
+      if (gap < 7) return;
+      ctx.save();
+      ctx.fillStyle = color;
+      const startX = view.offsetX % gap;
+      const startY = view.offsetY % gap;
+      for (let x = startX; x < size.width; x += gap) {
+        if (x < RULER) continue;
+        for (let y = startY; y < size.height; y += gap) {
+          if (y < RULER) continue;
+          ctx.fillRect(Math.round(x) - radius / 2, Math.round(y) - radius / 2, radius, radius);
+        }
+      }
+      ctx.restore();
+    };
+    const fine = spacing >= 14 ? minor : minor * 5;
+    dots(fine, `rgba(${ink},${paper ? 0.16 : 0.13})`, 1.5);
+    if (fine === minor && spacing * 5 < Math.max(size.width, size.height)) dots(minor * 5, `rgba(${ink},${paper ? 0.3 : 0.24})`, 2);
+  }
 }
 
 /**
@@ -2947,9 +2948,9 @@ function drawRulers(
   paper: boolean,
   system: UnitSystem,
 ): void {
-  const bg = paper ? '#f1f1ef' : '#141619';
-  const line = paper ? 'rgba(20,26,36,0.16)' : 'rgba(255,255,255,0.12)';
-  const text = paper ? 'rgba(20,26,36,0.55)' : 'rgba(236,238,241,0.5)';
+  const bg = paper ? '#f1f1ef' : '#0a0a0a';
+  const line = paper ? 'rgba(20,26,36,0.16)' : 'rgba(255,255,255,0.1)';
+  const text = paper ? 'rgba(20,26,36,0.6)' : 'rgba(200,200,200,0.72)';
 
   ctx.save();
   ctx.fillStyle = bg;
@@ -2973,7 +2974,7 @@ function drawRulers(
   }
 
   ctx.fillStyle = text;
-  ctx.font = '9.5px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.font = '9.5px "SF Mono", "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
   ctx.strokeStyle = line;
 
   // Horizontal ruler.
