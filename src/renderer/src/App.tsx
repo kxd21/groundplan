@@ -3975,6 +3975,43 @@ export function App() {
     }
   }, []);
 
+  /**
+   * Reload gear and shapes. Room Viewer plans name most tables, chairs and a
+   * lot of gear without drawing them; the outline comes from the shape
+   * libraries. This reads those again and redraws, then says what is still
+   * missing, so a plan with blank spots can be fixed without reopening it.
+   */
+  const reloadGear = useCallback(
+    async (redrawOnly = false) => {
+      const result = await api.reloadShapes({ redrawOnly });
+      if (result.doc) setDoc(result.doc as Doc);
+      if (redrawOnly || !result.doc) {
+        if (!redrawOnly) showStatus(`Reloaded ${result.shapes.toLocaleString()} library shapes.`, 4000);
+        return;
+      }
+      const missing = result.unresolved;
+      if (!missing.length) {
+        showStatus(`Reloaded ${result.shapes.toLocaleString()} library shapes. Every item on the plan is drawn.`, 4000);
+        return;
+      }
+      const total = missing.reduce((n, item) => n + item.count, 0);
+      const names = missing
+        .slice(0, 4)
+        .map((item) => (item.count > 1 ? `${item.name} ×${item.count}` : item.name))
+        .join(', ');
+      const more = missing.length > 4 ? ` and ${missing.length - 4} more` : '';
+      notify(
+        `${total} ${total === 1 ? 'item is' : 'items are'} still not in any shape library: ${names}${more}. ` +
+          (total === 1
+            ? 'It shows as a dashed box. Add the Room Viewer library that has it (Inventory → Add gear), then reload.'
+            : 'They show as dashed boxes. Add the Room Viewer library that has them (Inventory → Add gear), then reload.'),
+      );
+    },
+    [notify, showStatus],
+  );
+
+  useEffect(() => api.onShapesReloaded(() => void reloadGear(true)), [reloadGear]);
+
   const redo = useCallback(async () => {
     const next = (await api.redo()) as Doc | null;
     if (next) {
@@ -5311,6 +5348,12 @@ export function App() {
       alternateOrientation: printLandscape ? 'Portrait' : 'Landscape',
     };
   }, [doc, printLandscape, printPaper, printScale, printableLayers]);
+  /** Placed items no loaded shape library draws (dashed stand-ins on the plan). */
+  const missingLibraryItems = useMemo(
+    () => (doc?.scene.unresolved ?? []).reduce((n, item) => n + item.count, 0),
+    [doc?.scene.unresolved],
+  );
+
   const furnitureCounts = useMemo(
     () => countFurniture(doc?.scene.inventory ?? []),
     [doc?.scene.inventory],
@@ -5943,6 +5986,9 @@ export function App() {
         case 'window.next':
           void focusOtherPlanWindow();
           return;
+        case 'plan.reload-gear':
+          void reloadGear();
+          return;
         case 'settings.open':
           setSettingsOpen(true);
           return;
@@ -6077,6 +6123,7 @@ export function App() {
       openOverlay,
       closeOverlay,
       popOutCalculator,
+      reloadGear,
     ],
   );
 
@@ -13123,6 +13170,20 @@ export function App() {
               .map((layer) => `${layer.label} ${layerCounts.get(layer.id) ?? 0}`)
               .join(' · ')}
           </span>
+        )}
+        {view === 'plan' && doc && (
+          <button
+            type="button"
+            className={`status-reload-gear${missingLibraryItems ? ' is-missing' : ''}`}
+            onClick={() => runCommand('plan.reload-gear')}
+            title={
+              missingLibraryItems
+                ? `${missingLibraryItems} ${missingLibraryItems === 1 ? 'item is' : 'items are'} not in any shape library and show as dashed boxes. Click to read the libraries again.`
+                : 'Read the shape libraries again and redraw tables, chairs and gear'
+            }
+          >
+            {missingLibraryItems ? `${missingLibraryItems} not found · Reload gear` : 'Reload gear'}
+          </button>
         )}
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (
