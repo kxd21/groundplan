@@ -328,7 +328,10 @@ export function IconSidebarRight({ size = 16, className }: IconProps) {
   );
 }
 
-/** The app mark: a plan sheet with a room outline. */
+/**
+ * The app mark: a G drawn as a plan wall, with a door swinging open in the
+ * accent colour. Same drawing as the app icon (build/icon.svg).
+ */
 export function Mark({ size = 18, className }: IconProps) {
   return (
     <svg
@@ -340,8 +343,9 @@ export function Mark({ size = 18, className }: IconProps) {
       aria-hidden
       focusable={false}
     >
-      <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M4.75 11.25V6.5h3.1v4.75M7.85 8.6h3.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M9.6 3.25H3.25v9.5h9.5V8H8.6" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="miter" />
+      <path d="M9.6 3.25v3" stroke="var(--accent-fill, #0b6ecb)" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M12.6 3.25a3 3 0 0 1-3 3" stroke="var(--accent-fill, #0b6ecb)" strokeWidth="1" strokeDasharray="1.2 1" />
     </svg>
   );
 }
