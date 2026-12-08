@@ -30,9 +30,13 @@ installer for your Mac, Windows, or Linux machine — or grab a file from
 Apple-notarised or Authenticode-signed, so this happens to every copy. You
 approve it once.
 
+**Why:** Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away. The app is
+the same either way; only Apple's check is missing.
+
 - **macOS 15 Sequoia / 26 Tahoe and later** — double-click, click *Done*, then
-  **System Settings → Privacy & Security → Open Anyway**, authenticate, and
-  *Open Anyway* once more. Control-clicking no longer works on these versions.
+  open **System Settings → Privacy & Security**, **scroll to the bottom**, click
+  **Open Anyway**, authenticate, and *Open Anyway* once more. Control-clicking
+  no longer works on these versions.
 - **macOS 14 Sonoma and earlier** — Control-click the app → *Open* → *Open*.
 - **Windows** — *More info* → *Run anyway*.
 
