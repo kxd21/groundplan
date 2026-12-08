@@ -9,6 +9,18 @@ Installers for a first-time setup. Existing copies can update from
 
 ### New in this build
 
+- **Measure across several points** with a running total.
+- **Turn the plan view:** 90° steps, any angle, trackpad rotate, and a
+  north-up reset.
+- **Stream Deck and Loupedeck buttons:** New plan, Hand tool, Quick rotate,
+  Export, New asset, Quick calculator and more. A press brings Groundplan
+  forward and runs the command.
+- **Item editing is split:** quick edits sit in the top bar, and exact numbers
+  live in Properties, with ⓘ tips instead of long inline text. Dark mode loses
+  its blue tint.
+
+### Also in 1.3.7
+
 - **Two plans side by side:** open a second plan next to the first one, and
   pop the calculator out into its own window.
 - **Projector lens and screen calculators** in Calculate: throw distance from
