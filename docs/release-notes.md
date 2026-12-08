@@ -11,6 +11,11 @@ the right installer for your computer. Already installed? Use
 
 ### New in this build
 
+- **New app icon:** a clean paper-plan design that matches macOS and
+  Windows, with a simpler version at small sizes.
+- **Smart snapping:** dragged items catch on nearby edges, walls and line
+  ends, with blue guides and live distances. Hold ⌘ (Ctrl on Windows) to drag
+  freely.
 - **Measure across several points** with a running total.
 - **Turn the plan view:** 90° steps, any angle, trackpad rotate, and a
   north-up reset.
@@ -28,6 +33,15 @@ the right installer for your computer. Already installed? Use
   here, Paste to replace, and a picker for stacked items.
 - **Dialogs follow dark mode**, and the calculator has a proper title bar and
   tabs.
+- **Your own AI can do more:** it gets a report of what changed after each
+  command, can make exact edits, and can lay cable runs.
+- **Build a plan from a PDF:** File → Build Plan from PDF traces a venue
+  drawing into a new plan.
+- **Calmer Layers panel:** a Figma-style layer tree with an eye and a lock on
+  each item, tool names beside the rail icons, and a tidier Properties panel.
+- **Fixes from rebuilding a real show:** Delete works again, chair and table
+  counts are right, Edit stage rebuilds in place, Front and Side views use real
+  heights, and locked doors show an Unlock button when you point at them.
 
 ### Also in 1.3.7
 
