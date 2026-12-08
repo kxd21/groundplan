@@ -145,9 +145,11 @@ export function IconSideBySide({ size = 16, className }: IconProps) {
 export function IconGroup({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size)} className={className}>
-      <rect x="2.25" y="2.25" width="5" height="5" rx="1" />
-      <rect x="8.75" y="8.75" width="5" height="5" rx="1" />
-      <path d="M7.25 4.75h2.2a2 2 0 0 1 2 2v2.2" />
+      <rect x="1.75" y="3.5" width="12.5" height="9" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="4.5" y="5.25" width="7" height="1.75" rx="0.4" fill="var(--accent-fill, #0b6ecb)" />
+      <circle cx="4.9" cy="9.7" r="1.2" fill="currentColor" />
+      <circle cx="8" cy="9.7" r="1.2" fill="currentColor" />
+      <circle cx="11.1" cy="9.7" r="1.2" fill="currentColor" />
     </svg>
   );
 }
@@ -328,7 +330,10 @@ export function IconSidebarRight({ size = 16, className }: IconProps) {
   );
 }
 
-/** The app mark: a plan sheet with a room outline. */
+/**
+ * The app mark: a room plan with the stage in the accent colour and tables.
+ * Same drawing as the app icon (build/icon-small.svg).
+ */
 export function Mark({ size = 18, className }: IconProps) {
   return (
     <svg
@@ -340,8 +345,12 @@ export function Mark({ size = 18, className }: IconProps) {
       aria-hidden
       focusable={false}
     >
-      <rect x="1.5" y="1.5" width="13" height="13" rx="3" stroke="currentColor" strokeWidth="1.3" />
-      <path d="M4.75 11.25V6.5h3.1v4.75M7.85 8.6h3.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="2.25" y="2.25" width="11.5" height="11.5" stroke="currentColor" strokeWidth="1.5" />
+      <rect x="4.5" y="4.25" width="7" height="2" rx="0.4" fill="var(--accent-fill, #0b6ecb)" />
+      <circle cx="6" cy="8.75" r="1.1" fill="currentColor" />
+      <circle cx="10" cy="8.75" r="1.1" fill="currentColor" />
+      <circle cx="6" cy="11.4" r="1.1" fill="currentColor" />
+      <circle cx="10" cy="11.4" r="1.1" fill="currentColor" />
     </svg>
   );
 }

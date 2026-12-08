@@ -16,7 +16,185 @@ export interface Bounds {
   maxY: number;
 }
 
-export type SnapKeys = { shift: boolean; alt: boolean };
+/**
+ * Modifier state while snapping.
+ *
+ * `alt` frees the drag completely (no grid, no objects). `smartOff` is the
+ * Command (Mac) / Control (Windows) hold: it turns off the smart snapping to
+ * nearby objects, walls and line ends but keeps the grid, the way Vectorworks
+ * and Figma let you nudge something right next to a neighbour without it
+ * jumping onto that neighbour's edge.
+ */
+export type SnapKeys = { shift: boolean; alt: boolean; smartOff?: boolean };
+
+/**
+ * A straight piece of drawing that things can snap to: a wall run, a drawn
+ * line, a dimension. `owner` is the selectable object it belongs to, so a
+ * dragged object never snaps to itself. `halfWidth` is half the drawn pen
+ * width; a wall drawn 4″ thick offers both faces as well as its centre line,
+ * because a riser goes flush to the face of the wall, not into it.
+ */
+export interface SnapSegment {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  owner: number;
+  halfWidth: number;
+  /** Points only: a dimension offers its ends, not its extension lines. */
+  pointsOnly?: boolean;
+}
+
+/** Everything other than object boxes that a drag can snap to. */
+export interface SnapFeatures {
+  segments: SnapSegment[];
+}
+
+/**
+ * A guide drawn while a snap holds. An `x` guide is a vertical line at
+ * x = `at` running from `from` to `to` in y; a `y` guide is the horizontal
+ * equivalent. `gap` is the clear distance between the target and the moved
+ * selection along the guide, shown as a live distance when it is not zero.
+ */
+export interface GuideLine {
+  axis: 'x' | 'y';
+  at: number;
+  from: number;
+  to: number;
+  gap?: { from: number; to: number; distance: number };
+}
+
+/**
+ * A live distance to the nearest neighbour. An `x` gap runs horizontally from
+ * x = `from` to x = `to` at height `across`; a `y` gap runs vertically.
+ */
+export interface GapMark {
+  axis: 'x' | 'y';
+  from: number;
+  to: number;
+  across: number;
+  distance: number;
+}
+
+/**
+ * What to draw while dragging. `x` and `y` are the winning guide positions
+ * (kept for callers that only need those); `lines`, `gaps` and `points` are
+ * the full smart-guide picture.
+ */
+export interface SnapGuides {
+  x?: number;
+  y?: number;
+  lines?: GuideLine[];
+  gaps?: GapMark[];
+  points?: { x: number; y: number }[];
+}
+
+/** How close, in screen pixels, a drag has to come before it snaps. */
+export const SNAP_PIXELS = 7;
+
+/**
+ * Collects the snappable segments from drawn primitives.
+ *
+ * Walls, free-drawn lines and dimensions are what a drag should catch. The
+ * outlines inside a catalogue item (the four sides of a chair) are not: the
+ * item's own box already covers those, and offering every chair leg as a
+ * target would make a dense plan impossible to drag through.
+ */
+export function collectSnapSegments(
+  primitives: Iterable<{
+    type: string;
+    pts: number[];
+    selectId: number;
+    layer: string;
+    owner?: string;
+    penWidth?: number;
+    visible: boolean;
+  }>,
+  limit = 20000,
+): SnapSegment[] {
+  const out: SnapSegment[] = [];
+  for (const p of primitives) {
+    if (!p.visible || p.type === 'text' || p.pts.length < 4) continue;
+    const isWall = p.layer === 'walls';
+    const isDimension = p.type === 'dimension';
+    if (!isWall && !isDimension && p.owner) continue;
+    const halfWidth = isWall && p.penWidth && p.penWidth > 1 ? p.penWidth / 2 : 0;
+    const pts = p.pts;
+    if (isDimension) {
+      // The two measured ends are the first and last points of the run.
+      const n = pts.length;
+      out.push({
+        x0: pts[0]!,
+        y0: pts[1]!,
+        x1: pts[n - 2]!,
+        y1: pts[n - 1]!,
+        owner: p.selectId,
+        halfWidth: 0,
+        pointsOnly: true,
+      });
+    } else if (p.type === 'bezier') {
+      const n = pts.length;
+      out.push({ x0: pts[0]!, y0: pts[1]!, x1: pts[n - 2]!, y1: pts[n - 1]!, owner: p.selectId, halfWidth, pointsOnly: true });
+    } else {
+      for (let i = 0; i + 3 < pts.length; i += 2) {
+        out.push({ x0: pts[i]!, y0: pts[i + 1]!, x1: pts[i + 2]!, y1: pts[i + 3]!, owner: p.selectId, halfWidth });
+      }
+      if (p.type === 'polygon' && pts.length >= 6) {
+        const n = pts.length;
+        out.push({ x0: pts[n - 2]!, y0: pts[n - 1]!, x1: pts[0]!, y1: pts[1]!, owner: p.selectId, halfWidth });
+      }
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/**
+ * Where a single click lands for a drawing tool: on the nearest wall corner,
+ * line end, dimension end, or an object's corner, edge middle or centre.
+ *
+ * This is the "endpoint" snap every CAD tool has. Drawing a dimension from
+ * one wall corner to another by eye is never exact; this makes it exact.
+ * Returns null when nothing is within reach, so the caller can fall back to
+ * the grid.
+ */
+export function snapToFeaturePoint(
+  point: { x: number; y: number },
+  objectBounds: Map<number, Bounds>,
+  features: SnapFeatures | undefined,
+  viewScale: number,
+): { x: number; y: number } | null {
+  const reach = SNAP_PIXELS / viewScale;
+  let best: { x: number; y: number } | null = null;
+  let bestD = reach;
+  const offer = (x: number, y: number) => {
+    const d = Math.hypot(x - point.x, y - point.y);
+    if (d < bestD) {
+      bestD = d;
+      best = { x, y };
+    }
+  };
+  for (const seg of features?.segments ?? []) {
+    offer(seg.x0, seg.y0);
+    offer(seg.x1, seg.y1);
+  }
+  for (const b of objectBounds.values()) {
+    if (
+      point.x < b.minX - reach ||
+      point.x > b.maxX + reach ||
+      point.y < b.minY - reach ||
+      point.y > b.maxY + reach
+    ) {
+      continue;
+    }
+    const cx = (b.minX + b.maxX) / 2;
+    const cy = (b.minY + b.maxY) / 2;
+    for (const x of [b.minX, cx, b.maxX]) {
+      for (const y of [b.minY, cy, b.maxY]) offer(x, y);
+    }
+  }
+  return best;
+}
 
 /**
  * Step used while dragging / placing on the plan.
@@ -88,7 +266,8 @@ export function applySnap(
   objectSnap: boolean,
   units: UnitSystem = 'imperial',
   keys: SnapKeys = { shift: false, alt: false },
-): { dx: number; dy: number; guides: { x?: number; y?: number } } {
+  features?: SnapFeatures,
+): { dx: number; dy: number; guides: SnapGuides } {
   if (!selection.length) return { ...raw, guides: {} };
 
   const moving = boundsOfMany(objectBounds, selection);
@@ -103,9 +282,9 @@ export function applySnap(
   const movingY = [movedMinY, (movedMinY + movedMaxY) / 2, movedMaxY];
 
   // Snap tolerance is a fixed screen distance, so it feels the same at any zoom.
-  const tolerance = 7 / viewScale;
+  const tolerance = SNAP_PIXELS / viewScale;
   const selected = new Set(selection);
-  const guides: { x?: number; y?: number } = {};
+  const guides: SnapGuides = {};
   let dx = raw.dx;
   let dy = raw.dy;
 
@@ -114,23 +293,43 @@ export function applySnap(
    *
    * `shift` is what to add to the drag; `at` is where to draw the guide. Ties
    * are broken by `rank`, low first, so an edge pairing beats a centre pairing
-   * when both are equally close.
+   * when both are equally close. `lo`/`hi` is how far the target reaches along
+   * the guide, so the guide can be drawn from the target to the selection
+   * rather than across the whole sheet.
    */
-  type Hit = { shift: number; at: number; gap: number; rank: number };
+  type Hit = { shift: number; at: number; gap: number; rank: number; lo: number; hi: number };
   let bestX: Hit | null = null;
   let bestY: Hit | null = null;
+  // Every target that lines up exactly with the winner draws its own guide.
+  const xTargets: { at: number; lo: number; hi: number }[] = [];
+  const yTargets: { at: number; lo: number; hi: number }[] = [];
 
   const consider = (
     current: Hit | null,
     movingAt: number,
     targetAt: number,
     rank: number,
+    lo: number,
+    hi: number,
   ): Hit | null => {
     const gap = Math.abs(targetAt - movingAt);
     if (gap >= tolerance) return current;
     if (current && (current.gap < gap || (current.gap === gap && current.rank <= rank))) return current;
-    return { shift: targetAt - movingAt, at: targetAt, gap, rank };
+    return { shift: targetAt - movingAt, at: targetAt, gap, rank, lo, hi };
   };
+
+  const smart = objectSnap && !keys.alt && !keys.smartOff;
+  // Only things near the drag can win, and scanning the whole plan on a
+  // 2,000-chair drawing is what makes a drag stutter. A generous window
+  // around the moving box keeps this proportional to what is on screen.
+  const window = tolerance * 40;
+  const near = (minX: number, minY: number, maxX: number, maxY: number) =>
+    !(
+      maxX < movedMinX - window ||
+      minX > movedMaxX + window ||
+      maxY < movedMinY - window ||
+      minY > movedMaxY + window
+    );
 
   /*
    * The old guard was `selection.length <= 40`, which turned object snapping
@@ -140,22 +339,11 @@ export function applySnap(
    * selected, so the selection size was never the thing to limit. The bound
    * that matters is how many candidates get scanned, and that is capped below.
    */
-  if (objectSnap && !keys.alt) {
-    // Only objects near the drag can win, and scanning the whole plan on a
-    // 2,000-chair drawing is what makes a drag stutter. A generous window
-    // around the moving box keeps this proportional to what is on screen.
-    const window = tolerance * 40;
+  if (smart) {
     for (const [id, bounds] of objectBounds) {
       if (selected.has(id)) continue;
-      if (
-        bounds.maxX < movedMinX - window ||
-        bounds.minX > movedMaxX + window ||
-        bounds.maxY < movedMinY - window ||
-        bounds.minY > movedMaxY + window
-      ) {
-        continue;
-      }
       const { minX, minY, maxX, maxY } = bounds;
+      if (!near(minX, minY, maxX, maxY)) continue;
       const targetX = [minX, (minX + maxX) / 2, maxX];
       const targetY = [minY, (minY + maxY) / 2, maxY];
 
@@ -163,9 +351,67 @@ export function applySnap(
         for (let t = 0; t < 3; t++) {
           // Rank 0 is edge-to-edge, 2 is centre-to-centre, 1 is the mixed case.
           const rank = (m === 1 ? 1 : 0) + (t === 1 ? 1 : 0);
-          bestX = consider(bestX, movingX[m]!, targetX[t]!, rank);
-          bestY = consider(bestY, movingY[m]!, targetY[t]!, rank);
+          bestX = consider(bestX, movingX[m]!, targetX[t]!, rank, minY, maxY);
+          bestY = consider(bestY, movingY[m]!, targetY[t]!, rank, minX, maxX);
         }
+      }
+    }
+
+    /*
+     * Walls, drawn lines and dimension ends. A straight run that is level or
+     * plumb offers its line (and, for a thick wall, both faces) to the
+     * moving box's edges; every run offers its two ends as points, so a
+     * corner of the selection can land on a wall corner or a line end.
+     */
+    for (const seg of features?.segments ?? []) {
+      if (selected.has(seg.owner)) continue;
+      const sMinX = Math.min(seg.x0, seg.x1);
+      const sMaxX = Math.max(seg.x0, seg.x1);
+      const sMinY = Math.min(seg.y0, seg.y1);
+      const sMaxY = Math.max(seg.y0, seg.y1);
+      if (!near(sMinX - seg.halfWidth, sMinY - seg.halfWidth, sMaxX + seg.halfWidth, sMaxY + seg.halfWidth)) continue;
+
+      for (const [px, py] of [
+        [seg.x0, seg.y0],
+        [seg.x1, seg.y1],
+      ] as const) {
+        for (let m = 0; m < 3; m++) {
+          // An end point is a single spot; edges reach it before centres do.
+          const rank = m === 1 ? 1 : 0;
+          bestX = consider(bestX, movingX[m]!, px, rank, py, py);
+          bestY = consider(bestY, movingY[m]!, py, rank, px, px);
+        }
+      }
+      if (seg.pointsOnly) continue;
+
+      const length = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
+      if (!(length > 0)) continue;
+      const level = Math.abs(seg.y1 - seg.y0) <= length * 1e-3;
+      const plumb = Math.abs(seg.x1 - seg.x0) <= length * 1e-3;
+      // A wall only catches what is beside it, not something a room away
+      // that happens to share its line.
+      if (level && movedMaxX >= sMinX - window && movedMinX <= sMaxX + window) {
+        const y = (seg.y0 + seg.y1) / 2;
+        const h = seg.halfWidth;
+        // Below the wall: the top edge meets the near face. Above: the bottom edge.
+        bestY = consider(bestY, movedMaxY, y - h, 0, sMinX, sMaxX);
+        bestY = consider(bestY, movedMinY, y + h, 0, sMinX, sMaxX);
+        if (h > 0) {
+          bestY = consider(bestY, movedMaxY, y, 1, sMinX, sMaxX);
+          bestY = consider(bestY, movedMinY, y, 1, sMinX, sMaxX);
+        }
+        bestY = consider(bestY, movingY[1]!, y, 2, sMinX, sMaxX);
+      }
+      if (plumb && movedMaxY >= sMinY - window && movedMinY <= sMaxY + window) {
+        const x = (seg.x0 + seg.x1) / 2;
+        const h = seg.halfWidth;
+        bestX = consider(bestX, movedMaxX, x - h, 0, sMinY, sMaxY);
+        bestX = consider(bestX, movedMinX, x + h, 0, sMinY, sMaxY);
+        if (h > 0) {
+          bestX = consider(bestX, movedMaxX, x, 1, sMinY, sMaxY);
+          bestX = consider(bestX, movedMinX, x, 1, sMinY, sMaxY);
+        }
+        bestX = consider(bestX, movingX[1]!, x, 2, sMinY, sMaxY);
       }
     }
   }
@@ -188,7 +434,125 @@ export function applySnap(
     dy += snapScalar(centreY, gridStep) - centreY;
   }
 
+  if (smart) {
+    const final: Bounds = {
+      minX: moving.minX + dx,
+      minY: moving.minY + dy,
+      maxX: moving.maxX + dx,
+      maxY: moving.maxY + dy,
+    };
+    if (bestX) xTargets.push({ at: bestX.at, lo: bestX.lo, hi: bestX.hi });
+    if (bestY) yTargets.push({ at: bestY.at, lo: bestY.lo, hi: bestY.hi });
+    guides.lines = [
+      ...xTargets.map((t) => guideLine('x', t, final.minY, final.maxY)),
+      ...yTargets.map((t) => guideLine('y', t, final.minX, final.maxX)),
+    ];
+    // Distances reach further than snapping does: a gap is worth reading
+    // before it is close enough to catch.
+    guides.gaps = nearestGaps(final, objectBounds, selected, features, 300 / viewScale);
+    const points: { x: number; y: number }[] = [];
+    if (bestX && bestY && bestX.lo === bestX.hi && bestY.lo === bestY.hi) {
+      // Both axes caught the same end point: a corner landed on a corner.
+      points.push({ x: bestX.at, y: bestY.at });
+    }
+    if (points.length) guides.points = points;
+  }
+
   return { dx, dy, guides };
+}
+
+/** A guide from the target to the moved selection, with the clear gap between. */
+function guideLine(
+  axis: 'x' | 'y',
+  target: { at: number; lo: number; hi: number },
+  movedLo: number,
+  movedHi: number,
+): GuideLine {
+  const line: GuideLine = {
+    axis,
+    at: target.at,
+    from: Math.min(target.lo, movedLo),
+    to: Math.max(target.hi, movedHi),
+  };
+  if (target.hi < movedLo) {
+    line.gap = { from: target.hi, to: movedLo, distance: movedLo - target.hi };
+  } else if (target.lo > movedHi) {
+    line.gap = { from: movedHi, to: target.lo, distance: target.lo - movedHi };
+  }
+  return line;
+}
+
+/**
+ * The clear distance from the moved selection to the nearest thing on each
+ * side: left, right, below and above. Only neighbours that overlap the
+ * selection across the gap count, so the number is the distance you would
+ * actually measure with a tape between the two.
+ */
+export function nearestGaps(
+  moved: Bounds,
+  objectBounds: Map<number, Bounds>,
+  selected: Set<number>,
+  features: SnapFeatures | undefined,
+  reach: number,
+): GapMark[] {
+  type Side = { distance: number; edge: number; lo: number; hi: number } | null;
+  let left: Side = null;
+  let right: Side = null;
+  let below: Side = null;
+  let above: Side = null;
+  const take = (current: Side, distance: number, edge: number, lo: number, hi: number): Side =>
+    distance >= 0 && distance <= reach && (!current || distance < current.distance)
+      ? { distance, edge, lo, hi }
+      : current;
+
+  const offerBox = (b: Bounds) => {
+    const overlapY = b.maxY > moved.minY && b.minY < moved.maxY;
+    const overlapX = b.maxX > moved.minX && b.minX < moved.maxX;
+    if (overlapY) {
+      const lo = Math.max(b.minY, moved.minY);
+      const hi = Math.min(b.maxY, moved.maxY);
+      left = take(left, moved.minX - b.maxX, b.maxX, lo, hi);
+      right = take(right, b.minX - moved.maxX, b.minX, lo, hi);
+    }
+    if (overlapX) {
+      const lo = Math.max(b.minX, moved.minX);
+      const hi = Math.min(b.maxX, moved.maxX);
+      below = take(below, moved.minY - b.maxY, b.maxY, lo, hi);
+      above = take(above, b.minY - moved.maxY, b.minY, lo, hi);
+    }
+  };
+
+  for (const [id, b] of objectBounds) {
+    if (selected.has(id)) continue;
+    // Something the selection sits inside (the room outline, a stage the
+    // chairs are on) is not a neighbour across a gap.
+    if (b.minX <= moved.minX && b.maxX >= moved.maxX && b.minY <= moved.minY && b.maxY >= moved.maxY) continue;
+    offerBox(b);
+  }
+  for (const seg of features?.segments ?? []) {
+    if (selected.has(seg.owner) || seg.pointsOnly) continue;
+    const length = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
+    if (!(length > 0)) continue;
+    const h = seg.halfWidth;
+    if (Math.abs(seg.y1 - seg.y0) <= length * 1e-3) {
+      const y = (seg.y0 + seg.y1) / 2;
+      offerBox({ minX: Math.min(seg.x0, seg.x1), maxX: Math.max(seg.x0, seg.x1), minY: y - h, maxY: y + h });
+    } else if (Math.abs(seg.x1 - seg.x0) <= length * 1e-3) {
+      const x = (seg.x0 + seg.x1) / 2;
+      offerBox({ minY: Math.min(seg.y0, seg.y1), maxY: Math.max(seg.y0, seg.y1), minX: x - h, maxX: x + h });
+    }
+  }
+
+  const out: GapMark[] = [];
+  const l = left as Side;
+  const r = right as Side;
+  const b = below as Side;
+  const a = above as Side;
+  if (l && l.distance > 0) out.push({ axis: 'x', from: l.edge, to: moved.minX, across: (l.lo + l.hi) / 2, distance: l.distance });
+  if (r && r.distance > 0) out.push({ axis: 'x', from: moved.maxX, to: r.edge, across: (r.lo + r.hi) / 2, distance: r.distance });
+  if (b && b.distance > 0) out.push({ axis: 'y', from: b.edge, to: moved.minY, across: (b.lo + b.hi) / 2, distance: b.distance });
+  if (a && a.distance > 0) out.push({ axis: 'y', from: moved.maxY, to: a.edge, across: (a.lo + a.hi) / 2, distance: a.distance });
+  return out;
 }
 
 /** Combined bounding box of a whole selection. */

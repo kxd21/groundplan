@@ -14,6 +14,9 @@
 import {
   applySnap,
   boundsOfMany,
+  collectSnapSegments,
+  snapToFeaturePoint,
+  type SnapFeatures,
   constrainSpanEnd,
   spanConstraintFor,
   type Bounds,
@@ -248,6 +251,77 @@ console.log('\ngrid snapping is the fallback, not the winner');
   );
   const nowhere = constrainSpanEnd(from, from, 'angle');
   check('a zero-length span does not become NaN', Number.isFinite(nowhere.x) && Number.isFinite(nowhere.y));
+}
+
+
+console.log('\nwalls, lines and dimension ends');
+{
+  // A 4in-thick wall along y = 20ft, from x = 0 to 40ft.
+  const wallY = 20 * F;
+  const features: SnapFeatures = {
+    segments: collectSnapSegments([
+      { type: 'line', pts: [0, wallY, 40 * F, wallY], selectId: 9, layer: 'walls', penWidth: 40, visible: true },
+      // A chair leg inside a catalogue item: never a target.
+      { type: 'line', pts: [0, 5 * F + 3, 10, 5 * F + 3], selectId: 8, layer: 'furniture', owner: 'Chair', visible: true },
+      { type: 'dimension', pts: [30 * F, 2 * F, 34 * F, 2 * F], selectId: 7, layer: 'annotation', visible: true },
+    ]),
+  };
+  check('catalogue outlines are not offered as targets', !features.segments.some((s) => s.owner === 8));
+
+  // Deck below the wall, its top edge 4 units short of the wall's near face.
+  const bounds = new Map<number, Bounds>([[2, deck(10 * F, 0)]]);
+  const face = wallY - 20;
+  const raw = { dx: 0, dy: face - 4 - 4 * F };
+  const snapped = applySnap(bounds, [2], raw, 0, SCALE, true, 'imperial', FREE, features);
+  check('a deck goes flush to the face of a thick wall', Math.abs(4 * F + snapped.dy - face) < 1e-6, `top ${4 * F + snapped.dy} want ${face}`);
+  check('and a blue guide is drawn along the wall', snapped.guides.lines?.some((l) => l.axis === 'y' && l.at === face) === true);
+
+  // Corner onto a dimension end point.
+  const near = applySnap(bounds, [2], { dx: 30 * F - 10 * F - 3, dy: 2 * F + 4 }, 0, SCALE, true, 'imperial', FREE, features);
+  check(
+    'a corner lands on a dimension end',
+    Math.abs(10 * F + near.dx - 30 * F) < 1e-6 && Math.abs(near.dy - 2 * F) < 1e-6,
+    `dx ${near.dx} dy ${near.dy}`,
+  );
+  check('and the landing is marked', near.guides.points?.length === 1);
+
+  const rawNear = { dx: 0, dy: face - 6 - 4 * F };
+  const off = applySnap(bounds, [2], rawNear, 0, SCALE, true, 'imperial', { ...FREE, smartOff: true }, features);
+  // The grid (1in when the plan has none) still applies; the wall does not.
+  check('holding Command/Control drags past the wall', Math.abs(off.dy - rawNear.dy) <= 5 && 4 * F + off.dy !== face, `dy ${off.dy}`);
+}
+
+console.log('\nlive distances');
+{
+  const bounds = new Map<number, Bounds>([
+    [1, deck(0, 0)],
+    [2, deck(2000, 0)],
+  ]);
+  // Drag deck 2 so it sits 2ft right of deck 1 (outside snap tolerance).
+  const raw = { dx: 8 * F + 2 * F - 2000, dy: 0 };
+  const snapped = applySnap(bounds, [2], raw, 0, SCALE, true, 'imperial', FREE);
+  const gap = snapped.guides.gaps?.find((g) => g.axis === 'x');
+  check('the gap to the neighbour on the left is reported', !!gap && Math.abs(gap.distance - 2 * F) < 1e-6, JSON.stringify(snapped.guides.gaps));
+  const aligned = snapped.guides.lines?.find((l) => l.axis === 'y');
+  check('the shared bottom edge draws a guide', !!aligned);
+}
+
+console.log('\ndrawing clicks catch corners and line ends');
+{
+  const bounds = new Map<number, Bounds>([[1, deck(0, 0)]]);
+  const features: SnapFeatures = {
+    segments: collectSnapSegments([
+      { type: 'polyline', pts: [100 * F, 0, 100 * F, 50 * F], selectId: 3, layer: 'walls', visible: true },
+    ]),
+  };
+  const corner = snapToFeaturePoint({ x: 8 * F + 4, y: 4 * F - 3 }, bounds, features, SCALE);
+  check('a click near a deck corner lands on it', corner?.x === 8 * F && corner?.y === 4 * F, JSON.stringify(corner));
+  const end = snapToFeaturePoint({ x: 100 * F + 2, y: 50 * F - 5 }, bounds, features, SCALE);
+  check('a click near a wall end lands on it', end?.x === 100 * F && end?.y === 50 * F, JSON.stringify(end));
+  const none = snapToFeaturePoint({ x: 50 * F, y: 50 * F }, bounds, features, SCALE);
+  check('a click in open floor is left alone', none === null);
+  const zoomedOut = snapToFeaturePoint({ x: 8 * F + 40, y: 4 * F }, bounds, features, 0.1);
+  check('reach scales with zoom (40 units is 4 px when zoomed out)', zoomedOut?.x === 8 * F);
 }
 
 console.log(`\n${passed}/${passed + failed} checks passed`);

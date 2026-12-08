@@ -56,6 +56,7 @@
     "dist:mac:signed": "npm run build:starter-inventory && npm run build:dmg-background && npm run build && GROUNDPLAN_SIGNED=1 electron-builder --mac --config electron-builder.signed.yml --publish never",
     "verify:mac-signature": "bash tools/verify-mac-signature.sh",
     "build:dmg-background": "electron tools/make-dmg-background.cjs",
+    "build:icon": "electron tools/make-app-icon.cjs",
     "preview:download": "electron tools/capture-download-page.cjs",
     "test:ui-hardcore": "node tools/run-ui-hardcore.mjs",
     "test:ui-tools": "node tools/run-ui-tools.mjs",
