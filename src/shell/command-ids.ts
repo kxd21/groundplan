@@ -7,6 +7,7 @@ export const COMMAND_IDS = [
   'palette.open',
   'plan.new',
   'plan.open',
+  'plan.import-pdf',
   'plan.open-folder',
   'plan.save',
   'plan.save-as',
@@ -92,6 +93,7 @@ export const COMMAND_IDS = [
   'view.panels',
   'view.present',
   'view.focus-layer-exit',
+  'plan.reload-gear',
 ] as const;
 
 export type CommandId = (typeof COMMAND_IDS)[number];
@@ -112,6 +114,7 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'palette.open', title: 'Command palette', section: 'Help', shortcut: '⌘K' },
   { id: 'plan.new', title: 'New plan', section: 'Plan', shortcut: '⌘N' },
   { id: 'plan.open', title: 'Open plan', section: 'Plan', shortcut: '⌘O' },
+  { id: 'plan.import-pdf', title: 'Build plan from PDF…', section: 'Plan' },
   { id: 'plan.open-folder', title: 'Open folder', section: 'Plan', shortcut: '⇧⌘O' },
   { id: 'plan.save', title: 'Save', section: 'Plan', shortcut: '⌘S' },
   { id: 'plan.save-as', title: 'Save as…', section: 'Plan', shortcut: '⇧⌘S' },
@@ -176,6 +179,7 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'edit.select-all', title: 'Select all', section: 'Edit', shortcut: '⌘A' },
   { id: 'guide.open', title: 'Guide: draw a diagram step by step', section: 'Help' },
   { id: 'ai.draw', title: 'Ask AI to draw', section: 'Help' },
+  { id: 'plan.reload-gear', title: 'Reload gear and shapes', section: 'Plan' },
 ];
 
 /** Map legacy menu IPC channels onto structured command IDs. */
@@ -183,6 +187,7 @@ export const MENU_TO_COMMAND: Record<string, CommandId> = {
   'menu:settings': 'settings.open',
   'menu:new': 'plan.new',
   'menu:open': 'plan.open',
+  'menu:import-pdf': 'plan.import-pdf',
   'menu:open-folder': 'plan.open-folder',
   'menu:save': 'plan.save',
   'menu:save-as': 'plan.save-as',
@@ -214,4 +219,5 @@ export const MENU_TO_COMMAND: Record<string, CommandId> = {
   'menu:mode-draw': 'mode.draw',
   'menu:open-beside': 'window.open-beside',
   'menu:new-beside': 'window.new-beside',
+  'menu:reload-gear': 'plan.reload-gear',
 };

@@ -14,8 +14,8 @@
 
 .app {
   --sh-bg: #000;
-  --sh-panel: rgba(22, 22, 24, 0.94);
-  --sh-panel-solid: #161618;
+  --sh-panel: rgba(22, 22, 22, 0.94);
+  --sh-panel-solid: #161616;
   --sh-line: rgba(255, 255, 255, 0.13);
   --sh-line-soft: rgba(255, 255, 255, 0.08);
   --sh-rule: #262626;
@@ -35,6 +35,7 @@
   --sh-accent-soft: rgba(10, 132, 255, 0.32);
   --sh-accent-ring: rgba(10, 132, 255, 0.6);
   --sh-ok: #30d158;
+  --sh-warn: #ffd60a;
   --sh-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 50px rgba(0, 0, 0, 0.6);
   --sh-canvas: #030303;
   --sh-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
@@ -42,16 +43,16 @@
 }
 
 .app[data-theme='light'] {
-  --sh-bg: #ececee;
+  --sh-bg: #ececec;
   --sh-panel: rgba(255, 255, 255, 0.94);
   --sh-panel-solid: #ffffff;
   --sh-line: rgba(0, 0, 0, 0.12);
   --sh-line-soft: rgba(0, 0, 0, 0.07);
-  --sh-rule: #e3e3e6;
-  --sh-ink: #1d1d1f;
-  --sh-ink-2: #3a3a3c;
-  --sh-ink-3: #545458;
-  --sh-ink-4: #636366;
+  --sh-rule: #e3e3e3;
+  --sh-ink: #1d1d1d;
+  --sh-ink-2: #3a3a3a;
+  --sh-ink-3: #545454;
+  --sh-ink-4: #636363;
   --sh-fill: rgba(0, 0, 0, 0.035);
   --sh-fill-2: rgba(0, 0, 0, 0.06);
   --sh-fill-3: rgba(0, 0, 0, 0.09);
@@ -63,6 +64,7 @@
   --sh-accent-soft: rgba(0, 122, 255, 0.14);
   --sh-accent-ring: rgba(0, 122, 255, 0.5);
   --sh-ok: #248a3d;
+  --sh-warn: #a64b00;
   --sh-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 12px 32px rgba(0, 0, 0, 0.1);
   --sh-canvas: #fbfbfb;
 }
@@ -498,7 +500,7 @@
 }
 
 .app[data-theme='light'] .tool-options-sep {
-  background: #d1d1d6;
+  background: #d1d1d1;
 }
 
 .tool-options-label {
@@ -781,7 +783,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail .editor-rail-divider {
-  background: #d1d1d6;
+  background: #d1d1d1;
 }
 
 .app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action) {
@@ -814,7 +816,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active {
-  background: #1d1d1f;
+  background: #1d1d1d;
   color: #fff;
   box-shadow: none;
 }
@@ -1180,7 +1182,7 @@
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  background: rgba(28, 28, 30, 0.95);
+  background: rgba(28, 28, 28, 0.95);
   overflow: hidden;
 }
 
@@ -1312,6 +1314,36 @@
 
 .app[data-theme] .statusbar .status-context:empty {
   display: none;
+}
+
+/* Reload gear and shapes. Quiet until the plan has items no shape library
+   draws; then it says how many, in the warning colour. */
+.app[data-theme] .statusbar .status-reload-gear {
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.app[data-theme] .statusbar .status-reload-gear:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .statusbar .status-reload-gear.is-missing {
+  border-color: var(--sh-warn);
+  color: var(--sh-warn);
+}
+
+.app[data-theme] .statusbar .status-reload-gear.is-missing:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-warn);
 }
 
 /* ── Fixes after first side-by-side ───────────────────────────────────── */
@@ -2398,9 +2430,9 @@
 :root[data-theme] .command-palette {
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 16px;
-  background: #161618;
+  background: #161616;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 :root[data-theme] .command-palette-header {
@@ -2412,7 +2444,7 @@
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 :root[data-theme] .command-palette-input::placeholder {
@@ -2429,7 +2461,7 @@
   border-color: rgba(0, 0, 0, 0.12);
   background: #fff;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18);
-  color: #1d1d1f;
+  color: #1d1d1d;
 }
 
 :root[data-theme='light'] .command-palette-header {
@@ -2439,11 +2471,11 @@
 :root[data-theme='light'] .command-palette-input {
   border-color: rgba(0, 0, 0, 0.12);
   background: rgba(0, 0, 0, 0.035);
-  color: #1d1d1f;
+  color: #1d1d1d;
 }
 
 :root[data-theme='light'] .command-palette-input::placeholder {
-  color: #636366;
+  color: #636363;
 }
 
 /* Inspector groups are grids; keep their single column inside the card. */
@@ -3125,7 +3157,7 @@
 .app[data-theme] .inspector .selected-item-section > section > .section-title:not(.inspector-kind-chip) { display: none; }
 
 /* Leftover blue-grey ("steel") tints from the old theme: the selected-item
-   card was accent-mixed into the surface (#1d242c), and a few borders were
+   card was accent-mixed into the surface (#232323), and a few borders were
    slate. Panels are neutral; colour only where it means something. */
 .app[data-theme] .inspector .selected-item-section,
 .app[data-theme] .inspector .selected-item-section.has-selection {
@@ -3234,4 +3266,1188 @@
 .app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
   align-self: flex-start;
   display: inline-flex;
+}
+
+/* =========================================================================
+   Calm Layers tab (Figma Layers / DialKit-style rows)
+   Prince: "without removing capabilities ... less visually overstimulating".
+   Every control stays; boxes, all-caps and always-on repeats go.
+   ========================================================================= */
+
+/* Status strip: one slim line instead of a two-line banner. */
+.app[data-theme] .inspector-context {
+  min-height: 0;
+  padding: 6px 8px;
+  border-radius: 9px;
+  gap: 8px;
+}
+.app[data-theme] .inspector-context.is-tool-active {
+  background: var(--sh-accent-soft);
+}
+.app[data-theme] .inspector-context .link-btn {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sh-accent-text);
+}
+
+/* Background image: a single row until opened. */
+.app[data-theme] .section.background-layer-section {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.app[data-theme] .background-layer-card.is-collapsible {
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .background-layer-card.is-collapsible > header {
+  padding: 4px;
+  margin: 0;
+  border-radius: 8px;
+  gap: 8px;
+}
+.app[data-theme] .background-layer-card.is-collapsible > header:hover,
+.app[data-theme] .background-layer-card.is-open > header {
+  background: var(--sh-fill);
+}
+.app[data-theme] .background-layer-card.is-collapsible .background-layer-icon {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--sh-fill-2);
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .background-layer-card.is-collapsible .background-header-actions {
+  gap: 0;
+}
+.app[data-theme] .background-layer-card.is-collapsible .background-header-actions button {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  box-shadow: none;
+}
+.app[data-theme] .background-layer-card.is-collapsible .background-header-actions button.is-on {
+  color: var(--sh-accent-text);
+  background: transparent;
+}
+.app[data-theme] .background-layer-card.is-collapsible .background-header-actions button:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+.app[data-theme] .background-layer-card .background-disclosure svg {
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+.app[data-theme] .background-layer-card.is-open .background-disclosure svg {
+  transform: none;
+}
+
+/* Opened: label/value rows, filled inputs, no outlines. */
+.app[data-theme] .background-layer-card.is-open > :not(header):not(input) {
+  margin-left: 4px;
+  margin-right: 4px;
+}
+.app[data-theme] .background-layer-card.is-open .snappy-slider,
+.app[data-theme] .background-layer-card.is-open .background-opacity-slider {
+  margin-top: 8px;
+}
+.app[data-theme] .background-layer-card.is-open label > span,
+.app[data-theme] .background-layer-card.is-open .snappy-slider-label,
+.app[data-theme] .background-layer-card.is-open .background-nudge > span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sh-ink-2);
+}
+.app[data-theme] .background-layer-card.is-open input:not([type='checkbox']):not([type='range']) {
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--sh-fill);
+  box-shadow: none;
+  font-size: 12px;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row {
+  margin-top: 10px;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row > button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-accent-text);
+  font-weight: 600;
+  padding: 0 4px;
+}
+/* The help paragraph becomes a tip on "Known drawing width". */
+.app[data-theme] .background-layer-card.is-open .background-scale-hint {
+  display: none;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row label > span::after {
+  content: 'i';
+  display: inline-grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+  margin-left: 5px;
+  border: 1px solid var(--sh-ink-4);
+  border-radius: 50%;
+  color: var(--sh-ink-3);
+  font: italic 600 9px/1 Georgia, serif;
+  vertical-align: 1px;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row label {
+  position: relative;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row label:has(> span:hover)::after {
+  content: 'Prefer two-point scale for a measured wall. Or enter the full drawing width, then trace the room.';
+  position: absolute;
+  z-index: 30;
+  top: 20px;
+  left: 0;
+  width: 220px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--sh-panel-solid);
+  box-shadow: var(--sh-shadow);
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: normal;
+}
+/* Quick actions: quiet text buttons on one line. */
+.app[data-theme] .background-layer-card .background-quick-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  margin: 10px 0 4px;
+}
+.app[data-theme] .background-layer-card .background-quick-actions button {
+  flex: none;
+  min-height: 0;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.app[data-theme] .background-layer-card .background-quick-actions button:hover:not(:disabled) {
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+}
+.app[data-theme] .background-layer-card .background-quick-actions .danger {
+  margin-left: auto;
+  color: var(--sh-warn, #d93025);
+}
+/* Rarely used: position, size, rotation and nudge sit one more click in. */
+.app[data-theme] .background-placement-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  cursor: default;
+  list-style: none;
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .background-placement-more > summary::-webkit-details-marker {
+  display: none;
+}
+.app[data-theme] .background-placement-more > summary::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.4px solid currentColor;
+  border-bottom: 1.4px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+  margin: 0 3px 0 2px;
+}
+.app[data-theme] .background-placement-more[open] > summary::before {
+  transform: rotate(45deg);
+}
+.app[data-theme] .background-layer-card.is-open .background-placement-grid {
+  gap: 6px;
+}
+.app[data-theme] .background-layer-card.is-open .background-nudge {
+  margin-top: 8px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.app[data-theme] .background-layer-card.is-open .background-nudge button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .background-layer-card.is-open .background-nudge button:hover:not(:disabled) {
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+}
+
+/* Layers heading: one quiet line with Show all / Hide all as text. */
+.app[data-theme] .layer-manager > .section-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--sh-ink);
+}
+.app[data-theme] .layer-manager .layer-summary {
+  font-weight: 400;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .layer-manager .layer-bulk-actions {
+  display: flex;
+  gap: 2px;
+  margin: -4px 0 6px;
+}
+.app[data-theme] .layer-manager .layer-bulk-actions button {
+  flex: none;
+  height: 24px;
+  min-height: 0;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .layer-manager .layer-bulk-actions button svg {
+  display: none;
+}
+.app[data-theme] .layer-manager .layer-bulk-actions button:hover:not(:disabled) {
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+}
+.app[data-theme] .layer-manager .layer-search {
+  border: 0;
+  background: var(--sh-fill);
+  box-shadow: none;
+}
+.app[data-theme] .layer-manager .layer-search input {
+  font-family: inherit;
+}
+
+/* Groups: no boxes. Heading is a plain disclosure row; Select / Hide appear
+   when you point at the group. */
+.app[data-theme] .layer-manager .layer-group {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.app[data-theme] .layer-manager .layer-group + .layer-group {
+  margin-top: 2px;
+}
+.app[data-theme] .layer-manager .layer-group-heading {
+  border: 0;
+  background: transparent;
+  border-radius: 8px;
+}
+.app[data-theme] .layer-manager .layer-group-heading > button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .layer-manager .layer-group-heading:hover {
+  background: var(--sh-fill);
+}
+.app[data-theme] .layer-manager .layer-group-copy small,
+.app[data-theme] .layer-manager .layer-group-count {
+  display: none;
+}
+.app[data-theme] .layer-manager .layer-group-select,
+.app[data-theme] .layer-manager .layer-group-visibility {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.app[data-theme] .layer-manager .layer-group-heading:hover .layer-group-select,
+.app[data-theme] .layer-manager .layer-group-heading:hover .layer-group-visibility,
+.app[data-theme] .layer-manager .layer-group-heading:focus-within .layer-group-select,
+.app[data-theme] .layer-manager .layer-group-heading:focus-within .layer-group-visibility {
+  opacity: 1;
+}
+.app[data-theme] .layer-manager .layer-group-panel {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+
+/* Layer rows: like Figma's list. No row borders; lock and print only show
+   when on or when you point at the row; the second row of actions appears
+   on hover or keyboard focus. */
+.app[data-theme] .layer-manager ul.layers > li {
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .layer-manager ul.layers > li:hover,
+.app[data-theme] .layer-manager ul.layers > li:focus-within {
+  background: var(--sh-fill);
+}
+.app[data-theme] .layer-manager .layer-thumbnail {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .layer-manager .layer-lock:not(.is-on),
+.app[data-theme] .layer-manager .layer-print {
+  opacity: 0;
+}
+.app[data-theme] .layer-manager .layer-lock.is-on {
+  background: transparent;
+  color: var(--sh-accent-text);
+}
+.app[data-theme] .layer-manager li:hover .layer-lock,
+.app[data-theme] .layer-manager li:hover .layer-print,
+.app[data-theme] .layer-manager li:focus-within .layer-lock,
+.app[data-theme] .layer-manager li:focus-within .layer-print,
+.app[data-theme] .layer-manager .layer-print:not(.is-on) {
+  opacity: 1;
+}
+.app[data-theme] .layer-manager li:not(:hover):not(:focus-within) .layer-print.is-on {
+  opacity: 0;
+}
+.app[data-theme] .layer-manager .layer-row-actions {
+  display: none;
+  border: 0;
+  background: transparent;
+}
+.app[data-theme] .layer-manager li:hover > .layer-row-actions,
+.app[data-theme] .layer-manager li:focus-within > .layer-row-actions {
+  display: flex;
+}
+.app[data-theme] .layer-manager .layer-row-actions button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-2);
+  font-size: 11.5px;
+}
+.app[data-theme] .layer-manager .layer-row-actions button:hover:not(:disabled) {
+  color: var(--sh-ink);
+  background: var(--sh-fill-2);
+}
+.app[data-theme] .layer-manager .layer-empty-toggle {
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+}
+
+/* Keep the opened card inside the panel: its grid used to size to the
+   header's min-content and push every row past the right edge. */
+.app[data-theme] .background-layer-card.is-collapsible {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.app[data-theme] .background-layer-card.is-collapsible > header {
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  min-width: 0;
+}
+.app[data-theme] .background-layer-card.is-collapsible .background-layer-title,
+.app[data-theme] .background-layer-card.is-collapsible .background-layer-title > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app[data-theme] .background-layer-card.is-open .background-placement-grid,
+.app[data-theme] .background-layer-card.is-open .background-scale-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+}
+.app[data-theme] .background-layer-card.is-open .background-placement-grid input,
+.app[data-theme] .background-layer-card.is-open .background-scale-row input {
+  min-width: 0;
+  width: 100%;
+}
+.app[data-theme] .background-layer-card .background-quick-actions .danger {
+  color: #d70015;
+}
+.app[data-theme='dark'] .background-layer-card .background-quick-actions .danger {
+  color: #ff6961;
+}
+/* Search: one filled field, not a field inside a grey band. */
+.app[data-theme] .layer-manager .layer-search input {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+
+.app[data-theme] .layer-manager .search.layer-search {
+  padding: 0;
+  border-radius: 8px;
+  background: var(--sh-fill);
+}
+.app[data-theme] .layer-manager .search.layer-search input,
+.app[data-theme] .layer-manager .search.layer-search input:focus {
+  height: 28px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 12px;
+}
+.app[data-theme] .layer-manager .layer-bulk-actions button > svg,
+.app[data-theme] .layer-manager .layer-bulk-actions button > span:has(svg) {
+  display: none;
+}
+.app[data-theme] .layer-manager .layer-eye {
+  border-right: 0;
+}
+.app[data-theme] .background-layer-card .background-quick-actions {
+  gap: 0;
+}
+.app[data-theme] .background-layer-card .background-quick-actions button {
+  padding: 0 5px;
+  font-size: 11.5px;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row label > span {
+  white-space: nowrap;
+}
+.app[data-theme] .layer-manager .search.layer-search input,
+.app[data-theme] .layer-manager .search.layer-search input:focus {
+  padding: 0 9px 0 30px;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row label {
+  min-width: 0;
+}
+.app[data-theme] .background-layer-card.is-open .background-scale-row label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* ── Tool names beside the rail icons ─────────────────────────────────── */
+
+.app[data-theme] .editor-tool-rail .editor-rail-label {
+  display: none;
+}
+.app[data-theme] .body.is-plan-dock:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: 150px minmax(0, 1fr);
+}
+.app[data-theme] .body.is-plan-dock.is-left-open:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: 150px 284px minmax(0, 1fr);
+}
+.app[data-theme] .body.is-plan-dock.is-right-open:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: 150px minmax(0, 1fr) 276px;
+}
+.app[data-theme] .body.is-plan-dock.is-left-open.is-right-open:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: 150px 284px minmax(0, 1fr) 276px;
+}
+.app[data-theme] .body > .editor-tool-rail.is-labelled {
+  width: 150px;
+  align-items: stretch;
+  padding: 7px 5px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled :is(.editor-tool-actions, .editor-workspace-actions) {
+  align-items: stretch;
+}
+.app[data-theme] .editor-tool-rail.is-labelled :is(.editor-tool-action, .editor-workspace-action) {
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: 18px minmax(0, 1fr);
+  justify-items: start;
+  column-gap: 8px;
+  padding: 0 8px;
+  border-radius: 8px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-workspace-split {
+  width: 100%;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-workspace-split > button:first-child {
+  flex: 1 1 auto;
+  width: auto;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-divider {
+  align-self: center;
+  width: calc(100% - 16px);
+}
+.app[data-theme] .editor-tool-rail .editor-rail-toggle {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 32px;
+  height: 24px;
+  min-height: 0;
+  margin-top: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+  font-size: 13px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.app[data-theme] .editor-tool-rail .editor-rail-toggle:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .layer-manager .search.layer-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 9px;
+}
+.app[data-theme] .layer-manager .search.layer-search input,
+.app[data-theme] .layer-manager .search.layer-search input:focus {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 9px 0 0;
+}
+.app[data-theme] .layer-manager .search.layer-search > svg {
+  position: static;
+  flex: none;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-label {
+  max-width: none;
+  justify-self: stretch;
+  text-align: left;
+}
+.app[data-theme] .layer-manager .search.layer-search > svg {
+  transform: none;
+}
+.app[data-theme] .layer-manager .search.layer-search input {
+  border-width: 0 !important;
+  box-shadow: none !important;
+}
+
+/* Contrast: printed labels need 4.5:1, which the icon greys did not. */
+.app[data-theme] .editor-tool-rail.is-labelled :is(.editor-tool-action, .editor-workspace-action):not(.is-active) {
+  color: var(--sh-ink-2);
+}
+.app[data-theme='light'] .editor-tool-rail.is-labelled .editor-workspace-action.is-active,
+.app[data-theme='light'] .editor-tool-rail.is-labelled .editor-workspace-split.is-active > button {
+  color: #004f9e;
+}
+.app[data-theme='dark'] .inspector-context.is-tool-active .link-btn {
+  color: #9ccaff;
+}
+
+/* ── Layers as a Figma-style tree ─────────────────────────────────────── */
+/* Row: chevron · icon · name · count · lock · print · eye. Eye and lock
+   sit on the right like Figma; they show on hover, and stay shown when
+   they are doing something (hidden, locked). */
+.app[data-theme] .layer-manager .layer-row-main {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 22px 22px 22px;
+  align-items: center;
+  gap: 0;
+  min-height: 30px;
+  padding: 0 2px;
+}
+.app[data-theme] .layer-manager .layer-row-main > .layer-tree-toggle { order: 0; }
+.app[data-theme] .layer-manager .layer-row-main > .layer-select-surface { order: 1; }
+.app[data-theme] .layer-manager .layer-row-main > .layer-lock { order: 2; }
+.app[data-theme] .layer-manager .layer-row-main > .layer-print { order: 3; }
+.app[data-theme] .layer-manager .layer-row-main > .layer-eye { order: 4; }
+.app[data-theme] .layer-manager .layer-tree-toggle {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .layer-manager .layer-tree-toggle svg {
+  transform: rotate(-90deg);
+  transition: transform 0.12s ease;
+}
+.app[data-theme] .layer-manager .layer-tree-toggle.is-open svg {
+  transform: none;
+}
+.app[data-theme] .layer-manager .layer-tree-toggle:disabled {
+  visibility: hidden;
+}
+.app[data-theme] .layer-manager .layer-select-surface {
+  min-width: 0;
+  min-height: 28px;
+  padding: 0 4px;
+  gap: 7px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .layer-manager .layer-select-surface:hover:not(:disabled) {
+  background: transparent;
+}
+.app[data-theme] .layer-manager .layer-thumbnail {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--sh-fill-2);
+}
+.app[data-theme] .layer-manager .layer-copy strong {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.app[data-theme] .layer-manager .layer-copy small {
+  display: none;
+}
+.app[data-theme] .layer-manager .layer-object-count {
+  color: var(--sh-ink-3);
+  font-size: 11px;
+}
+.app[data-theme] .layer-manager :is(.layer-eye, .layer-lock, .layer-print) {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .layer-manager .layer-eye .layer-check {
+  border: 0;
+  background: transparent;
+}
+.app[data-theme] .layer-manager li:not(:hover):not(:focus-within).is-visible .layer-eye {
+  opacity: 0;
+}
+.app[data-theme] .layer-manager li.is-hidden .layer-eye::after {
+  content: '';
+  width: 12px;
+  height: 1.4px;
+  background: currentColor;
+  transform: rotate(-35deg);
+  grid-area: 1 / 1;
+}
+.app[data-theme] .layer-manager li.is-hidden .layer-copy {
+  opacity: 0.45;
+}
+/* "Items" is now the chevron at the start of the row. */
+.app[data-theme] .layer-manager .layer-items-disclosure {
+  display: none;
+}
+
+/* The items, as indented tree rows. */
+.app[data-theme] .layer-manager .layer-item-panel {
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+  background: transparent;
+}
+.app[data-theme] .layer-manager .layer-item-panel-heading,
+.app[data-theme] .layer-manager .layer-item-index {
+  display: none;
+}
+.app[data-theme] .layer-manager .layer-item-list {
+  display: grid;
+  gap: 0;
+  max-height: none;
+  border: 0;
+  background: transparent;
+}
+.app[data-theme] .layer-manager .layer-tree-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px 22px;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 2px 0 26px;
+  border-radius: 6px;
+}
+.app[data-theme] .layer-manager .layer-tree-item:hover {
+  background: var(--sh-fill-2);
+}
+.app[data-theme] .layer-manager .layer-tree-item.is-selected {
+  background: var(--sh-accent-soft);
+}
+.app[data-theme] .layer-manager .layer-tree-item > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent !important;
+  box-shadow: none;
+  color: var(--sh-ink-2);
+  text-align: left;
+}
+.app[data-theme] .layer-manager .layer-tree-item > button:first-child:disabled {
+  opacity: 1;
+}
+.app[data-theme] .layer-manager .layer-item-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .layer-manager .layer-tree-item .layer-item-copy {
+  min-width: 0;
+}
+.app[data-theme] .layer-manager .layer-tree-item .layer-item-copy strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+}
+.app[data-theme] .layer-manager .layer-tree-item .layer-item-copy small {
+  display: none;
+}
+.app[data-theme] .layer-manager :is(.layer-item-eye, .layer-item-lock) {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+  opacity: 0;
+}
+.app[data-theme] .layer-manager .layer-tree-item:hover :is(.layer-item-eye, .layer-item-lock),
+.app[data-theme] .layer-manager .layer-tree-item:focus-within :is(.layer-item-eye, .layer-item-lock),
+.app[data-theme] .layer-manager .layer-item-lock.is-on,
+.app[data-theme] .layer-manager .layer-item-eye.is-off {
+  opacity: 1;
+}
+.app[data-theme] .layer-manager :is(.layer-item-eye, .layer-item-lock):hover {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+.app[data-theme] .layer-manager .layer-item-lock.is-on {
+  color: var(--sh-ink);
+}
+.app[data-theme] .layer-manager .layer-item-eye.is-off::after {
+  content: '';
+  width: 12px;
+  height: 1.4px;
+  background: currentColor;
+  transform: rotate(-35deg);
+  grid-area: 1 / 1;
+}
+.app[data-theme] .layer-manager .layer-item-eye svg,
+.app[data-theme] .layer-manager .layer-eye svg {
+  grid-area: 1 / 1;
+}
+.app[data-theme] .layer-manager .layer-tree-item.is-hidden .layer-item-copy,
+.app[data-theme] .layer-manager .layer-tree-item.is-hidden .layer-item-icon {
+  opacity: 0.4;
+}
+.app[data-theme] .layer-manager .layer-items-more {
+  margin-left: 26px;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+}
+/* The hover action row sits under the name, not under the chevron. */
+.app[data-theme] .layer-manager .layer-row-actions {
+  padding-left: 22px;
+}
+/* Actions show for the layer row you point at, not while you browse its items. */
+.app[data-theme] .layer-manager ul.layers > li > .layer-row-actions {
+  display: none !important;
+}
+.app[data-theme] .layer-manager ul.layers > li:has(> .layer-row-main:hover) > .layer-row-actions,
+.app[data-theme] .layer-manager ul.layers > li:has(> .layer-row-actions:hover) > .layer-row-actions,
+.app[data-theme] .layer-manager ul.layers > li:has(> :is(.layer-row-main, .layer-row-actions):focus-within) > .layer-row-actions {
+  display: flex !important;
+}
+.app[data-theme] .layer-manager ul.layers > li:hover {
+  background: transparent;
+}
+.app[data-theme] .layer-manager ul.layers > li > .layer-row-main:hover {
+  background: var(--sh-fill);
+  border-radius: 7px;
+}
+
+.app[data-theme] .layer-manager .layer-row-actions .layer-items-disclosure {
+  display: none !important;
+}
+.app[data-theme] .layer-manager .layer-item-list > [role='listitem'] {
+  border: 0;
+  box-shadow: none;
+}
+.app[data-theme] .layer-manager .layer-item-panel,
+.app[data-theme] .layer-manager .layer-item-list {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* ── DialKit look for the side panel (Prince, Dec 8) ───────────────────────
+   Rows are filled rounded pills with the label on the left and the value on
+   the right; every group heading folds its section (useCollapsibleGroups);
+   sliders are one filled pill with the label and value inside. */
+.app[data-theme='dark'] {
+  --dk-row: var(--sh-fill-2);
+  --dk-row-hover: var(--sh-fill-3);
+  --dk-slider-fill: rgba(255, 255, 255, 0.15);
+  --dk-handle: rgba(255, 255, 255, 0.7);
+}
+.app[data-theme='light'] {
+  --dk-row: rgba(0, 0, 0, 0.05);
+  --dk-row-hover: rgba(0, 0, 0, 0.08);
+  --dk-slider-fill: rgba(0, 0, 0, 0.11);
+  --dk-handle: rgba(0, 0, 0, 0.55);
+}
+
+/* Section headers: title on the left, chevron on the right. */
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+}
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label::after { order: 1; }
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label::before {
+  content: '';
+  order: 2;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  background: var(--sh-ink-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  transition: transform 140ms ease;
+}
+.app[data-theme] .inspector .tool-group[data-collapsed='true'] > .tool-label::before {
+  transform: rotate(-90deg);
+}
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label:hover::before { background: var(--sh-ink); }
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label:focus-visible {
+  outline: 2px solid var(--gp-accent, #0a84ff);
+  outline-offset: 2px;
+}
+.app[data-theme] .inspector .tool-group[data-collapsed='true'] > :not(.tool-label) {
+  display: none !important;
+}
+.app[data-theme] .inspector .selected-item-section > section > .tool-group[data-collapsed='true'] {
+  padding-bottom: 8px;
+}
+
+/* Label/value pill rows. */
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--dk-row);
+  transition: background 120ms ease;
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))):hover {
+  background: var(--dk-row-hover);
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))):focus-within {
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff);
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) > label {
+  margin: 0;
+  white-space: nowrap;
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-align-last: right;
+}
+.app[data-theme] .inspector .selected-item-section .field-row:has(> .field) {
+  gap: 4px;
+}
+
+/* Read-only facts: the same pills, stacked with a small gap. */
+.app[data-theme] .inspector .selected-item-facts {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .inspector .selected-item-facts > div {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+}
+.app[data-theme] .inspector .selected-item-facts dt {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.app[data-theme] .inspector .selected-item-facts dd {
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Segmented choices: one filled pill, the picked option raised. */
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+}
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button {
+  flex: 1 1 0;
+  min-height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-2);
+}
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button:hover:not(:disabled):not(.is-on) {
+  background: var(--dk-row);
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button.is-on,
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button.is-on:hover:not(:disabled) {
+  background: var(--dk-slider-fill);
+  color: var(--sh-ink);
+}
+
+/* Quiet secondary buttons inside the panel are filled pills, no outline. */
+.app[data-theme] .inspector .selected-item-section :is(.btn-outline, .text-action) {
+  min-height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section :is(.btn-outline, .text-action):hover:not(:disabled) {
+  background: var(--dk-row-hover);
+  color: var(--sh-ink);
+}
+
+/* Sliders: one filled pill, label left and value right, a thin handle. */
+.app[data-theme] .snappy-slider,
+.app[data-theme] .snappy-slider.is-compact {
+  position: relative;
+  gap: 0;
+  padding-bottom: 0;
+}
+.app[data-theme] .snappy-slider-header {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 0 10px;
+  pointer-events: none;
+}
+.app[data-theme] .snappy-slider-label {
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app[data-theme] .snappy-slider-value {
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .snappy-slider-input,
+.app[data-theme='dark'] .snappy-slider-input {
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .snappy-slider-value:focus-within {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff);
+}
+.app[data-theme] .snappy-slider-track-wrap { height: 30px; }
+.app[data-theme] .snappy-slider-track,
+.app[data-theme='dark'] .snappy-slider-track {
+  top: 0;
+  height: 100%;
+  transform: none;
+  border-radius: 8px;
+  background: var(--dk-row);
+}
+.app[data-theme] .snappy-slider-fill { background: var(--dk-slider-fill); }
+.app[data-theme] .snappy-slider-mark,
+.app[data-theme='dark'] .snappy-slider-mark {
+  top: auto;
+  bottom: 4px;
+  height: 4px;
+  background: var(--sh-ink-4);
+  opacity: 0.45;
+}
+.app[data-theme] .snappy-slider-thumb {
+  top: 0;
+  height: 100%;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+.app[data-theme] .snappy-slider-thumb-triangle,
+.app[data-theme] .snappy-slider-thumb-label { display: none; }
+.app[data-theme] .snappy-slider-thumb-square {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--dk-handle);
+}
+.app[data-theme] .snappy-slider:hover .snappy-slider-thumb-square,
+.app[data-theme] .snappy-slider.is-dragging .snappy-slider-thumb-square { background: var(--sh-ink); }
+
+/* Text formatting is an ordinary foldable section, not a tinted card. */
+.app[data-theme] .inspector .selected-item-section > section > .tool-group.text-format-inspector {
+  padding: 12px 0 !important;
+  border: 0;
+  border-top: 1px solid var(--sh-line-soft);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .inspector .text-format-heading button:not(.primary) {
+  width: 100%;
+  min-height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .text-format-heading button:not(.primary):hover:not(:disabled) {
+  background: var(--dk-row-hover);
+}
+.app[data-theme] .inspector .text-format-heading button { flex: 1 1 auto; }
+.app[data-theme] .inspector .selected-item-section :is(.field > textarea, .rotation-row input, .text-format-number input) {
+  border: 0 !important;
+  border-radius: 8px;
+  background: var(--dk-row) !important;
+  box-shadow: none !important;
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section :is(.field > textarea, .rotation-row input, .text-format-number input):focus {
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff) !important;
+}
+.app[data-theme] .inspector .selected-item-section :is(.text-format-toggle-grid button, .rotation-row button, .text-angle-presets button) {
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+  box-shadow: none;
+  color: var(--sh-ink-2);
+}
+.app[data-theme] .inspector .selected-item-section :is(.text-format-toggle-grid button, .rotation-row button, .text-angle-presets button):hover:not(:disabled) {
+  background: var(--dk-row-hover);
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section .text-format-toggle-grid button.is-on,
+.app[data-theme] .inspector .selected-item-section .text-format-toggle-grid button.is-on:hover:not(:disabled) {
+  background: var(--dk-slider-fill);
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section .text-angle-presets { gap: 4px; }
+.app[data-theme] .inspector .selected-item-section .text-angle-presets button { min-height: 24px; }
+/* Position & size: the X/Y/W/D/Z boxes are filled pills too. */
+.app[data-theme] .inspector .selected-item-section .transform-row :is(.size-row input, > input) {
+  border: 0 !important;
+  border-radius: 8px;
+  background: var(--dk-row) !important;
+  box-shadow: none !important;
+  color: var(--sh-ink);
+  text-align: right;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row :is(.size-row input, > input):hover:not(:disabled) {
+  background: var(--dk-row-hover) !important;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row :is(.size-row input, > input):focus {
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff) !important;
+}
+.app[data-theme] .inspector .selected-item-section .field > input:not(.num):not([type='checkbox']) {
+  font-family: inherit;
+}
+.app[data-theme] .snappy-slider .snappy-slider-input {
+  height: 24px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: right;
 }

@@ -122,6 +122,18 @@ export function moveNode(doc: RVDocument, node: RVNode, dx: number, dy: number, 
       if (node.points[0]) {
         node.points[0] = { x: node.points[0].x + dx, y: node.points[0].y + dy };
       }
+      // A label stores its anchor twice, and Room Viewer writes the two as the
+      // same point (within a unit). Moving only the first left the copy at the
+      // template label's spot, so every new text label measured from there:
+      // "SALON I" read 7' 8" x 34' 5" in Properties, its distance from the old label.
+      if (node.cls === 'RVLabel' && node.points[1] && canWriteAt(node, header, node.fields.placementAt! + 16, 16)) {
+        // Write the second anchor onto the first rather than adding the delta,
+        // so a label copied from one that was already stale heals on its move.
+        const first = { x: header.readDoubleLE(at), y: header.readDoubleLE(at + 8) };
+        header.writeDoubleLE(first.x, at + 16);
+        header.writeDoubleLE(first.y, at + 24);
+        node.points[1] = { ...first };
+      }
       return { ok: true };
     }
     return { ok: false, reason: `${node.cls} has no writable insertion point` };
@@ -556,6 +568,12 @@ export function measureNode(node: RVNode): { width: number; height: number } {
   // instead of measuring the shape: a 42ft stage placed 101ft along the room
   // reports 143ft 6in. Measure the geometry alone, which is the same thing
   // `refreshShapeBounds` does when it writes the rect back.
+  // A label's two points are one anchor written twice, never its extent; the
+  // text box is the stored rect. Plans saved before labels moved both points
+  // carry a stale second anchor, which would measure as a huge box.
+  if (node.cls === 'RVLabel') {
+    return { width: node.bounds.right - node.bounds.left, height: node.bounds.bottom - node.bounds.top };
+  }
   const geometry = node.children.find((child) => child.cls === 'RVGeometry');
   const box = localBounds(geometry ?? node);
   if (box && box.maxX > box.minX && box.maxY > box.minY) {

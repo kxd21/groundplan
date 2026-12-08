@@ -323,7 +323,7 @@ export default function PlanToolDock({
           data-tooltip="Plan sheet colour"
           aria-label="Plan sheet colour"
         >
-          <span className="plan-tool-colour" style={{ background: paper ? '#ffffff' : '#20252b' }} />
+          <span className="plan-tool-colour" style={{ background: paper ? '#ffffff' : '#242424' }} />
           {docked ? (
             <span className="plan-tool-colour-copy">
               <small>Sheet</small>

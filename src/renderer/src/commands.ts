@@ -56,6 +56,13 @@ export const COMMAND_CATALOG: CommandDef[] = [
     keywords: ['file'],
   },
   {
+    id: 'plan.import-pdf',
+    title: 'Build plan from PDF…',
+    subtitle: 'Walls, scale and furniture from a venue floor plan',
+    section: 'Plan',
+    keywords: ['import', 'pdf', 'floor plan', 'underlay', 'trace', 'background', 'venue'],
+  },
+  {
     id: 'window.open-beside',
     title: 'Open plan beside…',
     subtitle: 'A second plan in a window next to this one',
@@ -194,7 +201,7 @@ export const COMMAND_CATALOG: CommandDef[] = [
     id: 'view.fit',
     title: 'Zoom to fit',
     section: 'View',
-    shortcut: '0',
+    shortcut: '⌘0',
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
@@ -662,6 +669,14 @@ export const COMMAND_CATALOG: CommandDef[] = [
     subtitle: 'Draw a diagram step by step, and learn every tool',
     section: 'Help',
     keywords: ['help', 'tutorial', 'tour', 'learn', 'onboarding', 'getting started', 'how'],
+  },
+  {
+    id: 'plan.reload-gear',
+    title: 'Reload gear and shapes',
+    subtitle: 'Read the shape libraries again and redraw tables, chairs and gear',
+    section: 'Plan',
+    keywords: ['reload', 'refresh', 'missing', 'tables', 'chairs', 'gear', 'items', 'library', 'shapes', 'redraw'],
+    when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
     id: 'ai.draw',

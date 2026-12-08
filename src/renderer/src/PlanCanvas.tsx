@@ -97,6 +97,16 @@ interface Props {
   visibleLayers: Set<string>;
   /** Layers that cannot be selected or dragged, by id. */
   lockedLayers?: Set<string>;
+  /** Single objects hidden from the Layers tree (by select id). */
+  hiddenObjectIds?: Set<number>;
+  /** Single objects locked from the Layers tree: drawn and snapped to, never picked. */
+  lockedObjectIds?: Set<number>;
+  /**
+   * Unlocks a layer from the plan. When given, resting the pointer on an item
+   * of a locked layer offers an Unlock button there, so a door on the locked
+   * Architecture layer is one click from editable instead of a trip to Layers.
+   */
+  onUnlockLayer?: (layer: string) => void;
   paper: boolean;
   /** When false, the drawing grid is hidden (rulers stay). */
   showGrid?: boolean;
@@ -128,6 +138,8 @@ interface Props {
     clientX: number;
     clientY: number;
     nodeId: number | null;
+    /** Everything selectable under the pointer, nearest first (for "Items here ▸"). */
+    stack: Array<{ id: number; name: string }>;
   }) => void;
   /**
    * Objects under the pointer when ≥2 overlap (for the Properties stack list).
@@ -354,7 +366,7 @@ function colorRefToCss(color: number, paper: boolean): string {
   const b = (color >> 16) & 0xff;
   // White strokes vanish on a light sheet and near-black vanishes on a dark
   // one; flip only those two extremes so plans stay legible either way.
-  if (paper && r > 235 && g > 235 && b > 235) return '#31353b';
+  if (paper && r > 235 && g > 235 && b > 235) return '#353535';
   if (!paper && r < 40 && g < 40 && b < 40) return '#ffffff';
   if (!paper) {
     // Dark pens (navy, maroon, forest green) all but vanish on the black
@@ -393,6 +405,9 @@ export function PlanCanvas({
   scene,
   visibleLayers,
   lockedLayers,
+  hiddenObjectIds,
+  lockedObjectIds,
+  onUnlockLayer,
   paper,
   showGrid = true,
   objectSnap = true,
@@ -609,6 +624,23 @@ export function PlanCanvas({
   const [hover, setHover] = useState<number | null>(null);
   const [peekStack, setPeekStack] = useState<Array<{ id: number; name: string }>>([]);
   const [peekCardPos, setPeekCardPos] = useState<{ x: number; y: number } | null>(null);
+  /** A locked item under the pointer, offered for unlocking. */
+  const [lockedHover, setLockedHover] = useState<{ x: number; y: number; layer: string; name: string } | null>(
+    null,
+  );
+  const lockedHoverTimerRef = useRef<number | null>(null);
+  const keepLockedHover = useCallback(() => {
+    if (lockedHoverTimerRef.current != null) window.clearTimeout(lockedHoverTimerRef.current);
+    lockedHoverTimerRef.current = null;
+  }, []);
+  const dropLockedHover = useCallback(() => {
+    // A short grace so the pointer can travel from the item onto the button.
+    if (lockedHoverTimerRef.current != null) return;
+    lockedHoverTimerRef.current = window.setTimeout(() => {
+      lockedHoverTimerRef.current = null;
+      setLockedHover(null);
+    }, 700);
+  }, []);
   const pointerScreenRef = useRef<{ x: number; y: number } | null>(null);
   const measureClickRef = useRef<{ t: number; x: number; y: number } | null>(null);
   const stackCycleRef = useRef<{ key: string; index: number; ids: number[] } | null>(null);
@@ -648,7 +680,7 @@ export function PlanCanvas({
    * Geometry bounds and display colours change only with the document. Keeping
    * them out of the animation loop makes hit-testing and viewport culling cheap.
    */
-  const prepared = useMemo<PreparedPrimitive[]>(() => {
+  const preparedAll = useMemo<PreparedPrimitive[]>(() => {
     if (!scene) return [];
     return scene.primitives.map((primitive) => {
       let minX = Infinity;
@@ -690,6 +722,24 @@ export function PlanCanvas({
     });
   }, [scene]);
 
+  /** What is drawn: everything except objects hidden one by one in Layers. */
+  const prepared = useMemo(
+    () =>
+      hiddenObjectIds?.size
+        ? preparedAll.filter((item) => !hiddenObjectIds.has(item.primitive.selectId))
+        : preparedAll,
+    [preparedAll, hiddenObjectIds],
+  );
+
+  /** What can be clicked: drawn objects minus the ones locked one by one. */
+  const pickable = useMemo(
+    () =>
+      lockedObjectIds?.size
+        ? prepared.filter((item) => !lockedObjectIds.has(item.primitive.selectId))
+        : prepared,
+    [prepared, lockedObjectIds],
+  );
+
   const selectionSet = useMemo(() => new Set(selection), [selection]);
   const focusSet = useMemo(
     () => (focusIds == null ? null : new Set(focusIds)),
@@ -698,13 +748,13 @@ export function PlanCanvas({
 
   /** Selectable ids on a locked layer, so a rubber band can skip them. */
   const lockedIds = useMemo(() => {
-    const out = new Set<number>();
+    const out = new Set<number>(lockedObjectIds ?? []);
     if (!lockedLayers?.size) return out;
     for (const item of prepared) {
       if (lockedLayers.has(item.primitive.discipline)) out.add(item.primitive.selectId);
     }
     return out;
-  }, [prepared, lockedLayers]);
+  }, [prepared, lockedLayers, lockedObjectIds]);
 
   /**
    * One combined bound per selectable object, rebuilt only when layers change.
@@ -1408,7 +1458,7 @@ export function PlanCanvas({
               ? (wall.startY + ey) / 2 + oy
               : meta.midY + oy + meta.ny * curveOff;
           ctx.fillStyle = paper ? '#0b6ecb' : '#8ec5ff';
-          ctx.strokeStyle = paper ? '#fff' : '#0d1520';
+          ctx.strokeStyle = paper ? '#fff' : '#141414';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.arc(tx(hx), ty(hy), 6, 0, Math.PI * 2);
@@ -1485,8 +1535,8 @@ export function PlanCanvas({
           const py = ty(point.y);
           ctx.save();
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = path.canEdit ? '#1677e8' : '#8993a1';
-          ctx.fillStyle = point.role === 'control' ? (paper ? '#ffffff' : '#161a20') : '#1677e8';
+          ctx.strokeStyle = path.canEdit ? '#1677e8' : '#929292';
+          ctx.fillStyle = point.role === 'control' ? (paper ? '#ffffff' : '#1a1a1a') : '#1677e8';
           if (point.role === 'control') {
             ctx.beginPath();
             ctx.arc(px, py, 4.5, 0, Math.PI * 2);
@@ -1563,7 +1613,7 @@ export function PlanCanvas({
               ? 'rgba(207, 34, 46, 0.65)'
               : marker.verdict === 'too-far' || marker.verdict === 'too-close'
                 ? 'rgba(210, 153, 34, 0.6)'
-                : 'rgba(88, 96, 105, 0.5)';
+                : 'rgba(95, 95, 95, 0.5)';
         ctx.beginPath();
         ctx.fillStyle = fill;
         ctx.arc(sx, sy, Math.max(3, 4 * view.scale * 12), 0, Math.PI * 2);
@@ -1912,7 +1962,7 @@ export function PlanCanvas({
       // grid snapping changes the coordinate. This lets a dimension follow the
       // object that was clicked instead of becoming a detached drawing line.
       const nodeId = pointerMode.associate
-        ? (hitTest(prepared, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
+        ? (hitTest(pickable, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
         : undefined;
       // A wall corner, line end or object corner within reach wins over the
       // grid, the way an endpoint snap does in any CAD tool. Stamps are left
@@ -1964,7 +2014,7 @@ export function PlanCanvas({
     if (scene) {
       const { x, y } = toPlan(e);
       const tolerance = 8 / view.scale;
-      const candidates = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, lockedLayers, focusSet);
+      const candidates = hitTestCandidates(pickable, visibleLayers, x, y, tolerance, lockedLayers, focusSet);
 
       if (candidates.length >= 2) {
         onStackCandidates?.(candidates.map((c) => ({ id: c.id, name: c.name })));
@@ -2232,7 +2282,7 @@ export function PlanCanvas({
           const point = hoverPointRef.current;
           if (!point) return;
           const candidates = hitTestCandidates(
-            prepared,
+            pickable,
             visibleLayers,
             point.x,
             point.y,
@@ -2241,6 +2291,43 @@ export function PlanCanvas({
             focusSet,
           );
           setHover(candidates[0]?.id ?? null);
+          if (!candidates.length && onUnlockLayer && lockedLayers?.size && pointerMode.mode === 'select') {
+            const under = hitTestCandidates(
+              prepared,
+              visibleLayers,
+              point.x,
+              point.y,
+              8 / viewRef.current.scale,
+              undefined,
+              focusSet,
+            )[0];
+            const item = under ? prepared.find((entry) => entry.primitive.selectId === under.id) : undefined;
+            const layer = item?.primitive.discipline;
+            // Walls and the room outline are locked on purpose and run under
+            // everything; offering to unlock them on every pass is noise.
+            const structural = item?.primitive.layer === 'walls' || item?.primitive.layer === 'region';
+            if (under && layer && lockedLayers.has(layer) && !structural && wrapRef.current) {
+              keepLockedHover();
+              const rect = wrapRef.current.getBoundingClientRect();
+              const client = pointerScreenRef.current;
+              const x = client ? client.x - rect.left + 10 : point.x * viewRef.current.scale + viewRef.current.offsetX + 10;
+              const y = client ? client.y - rect.top + 10 : point.y * viewRef.current.scale + viewRef.current.offsetY + 10;
+              setLockedHover((current) =>
+                current && current.layer === layer && current.name === under.name
+                  ? current
+                  : {
+                      x: Math.max(8, Math.min(rect.width - 230, x)),
+                      y: Math.max(8, Math.min(rect.height - 40, y)),
+                      layer,
+                      name: under.name,
+                    },
+              );
+            } else {
+              dropLockedHover();
+            }
+          } else {
+            dropLockedHover();
+          }
           const peek =
             candidates.length >= 2 ? candidates.map((c) => ({ id: c.id, name: c.name })) : [];
           setPeekStack(peek);
@@ -2369,7 +2456,10 @@ export function PlanCanvas({
           planY: at.y,
           clientX: e.clientX,
           clientY: e.clientY,
-          nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
+          nodeId: hitTest(pickable, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
+          stack: hitTestCandidates(pickable, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet)
+            .slice(0, 12)
+            .map((candidate) => ({ id: candidate.id, name: candidate.name })),
         });
       }
     }
@@ -2421,6 +2511,7 @@ export function PlanCanvas({
         setHover(null);
         clearStackPeek();
         setPointSnap(null);
+        dropLockedHover();
       }}
     >
       <canvas
@@ -2519,6 +2610,33 @@ export function PlanCanvas({
             <strong>{dropping.label}</strong>
             <small>Release to place{snapStep ? ' · grid snap on' : ''}</small>
           </span>
+        </div>
+      )}
+      {lockedHover && onUnlockLayer && lockedLayers?.has(lockedHover.layer) && (
+        <div
+          className="locked-hover-chip"
+          role="group"
+          aria-label={`${lockedHover.name} is on a locked layer`}
+          style={{ left: lockedHover.x, top: lockedHover.y }}
+          onPointerEnter={keepLockedHover}
+          onPointerLeave={dropLockedHover}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <span className="locked-hover-text">
+            <strong>{lockedHover.name}</strong>
+            <small>{lockedHover.layer.charAt(0).toUpperCase() + lockedHover.layer.slice(1)} is locked</small>
+          </span>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              onUnlockLayer(lockedHover.layer);
+              keepLockedHover();
+              setLockedHover(null);
+            }}
+          >
+            Unlock
+          </button>
         </div>
       )}
       {/* Not while clicking out points: the card sits under the pointer and would swallow the next click. */}
@@ -2998,7 +3116,7 @@ function drawArcPreview(
   const x = sx(pointer) + 14;
   let y = sy(pointer) - 8 - (lines.length - 1) * 15;
   const width = Math.max(...lines.map((line) => ctx.measureText(line).width)) + 12;
-  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(13,21,32,0.88)';
+  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(20,20,20,0.88)';
   ctx.fillRect(x - 6, y - 13, width, lines.length * 15 + 6);
   ctx.fillStyle = paper ? '#0b4f9c' : '#bcdcff';
   for (const line of lines) {
@@ -3183,7 +3301,7 @@ function drawMeasurement(
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const width = ctx.measureText(label).width + 12;
-  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(14,16,19,0.92)';
+  ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(16,16,16,0.92)';
   ctx.fillRect(mx - width / 2, my - 10, width, 20);
   ctx.strokeStyle = '#ff9f43';
   ctx.lineWidth = 1;
@@ -3553,8 +3671,8 @@ function drawRulers(
   system: UnitSystem,
 ): void {
   const bg = paper ? '#f1f1ef' : '#0a0a0a';
-  const line = paper ? 'rgba(20,26,36,0.16)' : 'rgba(255,255,255,0.2)';
-  const text = paper ? 'rgba(20,26,36,0.78)' : 'rgba(235,235,235,0.9)';
+  const line = paper ? 'rgba(25,25,25,0.16)' : 'rgba(255,255,255,0.2)';
+  const text = paper ? 'rgba(25,25,25,0.78)' : 'rgba(235,235,235,0.9)';
 
   ctx.save();
   ctx.fillStyle = bg;

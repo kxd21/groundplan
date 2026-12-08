@@ -69,7 +69,9 @@ export function arrayGrid(
       if (!source) return { ok: false, reason: 'original object no longer exists' };
       const result = duplicateNode(doc, workingIndex, source, col * gapX, row * gapY);
       if (!result.ok) return result;
-      if (result.created) created.push(...result.created);
+      // The copy itself, not the outline inside it: callers select these, and a
+      // six-piece truss run came back as "131 selected".
+      if (result.created?.length) created.push(result.created[0]!);
       workingIndex = indexDocument(doc);
     }
   }

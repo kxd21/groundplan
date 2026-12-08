@@ -167,7 +167,7 @@ export function TraceDialog({
     const boxW = canvas.width;
     const boxH = canvas.height;
     context.clearRect(0, 0, boxW, boxH);
-    context.fillStyle = '#0f1218';
+    context.fillStyle = '#121212';
     context.fillRect(0, 0, boxW, boxH);
 
     const scale = Math.min(boxW / image.width, boxH / image.height);
@@ -186,7 +186,7 @@ export function TraceDialog({
       sourceCtx.putImageData(buildInkMask(image, threshold, invert), 0, 0);
       context.drawImage(source, offX, offY, drawW, drawH);
     } else if (previewMode === 'outline') {
-      context.fillStyle = '#1a1f28';
+      context.fillStyle = '#1f1f1f';
       context.fillRect(offX, offY, drawW, drawH);
     } else {
       sourceCtx.putImageData(image, 0, 0);

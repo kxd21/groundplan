@@ -172,12 +172,41 @@ const LIBRARY_DRAWABLE = new Set(['RVSegmentLine', 'RVSegmentRect', 'RVSegmentPo
 /** Bounds-sized stand-in for an unresolved library shape, if the bounds are sane. */
 const MAX_STANDIN_SIDE = 100 * 120;
 
+/**
+ * The table and the chairs of every Room Viewer table-and-chair set.
+ *
+ * Room Viewer writes a banquet or schoolroom set as one group whose first shape
+ * is the table and whose other shapes are the seats. The names inside it are
+ * whatever the library called them ("Standard 18\"x18\""), so this is the one
+ * reliable way to tell a chair from a table in a legacy plan.
+ */
+function tableSetRoles(doc: RVDocument): Map<number, 'table' | 'chair'> {
+  const roles = new Map<number, 'table' | 'chair'>();
+  const stack: Array<{ node: RVNode; depth: number }> = doc.roots.map((node) => ({ node, depth: 0 }));
+  while (stack.length) {
+    const { node, depth } = stack.pop()!;
+    if (depth > 96) continue;
+    if (/^RVTableAndChair/.test(node.cls)) {
+      let first = true;
+      for (const child of node.children) {
+        if (child.cls !== 'RVShape') continue;
+        roles.set(child.id, first ? 'table' : 'chair');
+        first = false;
+      }
+    }
+    for (const child of node.children) stack.push({ node: child, depth: depth + 1 });
+  }
+  return roles;
+}
+
 export function buildScene(doc: RVDocument, options: SceneOptions = {}): Scene {
   const catalog = options.catalog === undefined ? getDefaultShapeCatalog() : options.catalog;
   const unresolved = new Map<string, number>();
   const primitives: ScenePrimitive[] = [];
   const counts: Record<string, number> = {};
   const inventory = new Map<string, number>();
+  const inventoryRole = new Map<string, 'table' | 'chair'>();
+  const setRole = tableSetRoles(doc);
   let extent: Extent | null = null;
   let roomExtent: Extent | null = null;
   let id = 0;
@@ -221,6 +250,8 @@ export function buildScene(doc: RVDocument, options: SceneOptions = {}): Scene {
       if (name) {
         childOwner = name;
         inventory.set(name, (inventory.get(name) ?? 0) + 1);
+        const role = setRole.get(node.id);
+        if (role && !inventoryRole.has(name)) inventoryRole.set(name, role);
       }
     }
 
@@ -419,7 +450,10 @@ export function buildScene(doc: RVDocument, options: SceneOptions = {}): Scene {
     roomExtent: roomExtent ?? extent,
     counts,
     inventory: [...inventory.entries()]
-      .map(([name, count]) => ({ name, count }))
+      .map(([name, count]) => {
+        const category = inventoryRole.get(name);
+        return category ? { name, count, category } : { name, count };
+      })
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     unresolved: [...unresolved.entries()]
       .map(([name, count]) => ({ name, count }))

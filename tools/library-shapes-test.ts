@@ -22,7 +22,10 @@ import { createPlanDocument } from '../src/format/plan-skeleton.js';
 import { parseArchive, walk, type RVDocument, type RVNode } from '../src/format/rv.js';
 import { buildScene } from '../src/format/scene.js';
 import { createShape } from '../src/format/synthesize.js';
-import { roundTrip, serializeArchive } from '../src/format/write.js';
+import { packFreshContainer, roundTrip, serializeArchive } from '../src/format/write.js';
+import { setDefaultShapeCatalog } from '../src/format/shape-catalog.js';
+import { Session } from '../src/main/session.js';
+import { countFurniture } from '../src/renderer/src/furniture-counts.js';
 import { bundledLibraryFiles, catalogFromFiles } from '../src/main/shape-libraries.js';
 import { loadBuffer } from '../src/format/index.js';
 import { readFileSync } from 'node:fs';
@@ -158,6 +161,39 @@ check(
   'a library outline sits on its insertion point, not its definition rect',
   Math.abs(cx) < 2 && Math.abs(cy) < 2,
   `centre ${cx.toFixed(1)},${cy.toFixed(1)}`,
+);
+
+console.log('\nreload gear and shapes');
+// A plan opened before the libraries loaded shows stand-ins; Reload redraws it
+// from the libraries without touching the file or the undo history.
+const file = packFreshContainer(serializeArchive(libraryPlan()));
+setDefaultShapeCatalog(null);
+const session = new Session('/fixture/library-plan.rv4', file);
+const missingBefore = (session.scene.unresolved ?? []).reduce((n, u) => n + u.count, 0);
+check('opened with no libraries, every library shape is missing', missingBefore === 4, `${missingBefore}`);
+const revisionBefore = session.revision;
+setDefaultShapeCatalog(catalog);
+session.redraw();
+const stillMissing = session.scene.unresolved ?? [];
+check(
+  'after reload only the name no library defines is missing',
+  stillMissing.length === 1 && stillMissing[0].name === 'Not In Any Library',
+  JSON.stringify(stillMissing),
+);
+check('reload is not an edit: nothing to undo', !session.canUndo());
+check('reload is not an edit: the plan stays saved', !session.dirty);
+check('reload moves the revision so panels re-read the drawing', session.revision > revisionBefore);
+setDefaultShapeCatalog(null);
+
+console.log('\nfurniture counts');
+const counted = countFurniture([
+  { name: CHAIR, count: 108 },
+  { name: 'Round 60"', count: 18 },
+]);
+check(
+  "Room Viewer's stock chair counts as a chair",
+  counted.chairs === 108 && counted.tables === 18,
+  JSON.stringify(counted),
 );
 
 console.log(`\n${passed} passed, ${failed} failed`);

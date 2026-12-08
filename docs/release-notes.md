@@ -1,11 +1,13 @@
 ## Groundplan __VERSION__
 
-Installers for a first-time setup. Existing copies can update from
-**Help → Check for Updates** or from a signed update folder on a USB drive.
+**[Download Groundplan](https://kxd21.github.io/groundplan/download/)** picks
+the right installer for your computer. Already installed? Use
+**Help → Check for Updates**.
 
-> **Mac: "Apple could not verify Groundplan"?** Open **System Settings →
-> Privacy & Security**, scroll to the bottom and click **Open Anyway**. You
-> only do this once. Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
+> **Mac, first launch only:** if macOS says it "could not verify" Groundplan,
+> click **Done**, open **System Settings → Privacy & Security**, scroll to the
+> bottom and click **Open Anyway**. Groundplan is free, so we don't pay
+> Apple's $99 yearly fee that removes this warning.
 
 ### New in this build
 
@@ -17,7 +19,15 @@ Installers for a first-time setup. Existing copies can update from
   forward and runs the command.
 - **Item editing is split:** quick edits sit in the top bar, and exact numbers
   live in Properties, with ⓘ tips instead of long inline text. Dark mode loses
-  its blue tint.
+  its blue tint, and the last steel-blue greys are gone in every theme.
+- **Reload gear** button, and Room Viewer's stock chair now counts in the
+  pull sheet.
+- **Shows on external drives** stay visible, and the list refreshes when a
+  drive is plugged in.
+- **Right-click menus** on the plan and in Layers, with submenus, Paste
+  here, Paste to replace, and a picker for stacked items.
+- **Dialogs follow dark mode**, and the calculator has a proper title bar and
+  tabs.
 
 ### Also in 1.3.7
 

@@ -20,6 +20,7 @@ import {
   deleteNode,
   duplicateNode,
   indexDocument,
+  measureNode,
   moveNode,
   relabelNode,
   resizeNode,
@@ -216,6 +217,23 @@ async function main(): Promise<void> {
         primitive.color === requestedLabelColor,
     ),
   );
+  {
+    // A label writes its anchor twice. Moving only the first left the second
+    // at the template label's spot, so a new label measured as the gap between them.
+    const created = session.index.byId.get(labelReply.created?.[0] ?? -1);
+    const [first, second] = created?.points ?? [];
+    check(
+      'new label keeps both anchors at the placed point',
+      !!first && !!second && Math.hypot(second.x - first.x, second.y - first.y) < 1 && Math.abs(first.x - 1400) < 1,
+      JSON.stringify(created?.points),
+    );
+    const size = created ? measureNode(created) : null;
+    check(
+      'new label measures as its text box, not the distance to the template',
+      !!size && size.width < 2400 && size.height < 1200,
+      JSON.stringify(size),
+    );
+  }
   const dimensionReply = createDimension(session.loaded.document, session.index, 700, 2400, 1900, 2400);
   check('dimension creation persists a line and value label', dimensionReply.ok, dimensionReply.reason);
   session.refresh();
@@ -311,6 +329,8 @@ async function main(): Promise<void> {
     angle: 30,
   });
   check('angled theatre seating creates the requested block', seating.ok && seating.placed === 6, seating.reason);
+  // One id per piece placed: the selection reads "6 selected", not the parts inside each piece.
+  check('seating reports one id per placed piece', seating.created?.length === 6, String(seating.created?.length));
   const seatingReopened = new Session(path, packContainer(bytes, serializeArchive(seatingDocument)));
   check('generated seating survives reopen', (seatingReopened.scene.counts.RVShape ?? 0) === seatingBefore + 6);
 

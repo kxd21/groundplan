@@ -23,6 +23,7 @@ import { InventoryView, type InventoryState } from './InventoryView.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
+import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
 import { planViewLabel, type PlanViewMode } from './plan-view.js';
 import { SettingsDialog, type SettingsAppPreferences } from './SettingsDialog.js';
@@ -58,13 +59,13 @@ import {
   IconAlignMiddle,
   IconAlignRight,
   IconAlignTop,
-  IconBringFront,
   IconCablePower,
   IconCableSignal,
   IconCalculator,
   IconChair,
   IconCopy,
   IconSideBySide,
+  IconChevronDown,
   IconDimension,
   IconDirectSelect,
   IconDistributeHorizontal,
@@ -102,7 +103,6 @@ import {
   IconRotateRight,
   IconRuler,
   IconSearch,
-  IconSendBack,
   IconSidebarLeft,
   IconSidebarRight,
   IconStageDeck,
@@ -135,7 +135,7 @@ import WallEditToolbar from './WallEditToolbar.js';
 import SheetHeader from './SheetHeader.js';
 import CreateDialog from './CreateDialog.js';
 import type { ShowBrief } from '../../format/show-brief.js';
-import PlanContextMenu, { type PlanMenuEntry } from './PlanContextMenu.js';
+import PlanContextMenu, { type PlanMenuEntry, type PlanMenuItem } from './PlanContextMenu.js';
 import InventoryItemEditor, { type EditableInventoryItem } from './InventoryItemEditor.js';
 import BackgroundLayerPanel from './BackgroundLayerPanel.js';
 import BackgroundImageDialog from './BackgroundImageDialog.js';
@@ -148,12 +148,15 @@ import { flattenInsertLeaves, matchInsertItem } from '../../inventory/insert-cat
 import { type PlanIdentityFields, type ShowKitInfo } from './ShowSetupPanel.js';
 import { suggestKit } from '../../format/kit-fit.js';
 import NewPlanDialog from './NewPlanDialog.js';
+import PdfImportDialog from './PdfImportDialog.js';
+import { runPdfAgentRequest } from './pdf-import.js';
 import OpenPlanChooser from './OpenPlanChooser.js';
 import { SnappySlider } from './SnappySlider.js';
 import { ScrubLabel } from './ScrubLabel.js';
 import { CommandPalette, type RunnableCommand } from './CommandPalette.js';
 import {
   COMMAND_CATALOG,
+  localizeShortcutHint,
   shortcutCheatSheet,
   type CommandContext,
   type CommandId,
@@ -197,6 +200,20 @@ interface LayerListItem {
   x?: number;
   y?: number;
   searchText: string;
+}
+
+/** Small type glyph for a row in the Layers tree, from its readable kind. */
+function layerItemIcon(kind: string) {
+  const k = kind.toLowerCase();
+  if (k.includes('text') || k.includes('label')) return <IconText size={12} />;
+  if (k.includes('line') || k.includes('wall')) return <IconDrawLine size={12} />;
+  if (k.includes('rect') || k.includes('stage') || k.includes('deck')) return <IconDrawRect size={12} />;
+  if (k.includes('ellipse') || k.includes('circle') || k.includes('round')) return <IconDrawEllipse size={12} />;
+  if (k.includes('arc') || k.includes('curve')) return <IconDrawArc size={12} />;
+  if (k.includes('poly')) return <IconDrawPolygon size={12} />;
+  if (k.includes('dimension')) return <IconDimension size={12} />;
+  if (k.includes('chair') || k.includes('seat')) return <IconChair size={12} />;
+  return <IconStar size={12} />;
 }
 
 const LAYER_ITEM_KINDS: Record<string, string> = {
@@ -243,7 +260,7 @@ const LAYERS: Array<{
     id: 'architecture',
     label: 'Architecture',
     description: 'Walls, doors, columns, and room edges',
-    tint: '#8796a8',
+    tint: '#949494',
     group: 'structure',
   },
   {
@@ -513,6 +530,7 @@ export function App() {
   const [activePlanPath, setActivePlanPath] = useState<string | null>(null);
   const [planClipboard, setPlanClipboard] = useState<{ count: number; sourceName: string } | null>(null);
   const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const [pdfImportOpen, setPdfImportOpen] = useState(false);
   const [openPlanChooserOpen, setOpenPlanChooserOpen] = useState(false);
   const [startNewRoomOutline, setStartNewRoomOutline] = useState(false);
   const [customRoomPrefs, setCustomRoomPrefs] = useState<CustomRoomPrefs | null>(null);
@@ -528,6 +546,8 @@ export function App() {
   const [unitSystem, setUnitSystem] = useState<'imperial' | 'metric'>('imperial');
   const [folder, setFolder] = useState<string | null>(null);
   const [entries, setEntries] = useState<FileEntry[]>([]);
+  /** Set while the browsed folder's drive is unplugged or unreadable. */
+  const [folderUnavailable, setFolderUnavailable] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const [recent, setRecent] = useState<RecentFile[]>([]);
   const [planFolders, setPlanFolders] = useState<PlanFolderState | null>(null);
@@ -548,6 +568,10 @@ export function App() {
    * connected to a checkbox.
    */
   const [lockedLayers, setLockedLayers] = useState<Set<string>>(new Set(['architecture']));
+  // Figma-style eye and lock on single items in the Layers tree. Kept for the
+  // open plan only, like the layer toggles above.
+  const [hiddenObjectIds, setHiddenObjectIds] = useState<Set<number>>(() => new Set());
+  const [lockedObjectIds, setLockedObjectIds] = useState<Set<number>>(() => new Set());
   /** Layers left off the printed sheet, by id. */
   const [unprintedLayers, setUnprintedLayers] = useState<Set<string>>(new Set());
 
@@ -730,10 +754,19 @@ export function App() {
   const [saveConflict, setSaveConflict] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   /** An open right-click menu, and what it was opened on. */
-  const [contextMenu, setContextMenu] = useState<{
-    at: { x: number; y: number };
-    nodeId: number | null;
-  } | null>(null);
+  const [contextMenu, setContextMenu] = useState<
+    | {
+        kind: 'plan';
+        at: { x: number; y: number };
+        nodeId: number | null;
+        /** Where on the plan, for Paste here. */
+        plan: { x: number; y: number };
+        /** Everything selectable under the pointer, nearest first. */
+        stack: Array<{ id: number; name: string }>;
+      }
+    | { kind: 'layer'; at: { x: number; y: number }; layerId: string }
+    | null
+  >(null);
   const [selectionScope, setSelectionScope] = useState<SelectionScope | null>(null);
   /** The details panel describes one object; with a group, that is the first. */
   const selectedId = selectedIds.length === 1 ? selectedIds[0] : null;
@@ -1037,7 +1070,7 @@ export function App() {
   const [stackSet, setStackSet] = useState<
     Array<{ id: number; name: string; elevation: number; kind: string }> | null
   >(null);
-  const [colorDraft, setColorDraft] = useState('#20252b');
+  const [colorDraft, setColorDraft] = useState('#242424');
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [view, setView] = useState<Workspace>('plan');
   /** Bumped by the New asset command (menu, palette, Stream Deck) to open the inventory's new-item form. */
@@ -1124,9 +1157,10 @@ export function App() {
   const armedGearDescription =
     tool.tool.kind === 'stamp' && tool.tool.stamp.what === 'gear' ? tool.tool.stamp.description : null;
   const [annotationDraft, setAnnotationDraft] = useState('');
-  const [annotationColor, setAnnotationColor] = useState('#20252b');
+  const [annotationColor, setAnnotationColor] = useState('#242424');
   const annotationInputRef = useRef<HTMLTextAreaElement | null>(null);
   const inspectorRef = useRef<HTMLElement | null>(null);
+  useCollapsibleGroups(inspectorRef);
   /** Snap step in logical units; 0 is off. Object alignment always applies. */
   const [snapStep, setSnapStep] = useState(UNITS_PER_INCH);
   /** Last non-zero snap, so the magnet toggle can restore Off ↔ step. */
@@ -1204,6 +1238,12 @@ export function App() {
     if (workspace.mode === 'browse' || workspace.mode === 'room-layout') return;
     modeByPlan.current.set(doc.path, workspace.mode);
   }, [doc?.path, workspace.mode]);
+
+  // Item-level hide and lock belong to one plan; a different file starts clean.
+  useEffect(() => {
+    setHiddenObjectIds((current) => (current.size ? new Set() : current));
+    setLockedObjectIds((current) => (current.size ? new Set() : current));
+  }, [doc?.path]);
 
   /**
    * Say what the workspace is now, from one place, in one wording — to screen
@@ -1448,6 +1488,37 @@ export function App() {
 
   useEffect(refreshPlanFolders, [refreshPlanFolders]);
 
+  // Plugging in or ejecting a drive refreshes everything that lists files, so
+  // a show on a USB stick appears (or greys out) without a relaunch. Coming
+  // back to the window does the same, for drives mounted while it was hidden.
+  const folderRef = useRef(folder);
+  folderRef.current = folder;
+  useEffect(() => {
+    const refreshFileLists = () => {
+      refreshRecent();
+      refreshPlanFolders();
+      const browsed = folderRef.current;
+      if (browsed) {
+        api
+          .listDirectory(browsed)
+          .then((list) => {
+            setEntries(list);
+            setFolderUnavailable(null);
+          })
+          .catch((err) => {
+            setEntries([]);
+            setFolderUnavailable(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
+          });
+      }
+    };
+    const stop = api.onVolumesChanged(refreshFileLists);
+    window.addEventListener('focus', refreshFileLists);
+    return () => {
+      stop();
+      window.removeEventListener('focus', refreshFileLists);
+    };
+  }, [refreshRecent, refreshPlanFolders]);
+
   const refreshRecoveries = useCallback(() => {
     api.recoveryList().then(setRecoveries).catch(() => undefined);
   }, []);
@@ -1646,6 +1717,7 @@ export function App() {
       if (!dir) return;
       setFolder(dir);
       setEntries(await api.listDirectory(dir));
+      setFolderUnavailable(null);
       dispatchWorkspace({ type: 'browse-source', source: 'folder' });
       setView('plan');
       enterMode('place');
@@ -3993,6 +4065,42 @@ export function App() {
     [selectedIds, applied],
   );
 
+  /** Reopens Build a stage with the plan's saved stage build. */
+  const editStage = useCallback(async () => {
+    if (!doc) return;
+    const model = await api.planModel();
+    const build = model?.stage?.build ?? null;
+    if (!build) {
+      notify('No saved stage build to edit — use Build stage');
+      return;
+    }
+    if (model?.stage?.widthFt != null && model.stage.depthFt != null) {
+      // Rebuild in place. The builder takes the stage's centre line and its
+      // FRONT edge (decks run from y to y + depth), so hand it those — the
+      // average of one outline's points put the front edge at the old centre
+      // and the stage jumped half its depth.
+      let best: { minX: number; maxX: number; minY: number; area: number } | null = null;
+      for (const prim of doc.scene.primitives) {
+        if (!/stage/i.test(prim.owner || '') || !prim.pts?.length) continue;
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        for (let i = 0; i + 1 < prim.pts.length; i += 2) {
+          minX = Math.min(minX, prim.pts[i]!);
+          maxX = Math.max(maxX, prim.pts[i]!);
+          minY = Math.min(minY, prim.pts[i + 1]!);
+          maxY = Math.max(maxY, prim.pts[i + 1]!);
+        }
+        const area = (maxX - minX) * (maxY - minY);
+        if (Number.isFinite(area) && (!best || area > best.area)) best = { minX, maxX, minY, area };
+      }
+      if (best) setStageRebuildOrigin({ x: (best.minX + best.maxX) / 2, y: best.minY });
+    }
+    setStageRebuild(build);
+    setBuildStageOpen(true);
+  }, [doc, notify]);
+
   const arrangeSelection = useCallback(
     async (mode: ArrangeMode) => {
       if (selectedIds.length < 2) return;
@@ -4029,6 +4137,43 @@ export function App() {
       setSelection(null);
     }
   }, []);
+
+  /**
+   * Reload gear and shapes. Room Viewer plans name most tables, chairs and a
+   * lot of gear without drawing them; the outline comes from the shape
+   * libraries. This reads those again and redraws, then says what is still
+   * missing, so a plan with blank spots can be fixed without reopening it.
+   */
+  const reloadGear = useCallback(
+    async (redrawOnly = false) => {
+      const result = await api.reloadShapes({ redrawOnly });
+      if (result.doc) setDoc(result.doc as Doc);
+      if (redrawOnly || !result.doc) {
+        if (!redrawOnly) showStatus(`Reloaded ${result.shapes.toLocaleString()} library shapes.`, 4000);
+        return;
+      }
+      const missing = result.unresolved;
+      if (!missing.length) {
+        showStatus(`Reloaded ${result.shapes.toLocaleString()} library shapes. Every item on the plan is drawn.`, 4000);
+        return;
+      }
+      const total = missing.reduce((n, item) => n + item.count, 0);
+      const names = missing
+        .slice(0, 4)
+        .map((item) => (item.count > 1 ? `${item.name} ×${item.count}` : item.name))
+        .join(', ');
+      const more = missing.length > 4 ? ` and ${missing.length - 4} more` : '';
+      notify(
+        `${total} ${total === 1 ? 'item is' : 'items are'} still not in any shape library: ${names}${more}. ` +
+          (total === 1
+            ? 'It shows as a dashed box. Add the Room Viewer library that has it (Inventory → Add gear), then reload.'
+            : 'They show as dashed boxes. Add the Room Viewer library that has them (Inventory → Add gear), then reload.'),
+      );
+    },
+    [notify, showStatus],
+  );
+
+  useEffect(() => api.onShapesReloaded(() => void reloadGear(true)), [reloadGear]);
 
   const redo = useCallback(async () => {
     const next = (await api.redo()) as Doc | null;
@@ -4188,15 +4333,25 @@ export function App() {
   // is a multi-selection, so `selectedId` is null even though there is exactly
   // one actionable table. Read that table directly instead of falling back to
   // the global chair default shown by the old Properties workflow.
+  //
+  // Several tables (a stamped bank) read the same way: the count most of them
+  // carry. Leaving the global default there showed "Chairs per table 10" over
+  // a row of six-tops, one Redistribute away from re-seating all of them.
   useEffect(() => {
-    if (selectedTableIds.length !== 1) return;
-    const tableId = selectedTableIds[0]!;
+    if (!selectedTableIds.length) return;
+    const tableIds = selectedTableIds.slice(0, 60);
     let live = true;
-    void api
-      .selectionInfo(tableId)
-      .then((info) => {
-        if (!live || typeof info?.chairsAround !== 'number') return;
-        if (!propertiesEditingRef.current) setTableSeatsDraft(String(info.chairsAround));
+    void Promise.all(tableIds.map((id) => api.selectionInfo(id).catch(() => null)))
+      .then((infos) => {
+        if (!live) return;
+        const tally = new Map<number, number>();
+        for (const info of infos) {
+          const n = (info as { chairsAround?: unknown } | null)?.chairsAround;
+          if (typeof n === 'number') tally.set(n, (tally.get(n) ?? 0) + 1);
+        }
+        let best: number | undefined;
+        for (const [n, hits] of tally) if (best == null || hits > tally.get(best)!) best = n;
+        if (best != null && !propertiesEditingRef.current) setTableSeatsDraft(String(best));
       })
       .catch(() => undefined);
     return () => {
@@ -5015,6 +5170,26 @@ export function App() {
     setLayerItemLimits((current) => (current[layer] ? current : { ...current, [layer]: 50 }));
   }, []);
 
+  const toggleObjectHidden = useCallback((id: number) => {
+    setHiddenObjectIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    // A hidden item cannot stay selected: you would move something you cannot see.
+    setSelectedIds((current) => (current.includes(id) ? current.filter((value) => value !== id) : current));
+  }, []);
+
+  const toggleObjectLocked = useCallback((id: number) => {
+    setLockedObjectIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
   const toggleLayerLock = useCallback((id: string) => {
     setLockedLayers((current) => {
       const next = new Set(current);
@@ -5397,6 +5572,12 @@ export function App() {
       alternateOrientation: printLandscape ? 'Portrait' : 'Landscape',
     };
   }, [doc, printLandscape, printPaper, printScale, printableLayers]);
+  /** Placed items no loaded shape library draws (dashed stand-ins on the plan). */
+  const missingLibraryItems = useMemo(
+    () => (doc?.scene.unresolved ?? []).reduce((n, item) => n + item.count, 0),
+    [doc?.scene.unresolved],
+  );
+
   const furnitureCounts = useMemo(
     () => countFurniture(doc?.scene.inventory ?? []),
     [doc?.scene.inventory],
@@ -5757,6 +5938,330 @@ export function App() {
     api.platform === 'darwin' ? `⌘${shift ? '⇧' : ''}${key}` : `Ctrl+${shift ? 'Shift+' : ''}${key}`;
   const welcomeMode = view === 'plan' && !doc;
 
+  /*
+   * Right-click menus. Grouped the way Figma groups its menu (clipboard, pick
+   * and order, structure, transform, layer, destructive last), and built only
+   * from commands that already exist: the hints are the catalogue's own
+   * shortcuts, localised, so the menu teaches the keys rather than inventing
+   * new ones.
+   */
+  const closeContextMenu = useCallback(() => setContextMenu(null), []);
+  const hint = (id: CommandId): string | undefined => {
+    const raw = COMMAND_CATALOG.find((def) => def.id === id)?.shortcut;
+    return raw ? localizeShortcutHint(raw, api.platform) : undefined;
+  };
+
+  const layerSubmenu = (layerId: string, opts: { forSelection: boolean }): PlanMenuEntry[] => {
+    const layer = LAYERS.find((candidate) => candidate.id === layerId);
+    const label = layer?.label ?? layerId;
+    const isVisible = visible.has(layerId);
+    const isLocked = lockedLayers.has(layerId);
+    const isFocused = focusLayerId === layerId;
+    const count = doc ? new Set(doc.scene.primitives.filter((p) => p.discipline === layerId).map((p) => p.selectId)).size : 0;
+    const onlyThis = visible.size === 1 && isVisible;
+    return [
+      {
+        id: 'layer-visible',
+        label: isVisible ? `Hide ${label}` : `Show ${label}`,
+        onSelect: () => {
+          toggleLayer(layerId);
+          // Hiding the layer the selection is on would leave invisible items
+          // selected, where the next Delete would quietly take them.
+          if (isVisible && opts.forSelection) setSelectedIds([]);
+          showStatus(`${label} ${isVisible ? 'hidden' : 'shown'}`, 2000);
+        },
+      },
+      {
+        id: 'layer-lock',
+        label: isLocked ? `Unlock ${label}` : `Lock ${label}`,
+        onSelect: () => {
+          toggleLayerLock(layerId);
+          if (!isLocked && opts.forSelection) setSelectedIds([]);
+          showStatus(`${label} ${isLocked ? 'unlocked' : 'locked'}`, 2000);
+        },
+      },
+      {
+        id: 'layer-print',
+        label: 'Include when printing',
+        checked: !unprintedLayers.has(layerId),
+        onSelect: () => toggleLayerPrinted(layerId),
+      },
+      { id: 'layer-sep-1', separator: true },
+      {
+        id: 'layer-focus',
+        label: isFocused ? 'Leave focus' : `Focus on ${label}`,
+        disabled: count === 0,
+        onSelect: () => focusLayer(layerId),
+      },
+      {
+        id: 'layer-only',
+        label: onlyThis ? 'Show all layers' : `Show only ${label}`,
+        onSelect: () => (onlyThis ? setAllLayersVisible(true) : showOnlyLayer(layerId)),
+      },
+      {
+        id: 'layer-select',
+        label: `Select everything on ${label}`,
+        disabled: count === 0 || !isVisible || isLocked,
+        onSelect: () => selectLayer(layerId),
+      },
+    ];
+  };
+
+  const layerMenuItems = (layerId: string): PlanMenuEntry[] => {
+    const entries = layerSubmenu(layerId, { forSelection: false });
+    const hidden = LAYERS.length - LAYERS.filter((layer) => visible.has(layer.id)).length;
+    if (hidden > 0 && !entries.some((entry) => entry.id === 'layer-only' && 'label' in entry && entry.label === 'Show all layers')) {
+      entries.push({
+        id: 'layer-show-all',
+        label: `Show all layers (${hidden} hidden)`,
+        onSelect: () => setAllLayersVisible(true),
+      });
+    }
+    return entries;
+  };
+
+  const planMenuItems = (menu: {
+    plan: { x: number; y: number };
+    stack: Array<{ id: number; name: string }>;
+  }): PlanMenuEntry[] => {
+    if (!doc) return [];
+    const editable = !!doc.editable;
+    const count = selectedIds.length;
+    const many = count > 1;
+    const clip = planClipboard;
+    const pasteLabel = clip ? `${clip.count} item${clip.count === 1 ? '' : 's'}` : '';
+    const entries: PlanMenuEntry[] = [];
+
+    const pasteHere: PlanMenuItem = {
+      id: 'paste-here',
+      label: 'Paste here',
+      disabled: !editable || !clip,
+      onSelect: () => {
+        void api.pastePlanObjects(menu.plan).then((reply) => {
+          applied(reply as { ok: boolean; reason?: string; doc?: Doc; created?: number[] });
+          if (reply.ok) showStatus(`Pasted ${reply.text ?? pasteLabel} here`);
+        });
+      },
+    };
+
+    // What the stack picker lists: every item under the pointer, so a chair
+    // hidden under a table is one click away (Alt-click cycles the same list).
+    const seen = new Map<string, number>();
+    const stackItems: PlanMenuEntry[] = menu.stack.map((item) => {
+      const prim = doc.scene.primitives.find((p) => (p.selectId || p.nodeId) === item.id);
+      const base = (!/^Object \d+$/.test(item.name) && item.name) || prim?.owner || prim?.cls || 'Object';
+      // Two pieces of the same kind stacked read as "Chair", "Chair 2".
+      const n = (seen.get(base) ?? 0) + 1;
+      seen.set(base, n);
+      return { item, label: n > 1 ? `${base} ${n}` : base };
+    }).map(({ item, label }) => ({
+      id: `pick-${item.id}`,
+      label,
+      checked: selectedIds.length === 1 && selectedIds[0] === item.id,
+      onSelect: () => {
+        setSelectionScope(null);
+        setSelectedIds([item.id]);
+      },
+    }));
+
+    if (count === 0) {
+      // Empty sheet: paste, selection, view.
+      entries.push(
+        pasteHere,
+        {
+          id: 'paste',
+          label: 'Paste',
+          shortcut: hint('edit.paste'),
+          disabled: !editable || !clip,
+          onSelect: () => runCommand('edit.paste'),
+        },
+        { id: 'sep-sel', separator: true },
+        { id: 'select-all', label: 'Select all', shortcut: hint('edit.select-all'), onSelect: () => runCommand('edit.select-all') },
+        { id: 'undo', label: 'Undo', shortcut: hint('edit.undo'), disabled: !doc.canUndo, onSelect: () => runCommand('edit.undo') },
+        { id: 'redo', label: 'Redo', shortcut: hint('edit.redo'), disabled: !doc.canRedo, onSelect: () => runCommand('edit.redo') },
+        { id: 'sep-view', separator: true },
+        { id: 'fit', label: 'Zoom to fit', shortcut: hint('view.fit'), onSelect: () => runCommand('view.fit') },
+        {
+          id: 'turn-view',
+          label: 'Turn view',
+          disabled: planView !== 'top',
+          submenu: [
+            { id: 'turn-left', label: 'Turn left 90°', shortcut: hint('view.rotate-left'), onSelect: () => runCommand('view.rotate-left') },
+            { id: 'turn-right', label: 'Turn right 90°', shortcut: hint('view.rotate-right'), onSelect: () => runCommand('view.rotate-right') },
+            {
+              id: 'turn-reset',
+              label: 'North up',
+              shortcut: hint('view.rotate-reset'),
+              disabled: viewRotation === 0,
+              onSelect: () => runCommand('view.rotate-reset'),
+            },
+          ],
+        },
+        { id: 'grid', label: 'Grid', shortcut: hint('view.grid'), checked: showGrid, onSelect: () => runCommand('view.grid') },
+        { id: 'snap', label: 'Snap to grid', shortcut: hint('view.snap'), checked: snapStep > 0, onSelect: () => runCommand('view.snap') },
+        { id: 'sep-tools', separator: true },
+        { id: 'measure', label: 'Measure', shortcut: hint('tool.measure'), onSelect: () => runCommand('tool.measure') },
+        {
+          id: 'dimension-room',
+          label: 'Dimension the room',
+          disabled: !editable,
+          onSelect: () => void dimensionRoomAutomatically(),
+        },
+      );
+      if (isolationFocusIds != null) {
+        entries.push(
+          { id: 'sep-solo', separator: true },
+          { id: 'exit-solo', label: focusLayerId ? 'Leave layer focus' : 'Exit solo', onSelect: () => runCommand(focusLayerId ? 'view.focus-layer-exit' : 'isolation.exit') },
+        );
+      }
+      const hidden = LAYERS.filter((layer) => !visible.has(layer.id)).length;
+      if (hidden) {
+        entries.push({ id: 'show-all-layers', label: `Show all layers (${hidden} hidden)`, onSelect: () => setAllLayersVisible(true) });
+      }
+      return entries;
+    }
+
+    // Something is selected.
+    const selectedPrims = doc.scene.primitives.filter((p) => selectedIds.includes(p.selectId || p.nodeId));
+    const disciplines = [...new Set(selectedPrims.map((p) => p.discipline))];
+    const isStage = selectedPrims.some((p) => /stage|stairs|stair/i.test(p.owner || p.cls || ''));
+    const centre = (() => {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const p of selectedPrims) {
+        for (let i = 0; i + 1 < p.pts.length; i += 2) {
+          minX = Math.min(minX, p.pts[i]!);
+          maxX = Math.max(maxX, p.pts[i]!);
+          minY = Math.min(minY, p.pts[i + 1]!);
+          maxY = Math.max(maxY, p.pts[i + 1]!);
+        }
+      }
+      return Number.isFinite(minX) ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 } : menu.plan;
+    })();
+
+    entries.push(
+      { id: 'copy', label: 'Copy', shortcut: hint('edit.copy'), onSelect: () => runCommand('edit.copy') },
+      pasteHere,
+      {
+        id: 'paste-replace',
+        label: 'Paste to replace',
+        disabled: !editable || !clip,
+        onSelect: () => {
+          // Delete first, while the selected ids are still the right ones,
+          // then drop the clipboard centred where the selection was.
+          const ids = [...selectedIds];
+          void (async () => {
+            const removed = (await api.batch('delete', ids)) as { ok: boolean; reason?: string; doc?: Doc };
+            if (!removed.ok) {
+              applied(removed);
+              return;
+            }
+            const reply = await api.pastePlanObjects(centre);
+            applied(reply as { ok: boolean; reason?: string; doc?: Doc; created?: number[] });
+            if (reply.ok) showStatus(`Replaced ${ids.length} with ${reply.text ?? pasteLabel}`);
+          })();
+        },
+      },
+      { id: 'duplicate', label: 'Duplicate', shortcut: hint('edit.duplicate'), disabled: !editable, onSelect: () => runCommand('edit.duplicate') },
+      { id: 'sep-pick', separator: true },
+      ...(stackItems.length > 1
+        ? [{ id: 'items-here', label: 'Select item here', submenu: stackItems } satisfies PlanMenuItem]
+        : []),
+      { id: 'front', label: 'Bring to front', disabled: !editable, onSelect: () => runCommand('edit.bring-to-front') },
+      { id: 'back', label: 'Send to back', disabled: !editable, onSelect: () => runCommand('edit.send-to-back') },
+      { id: 'sep-structure', separator: true },
+      { id: 'group', label: 'Group selection', shortcut: hint('edit.group'), disabled: !editable || !many, onSelect: () => runCommand('edit.group') },
+      { id: 'ungroup', label: 'Ungroup', shortcut: hint('edit.ungroup'), disabled: !editable, onSelect: () => runCommand('edit.ungroup') },
+    );
+    if (many) {
+      entries.push({
+        id: 'align',
+        label: 'Align',
+        disabled: !editable,
+        submenu: [
+          { id: 'align-left', label: 'Align left', onSelect: () => runCommand('edit.align-left') },
+          { id: 'align-center', label: 'Align centres', onSelect: () => runCommand('edit.align-center') },
+          { id: 'align-right', label: 'Align right', onSelect: () => runCommand('edit.align-right') },
+          { id: 'sep-a', separator: true },
+          { id: 'align-top', label: 'Align top', onSelect: () => runCommand('edit.align-top') },
+          { id: 'align-middle', label: 'Align middles', onSelect: () => runCommand('edit.align-middle') },
+          { id: 'align-bottom', label: 'Align bottom', onSelect: () => runCommand('edit.align-bottom') },
+          { id: 'sep-d', separator: true },
+          { id: 'dist-h', label: 'Space evenly across', disabled: count < 3, onSelect: () => runCommand('edit.distribute-horizontal') },
+          { id: 'dist-v', label: 'Space evenly down', disabled: count < 3, onSelect: () => runCommand('edit.distribute-vertical') },
+        ],
+      });
+    } else {
+      entries.push({
+        id: 'array',
+        label: 'Array…',
+        disabled: !editable,
+        onSelect: () => {
+          // The Array bar is already on screen for one selected item; take the
+          // user straight to its first field.
+          window.requestAnimationFrame(() => {
+            const field = document.querySelector<HTMLInputElement>('input[aria-label="Array columns"]');
+            field?.focus();
+            field?.select();
+          });
+        },
+      });
+    }
+    if (isStage) {
+      entries.push({ id: 'edit-stage', label: 'Edit stage…', disabled: !editable, onSelect: () => void editStage() });
+    }
+    entries.push(
+      { id: 'sep-transform', separator: true },
+      { id: 'rotate-left', label: 'Rotate left 90°', shortcut: hint('edit.rotate-ccw'), disabled: !editable, onSelect: () => runCommand('edit.rotate-ccw') },
+      { id: 'rotate-right', label: 'Rotate right 90°', shortcut: hint('edit.rotate-cw'), disabled: !editable, onSelect: () => runCommand('edit.rotate-cw') },
+      { id: 'flip-h', label: 'Flip horizontal', disabled: !editable, onSelect: () => runCommand('edit.flip-horizontal') },
+      { id: 'flip-v', label: 'Flip vertical', disabled: !editable, onSelect: () => runCommand('edit.flip-vertical') },
+      { id: 'sep-layer', separator: true },
+    );
+    if (disciplines.length === 1) {
+      const layer = LAYERS.find((candidate) => candidate.id === disciplines[0]);
+      entries.push({
+        id: 'layer',
+        label: `Layer: ${layer?.label ?? disciplines[0]}`,
+        swatch: layer?.tint,
+        submenu: layerSubmenu(disciplines[0]!, { forSelection: true }),
+      });
+    }
+    entries.push(
+      isolationFocusIds != null
+        ? { id: 'exit-solo', label: focusLayerId ? 'Leave layer focus' : 'Exit solo', onSelect: () => runCommand(focusLayerId ? 'view.focus-layer-exit' : 'isolation.exit') }
+        : {
+            id: 'solo',
+            label: 'Solo selection',
+            onSelect: () => {
+              setIsolationFocusIds([...selectedIds]);
+              showStatus('Solo selection · Esc or Exit solo to leave', 3500);
+            },
+          },
+      {
+        id: 'properties',
+        label: 'Properties',
+        onSelect: () => {
+          enterMode('inspect');
+          setInspectorTab('properties');
+        },
+      },
+      { id: 'sep-delete', separator: true },
+      {
+        id: 'delete',
+        label: many ? `Delete ${count} items` : 'Delete',
+        shortcut: hint('edit.delete'),
+        disabled: !editable,
+        danger: true,
+        onSelect: () => runCommand('edit.delete'),
+      },
+    );
+    return entries;
+  };
+
+
   /**
    * The Plan workspace's single dock.
    *
@@ -5852,6 +6357,9 @@ export function App() {
           return;
         case 'plan.open':
           void openFile();
+          return;
+        case 'plan.import-pdf':
+          setPdfImportOpen(true);
           return;
         case 'plan.open-folder':
           void openFolder();
@@ -6047,6 +6555,9 @@ export function App() {
         case 'window.next':
           void focusOtherPlanWindow();
           return;
+        case 'plan.reload-gear':
+          void reloadGear();
+          return;
         case 'settings.open':
           setSettingsOpen(true);
           return;
@@ -6185,6 +6696,7 @@ export function App() {
       openOverlay,
       closeOverlay,
       popOutCalculator,
+      reloadGear,
     ],
   );
 
@@ -6227,6 +6739,28 @@ export function App() {
       }
     });
   }, [runCommand]);
+
+  // The user's own AI assistant asked to read or build from a PDF floor plan.
+  // The page has to be drawn to be read, so the window does it and answers.
+  useEffect(() => {
+    return api.onPdfAgentRequest((request) => {
+      void (async () => {
+        try {
+          const reply = await runPdfAgentRequest(request, api as never);
+          if (reply.ok && reply.doc) {
+            if (reply.newPlan) adopt(reply.doc as Doc, 'canvas');
+            else setDoc(reply.doc as Doc);
+          }
+          await api.pdfAgentReply(request.id, { ok: reply.ok, reason: reply.reason, result: reply.result });
+        } catch (error) {
+          await api.pdfAgentReply(request.id, {
+            ok: false,
+            reason: error instanceof Error ? error.message : String(error),
+          });
+        }
+      })();
+    });
+  }, [adopt]);
 
   // The user's own AI assistant (Settings → AI assistants) drew something. The
   // main process already applied it through the normal edit path; show it.
@@ -6319,6 +6853,22 @@ export function App() {
         onClose={() => setCommandPaletteOpen(false)}
         platform={api.platform}
       />
+      {pdfImportOpen && (
+        <PdfImportDialog
+          units={unitSystem}
+          canReplaceRoom={!!doc?.editable}
+          onClose={() => setPdfImportOpen(false)}
+          onError={notify}
+          onBuilt={(result) => {
+            setPdfImportOpen(false);
+            if (result.doc) {
+              if (result.newPlan) adopt(result.doc as Doc, 'canvas');
+              else setDoc(result.doc as Doc);
+            }
+            showStatus(result.notes.join(' '), 8000);
+          }}
+        />
+      )}
       {newPlanOpen && (
         <NewPlanDialog
           units={unitSystem}
@@ -7324,7 +7874,7 @@ export function App() {
                 <input
                   className="text-context-colour"
                   type="color"
-                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#20252b'}
+                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#242424'}
                   onChange={(event) => {
                     const hex = event.target.value;
                     setColorDraft(hex);
@@ -8620,7 +9170,7 @@ export function App() {
                                 disabled={plan.missing || busy}
                                 title={
                                   plan.missing
-                                    ? `Original file not found:\n${plan.path}`
+                                    ? `${plan.unavailableMessage ?? 'Original file not found'}:\n${plan.path}`
                                     : `${plan.path}\n${formatBytes(plan.size)}`
                                 }
                               >
@@ -8628,7 +9178,7 @@ export function App() {
                                 <span className="recent-copy">
                                   <span className="recent-name">{plan.name.replace(/\.[^.]+$/, '')}</span>
                                   <span className="recent-meta">
-                                    <span>{plan.missing ? 'Original file missing' : plan.sourceFolder}</span>
+                                    <span>{plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}</span>
                                     <span aria-hidden="true">·</span>
                                     <span>{plan.extension}</span>
                                     <span className={`plan-folder-status is-${plan.status}`}>
@@ -8668,7 +9218,10 @@ export function App() {
                       onClick={() => {
                         void api
                           .listDirectory(folder)
-                          .then(setEntries)
+                          .then((list) => {
+                            setEntries(list);
+                            setFolderUnavailable(null);
+                          })
                           .catch((err) => notify(err instanceof Error ? err.message : String(err)));
                       }}
                     >
@@ -8698,7 +9251,9 @@ export function App() {
                         </button>
                       </li>
                     ))}
-                    {filtered.length === 0 && <li className="empty">No plans match that filter.</li>}
+                    {filtered.length === 0 && (
+                      <li className="empty">{folderUnavailable ?? 'No plans match that filter.'}</li>
+                    )}
                   </ul>
                 </>
               ) : planRailSource === 'folder' ? (
@@ -8974,17 +9529,22 @@ export function App() {
                       {recent.map((entry) => (
                         <li key={entry.path}>
                           <button
-                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}`}
+                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}${entry.unavailable ? ' is-unavailable' : ''}`}
                             onClick={() => load(entry.path)}
-                            title={`${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`}
+                            disabled={!!entry.unavailable}
+                            title={
+                              entry.unavailable
+                                ? `${entry.unavailableMessage}\n${entry.path}`
+                                : `${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
+                            }
                           >
-                            <IconFile size={14} />
+                            {entry.unavailable ? <IconWarning size={14} /> : <IconFile size={14} />}
                             <span className="recent-copy">
                               <span className="recent-name">{entry.name.replace(/\.[^.]+$/, '')}</span>
                               <span className="recent-meta">
                                 <span>{entry.folder}</span>
                                 <span aria-hidden="true">·</span>
-                                <span>{formatRecentTime(entry.openedAt)}</span>
+                                <span>{entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}</span>
                               </span>
                             </span>
                             <span className="recent-ext">{entry.extension}</span>
@@ -9285,6 +9845,9 @@ export function App() {
                       }
                       const id = prim.selectId || prim.nodeId;
                       if (!id) continue;
+                      // Flat drawing (bare lines, rectangles, arcs) and cable
+                      // runs lie on the floor; they have nothing to stand up.
+                      if (!prim.owner || /^(power|signal) run\b/i.test(prim.owner)) continue;
                       const pts = prim.pts;
                       if (!pts || pts.length < 4) continue;
                       let minX = Infinity;
@@ -9325,6 +9888,17 @@ export function App() {
               ) : (
               <PlanCanvas
               lockedLayers={lockedLayers}
+              hiddenObjectIds={hiddenObjectIds}
+              lockedObjectIds={lockedObjectIds}
+              onUnlockLayer={(layer) => {
+                setLockedLayers((current) => {
+                  const next = new Set(current);
+                  next.delete(layer);
+                  return next;
+                });
+                const label = layer.charAt(0).toUpperCase() + layer.slice(1);
+                showStatus(`${label} unlocked · lock it again in Layers`);
+              }}
               onContextMenu={(info) => {
                 // Right-clicking an object that is not in the selection selects
                 // it first. Anything else means the menu acts on something the
@@ -9335,8 +9909,11 @@ export function App() {
                 }
                 if (info.nodeId == null && selectedIds.length) setSelectedIds([]);
                 setContextMenu({
+                  kind: 'plan',
                   at: { x: info.clientX, y: info.clientY },
                   nodeId: info.nodeId,
+                  plan: { x: info.planX, y: info.planY },
+                  stack: info.stack,
                 });
               }}
               scene={doc.scene}
@@ -9705,6 +10282,7 @@ export function App() {
               onNewPlan={() => void openNewPlanDialog()}
               onOpenPlan={() => void openFile()}
               onOpenFolder={() => void openFolder()}
+              onImportPdf={() => setPdfImportOpen(true)}
               onOpenPath={(path) => void load(path)}
               onDuplicatePath={(path) => {
                 void (async () => {
@@ -10735,11 +11313,13 @@ export function App() {
                   <span className="inspector-context-copy">
                     <strong>
                       {tool.tool.kind === 'stamp'
-                        ? 'Placement active'
+                        ? 'Placing'
                         : tool.tool.kind === 'span'
                           ? 'Drawing tool active'
                         : tool.tool.kind === 'path'
-                            ? 'Room outline active'
+                            ? tool.tool.path.what === 'room'
+                              ? 'Room outline active'
+                              : 'Drawing tool active'
                           : tool.tool.kind === 'direct-select'
                             ? 'Edit points active'
                           : tool.tool.kind === 'hand'
@@ -10884,35 +11464,7 @@ export function App() {
                         type="button"
                         className="text-action"
                         disabled={!doc.editable}
-                        onClick={() => {
-                          void (async () => {
-                            const model = await api.planModel();
-                            const build = model?.stage?.build ?? null;
-                            if (!build) {
-                              notify('No saved stage build to edit — use Build stage');
-                              return;
-                            }
-                            if (model?.stage?.widthFt != null && model.stage.depthFt != null) {
-                              // Keep origin near current stage centre when rebuilding.
-                              const prim = doc.scene.primitives.find((p) =>
-                                /stage/i.test(p.owner || ''),
-                              );
-                              if (prim?.pts?.length) {
-                                let sx = 0;
-                                let sy = 0;
-                                let n = 0;
-                                for (let i = 0; i + 1 < prim.pts.length; i += 2) {
-                                  sx += prim.pts[i]!;
-                                  sy += prim.pts[i + 1]!;
-                                  n++;
-                                }
-                                if (n > 0) setStageRebuildOrigin({ x: sx / n, y: sy / n });
-                              }
-                            }
-                            setStageRebuild(build);
-                            setBuildStageOpen(true);
-                          })();
-                        }}
+                        onClick={() => void editStage()}
                       >
                         Edit stage
                       </button>
@@ -11966,11 +12518,8 @@ export function App() {
 
                     {selection.cls === 'RVLabel' && selection.textStyle && (
                       <div className="tool-group text-format-inspector">
+                        <span className="tool-label">Text formatting</span>
                         <div className="text-format-heading">
-                          <span>
-                            <small>Typography</small>
-                            <strong>Advanced text formatting</strong>
-                          </span>
                           {textEditingId === selection.nodeId ? (
                             <button className="primary" onClick={() => void commitTextEditing(true)}>Done editing</button>
                           ) : (
@@ -12704,8 +13253,27 @@ export function App() {
                                 <li
                                   key={layer.id}
                                   className={`${isVisible ? 'is-visible' : 'is-hidden'}${count === 0 ? ' is-empty' : ''}${itemsOpen ? ' has-items-open' : ''}`}
+                                  onContextMenu={(event) => {
+                                    if (!doc) return;
+                                    // The item rows inside an open layer have their own menu.
+                                    if ((event.target as HTMLElement).closest('.layer-item-panel')) return;
+                                    event.preventDefault();
+                                    setContextMenu({ kind: 'layer', at: { x: event.clientX, y: event.clientY }, layerId: layer.id });
+                                  }}
                                 >
                                   <div className="layer-row-main">
+                                    <button
+                                      type="button"
+                                      className={`layer-tree-toggle${itemsOpen ? ' is-open' : ''}`}
+                                      onClick={() => toggleLayerItemsOpen(layer.id)}
+                                      disabled={!doc || items.length === 0}
+                                      aria-expanded={itemsOpen}
+                                      aria-controls={itemPanelId}
+                                      aria-label={`${itemsOpen ? 'Collapse' : 'Expand'} ${layer.label} items`}
+                                      title={items.length ? `${items.length.toLocaleString()} items` : 'No items'}
+                                    >
+                                      <IconChevronDown size={12} />
+                                    </button>
                                     <button
                                       type="button"
                                       className="layer-eye"
@@ -12831,14 +13399,33 @@ export function App() {
                                     </div>
                                     <div className="layer-item-list" role="list" aria-label={`Items on ${layer.label}`}>
                                       {shownItems.map((item, index) => (
-                                        <div role="listitem" key={item.selectId}>
+                                        <div
+                                          role="listitem"
+                                          key={item.selectId}
+                                          className={`layer-tree-item${hiddenObjectIds.has(item.selectId) ? ' is-hidden' : ''}${lockedObjectIds.has(item.selectId) ? ' is-locked' : ''}${selectedIds.includes(item.selectId) ? ' is-selected' : ''}`}
+                                        >
                                           <button
                                             type="button"
                                             className={selectedIds.includes(item.selectId) ? 'is-selected' : ''}
                                             onClick={() => selectLayerItem(layer.id, item)}
+                                            disabled={hiddenObjectIds.has(item.selectId) || lockedObjectIds.has(item.selectId)}
+                                            onContextMenu={(event) => {
+                                              event.preventDefault();
+                                              if (!selectedIds.includes(item.selectId)) selectLayerItem(layer.id, item);
+                                              setContextMenu({
+                                                kind: 'plan',
+                                                at: { x: event.clientX, y: event.clientY },
+                                                nodeId: item.selectId,
+                                                plan: { x: item.x ?? 0, y: item.y ?? 0 },
+                                                stack: [],
+                                              });
+                                            }}
                                             aria-current={selectedIds.includes(item.selectId) ? 'true' : undefined}
                                           >
                                             <span className="layer-item-index num">{index + 1}</span>
+                                            <span className="layer-item-icon" aria-hidden>
+                                              {layerItemIcon(item.kind)}
+                                            </span>
                                             <span className="layer-item-copy">
                                               <strong>{item.label}</strong>
                                               <small>
@@ -12848,6 +13435,26 @@ export function App() {
                                                   : ''}
                                               </small>
                                             </span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={`layer-item-lock${lockedObjectIds.has(item.selectId) ? ' is-on' : ''}`}
+                                            onClick={() => toggleObjectLocked(item.selectId)}
+                                            aria-pressed={lockedObjectIds.has(item.selectId)}
+                                            aria-label={`${lockedObjectIds.has(item.selectId) ? 'Unlock' : 'Lock'} ${item.label}`}
+                                            title={lockedObjectIds.has(item.selectId) ? 'Unlock' : 'Lock: still drawn and snapped to, but not selectable'}
+                                          >
+                                            <IconLock size={12} />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className={`layer-item-eye${hiddenObjectIds.has(item.selectId) ? ' is-off' : ''}`}
+                                            onClick={() => toggleObjectHidden(item.selectId)}
+                                            aria-pressed={!hiddenObjectIds.has(item.selectId)}
+                                            aria-label={`${hiddenObjectIds.has(item.selectId) ? 'Show' : 'Hide'} ${item.label}`}
+                                            title={hiddenObjectIds.has(item.selectId) ? 'Show' : 'Hide'}
+                                          >
+                                            <IconEye size={12} />
                                           </button>
                                         </div>
                                       ))}
@@ -12923,161 +13530,9 @@ export function App() {
         {contextMenu && doc && (
           <PlanContextMenu
             at={contextMenu.at}
-            onClose={() => setContextMenu(null)}
-            items={((): PlanMenuEntry[] => {
-              const has = selectedIds.length > 0;
-              const many = selectedIds.length > 1;
-              const editable = !!doc.editable;
-              const entries: PlanMenuEntry[] = [];
-
-              if (has) {
-                entries.push(
-                  {
-                    id: 'properties',
-                    label: many ? `Properties of ${selectedIds.length} items` : 'Properties',
-                    icon: <IconEdit size={14} />,
-                    onSelect: () => {
-                      enterMode('inspect');
-                      setInspectorTab('properties');
-                    },
-                  },
-                  { id: 'sep-1', separator: true },
-                  {
-                    id: 'copy',
-                    label: 'Copy',
-                    shortcut: shortcut('C'),
-                    icon: <IconCopy size={14} />,
-                    onSelect: () => void copyPlanSelection(),
-                  },
-                  {
-                    id: 'duplicate',
-                    label: 'Duplicate',
-                    shortcut: shortcut('D'),
-                    icon: <IconDuplicate size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void duplicateSelection(),
-                  },
-                  { id: 'sep-2', separator: true },
-                  {
-                    id: 'rotate-left',
-                    label: 'Rotate left 90°',
-                    shortcut: '[',
-                    icon: <IconRotateLeft size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void rotateSelection(-90),
-                  },
-                  {
-                    id: 'rotate-right',
-                    label: 'Rotate right 90°',
-                    shortcut: ']',
-                    icon: <IconRotateRight size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void rotateSelection(90),
-                  },
-                  {
-                    id: 'flip-h',
-                    label: 'Flip horizontal',
-                    icon: <IconFlipHorizontal size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void flipSelection('horizontal'),
-                  },
-                  { id: 'sep-align', separator: true },
-                  {
-                    id: 'align-left',
-                    label: 'Align left',
-                    icon: <IconAlignLeft size={14} />,
-                    disabled: !editable || !many,
-                    onSelect: () => void arrangeSelection('align-left'),
-                  },
-                  {
-                    id: 'align-center',
-                    label: 'Align centre',
-                    icon: <IconAlignCenter size={14} />,
-                    disabled: !editable || !many,
-                    onSelect: () => void arrangeSelection('align-center'),
-                  },
-                  {
-                    id: 'align-right',
-                    label: 'Align right',
-                    icon: <IconAlignRight size={14} />,
-                    disabled: !editable || !many,
-                    onSelect: () => void arrangeSelection('align-right'),
-                  },
-                  { id: 'sep-3', separator: true },
-                  {
-                    id: 'group',
-                    label: 'Group',
-                    shortcut: shortcut('G'),
-                    icon: <IconGroup size={14} />,
-                    disabled: !editable || !many,
-                    onSelect: () => void groupPlanSelection(),
-                  },
-                  {
-                    id: 'ungroup',
-                    label: 'Ungroup',
-                    shortcut: shortcut('G', true),
-                    icon: <IconUngroup size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void ungroupPlanSelection(),
-                  },
-                  { id: 'sep-4', separator: true },
-                  {
-                    id: 'front',
-                    label: 'Bring to front',
-                    icon: <IconBringFront size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void reorderSelection('bring-to-front'),
-                  },
-                  {
-                    id: 'back',
-                    label: 'Send to back',
-                    icon: <IconSendBack size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void reorderSelection('send-to-back'),
-                  },
-                  { id: 'sep-5', separator: true },
-                  {
-                    id: 'delete',
-                    label: many ? `Delete ${selectedIds.length} items` : 'Delete',
-                    shortcut: '⌫',
-                    icon: <IconTrash size={14} />,
-                    disabled: !editable,
-                    danger: true,
-                    onSelect: () => void deleteSelection(),
-                  },
-                );
-              } else {
-                entries.push(
-                  {
-                    id: 'paste',
-                    label: planClipboard
-                      ? `Paste ${planClipboard.count} item${planClipboard.count === 1 ? '' : 's'}`
-                      : 'Paste',
-                    shortcut: shortcut('V'),
-                    icon: <IconPaste size={14} />,
-                    disabled: !editable || !planClipboard,
-                    onSelect: () => void pastePlanSelection(),
-                  },
-                  { id: 'sep-1', separator: true },
-                  {
-                    id: 'select-all',
-                    label: 'Select all',
-                    shortcut: shortcut('A'),
-                    icon: <IconPointer size={14} />,
-                    onSelect: selectAll,
-                  },
-                  {
-                    id: 'dimension-room',
-                    label: 'Dimension the room',
-                    icon: <IconRuler size={14} />,
-                    disabled: !editable,
-                    onSelect: () => void dimensionRoomAutomatically(),
-                  },
-                );
-              }
-
-              return entries;
-            })()}
+            onClose={closeContextMenu}
+            label={contextMenu.kind === 'layer' ? 'Layer actions' : 'Plan actions'}
+            items={contextMenu.kind === 'layer' ? layerMenuItems(contextMenu.layerId) : planMenuItems(contextMenu)}
           />
         )}
 
@@ -13234,6 +13689,20 @@ export function App() {
               .map((layer) => `${layer.label} ${layerCounts.get(layer.id) ?? 0}`)
               .join(' · ')}
           </span>
+        )}
+        {view === 'plan' && doc && (
+          <button
+            type="button"
+            className={`status-reload-gear${missingLibraryItems ? ' is-missing' : ''}`}
+            onClick={() => runCommand('plan.reload-gear')}
+            title={
+              missingLibraryItems
+                ? `${missingLibraryItems} ${missingLibraryItems === 1 ? 'item is' : 'items are'} not in any shape library and show as dashed boxes. Click to read the libraries again.`
+                : 'Read the shape libraries again and redraw tables, chairs and gear'
+            }
+          >
+            {missingLibraryItems ? `${missingLibraryItems} not found · Reload gear` : 'Reload gear'}
+          </button>
         )}
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (

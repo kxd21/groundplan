@@ -76,6 +76,12 @@ mac:
   # No Developer ID: the app is ad-hoc signed in afterPack instead, which is
   # what Apple Silicon needs in order to launch it at all.
   identity: null
+  # macOS asks before an app reads a USB stick, external drive or network
+  # share. Without these strings the prompt gives no reason, and a click on
+  # "Don't Allow" silently hid show files on those drives.
+  extendInfo:
+    NSRemovableVolumesUsageDescription: Groundplan opens and saves plans on USB sticks and external drives.
+    NSNetworkVolumesUsageDescription: Groundplan opens and saves plans on network drives.
 
 # The first thing somebody sees when they mount the image is the window below.
 # Gatekeeper is going to stop them a minute later, so the instructions for

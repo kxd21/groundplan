@@ -17,6 +17,7 @@
  * why hiding is a view state and not a way to remove something from a drawing.
  */
 
+import { classify } from '../inventory/classify.js';
 import type { PlacedItem } from './definition.js';
 import type { Layer as SceneLayer, ScenePrimitive } from './scene.js';
 
@@ -105,6 +106,13 @@ export function suggestLayer(name: string): string {
   for (const id of MATCH_PRECEDENCE) {
     if (byId.get(id)?.match?.test(name)) return id;
   }
+  // A door is part of the room, which is what the Architecture layer says it
+  // holds ("walls, doors, columns"). Falling through to the furniture guess
+  // filed every door in a plan under Seating and counted it with the chairs.
+  const category = classify(name).category;
+  if (category === 'door') return 'architecture';
+  // Likewise a lectern stands on the stage plot, not in the seat count.
+  if (category === 'podium') return 'staging';
   // Anything still unmatched in an event plan is furniture more often than it
   // is anything else. A guess, and labelled as one: the layer is editable.
   return 'seating';
