@@ -2768,3 +2768,147 @@
 .app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action)::before {
   content: none;
 }
+
+/* ── Selection bar (top tool-options row) ──────────────────────────────── */
+
+/* Quick, repeated edits sit here with the selection; exact numbers live in
+   the Properties panel. */
+.app[data-theme] .toolbar .object-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.app[data-theme] .toolbar .object-tools .object-tools-count {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 6px 0 2px;
+  color: var(--sh-ink);
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-angle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  margin: 0 4px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .toolbar .object-tools-angle .scrub-label,
+.app[data-theme] .toolbar .object-tools-angle > :first-child {
+  display: inline-grid;
+  place-items: center;
+  cursor: ew-resize;
+}
+.app[data-theme] .toolbar .object-tools-angle input {
+  width: 38px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12.5px;
+  text-align: right;
+  box-shadow: none;
+}
+.app[data-theme] .toolbar .object-tools-colour {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 2px;
+  cursor: pointer;
+}
+.app[data-theme] .toolbar .object-tools-colour input[type='color'] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.app[data-theme] .toolbar .object-tools-colour input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.app[data-theme] .toolbar .object-tools-colour input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+.app[data-theme] .toolbar .object-tools-align {
+  height: 26px;
+  min-height: 26px;
+  margin: 0 4px;
+  padding: 0 24px 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--sh-ink-2);
+  font-size: 12.5px;
+}
+
+/* With a selection, its bar follows the tool name on the left and the view
+   controls keep their place at the right end, as they do with no selection. */
+.app[data-theme] .toolbar.is-plan-toolbar .ribbon-panel > .ribbon-quickbar:has(.object-tools) {
+  order: -1;
+  flex: 0 1 auto;
+}
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar .object-tools) > .plan-view-controls {
+  margin-left: auto;
+}
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar .object-tools) > .tool-options::after {
+  content: '';
+  width: 1px;
+  height: 16px;
+  background: var(--sh-line);
+}
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar .object-tools) > :is(.plan-view-controls, .plan-snap-controls, .utility-controls) {
+  order: 1;
+}
+
+/* ── Properties: one selected item ─────────────────────────────────────── */
+
+/* Read top to bottom: what it is (name), exact numbers (Transform), then the
+   less frequent tools. Build upward and Isolation used to come first and push
+   the Transform grid below the fold. */
+.app[data-theme] .inspector .selected-item-section > section {
+  display: flex;
+  flex-direction: column;
+}
+.app[data-theme] .inspector .selected-item-section > section > * { order: 3; }
+.app[data-theme] .inspector .selected-item-section > section > .section-title { order: 0; }
+.app[data-theme] .inspector .selected-item-section > section > .field { order: 1; }
+.app[data-theme] .inspector .selected-item-section > section > .transform-panel { order: 2; }
+.app[data-theme] .inspector .selected-item-section > section > .place-on-group { order: 5; }
+.app[data-theme] .inspector .selected-item-section > section > .isolation-group { order: 6; }
+.app[data-theme] .inspector .selected-item-section > section > .hint:last-child { order: 9; }
+.app[data-theme] .inspector .transform-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.app[data-theme] .inspector .transform-panel > * { margin-top: 0; margin-bottom: 0; }
+/* Units is a plan-wide setting; it sits under the numbers, not above them. */
+.app[data-theme] .inspector .transform-panel > .field:has(#drawing-units) { order: 9; }
+.app[data-theme] .inspector .transform-panel > .field:has(#drawing-units) label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.app[data-theme] .toolbar .object-tools-align {
+  width: auto;
+  flex: none;
+  max-width: 92px;
+}
+.app[data-theme='dark'] .toolbar .object-tools-colour input[type='color'] {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.app[data-theme='light'] .toolbar .object-tools-colour input[type='color'] {
+  border-color: rgba(0, 0, 0, 0.3);
+}
