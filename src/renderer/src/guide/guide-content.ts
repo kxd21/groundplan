@@ -91,7 +91,7 @@ export const QUICK_DRAW_STEPS: GuideStep[] = [
     body: 'Airwalls are straight lines across the room. Pick Line, click where the wall starts and click again where it ends.',
     tips: [
       'Hold Shift for a perfectly straight or 45° line.',
-      'Snap (toolbar) keeps ends on the grid so sections line up.',
+      'Snap (toolbar) keeps ends on the grid so sections line up. Dragged items also catch on nearby edges, centres, walls and line ends; hold ⌘ (Ctrl on Windows) to drag past them, or Alt to drag freely.',
       'Draw one, then ⌘D duplicates it for the next section.',
     ],
     shortcut: 'L',
