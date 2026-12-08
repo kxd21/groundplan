@@ -3421,6 +3421,19 @@ export function App() {
     showStatus(reply.text ?? 'Ungrouped');
   }, [doc?.editable, notify, selectedIds, showStatus]);
 
+  // Drop selected ids the current plan no longer has (deleted, undone, or a
+  // different plan), so a stale id can never block a group move or edit.
+  useEffect(() => {
+    if (!doc || !selectedIds.length) return;
+    const present = new Set<number>();
+    for (const p of doc.scene.primitives) {
+      if (p.selectId != null) present.add(p.selectId);
+      if (p.nodeId != null) present.add(p.nodeId);
+    }
+    if (selectedIds.every((id) => present.has(id))) return;
+    setSelectedIds((current) => current.filter((id) => present.has(id)));
+  }, [doc, selectedIds]);
+
   const selectedTableIds = useMemo(() => {
     if (!doc || !selectedIds.length) return [] as number[];
     return selectedIds.filter((id) => {
