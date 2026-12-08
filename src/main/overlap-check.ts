@@ -25,6 +25,12 @@ import { objectLinkPairKey, type ObjectLinkKind } from './object-links.js';
 export interface PlaceMoveOverlapOptions {
   allowOverlap?: boolean;
   nudge?: boolean;
+  /**
+   * Extra turn, in degrees, applied to a freshly placed item. Set while placing
+   * so every copy lands already facing the way the last one was turned, instead
+   * of being placed square and rotated by hand afterwards.
+   */
+  rotate?: number;
 }
 
 export type OverlapHit = Overlap;

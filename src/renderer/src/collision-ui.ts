@@ -12,6 +12,8 @@ export type OverlapHit = Overlap;
 export type PlaceMoveOverlapOptions = {
   allowOverlap?: boolean;
   nudge?: boolean;
+  /** Degrees to turn a freshly placed item (the "turn while placing" angle). */
+  rotate?: number;
 };
 
 export type CollisionChoice = 'nudge' | 'allow' | 'cancel';

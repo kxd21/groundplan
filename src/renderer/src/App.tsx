@@ -980,6 +980,14 @@ export function App() {
   const [stageRebuild, setStageRebuild] = useState<import('../../format/stage.js').StageBuild | null>(
     null,
   );
+  /**
+   * The "turn while placing" angle, in degrees. R / Shift+R and [ / ] change it
+   * while a stamp is armed, and every further copy lands already turned, so a
+   * row of angled pieces is click, click, click instead of place-then-rotate.
+   */
+  const [placeTurn, setPlaceTurn] = useState(0);
+  const placeTurnRef = useRef(0);
+  placeTurnRef.current = placeTurn;
   const [collisionPending, setCollisionPending] = useState<{
     overlaps: OverlapHit[];
     suggested?: { x: number; y: number };
@@ -2149,7 +2157,14 @@ export function App() {
         dispatchTool({ type: 'settled', epoch: effect.epoch, ok: true });
         return;
       }
-      const placeOptions = placeOnParentId != null ? { allowOverlap: true as const } : undefined;
+      const turn = placeTurnRef.current;
+      const placeOptions =
+        placeOnParentId != null || turn
+          ? {
+              ...(placeOnParentId != null ? { allowOverlap: true as const } : {}),
+              ...(turn ? { rotate: turn } : {}),
+            }
+          : undefined;
       const result = await runEffect(effect, {
         ...api,
         placeGear: (description, x, y, options) =>
@@ -2260,10 +2275,12 @@ export function App() {
             suggested,
             retry: async (opts: { allowOverlap?: boolean; nudge?: boolean }) => {
               setCollisionPending(null);
-              const placeOptions =
-                placeOnParentId != null
-                  ? { allowOverlap: true as const, ...opts }
-                  : opts;
+              const turnNow = placeTurnRef.current;
+              const placeOptions = {
+                ...(placeOnParentId != null ? { allowOverlap: true as const } : {}),
+                ...(turnNow ? { rotate: turnNow } : {}),
+                ...opts,
+              };
               const retryResult = await runEffect(effect, {
                 ...api,
                 placeGear: (description, x, y, options) =>
@@ -2286,9 +2303,18 @@ export function App() {
               dispatchTool({ type: 'settled', epoch: effect.epoch, ok: retryResult.ok });
             },
           };
-          setCollisionPending(pending);
-          showStatus(formatCollisionPrompt(overlaps), 6000);
-          dispatchTool({ type: 'settled', epoch: effect.epoch, ok: false });
+          // No confirm step while placing: placing the same item again and
+          // again was the most-complained-about chore, and a blocking
+          // "nudge / allow / cancel" choice on every touch made it worse. Move
+          // it clear when there is a free spot beside, otherwise place it where
+          // it was clicked; either way one ⌘Z undoes it.
+          await pending.retry(suggested ? { nudge: true } : { allowOverlap: true });
+          showStatus(
+            `${suggested ? 'Moved clear of' : 'Placed over'} ${overlaps[0]?.name ?? 'another item'} · ${
+              api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'
+            } to undo`,
+            4200,
+          );
           return;
         }
         notify(result.reason);
@@ -2406,8 +2432,20 @@ export function App() {
   }, [dispatchTool, openCreateDialog, showStatus, toolRef]);
 
   /** Leave stamp mode and open Properties so rotate / repeat are one click away. */
+  // A new placement starts square: leaving the stamp (Esc, another tool) clears
+  // the turn so it never leaks into the next, unrelated item.
+  const stampArmed = tool.tool.kind === 'stamp';
+  useEffect(() => {
+    if (!stampArmed && placeTurnRef.current !== 0) {
+      placeTurnRef.current = 0;
+      setPlaceTurn(0);
+    }
+  }, [stampArmed]);
+
   const finishPlacement = useCallback(() => {
     const hadSelection = selectedIds.length > 0;
+    placeTurnRef.current = 0;
+    setPlaceTurn(0);
     setArmedInventoryId(null);
     dispatchTool({ type: 'pick', choice: SELECT });
     if (hadSelection) {
@@ -3099,11 +3137,14 @@ export function App() {
         notify('This plan is read-only, so items cannot be placed on it.');
         return;
       }
+      const turn = placeTurnRef.current;
       const reply = (await api.inventoryPlace(
         id,
         x,
         y,
-        placeOnParentId != null ? { allowOverlap: true } : undefined,
+        placeOnParentId != null || turn
+          ? { ...(placeOnParentId != null ? { allowOverlap: true } : {}), ...(turn ? { rotate: turn } : {}) }
+          : undefined,
       )) as {
         ok: boolean;
         reason?: string;
@@ -3136,13 +3177,15 @@ export function App() {
         });
         showStatus(`${placeMethodStatus(reply.method)} · still armed: click or drag again`);
       } else if (reply.overlaps?.length) {
-        setCollisionPending({
-          overlaps: reply.overlaps,
+        const overlaps = reply.overlaps;
+        const settle = {
+          overlaps,
           suggested: reply.suggested,
-          retry: async (opts) => {
+          retry: async (opts: { allowOverlap?: boolean; nudge?: boolean }) => {
             setCollisionPending(null);
             const again = (await api.inventoryPlace(id, x, y, {
               ...(placeOnParentId != null ? { allowOverlap: true } : {}),
+              ...(turn ? { rotate: turn } : {}),
               ...opts,
             })) as typeof reply;
             if (again.ok && again.doc) {
@@ -3152,11 +3195,28 @@ export function App() {
                 setSelection(null);
                 void attachPlacedToParent(again.created);
               }
-              showStatus(placeMethodStatus(again.method));
+              const name =
+                inventoryRows.find((row) => row.id === id)?.name ??
+                recentInventory.find((row) => row.id === id)?.name ??
+                'item';
+              rememberRecentInventory(id, name);
+              // Same keep-placing flow as a clean drop: still armed afterwards.
+              setArmedInventoryId(id);
+              dispatchTool({
+                type: 'pick',
+                choice: { kind: 'stamp', stamp: { what: 'inventory', id, name } },
+              });
+              showStatus(
+                `${settle.suggested ? 'Moved clear of' : 'Placed over'} ${overlaps[0]?.name ?? 'another item'} · ${
+                  api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'
+                } to undo`,
+                4200,
+              );
             } else if (again.reason) notify(again.reason);
           },
-        });
-        showStatus(formatCollisionPrompt(reply.overlaps), 6000);
+        };
+        // No confirm step: settle the overlap automatically (see applyToolEffect).
+        await settle.retry(settle.suggested ? { nudge: true } : { allowOverlap: true });
       } else {
         notify(reply.reason ?? 'Could not place that item');
       }
@@ -3171,18 +3231,36 @@ export function App() {
         notify('This plan is read-only, so gear cannot be placed on it.');
         return;
       }
-      const reply = (await api.placeGear(
-        description,
-        x,
-        y,
-        placeOnParentId != null ? { allowOverlap: true } : undefined,
-      )) as {
+      const turn = placeTurnRef.current;
+      const baseOptions = {
+        ...(placeOnParentId != null ? { allowOverlap: true } : {}),
+        ...(turn ? { rotate: turn } : {}),
+      };
+      type GearReply = {
         ok: boolean;
         reason?: string;
         doc?: Doc;
         method?: string;
         created?: number[];
+        overlaps?: Array<{ id: number; name: string; area: number; fraction: number }>;
+        suggested?: { x: number; y: number };
       };
+      let reply = (await api.placeGear(
+        description,
+        x,
+        y,
+        Object.keys(baseOptions).length ? baseOptions : undefined,
+      )) as GearReply;
+      let settledNote: string | null = null;
+      if (!reply.ok && reply.overlaps?.length) {
+        // No confirm step: settle the overlap automatically (see applyToolEffect).
+        const nudge = Boolean(reply.suggested);
+        settledNote = `${nudge ? 'Moved clear of' : 'Placed over'} ${reply.overlaps[0]?.name ?? 'another item'}`;
+        reply = (await api.placeGear(description, x, y, {
+          ...baseOptions,
+          ...(nudge ? { nudge: true } : { allowOverlap: true }),
+        })) as GearReply;
+      }
       if (reply.ok && reply.doc) {
         setDoc(reply.doc as Doc);
         if (reply.created?.length) {
@@ -3197,7 +3275,11 @@ export function App() {
           type: 'pick',
           choice: { kind: 'stamp', stamp: { what: 'gear', description } },
         });
-        showStatus(`${placeMethodStatus(reply.method, description)} · still armed: click or drag again`);
+        showStatus(
+          settledNote
+            ? `${settledNote} · ${api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'} to undo`
+            : `${placeMethodStatus(reply.method, description)} · still armed: click or drag again`,
+        );
       } else {
         notify(reply.reason ?? `Could not place ${description}`);
       }
@@ -3545,6 +3627,23 @@ export function App() {
       applied((await api.batch('rotate', selectedIds, degrees)) as { ok: boolean; reason?: string; doc?: Doc });
     },
     [selectedIds, applied],
+  );
+
+  /** Changes the "turn while placing" angle and turns the piece just placed to match. */
+  const turnWhilePlacing = useCallback(
+    (delta: number) => {
+      const next = (((placeTurnRef.current + delta) % 360) + 360) % 360;
+      placeTurnRef.current = next;
+      setPlaceTurn(next);
+      if (selectedIds.length) void rotateSelection(delta);
+      showStatus(
+        next === 0
+          ? 'Placing square · R turns 15°, [ ] turn 90°'
+          : `Placing turned ${next}° · R / Shift+R turn 15°, [ ] turn 90°`,
+        3200,
+      );
+    },
+    [selectedIds.length, rotateSelection, showStatus],
   );
 
   const rotateEachSelection = useCallback(
@@ -4224,6 +4323,20 @@ export function App() {
         dispatchTool({ type: 'pick', choice: SELECT });
         return;
       }
+      // Turn while placing. With a stamp armed, R turns the next copy 15°
+      // (Shift+R back 15°) and also turns the piece just put down, so what you
+      // see is what the next click drops. Outside placing, R stays Rectangle.
+      if (
+        !mod &&
+        !e.altKey &&
+        doc?.editable &&
+        e.key.toLowerCase() === 'r' &&
+        toolRef.current.tool.kind === 'stamp'
+      ) {
+        e.preventDefault();
+        turnWhilePlacing(e.shiftKey ? -15 : 15);
+        return;
+      }
       if (!mod && !e.altKey && doc?.editable && /^[lre]$/i.test(e.key)) {
         e.preventDefault();
         const shape = ({ l: 'line', r: 'rect', e: 'ellipse' } as const)[e.key.toLowerCase() as 'l' | 'r' | 'e'];
@@ -4300,6 +4413,11 @@ export function App() {
         return;
       }
 
+      if ((e.key === '[' || e.key === ']') && doc?.editable && toolRef.current.tool.kind === 'stamp') {
+        e.preventDefault();
+        turnWhilePlacing(e.key === '[' ? -90 : 90);
+        return;
+      }
       if ((e.key === '[' || e.key === ']') && doc?.editable && selectedIds.length) {
         e.preventDefault();
         void rotateSelection(e.key === '[' ? -90 : 90);
@@ -4423,6 +4541,7 @@ export function App() {
     deleteSelection,
     moveSelection,
     rotateSelection,
+    turnWhilePlacing,
     groupPlanSelection,
     ungroupPlanSelection,
     printOpen,
@@ -9150,6 +9269,11 @@ export function App() {
               <span className="tool-state-message">
                 {toolBannerState.message}
                 {toolBannerState.emphasis && <strong>{toolBannerState.emphasis}</strong>}
+                {tool.tool.kind === 'stamp' && (
+                  <small className="tool-state-hint">
+                    {placeTurn ? ` · turned ${placeTurn}°` : ''} · R turns 15° · [ ] 90°
+                  </small>
+                )}
               </span>
               {toolBannerState.actions.map((action) =>
                 action.id === 'save-dimension' ? (
@@ -9848,7 +9972,9 @@ export function App() {
                     </strong>
                     <small>
                       {tool.tool.kind === 'stamp'
-                        ? 'Click to place more · drag a placed piece to adjust it'
+                        ? placeTurn
+                          ? `Click to place more, turned ${placeTurn}° · R turns 15° · [ ] 90°`
+                          : 'Click to place more · R turns 15° · [ ] 90° · drag a placed piece to adjust it'
                         : tool.tool.kind === 'span'
                           ? toolBannerState?.message ?? 'Follow the prompt over the plan'
                         : tool.tool.kind === 'path'

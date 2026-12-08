@@ -16,6 +16,7 @@ import {
   type AddCategoryId,
 } from './add-categories.js';
 import { IconCheck, IconEdit, IconPlus, IconSearch } from './icons.js';
+import { GEAR_GROUPS, gearGroup, type GearGroup } from '../../inventory/groups.js';
 
 export type PlanViewMode = 'top' | 'front' | 'side';
 
@@ -58,6 +59,44 @@ interface Props {
 }
 
 const PAGE_SIZE = 120;
+
+const OPEN_GROUPS_KEY = 'groundplan.addPanel.openGroups';
+
+/** One colour dot per gear group, used wherever a group is shown. */
+export const GEAR_GROUP_COLORS: Record<GearGroup, string> = {
+  Video: '#bf5af2',
+  Audio: '#64d2ff',
+  Lighting: '#ff9f0a',
+  'Rigging & truss': '#98989d',
+  Staging: '#ff375f',
+  Drape: '#da8fff',
+  'Power & cable': '#ffd60a',
+  Furniture: '#30d158',
+  Tables: '#5e5ce6',
+  Catering: '#ff6961',
+  'Décor & games': '#ff9fb2',
+  Venue: '#0a84ff',
+  Other: '#8e8e93',
+};
+
+function readOpenGroups(): Set<string> {
+  try {
+    const raw = localStorage.getItem(OPEN_GROUPS_KEY);
+    if (raw) return new Set(JSON.parse(raw) as string[]);
+  } catch {
+    /* fall through to the default */
+  }
+  return new Set<string>(['Video']);
+}
+
+function writeOpenGroups(groups: Set<string>): void {
+  try {
+    localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify([...groups]));
+  } catch {
+    /* only the remembered open state is lost */
+  }
+}
+
 
 const FRONT_VIEWS: ReadonlySet<ItemView> = new Set(['front', 'front-side', 'rear']);
 const SIDE_VIEWS: ReadonlySet<ItemView> = new Set(['side', 'front-side']);
@@ -193,6 +232,17 @@ export function AddPanel({
 }: Props) {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => readOpenGroups());
+  const [groupLimits, setGroupLimits] = useState<Record<string, number>>({});
+  const toggleGroup = (group: string) => {
+    setOpenGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
+      writeOpenGroups(next);
+      return next;
+    });
+  };
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
@@ -212,6 +262,24 @@ export function AddPanel({
       );
     });
   }, [viewItems, query, category]);
+
+  // Browsing "All" with no search shows the gear in fixed groups (Video, Audio,
+  // Lighting…) the way a shop thinks about it, each collapsible, instead of one
+  // long alphabetical list. A search or a category chip still gives the flat list.
+  const grouped = useMemo(() => {
+    if (query.trim() || (category && category !== 'all')) return null;
+    const byGroup = new Map<GearGroup, AddPanelItem[]>();
+    for (const item of filtered) {
+      const { group } = gearGroup({ name: item.name, category: item.category ?? null });
+      const list = byGroup.get(group);
+      if (list) list.push(item);
+      else byGroup.set(group, [item]);
+    }
+    return GEAR_GROUPS.filter((group) => byGroup.has(group)).map((group) => ({
+      group,
+      items: byGroup.get(group)!,
+    }));
+  }, [filtered, query, category]);
 
   // Reset pagination when the visible set shrinks for a new filter.
   const shown = filtered.slice(0, visibleCount);
@@ -243,6 +311,58 @@ export function AddPanel({
       (item.id != null && item.id === armedInventoryId) ||
       (item.leafId != null && item.placeName === armedStockName),
   );
+
+  const renderRow = (item: AddPanelItem) => {
+          const key = item.id ?? item.leafId ?? item.name;
+          const armed =
+            (item.id != null && item.id === armedInventoryId) ||
+            (item.leafId != null && item.placeName === armedStockName);
+          const size = itemSize(item, units);
+          return (
+            <li
+              key={key}
+              className={`palette-row add-item-row${armed ? ' is-armed' : ''}${draggingKey === key ? ' is-dragging' : ''}`}
+            >
+              <button
+                type="button"
+                className="palette-place"
+                draggable={editable && Boolean(item.id)}
+                disabled={!editable}
+                title={
+                  editable
+                    ? `Drag ${item.name} onto the plan, or click to place it`
+                    : 'Open an editable plan to place items'
+                }
+                aria-pressed={armed}
+                onClick={() => editable && placeItem(item, onPlaceInventory, onPlaceStock)}
+                onDragStart={(e) => {
+                  if (item.id) {
+                    e.dataTransfer.setData('application/x-groundplan-item', item.id);
+                  }
+                  e.dataTransfer.setData('application/x-groundplan-label', item.name);
+                  e.dataTransfer.setData('text/plain', item.name);
+                  e.dataTransfer.effectAllowed = 'copy';
+                  setDraggingKey(key);
+                }}
+                onDragEnd={() => setDraggingKey(null)}
+              >
+                <AssetPreview item={item} />
+                <span className="add-item-copy">
+                  <span className="fname">{item.name}</span>
+                  <span className="add-item-meta">
+                    <span>{itemLabel(item)}</span>
+                    {size && <span className="num">{size}</span>}
+                    {item.leafId && <span>Stock</span>}
+                    {!item.tracedIcon && !item.symbolPath && item.id && <span className="is-warning">No outline</span>}
+                  </span>
+                </span>
+                <span className="add-item-action" aria-hidden>
+                  {armed ? <IconCheck size={13} /> : 'Place'}
+                </span>
+              </button>
+            </li>
+          );
+  };
 
   return (
     <div className="add-panel">
@@ -312,59 +432,56 @@ export function AddPanel({
       </div>
 
       <ul className="file-list palette">
-        {shown.map((item) => {
-          const key = item.id ?? item.leafId ?? item.name;
-          const armed =
-            (item.id != null && item.id === armedInventoryId) ||
-            (item.leafId != null && item.placeName === armedStockName);
-          const size = itemSize(item, units);
-          return (
-            <li
-              key={key}
-              className={`palette-row add-item-row${armed ? ' is-armed' : ''}${draggingKey === key ? ' is-dragging' : ''}`}
-            >
-              <button
-                type="button"
-                className="palette-place"
-                draggable={editable && Boolean(item.id)}
-                disabled={!editable}
-                title={
-                  editable
-                    ? `Drag ${item.name} onto the plan, or click to place it`
-                    : 'Open an editable plan to place items'
-                }
-                aria-pressed={armed}
-                onClick={() => editable && placeItem(item, onPlaceInventory, onPlaceStock)}
-                onDragStart={(e) => {
-                  if (item.id) {
-                    e.dataTransfer.setData('application/x-groundplan-item', item.id);
-                  }
-                  e.dataTransfer.setData('application/x-groundplan-label', item.name);
-                  e.dataTransfer.setData('text/plain', item.name);
-                  e.dataTransfer.effectAllowed = 'copy';
-                  setDraggingKey(key);
-                }}
-                onDragEnd={() => setDraggingKey(null)}
-              >
-                <AssetPreview item={item} />
-                <span className="add-item-copy">
-                  <span className="fname">{item.name}</span>
-                  <span className="add-item-meta">
-                    <span>{itemLabel(item)}</span>
-                    {size && <span className="num">{size}</span>}
-                    {item.leafId && <span>Stock</span>}
-                    {!item.tracedIcon && !item.symbolPath && item.id && <span className="is-warning">No outline</span>}
-                  </span>
-                </span>
-                <span className="add-item-action" aria-hidden>
-                  {armed ? <IconCheck size={13} /> : 'Place'}
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {grouped
+          ? grouped.map(({ group, items: groupItems }) => {
+              const open = openGroups.has(group);
+              const limit = groupLimits[group] ?? PAGE_SIZE;
+              const groupShown = groupItems.slice(0, limit);
+              return (
+                <li key={`group:${group}`} className={`palette-group${open ? ' is-open' : ''}`}>
+                  <button
+                    type="button"
+                    className="palette-group-head"
+                    aria-expanded={open}
+                    onClick={() => toggleGroup(group)}
+                  >
+                    <span className="palette-group-caret" aria-hidden="true">
+                      {open ? '▾' : '▸'}
+                    </span>
+                    <span
+                      className="palette-group-dot"
+                      aria-hidden="true"
+                      style={{ background: GEAR_GROUP_COLORS[group] }}
+                    />
+                    <span className="palette-group-name">{group}</span>
+                    <span className="palette-group-count num">{groupItems.length}</span>
+                  </button>
+                  {open && (
+                    <ul className="palette-group-items">
+                      {groupShown.map(renderRow)}
+                      {groupShown.length < groupItems.length && (
+                        <li className="list-more">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setGroupLimits((prev) => ({ ...prev, [group]: limit + PAGE_SIZE }))
+                            }
+                          >
+                            Show {Math.min(PAGE_SIZE, groupItems.length - groupShown.length)} more
+                            <span className="num">
+                              {groupShown.length} of {groupItems.length}
+                            </span>
+                          </button>
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </li>
+              );
+            })
+          : shown.map(renderRow)}
 
-        {shown.length < filtered.length && (
+        {!grouped && shown.length < filtered.length && (
           <li className="list-more">
             <button type="button" onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}>
               Show {Math.min(PAGE_SIZE, filtered.length - shown.length)} more
