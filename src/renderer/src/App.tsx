@@ -245,7 +245,7 @@ const LAYERS: Array<{
     id: 'architecture',
     label: 'Architecture',
     description: 'Walls, doors, columns, and room edges',
-    tint: '#8796a8',
+    tint: '#949494',
     group: 'structure',
   },
   {
@@ -531,6 +531,8 @@ export function App() {
   const [unitSystem, setUnitSystem] = useState<'imperial' | 'metric'>('imperial');
   const [folder, setFolder] = useState<string | null>(null);
   const [entries, setEntries] = useState<FileEntry[]>([]);
+  /** Set while the browsed folder's drive is unplugged or unreadable. */
+  const [folderUnavailable, setFolderUnavailable] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const [recent, setRecent] = useState<RecentFile[]>([]);
   const [planFolders, setPlanFolders] = useState<PlanFolderState | null>(null);
@@ -1040,7 +1042,7 @@ export function App() {
   const [stackSet, setStackSet] = useState<
     Array<{ id: number; name: string; elevation: number; kind: string }> | null
   >(null);
-  const [colorDraft, setColorDraft] = useState('#20252b');
+  const [colorDraft, setColorDraft] = useState('#242424');
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null);
   const [view, setView] = useState<Workspace>('plan');
   /** Bumped by the New asset command (menu, palette, Stream Deck) to open the inventory's new-item form. */
@@ -1127,7 +1129,7 @@ export function App() {
   const armedGearDescription =
     tool.tool.kind === 'stamp' && tool.tool.stamp.what === 'gear' ? tool.tool.stamp.description : null;
   const [annotationDraft, setAnnotationDraft] = useState('');
-  const [annotationColor, setAnnotationColor] = useState('#20252b');
+  const [annotationColor, setAnnotationColor] = useState('#242424');
   const annotationInputRef = useRef<HTMLTextAreaElement | null>(null);
   const inspectorRef = useRef<HTMLElement | null>(null);
   /** Snap step in logical units; 0 is off. Object alignment always applies. */
@@ -1451,6 +1453,37 @@ export function App() {
 
   useEffect(refreshPlanFolders, [refreshPlanFolders]);
 
+  // Plugging in or ejecting a drive refreshes everything that lists files, so
+  // a show on a USB stick appears (or greys out) without a relaunch. Coming
+  // back to the window does the same, for drives mounted while it was hidden.
+  const folderRef = useRef(folder);
+  folderRef.current = folder;
+  useEffect(() => {
+    const refreshFileLists = () => {
+      refreshRecent();
+      refreshPlanFolders();
+      const browsed = folderRef.current;
+      if (browsed) {
+        api
+          .listDirectory(browsed)
+          .then((list) => {
+            setEntries(list);
+            setFolderUnavailable(null);
+          })
+          .catch((err) => {
+            setEntries([]);
+            setFolderUnavailable(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
+          });
+      }
+    };
+    const stop = api.onVolumesChanged(refreshFileLists);
+    window.addEventListener('focus', refreshFileLists);
+    return () => {
+      stop();
+      window.removeEventListener('focus', refreshFileLists);
+    };
+  }, [refreshRecent, refreshPlanFolders]);
+
   const refreshRecoveries = useCallback(() => {
     api.recoveryList().then(setRecoveries).catch(() => undefined);
   }, []);
@@ -1649,6 +1682,7 @@ export function App() {
       if (!dir) return;
       setFolder(dir);
       setEntries(await api.listDirectory(dir));
+      setFolderUnavailable(null);
       dispatchWorkspace({ type: 'browse-source', source: 'folder' });
       setView('plan');
       enterMode('place');
@@ -4033,6 +4067,43 @@ export function App() {
     }
   }, []);
 
+  /**
+   * Reload gear and shapes. Room Viewer plans name most tables, chairs and a
+   * lot of gear without drawing them; the outline comes from the shape
+   * libraries. This reads those again and redraws, then says what is still
+   * missing, so a plan with blank spots can be fixed without reopening it.
+   */
+  const reloadGear = useCallback(
+    async (redrawOnly = false) => {
+      const result = await api.reloadShapes({ redrawOnly });
+      if (result.doc) setDoc(result.doc as Doc);
+      if (redrawOnly || !result.doc) {
+        if (!redrawOnly) showStatus(`Reloaded ${result.shapes.toLocaleString()} library shapes.`, 4000);
+        return;
+      }
+      const missing = result.unresolved;
+      if (!missing.length) {
+        showStatus(`Reloaded ${result.shapes.toLocaleString()} library shapes. Every item on the plan is drawn.`, 4000);
+        return;
+      }
+      const total = missing.reduce((n, item) => n + item.count, 0);
+      const names = missing
+        .slice(0, 4)
+        .map((item) => (item.count > 1 ? `${item.name} ×${item.count}` : item.name))
+        .join(', ');
+      const more = missing.length > 4 ? ` and ${missing.length - 4} more` : '';
+      notify(
+        `${total} ${total === 1 ? 'item is' : 'items are'} still not in any shape library: ${names}${more}. ` +
+          (total === 1
+            ? 'It shows as a dashed box. Add the Room Viewer library that has it (Inventory → Add gear), then reload.'
+            : 'They show as dashed boxes. Add the Room Viewer library that has them (Inventory → Add gear), then reload.'),
+      );
+    },
+    [notify, showStatus],
+  );
+
+  useEffect(() => api.onShapesReloaded(() => void reloadGear(true)), [reloadGear]);
+
   const redo = useCallback(async () => {
     const next = (await api.redo()) as Doc | null;
     if (next) {
@@ -5400,6 +5471,12 @@ export function App() {
       alternateOrientation: printLandscape ? 'Portrait' : 'Landscape',
     };
   }, [doc, printLandscape, printPaper, printScale, printableLayers]);
+  /** Placed items no loaded shape library draws (dashed stand-ins on the plan). */
+  const missingLibraryItems = useMemo(
+    () => (doc?.scene.unresolved ?? []).reduce((n, item) => n + item.count, 0),
+    [doc?.scene.unresolved],
+  );
+
   const furnitureCounts = useMemo(
     () => countFurniture(doc?.scene.inventory ?? []),
     [doc?.scene.inventory],
@@ -6053,6 +6130,9 @@ export function App() {
         case 'window.next':
           void focusOtherPlanWindow();
           return;
+        case 'plan.reload-gear':
+          void reloadGear();
+          return;
         case 'settings.open':
           setSettingsOpen(true);
           return;
@@ -6191,6 +6271,7 @@ export function App() {
       openOverlay,
       closeOverlay,
       popOutCalculator,
+      reloadGear,
     ],
   );
 
@@ -7368,7 +7449,7 @@ export function App() {
                 <input
                   className="text-context-colour"
                   type="color"
-                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#20252b'}
+                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#242424'}
                   onChange={(event) => {
                     const hex = event.target.value;
                     setColorDraft(hex);
@@ -8664,7 +8745,7 @@ export function App() {
                                 disabled={plan.missing || busy}
                                 title={
                                   plan.missing
-                                    ? `Original file not found:\n${plan.path}`
+                                    ? `${plan.unavailableMessage ?? 'Original file not found'}:\n${plan.path}`
                                     : `${plan.path}\n${formatBytes(plan.size)}`
                                 }
                               >
@@ -8672,7 +8753,7 @@ export function App() {
                                 <span className="recent-copy">
                                   <span className="recent-name">{plan.name.replace(/\.[^.]+$/, '')}</span>
                                   <span className="recent-meta">
-                                    <span>{plan.missing ? 'Original file missing' : plan.sourceFolder}</span>
+                                    <span>{plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}</span>
                                     <span aria-hidden="true">·</span>
                                     <span>{plan.extension}</span>
                                     <span className={`plan-folder-status is-${plan.status}`}>
@@ -8712,7 +8793,10 @@ export function App() {
                       onClick={() => {
                         void api
                           .listDirectory(folder)
-                          .then(setEntries)
+                          .then((list) => {
+                            setEntries(list);
+                            setFolderUnavailable(null);
+                          })
                           .catch((err) => notify(err instanceof Error ? err.message : String(err)));
                       }}
                     >
@@ -8742,7 +8826,9 @@ export function App() {
                         </button>
                       </li>
                     ))}
-                    {filtered.length === 0 && <li className="empty">No plans match that filter.</li>}
+                    {filtered.length === 0 && (
+                      <li className="empty">{folderUnavailable ?? 'No plans match that filter.'}</li>
+                    )}
                   </ul>
                 </>
               ) : planRailSource === 'folder' ? (
@@ -9018,17 +9104,22 @@ export function App() {
                       {recent.map((entry) => (
                         <li key={entry.path}>
                           <button
-                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}`}
+                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}${entry.unavailable ? ' is-unavailable' : ''}`}
                             onClick={() => load(entry.path)}
-                            title={`${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`}
+                            disabled={!!entry.unavailable}
+                            title={
+                              entry.unavailable
+                                ? `${entry.unavailableMessage}\n${entry.path}`
+                                : `${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
+                            }
                           >
-                            <IconFile size={14} />
+                            {entry.unavailable ? <IconWarning size={14} /> : <IconFile size={14} />}
                             <span className="recent-copy">
                               <span className="recent-name">{entry.name.replace(/\.[^.]+$/, '')}</span>
                               <span className="recent-meta">
                                 <span>{entry.folder}</span>
                                 <span aria-hidden="true">·</span>
-                                <span>{formatRecentTime(entry.openedAt)}</span>
+                                <span>{entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}</span>
                               </span>
                             </span>
                             <span className="recent-ext">{entry.extension}</span>
@@ -13279,6 +13370,20 @@ export function App() {
               .map((layer) => `${layer.label} ${layerCounts.get(layer.id) ?? 0}`)
               .join(' · ')}
           </span>
+        )}
+        {view === 'plan' && doc && (
+          <button
+            type="button"
+            className={`status-reload-gear${missingLibraryItems ? ' is-missing' : ''}`}
+            onClick={() => runCommand('plan.reload-gear')}
+            title={
+              missingLibraryItems
+                ? `${missingLibraryItems} ${missingLibraryItems === 1 ? 'item is' : 'items are'} not in any shape library and show as dashed boxes. Click to read the libraries again.`
+                : 'Read the shape libraries again and redraw tables, chairs and gear'
+            }
+          >
+            {missingLibraryItems ? `${missingLibraryItems} not found · Reload gear` : 'Reload gear'}
+          </button>
         )}
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (

@@ -8,7 +8,7 @@
   padding: 12px 14px 12px;
   border: 1px solid var(--sh-line, rgba(255, 255, 255, 0.13));
   border-radius: 14px;
-  background: var(--sh-panel, rgba(22, 22, 24, 0.94));
+  background: var(--sh-panel, rgba(22, 22, 22, 0.94));
   box-shadow: var(--sh-shadow, 0 20px 50px rgba(0, 0, 0, 0.6));
   color: var(--sh-ink, #f4f4f4);
   font-size: 13px;

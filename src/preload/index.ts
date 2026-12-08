@@ -9,6 +9,7 @@ import type {
   InventoryState,
   PlanFolderState,
   RecentFile,
+  ReloadShapesResult,
 } from '../main/index.js';
 import type { ShowBrief as ShowBriefView } from '../format/show-brief.js';
 import type { ShowLinkState } from '../main/show-project.js';
@@ -254,6 +255,12 @@ const api = {
     ipcRenderer.on('app:update-progress', handler);
     return () => ipcRenderer.removeListener('app:update-progress', handler);
   },
+  /** A USB stick, external drive or network share was connected or ejected. */
+  onVolumesChanged: (fn: () => void): (() => void) => {
+    const handler = () => fn();
+    ipcRenderer.on('volumes:changed', handler);
+    return () => ipcRenderer.removeListener('volumes:changed', handler);
+  },
   onRecoveryChanged: (fn: () => void): (() => void) => {
     const handler = () => fn();
     ipcRenderer.on('recovery:changed', handler);
@@ -431,6 +438,19 @@ const api = {
     ipcRenderer.invoke('edit:attach-stack', parentId, childId),
   detachStack: (ids: number[]): Promise<EditReply> => ipcRenderer.invoke('edit:detach-stack', ids),
   undo: (): Promise<OpenResult | null> => ipcRenderer.invoke('edit:undo'),
+  /**
+   * Reads Room Viewer's shape libraries again and redraws the plan. With
+   * `redrawOnly`, redraws from the libraries already loaded (another window
+   * just reloaded them).
+   */
+  reloadShapes: (options?: { redrawOnly?: boolean }): Promise<ReloadShapesResult> =>
+    ipcRenderer.invoke('plan:reload-shapes', options ?? {}),
+  /** Another window reloaded the shape libraries: redraw this one too. */
+  onShapesReloaded: (handler: () => void): (() => void) => {
+    const listener = (): void => handler();
+    ipcRenderer.on('plan:shapes-reloaded', listener);
+    return () => ipcRenderer.removeListener('plan:shapes-reloaded', listener);
+  },
   redo: (): Promise<OpenResult | null> => ipcRenderer.invoke('edit:redo'),
   selectionInfo: (nodeId: number): Promise<SelectionInfo | null> =>
     ipcRenderer.invoke('edit:selection', nodeId),
@@ -1143,6 +1163,7 @@ const api = {
       'menu:mode-draw',
       'menu:open-beside',
       'menu:new-beside',
+      'menu:reload-gear',
     ];
     const listeners = channels.map((channel) => {
       const listener = (_event: IpcRendererEvent, arg?: string) => handler(channel, arg);

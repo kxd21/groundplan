@@ -125,16 +125,19 @@ export default function OpenPlanChooser({
                       type="button"
                       role="option"
                       aria-selected={active}
-                      className={active ? 'is-current' : undefined}
-                      disabled={busy}
-                      title={entry.path}
+                      className={[active ? 'is-current' : '', entry.unavailable ? 'is-unavailable' : '']
+                        .filter(Boolean)
+                        .join(' ') || undefined}
+                      disabled={busy || !!entry.unavailable}
+                      title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
                       onClick={() => onOpenPath(entry.path)}
                     >
                       <IconFile size={14} />
                       <span className="open-plan-chooser-copy">
                         <strong>{entry.name.replace(/\.[^.]+$/, '')}</strong>
                         <small>
-                          {entry.folder} · {openedLabel(entry.openedAt)}
+                          {entry.folder} ·{' '}
+                          {entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}
                         </small>
                       </span>
                       <span className="open-plan-chooser-ext">{entry.extension}</span>

@@ -14,8 +14,8 @@
 
 .app {
   --sh-bg: #000;
-  --sh-panel: rgba(22, 22, 24, 0.94);
-  --sh-panel-solid: #161618;
+  --sh-panel: rgba(22, 22, 22, 0.94);
+  --sh-panel-solid: #161616;
   --sh-line: rgba(255, 255, 255, 0.13);
   --sh-line-soft: rgba(255, 255, 255, 0.08);
   --sh-rule: #262626;
@@ -35,6 +35,7 @@
   --sh-accent-soft: rgba(10, 132, 255, 0.32);
   --sh-accent-ring: rgba(10, 132, 255, 0.6);
   --sh-ok: #30d158;
+  --sh-warn: #ffd60a;
   --sh-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 20px 50px rgba(0, 0, 0, 0.6);
   --sh-canvas: #030303;
   --sh-mono: 'SF Mono', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
@@ -42,16 +43,16 @@
 }
 
 .app[data-theme='light'] {
-  --sh-bg: #ececee;
+  --sh-bg: #ececec;
   --sh-panel: rgba(255, 255, 255, 0.94);
   --sh-panel-solid: #ffffff;
   --sh-line: rgba(0, 0, 0, 0.12);
   --sh-line-soft: rgba(0, 0, 0, 0.07);
-  --sh-rule: #e3e3e6;
-  --sh-ink: #1d1d1f;
-  --sh-ink-2: #3a3a3c;
-  --sh-ink-3: #545458;
-  --sh-ink-4: #636366;
+  --sh-rule: #e3e3e3;
+  --sh-ink: #1d1d1d;
+  --sh-ink-2: #3a3a3a;
+  --sh-ink-3: #545454;
+  --sh-ink-4: #636363;
   --sh-fill: rgba(0, 0, 0, 0.035);
   --sh-fill-2: rgba(0, 0, 0, 0.06);
   --sh-fill-3: rgba(0, 0, 0, 0.09);
@@ -63,6 +64,7 @@
   --sh-accent-soft: rgba(0, 122, 255, 0.14);
   --sh-accent-ring: rgba(0, 122, 255, 0.5);
   --sh-ok: #248a3d;
+  --sh-warn: #a64b00;
   --sh-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 12px 32px rgba(0, 0, 0, 0.1);
   --sh-canvas: #fbfbfb;
 }
@@ -498,7 +500,7 @@
 }
 
 .app[data-theme='light'] .tool-options-sep {
-  background: #d1d1d6;
+  background: #d1d1d1;
 }
 
 .tool-options-label {
@@ -781,7 +783,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail .editor-rail-divider {
-  background: #d1d1d6;
+  background: #d1d1d1;
 }
 
 .app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action) {
@@ -814,7 +816,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active {
-  background: #1d1d1f;
+  background: #1d1d1d;
   color: #fff;
   box-shadow: none;
 }
@@ -1180,7 +1182,7 @@
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  background: rgba(28, 28, 30, 0.95);
+  background: rgba(28, 28, 28, 0.95);
   overflow: hidden;
 }
 
@@ -1312,6 +1314,36 @@
 
 .app[data-theme] .statusbar .status-context:empty {
   display: none;
+}
+
+/* Reload gear and shapes. Quiet until the plan has items no shape library
+   draws; then it says how many, in the warning colour. */
+.app[data-theme] .statusbar .status-reload-gear {
+  height: 18px;
+  padding: 0 8px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-family: var(--sh-mono);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.app[data-theme] .statusbar .status-reload-gear:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .statusbar .status-reload-gear.is-missing {
+  border-color: var(--sh-warn);
+  color: var(--sh-warn);
+}
+
+.app[data-theme] .statusbar .status-reload-gear.is-missing:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-warn);
 }
 
 /* ── Fixes after first side-by-side ───────────────────────────────────── */
@@ -2398,9 +2430,9 @@
 :root[data-theme] .command-palette {
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 16px;
-  background: #161618;
+  background: #161616;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 :root[data-theme] .command-palette-header {
@@ -2412,7 +2444,7 @@
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 :root[data-theme] .command-palette-input::placeholder {
@@ -2429,7 +2461,7 @@
   border-color: rgba(0, 0, 0, 0.12);
   background: #fff;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18);
-  color: #1d1d1f;
+  color: #1d1d1d;
 }
 
 :root[data-theme='light'] .command-palette-header {
@@ -2439,11 +2471,11 @@
 :root[data-theme='light'] .command-palette-input {
   border-color: rgba(0, 0, 0, 0.12);
   background: rgba(0, 0, 0, 0.035);
-  color: #1d1d1f;
+  color: #1d1d1d;
 }
 
 :root[data-theme='light'] .command-palette-input::placeholder {
-  color: #636366;
+  color: #636363;
 }
 
 /* Inspector groups are grids; keep their single column inside the card. */
@@ -3125,7 +3157,7 @@
 .app[data-theme] .inspector .selected-item-section > section > .section-title:not(.inspector-kind-chip) { display: none; }
 
 /* Leftover blue-grey ("steel") tints from the old theme: the selected-item
-   card was accent-mixed into the surface (#1d242c), and a few borders were
+   card was accent-mixed into the surface (#232323), and a few borders were
    slate. Panels are neutral; colour only where it means something. */
 .app[data-theme] .inspector .selected-item-section,
 .app[data-theme] .inspector .selected-item-section.has-selection {

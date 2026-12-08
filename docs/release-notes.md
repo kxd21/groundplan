@@ -17,7 +17,11 @@ Installers for a first-time setup. Existing copies can update from
   forward and runs the command.
 - **Item editing is split:** quick edits sit in the top bar, and exact numbers
   live in Properties, with ⓘ tips instead of long inline text. Dark mode loses
-  its blue tint.
+  its blue tint, and the last steel-blue greys are gone in every theme.
+- **Reload gear** button, and Room Viewer's stock chair now counts in the
+  pull sheet.
+- **Shows on external drives** stay visible, and the list refreshes when a
+  drive is plugged in.
 
 ### Also in 1.3.7
 

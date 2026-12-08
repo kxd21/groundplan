@@ -209,11 +209,16 @@ export default function WelcomeHome({
           <div className="welcome-recent-grid">
             {matchingRecent.map((entry, index) => (
               <div className="welcome-recent-card-wrap" key={entry.path}>
-                <button className="welcome-recent-card" onClick={() => onOpenPath(entry.path)} title={entry.path}>
+                <button
+                  className={`welcome-recent-card${entry.unavailable ? ' is-unavailable' : ''}`}
+                  onClick={() => onOpenPath(entry.path)}
+                  disabled={!!entry.unavailable}
+                  title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
+                >
                   <span className={`welcome-plan-preview preview-${index % 4}`} aria-hidden="true"><i /><i /><i /><i /><b /></span>
-                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{entry.folder} · {entry.extension}</small><small>{openedLabel(entry.openedAt)}</small></span>
+                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{entry.folder} · {entry.extension}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
                 </button>
-                {onDuplicatePath ? (
+                {onDuplicatePath && !entry.unavailable ? (
                   <button
                     type="button"
                     className="welcome-recent-duplicate"
@@ -243,7 +248,7 @@ export default function WelcomeHome({
               const childCount = folders?.folders.filter((candidate) => candidate.parentId === folder.id).length ?? 0;
               return (
                 <button key={folder.id} onClick={() => onOpenFolderWorkspace(folder.id)} title={folderTrail(folders!.folders, folder)}>
-                  <span className="welcome-folder-icon" style={{ '--folder-colour': folder.color ?? '#687789' } as CSSProperties}><IconFolder size={17} /></span>
+                  <span className="welcome-folder-icon" style={{ '--folder-colour': folder.color ?? '#757575' } as CSSProperties}><IconFolder size={17} /></span>
                   <span><strong>{folder.name}</strong><small>{planCount} plan{planCount === 1 ? '' : 's'}{childCount ? ` · ${childCount} subfolder${childCount === 1 ? '' : 's'}` : ''}</small></span>
                   {folder.favorite && <b title="Favorite"><IconStar size={12} filled /></b>}
                 </button>

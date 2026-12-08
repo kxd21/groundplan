@@ -11,8 +11,10 @@ export interface FurnitureCounts {
   tables: number;
 }
 
+// `Standard 18"x18"` is Room Viewer's stock chair (rvtss.mdb files it under
+// Chairs); banquet rounds in its plans are seated with it.
 export const CHAIR_RE =
-  /\bchair\b|\bseat\b|stool|chiavari|stacker|folding.?chair|armchair|banquet.?chair|padded.?chair|ballroom.?chair|conference.?chair/i;
+  /^\s*standard\s*\d+\s*["″]?\s*x\s*\d+\s*["″]?\s*$|\bchair\b|\bseat\b|stool|chiavari|stacker|folding.?chair|armchair|banquet.?chair|padded.?chair|ballroom.?chair|conference.?chair/i;
 export const TABLE_RE =
   /\btable\b|banquet|cabaret|cocktail|schoolroom|serpentine|high.?top|round\s*\d|rect(angular)?\s*\d|\d+\s*["″]?\s*round/i;
 

@@ -16,7 +16,7 @@ import {
   renameVersion,
   saveVersion,
 } from './version-store.js';
-import { app, BrowserWindow, dialog, ipcMain, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync } from 'node:fs';
@@ -366,6 +366,15 @@ import { createAgentDispatcher } from './agent-tools.js';
 import type { BridgeCallReply } from '../agent/protocol.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
 import { installShapeCatalog } from './shape-libraries.js';
+import {
+  unavailableMessage,
+  unavailableReason,
+  volumeOf,
+  volumeOnline,
+  watchVolumes,
+  type Unavailable,
+} from './volumes.js';
+import { getDefaultShapeCatalog, type ShapeCatalog } from '../format/shape-catalog.js';
 
 /**
  * `Groundplan --mcp`: run as the stdio MCP server an AI assistant launches.
@@ -579,6 +588,16 @@ async function enforceFileSize(path: string, maximum: number): Promise<void> {
   }
 }
 
+/** What "Reload gear and shapes" found. */
+export interface ReloadShapesResult {
+  /** Library shape definitions now loaded. */
+  shapes: number;
+  /** The redrawn plan, or null when no plan is open in that window. */
+  doc: OpenResult | null;
+  /** Items the plan names that no loaded library defines. */
+  unresolved: Array<{ name: string; count: number }>;
+}
+
 export interface OpenResult {
   path: string;
   name: string;
@@ -699,6 +718,13 @@ export interface RecentFile {
   size: number;
   modified: number;
   openedAt: number;
+  /**
+   * Set when the file can't be opened right now. Recents on an unplugged
+   * drive stay listed (greyed out) instead of being forgotten.
+   */
+  unavailable?: Unavailable;
+  /** Plain-language reason, e.g. "Connect SanDisk to open this plan". */
+  unavailableMessage?: string;
 }
 
 export interface PlanFolderPlan {
@@ -710,6 +736,9 @@ export interface PlanFolderPlan {
   size: number;
   modified: number;
   missing: boolean;
+  /** Why it's missing: an unplugged drive is not the same as a deleted file. */
+  unavailable?: Unavailable;
+  unavailableMessage?: string;
   addedAt: string;
   status: PlanWorkflowStatus;
   starred: boolean;
@@ -769,7 +798,8 @@ async function planFolderState(): Promise<PlanFolderState> {
         starred: membership.starred === true,
         note: membership.note,
       });
-    } catch {
+    } catch (error) {
+      const unavailable = unavailableReason(membership.path, error);
       plans.push({
         folderId: membership.folderId,
         path: membership.path,
@@ -779,6 +809,8 @@ async function planFolderState(): Promise<PlanFolderState> {
         size: 0,
         modified: 0,
         missing: true,
+        unavailable,
+        unavailableMessage: unavailableMessage(membership.path, unavailable),
         addedAt: membership.addedAt,
         status: membership.status ?? 'active',
         starred: membership.starred === true,
@@ -1827,6 +1859,18 @@ function scheduleGearRecovery(): void {
 }
 
 /** Builds the payload the renderer renders from, annotating catalogue names. */
+/**
+ * Reads the bundled Room Viewer shape libraries and the user's imported ones,
+ * and makes them the catalogue every plan draws its library shapes from.
+ */
+function loadShapeLibraries(): ShapeCatalog {
+  return installShapeCatalog({
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    userDataDir: app.getPath('userData'),
+  });
+}
+
 function describe(s: Session): OpenResult {
   const catalog = catalogFor(s.path);
   if (catalog) {
@@ -3776,7 +3820,7 @@ function planWindowOptions(bounds?: Electron.Rectangle): Electron.BrowserWindowC
     ...(bounds ? { x: bounds.x, y: bounds.y } : {}),
     minWidth: 940,
     minHeight: 600,
-    backgroundColor: '#11151c',
+    backgroundColor: '#141414',
     title: 'Groundplan',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
@@ -3910,7 +3954,15 @@ async function closeBesideWindows(contexts: PlanWindowContext[]): Promise<boolea
 /** A small window holding only the calculator, so it can sit beside a plan. */
 let calculatorWindow: BrowserWindow | null = null;
 
+/** The calculator's native title bar follows nativeTheme, so match the app's theme. */
+function calculatorTheme(query: string): 'dark' | 'light' | null {
+  const theme = new URLSearchParams(query).get('theme');
+  return theme === 'dark' || theme === 'light' ? theme : null;
+}
+
 function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void {
+  const theme = calculatorTheme(query);
+  if (theme) nativeTheme.themeSource = theme;
   if (calculatorWindow && !calculatorWindow.isDestroyed()) {
     calculatorWindow.webContents.send('calculator:update', query);
     if (calculatorWindow.isMinimized()) calculatorWindow.restore();
@@ -3931,6 +3983,7 @@ function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void
     minHeight: 420,
     title: 'Calculator — Groundplan',
     titleBarStyle: 'default',
+    backgroundColor: theme === 'light' ? '#ffffff' : '#141414',
   });
   const win = calculatorWindow;
   // A small tool window: the app menu stays in the plan windows (and the Mac menu bar).
@@ -4197,6 +4250,10 @@ function buildMenu(): void {
           label: 'Keep Labels Level When Turned',
           click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
         },
+        {
+          label: 'Reload Gear and Shapes',
+          click: () => focusedPlanWindow()?.webContents.send('menu:reload-gear'),
+        },
         { type: 'separator' },
         {
           label: 'Panels & Tools',
@@ -4316,11 +4373,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
   // Before anything can open a plan: chairs and tables Room Viewer draws from
   // its libraries have no outline in the plan itself.
   try {
-    installShapeCatalog({
-      resourcesPath: process.resourcesPath,
-      appPath: app.getAppPath(),
-      userDataDir: app.getPath('userData'),
-    });
+    loadShapeLibraries();
   } catch (err) {
     console.error('Room Viewer shape libraries could not be loaded:', err);
   }
@@ -4586,7 +4639,11 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       const before = next.memberships.length;
       next.memberships = next.memberships.filter(
         (membership) =>
-          (folderId != null && membership.folderId !== folderId) || existsSync(membership.path),
+          (folderId != null && membership.folderId !== folderId) ||
+          existsSync(membership.path) ||
+          // A plan on an unplugged drive is not missing; keep it for when the
+          // drive comes back.
+          !volumeOnline(membership.path),
       );
       return before - next.memberships.length;
     });
@@ -8133,6 +8190,28 @@ function seedSeatingTemplate(
     }),
   );
 
+  /**
+   * Reload gear and shapes: read the shape libraries again and redraw.
+   *
+   * Tables, chairs and much of the gear in a Room Viewer plan carry only a
+   * name; the outline comes from the libraries. If those failed to load, or
+   * the user has since imported the library a plan needs, this draws them
+   * without reopening the plan. Other plan windows are told to redraw too.
+   */
+  handle('plan:reload-shapes', (event, options?: { redrawOnly?: boolean } | null): ReloadShapesResult => {
+    let catalog = getDefaultShapeCatalog();
+    if (!options?.redrawOnly || !catalog) {
+      catalog = loadShapeLibraries();
+      for (const ctx of planContexts.values()) {
+        if (ctx.window.isDestroyed() || ctx.window.webContents.id === event.sender.id) continue;
+        ctx.window.webContents.send('plan:shapes-reloaded');
+      }
+    }
+    if (!session) return { shapes: catalog.size, doc: null, unresolved: [] };
+    session.redraw();
+    return { shapes: catalog.size, doc: describe(session), unresolved: session.scene.unresolved ?? [] };
+  });
+
   handle('edit:undo', () => {
     if (!session) return null;
     const currentAssociations = cloneDimensionAssociations();
@@ -8439,7 +8518,19 @@ function seedSeatingTemplate(
     'dir:list',
     async (_event, path: string): Promise<DirectoryEntry[]> => {
     path = requireGrantedDirectory(path);
-    const entries = await readdir(path, { withFileTypes: true });
+    let entries;
+    try {
+      entries = await readdir(path, { withFileTypes: true });
+    } catch (error) {
+      // "ENOENT: no such file or directory, scandir …" told nobody that the
+      // drive had simply been unplugged.
+      const reason = unavailableReason(path, error);
+      if (reason === 'offline') {
+        throw new Error(`${volumeOf(path)?.name ?? 'That drive'} is not connected. Plug it in and the folder will reappear.`);
+      }
+      if (reason === 'blocked') throw new Error(unavailableMessage(path, reason));
+      throw error;
+    }
     const out: DirectoryEntry[] = [];
     for (const entry of entries) {
       if (!entry.isFile()) continue;
@@ -8479,9 +8570,28 @@ function seedSeatingTemplate(
             modified: info.mtimeMs,
             openedAt: recentOpenedAt.get(path) ?? 0,
           });
-        } catch {
-          // Missing and unreadable files simply fall out of the recent list.
-          recentOpenedAt.delete(path);
+        } catch (error) {
+          // A file that was really moved or deleted falls out of the list. One
+          // on an unplugged drive, or one macOS won't let us read yet, stays
+          // listed and greyed out, so it is back the moment the drive is.
+          const unavailable = unavailableReason(path, error);
+          if (unavailable === 'missing') {
+            recentOpenedAt.delete(path);
+            continue;
+          }
+          alive.push(path);
+          grantPath(path);
+          entries.push({
+            path,
+            name: basename(path),
+            folder: volumeOf(path)?.name ?? basename(dirname(path)),
+            extension: extname(path).replace(/^\./, '').toUpperCase(),
+            size: 0,
+            modified: 0,
+            openedAt: recentOpenedAt.get(path) ?? 0,
+            unavailable,
+            unavailableMessage: unavailableMessage(path, unavailable),
+          });
         }
       }
       if (alive.length !== recentFiles.length) {
@@ -8897,6 +9007,12 @@ function seedSeatingTemplate(
     : undefined;
 
   buildMenu();
+
+  // Recents, Plan folders and a browsed folder all refresh by themselves when
+  // a USB stick or external drive is plugged in or ejected.
+  watchVolumes(() => {
+    broadcastToPlanWindows('volumes:changed');
+  });
 
   // Quiet check a little after launch — late enough not to compete with opening
   // a plan, and it says nothing unless there is an update. Off if asked.
