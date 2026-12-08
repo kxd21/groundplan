@@ -908,6 +908,10 @@ export function App() {
     ok: number;
     untracked: number;
   } | null>(null);
+  /** Per-item need vs stock for the live pull sheet in the Assets panel. */
+  const [allocationLines, setAllocationLines] = useState<
+    Map<string, { owned: number | null; shortfall: number; state: string }>
+  >(new Map());
   const [roomSizeText, setRoomSizeText] = useState<string | null>(null);
   const [roomCeilingHeight, setRoomCeilingHeight] = useState<number>(0);
   const [elevationDraft, setElevationDraft] = useState('');
@@ -985,6 +989,14 @@ export function App() {
    * while a stamp is armed, and every further copy lands already turned, so a
    * row of angled pieces is click, click, click instead of place-then-rotate.
    */
+  /**
+   * How much chrome surrounds the plan. `hidden` (Tab) drops the side panels
+   * and the tool rail; `present` (F) also drops the toolbar and status bar so a
+   * client sees only the drawing. Esc or the same key brings everything back.
+   */
+  const [chrome, setChrome] = useState<'normal' | 'hidden' | 'present'>('normal');
+  /** The layer that layer focus is working in, for the on-canvas chip. */
+  const [focusLayerId, setFocusLayerId] = useState<string | null>(null);
   const [placeTurn, setPlaceTurn] = useState(0);
   const placeTurnRef = useRef(0);
   placeTurnRef.current = placeTurn;
@@ -4735,6 +4747,82 @@ export function App() {
     [showStatus],
   );
 
+  /**
+   * Layer focus: keep one layer bright and selectable, dim the rest. Unlike
+   * Only, the other layers stay on screen, so you still see what you are
+   * placing against. Esc or the chip on the canvas leaves.
+   */
+  const focusLayer = useCallback(
+    (id: string) => {
+      if (!doc) return;
+      if (focusLayerId === id) {
+        setIsolationFocusIds(null);
+        setFocusLayerId(null);
+        showStatus('Left layer focus');
+        return;
+      }
+      const ids = new Set<number>();
+      for (const primitive of doc.scene.primitives) {
+        if (primitive.discipline === id) ids.add(primitive.selectId);
+      }
+      const layer = LAYERS.find((candidate) => candidate.id === id);
+      setVisible((current) => (current.has(id) ? current : new Set([...current, id])));
+      setIsolationFocusIds([...ids]);
+      setFocusLayerId(id);
+      showStatus(`Focused on ${layer?.label ?? id} · other layers dimmed · Esc leaves`, 3500);
+    },
+    [doc, focusLayerId, showStatus],
+  );
+
+  useEffect(() => {
+    if (isolationFocusIds == null && focusLayerId != null) setFocusLayerId(null);
+  }, [isolationFocusIds, focusLayerId]);
+
+  // Tab hides every panel, F presents, Esc comes back. Tab only does this when
+  // nothing in the interface has keyboard focus (the canvas or the page), so
+  // keyboard users can still Tab through controls inside panels and dialogs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!doc || view !== 'plan') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (typing) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const onCanvasOrPage =
+        !target ||
+        target === document.body ||
+        target.tagName === 'CANVAS' ||
+        !!target.closest('.plan-canvas-host');
+      if (e.key === 'Escape' && chrome !== 'normal') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setChrome('normal');
+        return;
+      }
+      if (e.key === 'Tab' && !e.shiftKey && onCanvasOrPage) {
+        e.preventDefault();
+        setChrome((current) => (current === 'normal' ? 'hidden' : 'normal'));
+        return;
+      }
+      if (e.key.toLowerCase() === 'f' && !e.shiftKey && onCanvasOrPage) {
+        e.preventDefault();
+        setChrome((current) => (current === 'present' ? 'normal' : 'present'));
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [doc, view, chrome]);
+
+  useEffect(() => {
+    if (!doc || view !== 'plan') setChrome('normal');
+  }, [doc, view]);
+
   const layerCounts = useMemo(() => {
     const idsByLayer = new Map<string, Set<number>>(LAYERS.map((layer) => [layer.id, new Set()]));
     for (const primitive of doc?.scene.primitives ?? []) {
@@ -5221,6 +5309,7 @@ export function App() {
   useEffect(() => {
     if (!doc) {
       setAllocationSummary(null);
+      setAllocationLines(new Map());
       return;
     }
     let cancelled = false;
@@ -5235,6 +5324,14 @@ export function App() {
           result.summary.shortLines -
           result.summary.untrackedLines -
           result.summary.conceptualLines,
+      );
+      setAllocationLines(
+        new Map(
+          result.lines.map((line) => [
+            line.name.trim().toLowerCase(),
+            { owned: line.owned, shortfall: line.shortfall, state: line.state },
+          ]),
+        ),
       );
       setAllocationSummary({
         short: result.summary.shortLines,
@@ -5526,6 +5623,16 @@ export function App() {
           setPlanView('side');
           showStatus('Side elevation', 2200);
           return;
+        case 'view.panels':
+          setChrome((current) => (current === 'normal' ? 'hidden' : 'normal'));
+          return;
+        case 'view.present':
+          setChrome((current) => (current === 'present' ? 'normal' : 'present'));
+          return;
+        case 'view.focus-layer-exit':
+          setIsolationFocusIds(null);
+          setFocusLayerId(null);
+          return;
         case 'isolation.exit':
           if (isolationFocusIds != null) {
             setIsolationFocusIds(null);
@@ -5772,7 +5879,7 @@ export function App() {
 
   return (
     <div
-      className="app"
+      className={`app${chrome !== 'normal' && doc && view === 'plan' ? ` is-chrome-${chrome}` : ''}`}
       data-platform={api.platform}
       data-theme={darkMode ? 'dark' : 'light'}
       data-density={density}
@@ -8079,9 +8186,9 @@ export function App() {
                       className={equipmentSource === 'plan' ? 'active' : ''}
                       aria-selected={equipmentSource === 'plan'}
                       onClick={() => setEquipmentSource('plan')}
-                      title={`On plan (${inventoryTotal.toLocaleString()})`}
+                      title={`Pull sheet: what this plan needs against stock (${inventoryTotal.toLocaleString()})`}
                     >
-                      <span className="tab-label">On plan</span>
+                      <span className="tab-label">Pull sheet</span>
                     </button>
                   </div>
                   {/* Shown while something is actually armed, not always. This
@@ -8128,9 +8235,27 @@ export function App() {
                   ) : (
                     <div className="plan-items-palette">
                       <div className="section-title">
-                        <span>Items placed on this plan</span>
+                        <span>Pull sheet · live from this plan</span>
                         <span className="num">{inventoryTotal.toLocaleString()}</span>
                       </div>
+                      {allocationSummary && (
+                        <div className="pull-sheet-summary" role="status">
+                          <span className={`pull-chip${allocationSummary.short ? ' is-short' : ' is-ok'}`}>
+                            {allocationSummary.short
+                              ? `${allocationSummary.short} short`
+                              : 'Nothing short'}
+                          </span>
+                          <span className="pull-chip">{allocationSummary.ok} covered</span>
+                          {allocationSummary.untracked > 0 && (
+                            <span
+                              className="pull-chip is-untracked"
+                              title="Placed on the plan but no stock count is recorded in Inventory"
+                            >
+                              {allocationSummary.untracked} no stock count
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="search inv-search">
                         <IconSearch size={13} />
                         <input
@@ -8168,7 +8293,28 @@ export function App() {
                                     {item.name}
                                     {item.category && <em className="icat">{item.category}</em>}
                                   </span>
-                                  <span className="icount num">{item.count}</span>
+                                  {(() => {
+                                    const line = allocationLines.get(item.name.trim().toLowerCase());
+                                    if (!line || line.state === 'conceptual') {
+                                      return <span className="icount num">{item.count}</span>;
+                                    }
+                                    return (
+                                      <span
+                                        className={`icount num pull-need is-${line.state}`}
+                                        title={
+                                          line.owned == null
+                                            ? `Need ${item.count} · no stock count recorded`
+                                            : line.shortfall > 0
+                                              ? `Need ${item.count} · own ${line.owned} · ${line.shortfall} short`
+                                              : `Need ${item.count} · own ${line.owned}`
+                                        }
+                                      >
+                                        {item.count}
+                                        <small>/{line.owned ?? '?'}</small>
+                                        {line.shortfall > 0 && <em>−{line.shortfall}</em>}
+                                      </span>
+                                    );
+                                  })()}
                                   <IconPlus size={12} className="inv-plus" />
                                 </button>
                               </li>
@@ -8198,6 +8344,24 @@ export function App() {
                           }}
                         >
                           Full schedule
+                        </button>
+                        <button
+                          type="button"
+                          className="is-primary"
+                          onClick={() => {
+                            void (async () => {
+                              const owned = (catalogInventory?.items ?? [])
+                                .filter((item) => typeof item.quantityOwned === 'number')
+                                .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
+                              const reply = await api.pullSheetExport(owned);
+                              if (reply.cancelled) return;
+                              if (reply.ok)
+                                showStatus(`Exported pull sheet${reply.path ? ` · ${reply.path.split(/[\\/]/).pop()}` : ''}`, 4000);
+                              else notify(reply.reason ?? 'Could not export pull sheet');
+                            })();
+                          }}
+                        >
+                          Export pull sheet
                         </button>
                       </div>
                     </div>
@@ -8293,6 +8457,27 @@ export function App() {
             `${view === 'plan' && doc?.dimensionWarning ? ' has-dimension-warning' : ''}`
           }
         >
+          {view === 'plan' && doc && (chrome !== 'normal' || focusLayerId) && (
+            <div className="canvas-mode-chips" role="status" aria-live="polite">
+              {focusLayerId && (
+                <span className="canvas-mode-chip is-focus">
+                  <span className="canvas-mode-dot" aria-hidden />
+                  Focus: {LAYERS.find((layer) => layer.id === focusLayerId)?.label ?? focusLayerId}
+                  <button type="button" onClick={() => runCommand('view.focus-layer-exit')}>
+                    Exit
+                  </button>
+                </span>
+              )}
+              {chrome !== 'normal' && (
+                <span className="canvas-mode-chip">
+                  {chrome === 'present' ? 'Presenting' : 'Panels hidden'}
+                  <button type="button" onClick={() => setChrome('normal')}>
+                    {chrome === 'present' ? 'Esc' : 'Tab'} to show
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
           {view === 'inventory' ? (
             <InventoryView
               inventory={inventory}
@@ -12183,6 +12368,20 @@ export function App() {
                                       aria-label={`${unprintedLayers.has(layer.id) ? 'Include' : 'Leave'} ${layer.label} ${unprintedLayers.has(layer.id) ? 'on' : 'off'} printed sheets`}
                                     >
                                       <IconPrint size={13} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`layer-only layer-focus${focusLayerId === layer.id ? ' is-on' : ''}`}
+                                      onClick={() => focusLayer(layer.id)}
+                                      disabled={!doc || count === 0}
+                                      aria-pressed={focusLayerId === layer.id}
+                                      title={
+                                        focusLayerId === layer.id
+                                          ? `Leave focus on ${layer.label}`
+                                          : `Work on ${layer.label} only; other layers stay visible but dimmed`
+                                      }
+                                    >
+                                      Focus
                                     </button>
                                     <button
                                       type="button"

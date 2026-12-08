@@ -451,7 +451,7 @@ export function AddPanel({
                     <span
                       className="palette-group-dot"
                       aria-hidden="true"
-                      style={{ background: GEAR_GROUP_COLORS[group] }}
+                      style={{ background: GEAR_GROUP_COLORS[group], color: GEAR_GROUP_COLORS[group] }}
                     />
                     <span className="palette-group-name">{group}</span>
                     <span className="palette-group-count num">{groupItems.length}</span>

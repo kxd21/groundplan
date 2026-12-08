@@ -1,0 +1,427 @@
+/*
+ * Groundplan refresh: black and white, with colour only where it means
+ * something.
+ *
+ *  - One accent per platform and theme (Apple system blue on Mac, Fluent blue
+ *    on Windows), used for selection, the active tool, focus rings and the one
+ *    primary action. Everything else is greyscale.
+ *  - Floating things (placing banner, array bar, zoom, chips) are frosted
+ *    glass so the plan reads through them.
+ *  - Segmented controls are pills; panels and cards have rounded corners.
+ *
+ * Loaded after styles.css, so these rules win on equal specificity. Plan
+ * colours are untouched: this only restyles the chrome around the drawing.
+ */
+
+.app {
+  --gp-accent: #0a84ff;
+  --gp-accent-ink: #ffffff;
+  /* Filled controls carry white text, so the fill is a deeper blue than the
+     accent itself (white on #0a84ff is only 3.6:1). */
+  --gp-accent-fill: #0062cc;
+  /* Accent used AS text on dark surfaces needs to be lighter for 4.5:1. */
+  --gp-accent-text: #5eb0ff;
+  --gp-accent-soft: rgba(10, 132, 255, 0.16);
+  --gp-accent-line: rgba(10, 132, 255, 0.55);
+  --gp-glass: rgba(28, 28, 30, 0.78);
+  --gp-glass-solid: rgba(28, 28, 30, 0.96);
+  --gp-glass-line: rgba(255, 255, 255, 0.12);
+  --gp-glass-ink: #f5f5f7;
+  --gp-glass-ink-2: #c7c7cc;
+  --gp-glow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 12px 32px rgba(0, 0, 0, 0.45),
+    0 0 40px rgba(255, 255, 255, 0.04);
+  --gp-pill-track: #1c1c1e;
+  --gp-pill-on: #3a3a3c;
+  --gp-pill-on-ink: #ffffff;
+  --gp-ok: #30d158;
+  --gp-warn: #ff9f0a;
+  --gp-short: #ff453a;
+}
+
+.app[data-theme='light'] {
+  --gp-accent: #007aff;
+  --gp-accent-fill: #0062cc;
+  --gp-accent-text: #0051b5;
+  --gp-accent-soft: rgba(0, 122, 255, 0.12);
+  --gp-accent-line: rgba(0, 122, 255, 0.5);
+  --gp-glass: rgba(255, 255, 255, 0.8);
+  --gp-glass-solid: rgba(255, 255, 255, 0.97);
+  --gp-glass-line: rgba(0, 0, 0, 0.1);
+  --gp-glass-ink: #1d1d1f;
+  --gp-glass-ink-2: #48484a;
+  --gp-glow: 0 0 0 1px rgba(0, 0, 0, 0.03), 0 10px 28px rgba(0, 0, 0, 0.14);
+  --gp-pill-track: #e5e5ea;
+  --gp-pill-on: #ffffff;
+  --gp-pill-on-ink: #1d1d1f;
+  --gp-ok: #248a3d;
+  --gp-warn: #b25000;
+  --gp-short: #d70015;
+}
+
+/* Windows: Fluent accent and Segoe UI. */
+.app[data-platform='win32'] {
+  --gp-accent: #4cc2ff;
+  --gp-accent-ink: #000000;
+  --gp-accent-fill: #4cc2ff;
+  --gp-accent-text: #4cc2ff;
+  --gp-accent-soft: rgba(76, 194, 255, 0.16);
+  --gp-accent-line: rgba(76, 194, 255, 0.55);
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+}
+
+.app[data-platform='win32'][data-theme='light'] {
+  --gp-accent: #0067c0;
+  --gp-accent-ink: #ffffff;
+  --gp-accent-fill: #0067c0;
+  --gp-accent-text: #005a9e;
+  --gp-accent-soft: rgba(0, 103, 192, 0.12);
+  --gp-accent-line: rgba(0, 103, 192, 0.5);
+}
+
+/* ── Focus ─────────────────────────────────────────────────────────────── */
+
+.app :focus-visible {
+  outline: 2px solid var(--gp-accent);
+  outline-offset: 2px;
+}
+
+/* ── Top bar: pill workspace switcher, accent Save ─────────────────────── */
+
+.app .toolbar .seg.tabs.workspace-tabs {
+  padding: 2px;
+  gap: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gp-pill-track);
+}
+
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button,
+.app[data-theme] .toolbar .workspace-tabs button {
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gp-glass-ink-2);
+  font-weight: 590;
+}
+
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button.active,
+.app[data-theme] .toolbar .seg.tabs.workspace-tabs button.active:hover:not(:disabled),
+.app[data-theme] .toolbar .workspace-tabs button.active {
+  background: var(--gp-pill-on);
+  color: var(--gp-pill-on-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.app[data-theme] .toolbar .ribbon-title-actions .btn-primary:not(:disabled) {
+  border-color: transparent;
+  border-radius: 8px;
+  background: var(--gp-accent-fill);
+  color: var(--gp-accent-ink);
+}
+
+.app[data-theme] .toolbar .ribbon-title-actions .btn-primary:not(:disabled) svg {
+  color: var(--gp-accent-ink);
+}
+
+.app[data-theme] .toolbar .ribbon-title-actions .btn-primary:hover:not(:disabled) {
+  background: var(--gp-accent-fill);
+  filter: brightness(1.08);
+}
+
+/* Ribbon groups read as rounded clusters, not boxed strips. */
+.app[data-theme] .toolbar .ribbon-panel > .seg {
+  border-radius: 10px;
+}
+
+.app[data-theme] .toolbar .ribbon-action.is-on,
+.app[data-theme] .toolbar .ribbon-action.is-on span,
+.app[data-theme] .toolbar .ribbon-action.is-on svg {
+  color: var(--gp-accent-text);
+}
+
+.app[data-theme] .toolbar .plan-view-mode {
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+/* ── Left rail: accent marks the active workspace and tool ─────────────── */
+
+.app[data-theme] .editor-workspace-action,
+.app[data-theme] .editor-tool-action {
+  border-radius: 10px;
+}
+
+.app[data-theme] .editor-workspace-action.is-active,
+.app[data-theme] .editor-workspace-split.is-active {
+  background: var(--gp-accent-soft);
+}
+
+.app[data-theme] .editor-workspace-action.is-active svg,
+.app[data-theme] .editor-workspace-split.is-active svg {
+  color: var(--gp-accent);
+}
+
+.app[data-theme] .editor-tool-action.is-active,
+.app[data-theme] .editor-tool-action.is-active:hover:not(:disabled) {
+  background: var(--gp-accent-fill);
+  color: var(--gp-accent-ink);
+}
+
+.app[data-theme] .editor-tool-action.is-active svg {
+  color: var(--gp-accent-ink);
+}
+
+/* ── Right dock: pill tabs, rounded cards ──────────────────────────────── */
+
+.app[data-theme] .equipment-source-tabs {
+  gap: 2px;
+  margin: 10px 12px 6px;
+  padding: 2px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gp-pill-track);
+}
+
+.app[data-theme] .equipment-source-tabs button {
+  flex: 1;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--gp-glass-ink-2);
+  font-weight: 590;
+}
+
+.app[data-theme] .equipment-source-tabs button.active,
+.app[data-theme] .equipment-source-tabs button.active:hover:not(:disabled) {
+  background: var(--gp-pill-on);
+  color: var(--gp-pill-on-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.app[data-theme] .equipment-panel .search,
+.app[data-theme] .plan-items-palette .search {
+  border-radius: 10px;
+}
+
+/* ── Frosted floating surfaces ─────────────────────────────────────────── */
+
+.app[data-theme] .arming,
+.app[data-theme] .selection-repeat-hud,
+.app[data-theme] .zoom-cluster,
+.app[data-theme] .canvas-mode-chip {
+  border: 1px solid var(--gp-glass-line);
+  background: var(--gp-glass);
+  color: var(--gp-glass-ink);
+  box-shadow: var(--gp-glow);
+  -webkit-backdrop-filter: saturate(160%) blur(20px);
+  backdrop-filter: saturate(160%) blur(20px);
+}
+
+.app[data-theme] .arming {
+  border-radius: 14px;
+}
+
+.app[data-theme] .arming .tool-state-message,
+.app[data-theme] .arming .tool-state-message strong {
+  color: var(--gp-glass-ink);
+}
+
+.app[data-theme] .selection-repeat-hud,
+.app[data-theme] .zoom-cluster {
+  border-radius: 12px;
+}
+
+.app[data-theme] .arming .tool-state-badge.is-persistent {
+  border-color: var(--gp-accent-line);
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+
+.app[data-theme] .arming button:not(.btn-primary),
+.app[data-theme] .zoom-cluster .zoom-level,
+.app[data-theme] .zoom-cluster button {
+  color: var(--gp-glass-ink-2);
+}
+
+.app[data-theme] .arming .btn-primary {
+  border-radius: 8px;
+  background: var(--gp-accent-fill);
+  color: var(--gp-accent-ink);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app[data-theme] .arming,
+  .app[data-theme] .selection-repeat-hud,
+  .app[data-theme] .zoom-cluster,
+  .app[data-theme] .canvas-mode-chip {
+    background: var(--gp-glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ── Chrome modes: Tab hides panels, F presents ────────────────────────── */
+
+.app.is-chrome-hidden .body.is-plan-dock,
+.app.is-chrome-present .body.is-plan-dock,
+.app.is-chrome-hidden .body,
+.app.is-chrome-present .body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app.is-chrome-hidden .body > :is(.editor-tool-rail, .rail, .inspector, .create-setup-pane, .plan-tool-dock, .dock-resize),
+.app.is-chrome-present .body > :is(.editor-tool-rail, .rail, .inspector, .create-setup-pane, .plan-tool-dock, .dock-resize) {
+  display: none;
+}
+
+.app.is-chrome-hidden .body > .stage,
+.app.is-chrome-present .body > .stage {
+  grid-column: 1;
+}
+
+.app.is-chrome-present > .toolbar,
+.app.is-chrome-present > .statusbar,
+.app.is-chrome-present .selection-repeat-hud {
+  display: none;
+}
+
+.canvas-mode-chips {
+  position: absolute;
+  z-index: 6;
+  bottom: 14px;
+  left: 36px;
+  display: flex;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.canvas-mode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 4px 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 590;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.app[data-theme] .canvas-mode-chip button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gp-pill-on);
+  color: var(--gp-pill-on-ink);
+  font-size: 11px;
+  font-weight: 590;
+}
+
+.canvas-mode-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gp-accent);
+  box-shadow: 0 0 8px var(--gp-accent);
+}
+
+/* ── Layer focus button ────────────────────────────────────────────────── */
+
+.app[data-theme] .layer-focus.is-on {
+  border-color: var(--gp-accent-line);
+  background: var(--gp-accent-soft);
+  color: var(--gp-accent-text);
+}
+
+/* ── Live pull sheet ───────────────────────────────────────────────────── */
+
+.pull-sheet-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 12px 8px;
+}
+
+.pull-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 590;
+}
+
+.pull-chip.is-ok {
+  border-color: color-mix(in srgb, var(--gp-ok) 45%, transparent);
+  color: var(--gp-ok);
+}
+
+.pull-chip.is-short {
+  border-color: color-mix(in srgb, var(--gp-short) 50%, transparent);
+  background: color-mix(in srgb, var(--gp-short) 12%, transparent);
+  color: var(--gp-short);
+}
+
+.pull-chip.is-untracked {
+  color: var(--gp-warn);
+  border-color: color-mix(in srgb, var(--gp-warn) 40%, transparent);
+}
+
+.pull-need {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+}
+
+.pull-need small {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+
+.pull-need em {
+  margin-left: 5px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gp-short) 16%, transparent);
+  color: var(--gp-short);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 650;
+}
+
+.app[data-theme] .plan-items-exports .is-primary {
+  grid-column: 1 / -1;
+  border-color: transparent;
+  background: var(--gp-accent-fill);
+  color: var(--gp-accent-ink);
+}
+
+/* ── Gear group dots get a soft glow in dark mode ──────────────────────── */
+
+.app[data-theme='dark'] .file-list.palette .palette-group-dot {
+  box-shadow: 0 0 6px currentColor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app *,
+  .app *::before,
+  .app *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Focus and Only share the row with the layer name; keep them compact so the
+   name keeps its room. */
+.app[data-theme] .layer-row-main .layer-only {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 11px;
+}

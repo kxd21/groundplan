@@ -79,6 +79,9 @@ export const COMMAND_IDS = [
   'edit.select-all',
   'guide.open',
   'ai.draw',
+  'view.panels',
+  'view.present',
+  'view.focus-layer-exit',
 ] as const;
 
 export type CommandId = (typeof COMMAND_IDS)[number];
@@ -122,6 +125,9 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'view.front', title: 'Front elevation', section: 'View' },
   { id: 'view.side', title: 'Side elevation', section: 'View' },
   { id: 'isolation.exit', title: 'Exit solo / isolation', section: 'View' },
+  { id: 'view.panels', title: 'Hide or show all panels', section: 'View', shortcut: 'Tab' },
+  { id: 'view.present', title: 'Present mode', section: 'View', shortcut: 'F' },
+  { id: 'view.focus-layer-exit', title: 'Exit layer focus', section: 'View' },
   { id: 'seating.variant-save', title: 'Save seating layout variant', section: 'Show' },
   { id: 'tool.select', title: 'Select tool', section: 'Tool', shortcut: 'V' },
   { id: 'tool.hand', title: 'Hand tool', section: 'Tool', shortcut: 'H' },
