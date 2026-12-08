@@ -7873,7 +7873,8 @@ function seedSeatingTemplate(
           }
           if (result.ok) {
             touched++;
-            if (result.created) created.push(...result.created);
+            // A duplicate's first id is the copy; the rest are its outline.
+            if (result.created?.length) created.push(result.created[0]!);
           } else if (result.reason && !reasons.includes(result.reason)) reasons.push(result.reason);
         }
 
@@ -7918,7 +7919,8 @@ function seedSeatingTemplate(
       for (let i = 1; i < n; i++) {
         const result = duplicateNode(s.loaded.document, s.index, node, dx, dy);
         if (!result.ok) return result;
-        if (result.created) created.push(...result.created);
+        // The copy, not its outline: these ids become the selection.
+        if (result.created?.length) created.push(result.created[0]!);
         s.index = indexDocument(s.loaded.document);
         const nextId = result.created?.[0];
         const next = nextId != null ? s.index.byId.get(nextId) : undefined;

@@ -95,6 +95,11 @@ console.log('\nthe gear a live event actually carries files itself correctly');
     ['Riser 8\' x 42\'', 'staging'],
     ['Pipe and Drape', 'drape'],
     ['Buffet Table', 'catering'],
+
+    // Room Viewer's own door and podium names matched no rule and fell back
+    // to Seating, so a plan's doors counted as seats.
+    ['Door - Double (In)', 'architecture'],
+    ['Lectern', 'staging'],
   ];
 
   for (const [name, want] of expected) {

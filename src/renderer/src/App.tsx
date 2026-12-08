@@ -4188,15 +4188,25 @@ export function App() {
   // is a multi-selection, so `selectedId` is null even though there is exactly
   // one actionable table. Read that table directly instead of falling back to
   // the global chair default shown by the old Properties workflow.
+  //
+  // Several tables (a stamped bank) read the same way: the count most of them
+  // carry. Leaving the global default there showed "Chairs per table 10" over
+  // a row of six-tops, one Redistribute away from re-seating all of them.
   useEffect(() => {
-    if (selectedTableIds.length !== 1) return;
-    const tableId = selectedTableIds[0]!;
+    if (!selectedTableIds.length) return;
+    const tableIds = selectedTableIds.slice(0, 60);
     let live = true;
-    void api
-      .selectionInfo(tableId)
-      .then((info) => {
-        if (!live || typeof info?.chairsAround !== 'number') return;
-        if (!propertiesEditingRef.current) setTableSeatsDraft(String(info.chairsAround));
+    void Promise.all(tableIds.map((id) => api.selectionInfo(id).catch(() => null)))
+      .then((infos) => {
+        if (!live) return;
+        const tally = new Map<number, number>();
+        for (const info of infos) {
+          const n = (info as { chairsAround?: unknown } | null)?.chairsAround;
+          if (typeof n === 'number') tally.set(n, (tally.get(n) ?? 0) + 1);
+        }
+        let best: number | undefined;
+        for (const [n, hits] of tally) if (best == null || hits > tally.get(best)!) best = n;
+        if (best != null && !propertiesEditingRef.current) setTableSeatsDraft(String(best));
       })
       .catch(() => undefined);
     return () => {
