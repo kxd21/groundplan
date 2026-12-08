@@ -170,6 +170,8 @@ export async function stageAppUpdate(
   directory: string,
   onProgress?: (received: number, total: number) => void,
   signal?: AbortSignal,
+  /** Called once the download is complete and its hash is being checked. */
+  onVerifying?: () => void,
 ): Promise<StagedUpdate> {
   if (!plan.available || !plan.package || !plan.latestVersion) {
     return { ok: false, reason: 'there is no update to install' };
@@ -189,6 +191,7 @@ export async function stageAppUpdate(
     return { ok: false, reason: download.reason ?? 'the download did not finish' };
   }
 
+  onVerifying?.();
   if (sha256(download.bytes) !== plan.package.sha256.toLowerCase()) {
     // A package that fails its hash will never pass on a retry; drop it so the
     // resumable download does not keep handing back the same bad bytes.

@@ -2557,6 +2557,34 @@ async function chooseUpdateSchedule(latestVersion: string): Promise<boolean> {
  * Downloads (or uses a staged package) and installs, quitting only after the
  * user has had a chance to save.
  */
+/**
+ * What the update card in the window shows while an update runs.
+ *
+ * `app` steps: downloading -> verifying -> installing (restart). `catalog`
+ * steps: downloading -> installing -> done. `failed` ends either.
+ */
+interface UpdateProgressEvent {
+  kind: 'app' | 'catalog';
+  phase: 'downloading' | 'verifying' | 'installing' | 'done' | 'failed';
+  version?: string;
+  received?: number;
+  total?: number;
+  message?: string;
+}
+
+function sendUpdateProgress(progress: UpdateProgressEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('app:update-progress', progress);
+  if (progress.phase === 'downloading' && progress.total && progress.total > 0) {
+    mainWindow.setProgressBar(Math.min(1, (progress.received ?? 0) / progress.total));
+  } else if (progress.phase === 'verifying' || progress.phase === 'installing') {
+    // Indeterminate bar on the Dock / taskbar icon.
+    mainWindow.setProgressBar(2);
+  } else {
+    mainWindow.setProgressBar(-1);
+  }
+}
+
 async function installStagedAppUpdate(
   staged: StagedUpdate,
   currentVersion: string,
@@ -2580,8 +2608,10 @@ async function installStagedAppUpdate(
       at: new Date().toISOString(),
     }).catch(() => undefined);
   }
+  sendUpdateProgress({ kind: 'app', phase: 'installing', version: staged.version });
   const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit());
   if (!installed.ok) {
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version: staged.version, message: installed.reason });
     closeConfirmed = false;
     await clearRollback(app.getPath('userData')).catch(() => undefined);
     await dialog.showMessageBox({
@@ -2668,20 +2698,19 @@ async function runAppUpdate(interactive: boolean): Promise<void> {
 
     if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
 
-    mainWindow?.webContents.send('app:update-progress', {
-      phase: 'downloading',
-      received: 0,
-      total: plan.package?.bytes,
-    });
+    const version = latestVersion;
+    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
 
-    const staged = await stageAppUpdate(plan, staging, (received, total) => {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received, total });
-      if (total > 0) mainWindow?.setProgressBar(received / total);
-    });
-    mainWindow?.setProgressBar(-1);
+    const staged = await stageAppUpdate(
+      plan,
+      staging,
+      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+      undefined,
+      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+    );
 
     if (!staged.ok) {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
         message: 'The update could not be downloaded',
@@ -2812,7 +2841,8 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
   }
 
   const applied = await applyUpdate(paths, check.plan, (progress) => {
-    mainWindow?.webContents.send('app:update-progress', progress);
+    if (progress.phase === 'checking') return;
+    sendUpdateProgress({ ...progress, phase: progress.phase, kind: 'catalog', version: check.plan?.toVersion });
   });
 
   if (!applied.ok) {
@@ -2905,20 +2935,19 @@ async function runAppRevert(): Promise<void> {
 
     const staging = join(app.getPath('userData'), 'updates');
     await cleanStaging(staging);
-    mainWindow?.webContents.send('app:update-progress', {
-      phase: 'downloading',
-      received: 0,
-      total: plan.package?.bytes,
-    });
+    const version = target;
+    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
 
-    const staged = await stageAppUpdate(plan, staging, (received, total) => {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received, total });
-      if (total > 0) mainWindow?.setProgressBar(received / total);
-    });
-    mainWindow?.setProgressBar(-1);
+    const staged = await stageAppUpdate(
+      plan,
+      staging,
+      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+      undefined,
+      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+    );
 
     if (!staged.ok) {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
         message: `Groundplan ${target} could not be downloaded`,
@@ -2935,8 +2964,10 @@ async function runAppRevert(): Promise<void> {
     await clearReminder(app.getPath('userData')).catch(() => undefined);
     clearScheduledUpdateTimer();
     closeConfirmed = true;
+    sendUpdateProgress({ kind: 'app', phase: 'installing', version: target });
     const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit());
     if (!installed.ok) {
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version: target, message: installed.reason });
       closeConfirmed = false;
       await dialog.showMessageBox({
         type: 'error',
@@ -3018,13 +3049,13 @@ async function runUsbUpdate(): Promise<void> {
 
   const staging = join(app.getPath('userData'), 'updates');
   await cleanStaging(staging);
-  mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received: 0, total: plan.package?.bytes });
+  // Copying off the drive and checking the signature are one step here.
+  sendUpdateProgress({ kind: 'app', phase: 'verifying', version: latestVersion });
 
   const staged = await stageUsbUpdate(source, plan, staging);
-  mainWindow?.setProgressBar(-1);
 
   if (!staged.ok) {
-    mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version: latestVersion, message: staged.reason });
     await dialog.showMessageBox({
       type: 'error',
       message: 'The update could not be installed',
