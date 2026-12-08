@@ -11,6 +11,8 @@ the right installer for your computer. Already installed? Use
 
 ### New in this build
 
+- **New app icon:** a clean paper-plan design that matches macOS and
+  Windows, with a simpler version at small sizes.
 - **Measure across several points** with a running total.
 - **Turn the plan view:** 90° steps, any angle, trackpad rotate, and a
   north-up reset.
