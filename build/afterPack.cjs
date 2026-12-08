@@ -25,7 +25,21 @@ exports.default = async function afterPack(context) {
   const app = join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);
   try {
     execFileSync('codesign', ['--force', '--deep', '--sign', '-', app], { stdio: 'pipe' });
-    console.log(`  • ad-hoc signed  ${app}`);
+    /*
+     * Re-sign the outer bundle with a designated requirement of its bundle id
+     * alone. An ad-hoc signature's default requirement is the exact code hash,
+     * so macOS privacy permissions (Documents, Downloads, Desktop folders) were
+     * tied to one build and asked for again after every update or reinstall.
+     * Nested helpers keep their own default requirement from the pass above.
+     */
+    const bundleId = context.packager.appInfo.id;
+    execFileSync(
+      'codesign',
+      ['--force', '--sign', '-', '--identifier', bundleId, `-r=designated => identifier "${bundleId}"`, app],
+      { stdio: 'pipe' },
+    );
+    execFileSync('codesign', ['--verify', '--deep', '--strict', app], { stdio: 'pipe' });
+    console.log(`  • ad-hoc signed  ${app} (stable requirement: ${bundleId})`);
   } catch (error) {
     // Not fatal: the build is still usable on Intel and for local testing.
     console.warn(`  • ad-hoc signing failed: ${error.message}`);

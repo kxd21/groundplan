@@ -3,6 +3,10 @@
 Installers for a first-time setup. Existing copies can update from
 **Help → Check for Updates** or from a signed update folder on a USB drive.
 
+> **Mac: "Apple could not verify Groundplan"?** Open **System Settings →
+> Privacy & Security**, scroll to the bottom and click **Open Anyway**. You
+> only do this once. Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
+
 ### A cleaner, faster workspace
 
 - A new look throughout, with a Guide panel that walks through quick drawing
@@ -146,8 +150,10 @@ for an OS-detected installer button, or choose a file below.
 
 ### First open
 
-- **macOS 15/26 and later:** open Groundplan once, click Done, then use
-  **System Settings → Privacy & Security → Open Anyway**.
+- **macOS 15/26 and later:** open Groundplan once, click Done, then open
+  **System Settings → Privacy & Security**, scroll to the bottom and click
+  **Open Anyway**.
+- **Why Macs warn:** Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
 - **macOS 14 and earlier:** Control-click Groundplan → **Open** → **Open**.
 - **Windows:** SmartScreen → **More info** → **Run anyway**.
 
