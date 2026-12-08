@@ -1215,6 +1215,54 @@
   border-color: var(--sh-rule);
 }
 
+/* View turn: two quarter-turn buttons either side of a compass whose needle
+   always points at plan north. Blue only while the view is turned, so a
+   sheet that is not north-up is never mistaken for one. */
+.app[data-theme] .zoom-cluster .view-turn {
+  display: flex;
+  align-items: center;
+}
+
+.app[data-theme] .zoom-cluster .zoom-divider {
+  width: 1px;
+  height: 24px;
+  background: #333;
+}
+
+.app[data-theme='light'] .zoom-cluster .zoom-divider {
+  background: var(--sh-rule);
+}
+
+.app[data-theme] .zoom-cluster .view-compass {
+  cursor: grab;
+  touch-action: none;
+}
+
+.app[data-theme] .zoom-cluster .view-compass:active {
+  cursor: grabbing;
+}
+
+.app[data-theme] .zoom-cluster .view-compass svg {
+  transition: none;
+}
+
+.app[data-theme] .zoom-cluster .view-compass-north {
+  fill: currentColor;
+}
+
+.app[data-theme] .zoom-cluster .view-compass.is-turned {
+  color: #4da3ff;
+}
+
+.app[data-theme='light'] .zoom-cluster .view-compass.is-turned {
+  color: #0062cc;
+}
+
+.app[data-theme] .zoom-cluster .view-turn-angle {
+  min-width: 40px;
+  border-right: 0;
+}
+
 /* ── Status line ───────────────────────────────────────────────────────── */
 
 .app[data-theme] .statusbar {
