@@ -153,16 +153,16 @@ const html = `<!doctype html>
     <div class="step-label">2 &middot; First open</div>
     <div class="gate-headline">First launch: approve Groundplan once</div>
     <div class="gate-sub">
-      If macOS says it cannot verify Groundplan, use the route for your version.
-      This one-time approval applies only to Groundplan.
+      If macOS says it cannot verify Groundplan, approve it once. Groundplan is
+      free, so we skip Apple's paid yearly developer subscription that removes this warning.
     </div>
     <div class="routes">
       <div class="route primary">
         <div class="route-head"><h3>System Settings</h3><span class="version">macOS 15+</span></div>
         <ol>
           <li><span>1</span><div>Open Groundplan once, then click <b>Done</b>.</div></li>
-          <li><span>2</span><div>Go to <b>Privacy &amp; Security</b> in System Settings.</div></li>
-          <li><span>3</span><div>Under Security, click <b>Open Anyway</b>, authenticate, and confirm.</div></li>
+          <li><span>2</span><div>Open <b>Privacy &amp; Security</b> in System Settings and <b>scroll to the bottom</b>.</div></li>
+          <li><span>3</span><div>Click <b>Open Anyway</b>, authenticate, and confirm.</div></li>
         </ol>
       </div>
       <div class="route">

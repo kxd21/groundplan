@@ -1284,6 +1284,26 @@
   justify-self: start;
 }
 
+/* Pin each part to its own column. The older ribbon rules position the brand
+   and the actions absolutely, which takes them out of the grid: the switcher
+   then fell into the first column, on top of the brand, and on a Mac the
+   brand sat under the window buttons. */
+.app[data-theme] .toolbar .ribbon-titlebar > .titlebar-doc,
+.app[data-theme] .toolbar .ribbon-titlebar > .brand {
+  position: static;
+  grid-column: 1;
+  min-width: 0;
+}
+
+.app[data-theme] .toolbar .ribbon-titlebar > .workspace-tabs {
+  grid-column: 2;
+}
+
+.app[data-theme] .toolbar .ribbon-titlebar > .ribbon-title-actions {
+  position: static;
+  grid-column: 3;
+}
+
 /* Window tabs: flat, text centred, no underline. */
 .app[data-theme] .plan-document-tabs .plan-document-tab,
 .app[data-theme] .plan-document-tabs .plan-document-tab.is-active {
