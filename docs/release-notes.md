@@ -9,6 +9,16 @@ Installers for a first-time setup. Existing copies can update from
 
 ### New in this build
 
+- **Two plans side by side:** open a second plan next to the first one, and
+  pop the calculator out into its own window.
+- **Projector lens and screen calculators** in Calculate: throw distance from
+  the lens ratio, and screen size from the image and the room.
+- **Chairs and tables from Room Viewer's own shape libraries** now draw the way
+  Room Viewer drew them in real shows, instead of as plain boxes.
+- The Layers tab lines up, and the tool rail no longer runs off small screens.
+
+### Also in 1.3.6
+
 - **The plan window matches the new design:** a top bar with Plan, Gear and
   Inventory, a tool row, and a refreshed Room panel and New Plan dialog.
 - **Open plan works again.** It could be refused with "request rejected from
