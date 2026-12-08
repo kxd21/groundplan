@@ -19,7 +19,7 @@ import {
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
-import { existsSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { COMMAND_LIST, isCommandId, type CommandId } from '../shell/command-ids.js';
@@ -363,6 +363,7 @@ import {
 } from './plan-folders.js';
 import { agentBridgeStatus, startAgentBridge, stopAgentBridge, type AgentDispatch } from './agent-bridge.js';
 import { createAgentDispatcher } from './agent-tools.js';
+import type { BridgeCallReply } from '../agent/protocol.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
 import { installShapeCatalog } from './shape-libraries.js';
 import {
@@ -2276,10 +2277,49 @@ const agentDispatch: AgentDispatch = async (tool, args) => {
       },
     };
   }
+  if (tool === 'read_pdf_plan' || tool === 'build_from_pdf') return pdfAgentRequest(tool, args);
   const ctx = agentWindowContext();
   if (!ctx) return agentToolDispatch(tool, args);
   return withPlanContext(ctx, () => agentToolDispatch(tool, args));
 };
+
+/**
+ * PDF floor plans are read in the window, not here: picking a room off a
+ * picture needs the page drawn on a canvas, and the build has to run through
+ * the window so the plan it makes is the one on screen. The window answers on
+ * `pdf:agent-reply` with the same request id.
+ */
+const pdfAgentWaits = new Map<string, (reply: BridgeCallReply) => void>();
+
+async function pdfAgentRequest(tool: string, args: Record<string, unknown>): Promise<BridgeCallReply> {
+  const path = typeof args.path === 'string' ? args.path : '';
+  if (!path || extname(path).toLowerCase() !== '.pdf') return { ok: false, reason: 'path must be a .pdf file' };
+  if (!existsSync(path)) return { ok: false, reason: 'no file at that path' };
+  const size = statSync(path).size;
+  if (size > 60 * 1024 * 1024) return { ok: false, reason: 'that PDF is larger than 60 MB' };
+  const target = agentWindowContext()?.window ?? mainWindow;
+  if (!target || target.isDestroyed()) return { ok: false, reason: 'Groundplan has no window open' };
+  const bytes = await readFile(path);
+  const id = randomUUID();
+  return new Promise<BridgeCallReply>((resolve) => {
+    const timer = setTimeout(() => {
+      pdfAgentWaits.delete(id);
+      resolve({ ok: false, reason: 'the window did not answer in time' });
+    }, 120_000);
+    pdfAgentWaits.set(id, (reply) => {
+      clearTimeout(timer);
+      pdfAgentWaits.delete(id);
+      resolve(reply);
+    });
+    target.webContents.send('pdf:agent-request', {
+      id,
+      tool,
+      name: basename(path),
+      bytes: new Uint8Array(bytes),
+      args,
+    });
+  });
+}
 
 /** Starts or stops the assistant bridge to match the setting. */
 async function syncAgentBridge(): Promise<void> {
@@ -4059,6 +4099,10 @@ function buildMenu(): void {
           label: 'Open Folder…',
           accelerator: 'CmdOrCtrl+Shift+O',
           click: () => focusedPlanWindow()?.webContents.send('menu:open-folder'),
+        },
+        {
+          label: 'Build Plan from PDF…',
+          click: () => focusedPlanWindow()?.webContents.send('menu:import-pdf'),
         },
         { type: 'separator' },
         {
@@ -8868,6 +8912,14 @@ function seedSeatingTemplate(
     await saveSettings(app.getPath('userData'), settings);
     if (patch && 'assistants' in patch) await syncAgentBridge();
     return { ok: true, settings };
+  });
+
+  // The window's answer to a PDF request from the user's assistant.
+  handle('pdf:agent-reply', (_event, id: string, reply: BridgeCallReply) => {
+    const done = typeof id === 'string' ? pdfAgentWaits.get(id) : undefined;
+    if (!done) return false;
+    done(reply && typeof reply === 'object' ? reply : { ok: false, reason: 'no answer' });
+    return true;
   });
 
   handle('agent:status', async () => {

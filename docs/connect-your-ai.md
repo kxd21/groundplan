@@ -65,6 +65,7 @@ up in the window as it happens, and every change is on Groundplan's own Undo.
 | `search_library`, `place_items` | Find and place equipment, doors, furniture |
 | `fill_seating` | Whole-room seating in any Seating panel style |
 | `add_stage` | Stage from stock decks with stairs |
+| `read_pdf_plan`, `build_from_pdf` | Read a venue floor plan PDF (scale, room, airwalls, rounds, stages) and build a plan from it with the PDF locked underneath. For a picture-only PDF, pass `roomPoints` (clicks inside the room, as % of the page) and `roomWidthFt` |
 | `add_label`, `draw`, `add_dimension` | Text, lines/rectangles/ellipses, dimensions |
 | `move_objects`, `rotate_objects`, `duplicate_objects`, `array_grid`, `delete_objects` | Edit what is there |
 | `undo`, `redo` | Same as the toolbar buttons |

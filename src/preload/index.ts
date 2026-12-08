@@ -1128,6 +1128,7 @@ const api = {
     const channels = [
       'menu:new',
       'menu:open',
+      'menu:import-pdf',
       'menu:open-folder',
       'menu:fit',
       'menu:rotate-left',
@@ -1175,6 +1176,20 @@ const api = {
   /** Settings → AI assistants: whether the local bridge is on, and the MCP config to copy. */
   agentStatus: (): Promise<unknown> => ipcRenderer.invoke('agent:status'),
   /** A user's own AI assistant changed the plan; show what it returned. */
+  /** The user's assistant asked to read or build from a PDF; the window does the work. */
+  onPdfAgentRequest: (
+    fn: (request: { id: string; tool: string; name: string; bytes: Uint8Array; args: Record<string, unknown> }) => void,
+  ): (() => void) => {
+    const listener = (
+      _event: IpcRendererEvent,
+      request: { id: string; tool: string; name: string; bytes: Uint8Array; args: Record<string, unknown> },
+    ) => fn(request);
+    ipcRenderer.on('pdf:agent-request', listener);
+    return () => ipcRenderer.removeListener('pdf:agent-request', listener);
+  },
+  pdfAgentReply: (id: string, reply: { ok: boolean; reason?: string; result?: unknown }): Promise<boolean> =>
+    ipcRenderer.invoke('pdf:agent-reply', id, reply),
+
   onAgentDoc: (fn: (payload: { doc: unknown; opened: boolean }) => void): (() => void) => {
     const listener = (_event: IpcRendererEvent, payload: { doc: unknown; opened: boolean }) => fn(payload);
     ipcRenderer.on('agent:doc', listener);
