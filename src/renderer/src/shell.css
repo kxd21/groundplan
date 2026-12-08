@@ -2912,3 +2912,138 @@
 .app[data-theme='light'] .toolbar .object-tools-colour input[type='color'] {
   border-color: rgba(0, 0, 0, 0.3);
 }
+
+/* Selection bar, round 2: labelled groups that read left to right. */
+.app[data-theme] .toolbar .object-tools {
+  gap: 6px;
+}
+.app[data-theme] .toolbar .object-tools .object-tools-count {
+  margin-right: 4px;
+}
+.app[data-theme] .toolbar .object-tools-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 28px;
+  padding: 0 4px 0 9px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+}
+.app[data-theme] .toolbar .object-tools-caption {
+  margin-right: 4px;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .toolbar .object-tools-group .icon-btn {
+  width: 26px;
+  height: 22px;
+  border-radius: 999px;
+}
+.app[data-theme] .toolbar .object-tools-angle {
+  height: 22px;
+  margin: 0 0 0 4px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-left: 1px solid var(--sh-line);
+  border-radius: 0;
+  gap: 0;
+}
+.app[data-theme] .toolbar .object-tools-angle input {
+  width: 34px;
+}
+.app[data-theme] .toolbar .object-tools-angle .scrub-label,
+.app[data-theme] .toolbar .object-tools-angle > :last-child {
+  cursor: ew-resize;
+  color: var(--sh-ink-3);
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-colour {
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px 0 9px;
+  display: inline-flex;
+}
+.app[data-theme] .toolbar .object-tools-group:has(> .object-tools-arrange) {
+  padding: 0;
+  border: 0;
+}
+.app[data-theme] .toolbar .object-tools-arrange {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 26px 0 12px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--sh-ink);
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-actions {
+  padding: 0;
+  border: 0;
+  gap: 2px;
+}
+.app[data-theme] .toolbar .object-tools-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-text-btn:hover:not(:disabled) {
+  background: var(--sh-hover, rgba(127, 127, 127, 0.14));
+}
+.app[data-theme='dark'] .toolbar .object-tools-text-btn.is-danger { color: #ff7b72; }
+.app[data-theme='light'] .toolbar .object-tools-text-btn.is-danger { color: #c4271d; }
+.app[data-theme] .toolbar .object-tools .object-tools-count {
+  flex: 0 1 auto;
+  min-width: 60px;
+  max-width: 170px;
+}
+.app[data-theme] .toolbar .object-tools > .object-tools-group { flex: none; }
+.app[data-theme] .toolbar .object-tools-arrange {
+  width: 104px;
+  max-width: 104px;
+  flex: none;
+}
+.app[data-theme] .toolbar .object-tools-angle input { width: 30px; padding-right: 1px; }
+
+/* Properties: one heading style, one label style. Section headings are the
+   bold ink lines; field labels are small sentence-case grey, never caps. */
+.app[data-theme] .inspector .selected-item-section > section > .tool-group > .tool-label,
+.app[data-theme] .inspector .selected-item-section > section > .tool-group > .tool-label {
+  display: block;
+  margin: 0 0 2px;
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app[data-theme] .inspector .selected-item-section .field > label,
+.app[data-theme] .inspector .selected-item-section .transform-labels,
+.app[data-theme] .inspector .selected-item-section .transform-labels * {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app[data-theme] .inspector .selected-item-section > section > .tool-group,
+.app[data-theme] .inspector .selected-item-section > section > .field {
+  padding: 12px 0;
+  border-top: 1px solid var(--sh-line-soft);
+}
+.app[data-theme] .inspector .selected-item-section > section > .tool-group .hint {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+/* The item's name is already in the panel header and the Name field. */
+.app[data-theme] .inspector .selected-item-section > section > .section-title:not(.inspector-kind-chip) { display: none; }

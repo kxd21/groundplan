@@ -7071,83 +7071,88 @@ export function App() {
                   ? selection.name ?? selection.cls.replace(/^RV/, '')
                   : `${selectedIds.length} selected`}
               </span>
-              <span className="seg-divider" aria-hidden />
-              <button
-                className="icon-btn"
-                onClick={() => void rotateSelection(-90)}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Rotate left 90° ([)"
-                aria-label="Rotate anticlockwise"
-              >
-                <IconRotateLeft />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void rotateSelection(90)}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Rotate right 90° (])"
-                aria-label="Rotate clockwise"
-              >
-                <IconRotateRight />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void flipSelection('horizontal')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Flip shapes horizontally"
-                aria-label="Flip horizontal"
-              >
-                <IconFlipHorizontal />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void flipSelection('vertical')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Flip shapes vertically"
-                aria-label="Flip vertical"
-              >
-                <IconFlipVertical />
-              </button>
-              {/* Quick, repeated edits live here, beside the selection they act
-                  on: turn, flip, a typed angle and colour. Exact numbers
-                  (position, size, hang height) live in the Properties panel. */}
-              {selectedIds.length === 1 && selection && canTransformSelection && selection.angleDegrees != null && (
-                <div className="object-tools-angle" data-tooltip="Rotation: type an angle, or drag the icon to turn">
-                  <ScrubLabel
-                    disabled={!doc?.editable}
-                    pixelsPerUnit={3}
-                    onDelta={(d) => {
-                      beginTransformScrub();
-                      setAngleAbsoluteDraft((prev) => {
-                        const base = Number(prev);
-                        const start = Number.isFinite(base) ? base : selection.angleDegrees ?? 0;
-                        const next = String(Math.round((start + d) * 10) / 10);
-                        angleAbsoluteDraftRef.current = next;
-                        return next;
-                      });
-                      scrubRotatePending.current += d;
-                      queueScrubCommit(flushScrubRotate);
-                    }}
-                    onScrubEnd={() => endTransformScrub(() => void flushScrubRotate())}
-                  >
-                    <IconRotateRight size={13} />
-                  </ScrubLabel>
-                  <input
-                    className="num"
-                    value={angleAbsoluteDraft}
-                    onChange={(event) => setAngleAbsoluteDraft(event.target.value)}
-                    disabled={!doc?.editable}
-                    onBlur={() => void commitSelectionAngle()}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') void commitSelectionAngle();
-                    }}
-                    aria-label="Rotation degrees"
-                    inputMode="decimal"
-                  />
-                  <span aria-hidden>°</span>
-                </div>
-              )}
-              <label className="object-tools-colour" data-tooltip={selection?.cls === 'RVLabel' ? 'Text colour' : 'Line colour'}>
+              {/* Every group has a word on it, so the bar reads left to right
+                  without hovering: Turn, Flip, Colour, Arrange, then the two
+                  actions. Exact numbers live in the Properties panel. */}
+              <div className="object-tools-group" role="group" aria-label="Turn">
+                <span className="object-tools-caption" aria-hidden>Turn</span>
+                <button
+                  className="icon-btn"
+                  onClick={() => void rotateSelection(-90)}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Turn left 90° ([)"
+                  aria-label="Rotate anticlockwise"
+                >
+                  <IconRotateLeft />
+                </button>
+                <button
+                  className="icon-btn"
+                  onClick={() => void rotateSelection(90)}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Turn right 90° (])"
+                  aria-label="Rotate clockwise"
+                >
+                  <IconRotateRight />
+                </button>
+                {selectedIds.length === 1 && selection && canTransformSelection && selection.angleDegrees != null && (
+                  <div className="object-tools-angle" data-tooltip="Type an angle and press Enter, or drag the ° sign">
+                    <input
+                      className="num"
+                      value={angleAbsoluteDraft}
+                      onChange={(event) => setAngleAbsoluteDraft(event.target.value)}
+                      disabled={!doc?.editable}
+                      onBlur={() => void commitSelectionAngle()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') void commitSelectionAngle();
+                      }}
+                      aria-label="Rotation degrees"
+                      inputMode="decimal"
+                    />
+                    <ScrubLabel
+                      disabled={!doc?.editable}
+                      pixelsPerUnit={3}
+                      onDelta={(d) => {
+                        beginTransformScrub();
+                        setAngleAbsoluteDraft((prev) => {
+                          const base = Number(prev);
+                          const start = Number.isFinite(base) ? base : selection.angleDegrees ?? 0;
+                          const next = String(Math.round((start + d) * 10) / 10);
+                          angleAbsoluteDraftRef.current = next;
+                          return next;
+                        });
+                        scrubRotatePending.current += d;
+                        queueScrubCommit(flushScrubRotate);
+                      }}
+                      onScrubEnd={() => endTransformScrub(() => void flushScrubRotate())}
+                    >
+                      °
+                    </ScrubLabel>
+                  </div>
+                )}
+              </div>
+              <div className="object-tools-group" role="group" aria-label="Flip">
+                <span className="object-tools-caption" aria-hidden>Flip</span>
+                <button
+                  className="icon-btn"
+                  onClick={() => void flipSelection('horizontal')}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Flip left to right"
+                  aria-label="Flip horizontal"
+                >
+                  <IconFlipHorizontal />
+                </button>
+                <button
+                  className="icon-btn"
+                  onClick={() => void flipSelection('vertical')}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Flip top to bottom"
+                  aria-label="Flip vertical"
+                >
+                  <IconFlipVertical />
+                </button>
+              </div>
+              <label className="object-tools-group object-tools-colour">
+                <span className="object-tools-caption">Colour</span>
                 <input
                   type="color"
                   value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#000000'}
@@ -7160,93 +7165,69 @@ export function App() {
                   aria-label={selection?.cls === 'RVLabel' ? 'Text colour' : 'Line colour'}
                 />
               </label>
-              {selectedIds.length > 1 && (
-                <>
-                  <span className="seg-divider" aria-hidden />
-                  <select
-                    className="object-tools-align"
-                    value=""
-                    disabled={!doc?.editable}
-                    aria-label="Align and distribute"
-                    data-tooltip="Align and distribute"
-                    onChange={(event) => {
-                      const action = event.target.value as Parameters<typeof arrangeSelection>[0];
-                      if (action) void arrangeSelection(action);
-                    }}
-                  >
-                    <option value="" disabled>
-                      Align
-                    </option>
-                    <option value="align-left">Align left</option>
-                    <option value="align-center">Align centre</option>
-                    <option value="align-right">Align right</option>
-                    <option value="align-top">Align top</option>
-                    <option value="align-middle">Align middle</option>
-                    <option value="align-bottom">Align bottom</option>
-                    <option value="distribute-horizontal" disabled={selectedIds.length < 3}>
-                      Distribute horizontally
-                    </option>
-                    <option value="distribute-vertical" disabled={selectedIds.length < 3}>
-                      Distribute vertically
-                    </option>
-                  </select>
-                </>
-              )}
-              <span className="seg-divider" aria-hidden />
-              <button
-                className="icon-btn"
-                onClick={() => void reorderSelection('bring-to-front')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Bring selected shapes to front"
-                aria-label="Bring to front"
-              >
-                <IconBringFront />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void reorderSelection('send-to-back')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Send selected shapes to back"
-                aria-label="Send to back"
-              >
-                <IconSendBack />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void groupPlanSelection()}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip={`Group selected shapes (${shortcut('G')})`}
-                aria-label="Group selected shapes"
-              >
-                <IconGroup />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void ungroupPlanSelection()}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip={`Ungroup selected shapes (${shortcut('G', true)})`}
-                aria-label="Ungroup selected shapes"
-              >
-                <IconUngroup />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={duplicateSelection}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip={`Duplicate selected shapes (${shortcut('D')})`}
-                aria-label="Duplicate"
-              >
-                <IconDuplicate />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={deleteSelection}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Delete selected shapes (Backspace)"
-                aria-label="Delete"
-              >
-                <IconTrash />
-              </button>
+              <div className="object-tools-group">
+                <select
+                  className="object-tools-arrange"
+                  value=""
+                  disabled={!doc?.editable}
+                  aria-label="Arrange"
+                  data-tooltip="Order, group, align and distribute"
+                  onChange={(event) => {
+                    const action = event.target.value;
+                    if (action === 'front') void reorderSelection('bring-to-front');
+                    else if (action === 'back') void reorderSelection('send-to-back');
+                    else if (action === 'group') void groupPlanSelection();
+                    else if (action === 'ungroup') void ungroupPlanSelection();
+                    else if (action) void arrangeSelection(action as ArrangeMode);
+                  }}
+                >
+                  <option value="" disabled>
+                    Arrange
+                  </option>
+                  <optgroup label="Order">
+                    <option value="front">Bring to front</option>
+                    <option value="back">Send to back</option>
+                  </optgroup>
+                  <optgroup label="Group">
+                    <option value="group" disabled={selectedIds.length < 2}>Group</option>
+                    <option value="ungroup">Ungroup</option>
+                  </optgroup>
+                  <optgroup label={selectedIds.length < 2 ? 'Align (select 2 or more)' : 'Align'}>
+                    <option value="align-left" disabled={selectedIds.length < 2}>Align left</option>
+                    <option value="align-center" disabled={selectedIds.length < 2}>Align centre</option>
+                    <option value="align-right" disabled={selectedIds.length < 2}>Align right</option>
+                    <option value="align-top" disabled={selectedIds.length < 2}>Align top</option>
+                    <option value="align-middle" disabled={selectedIds.length < 2}>Align middle</option>
+                    <option value="align-bottom" disabled={selectedIds.length < 2}>Align bottom</option>
+                  </optgroup>
+                  <optgroup label={selectedIds.length < 3 ? 'Distribute (select 3 or more)' : 'Distribute'}>
+                    <option value="distribute-horizontal" disabled={selectedIds.length < 3}>Space evenly across</option>
+                    <option value="distribute-vertical" disabled={selectedIds.length < 3}>Space evenly down</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div className="object-tools-group object-tools-actions">
+                <button
+                  className="object-tools-text-btn"
+                  onClick={duplicateSelection}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip={`Duplicate (${shortcut('D')})`}
+                  aria-label="Duplicate"
+                >
+                  <IconDuplicate size={14} />
+                  <span>Duplicate</span>
+                </button>
+                <button
+                  className="object-tools-text-btn is-danger"
+                  onClick={deleteSelection}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Delete (Backspace)"
+                  aria-label="Delete"
+                >
+                  <IconTrash size={14} />
+                  <span>Delete</span>
+                </button>
+              </div>
             </div>
             )}
             {wallEditLive && (
@@ -11625,7 +11606,7 @@ export function App() {
                         <span className="field-help">
                           {selection.cls === 'RVLabel'
                             ? `Press ${api.platform === 'darwin' ? '⌘' : 'Ctrl'}+Enter to apply.`
-                            : 'Shown in the inventory and on the drawing.'}
+                            : 'Shown on the plan and in the pull sheet.'}
                         </span>
                       </div>
                     )}
@@ -11743,9 +11724,9 @@ export function App() {
 
                     {(canResizeSelection || canPositionSelection || canTransformSelection || elevationKey) && (
                       <div className="tool-group transform-panel">
-                        <span className="tool-label">Transform</span>
+                        <span className="tool-label">Position &amp; size</span>
                         <p className="hint transform-hint">
-                          Exact position and size. Drag a letter to scrub on the plan; turn and flip from the bar above the plan.
+                          X and Y place its centre; W and D are its footprint; Z lifts it off the floor.
                         </p>
 
                         {(canResizeSelection || canPositionSelection) && (
@@ -12011,9 +11992,9 @@ export function App() {
                     )}
 
                     <div className="tool-group repeat-group">
-                      <span className="tool-label">Array</span>
+                      <span className="tool-label">Repeat in rows</span>
                       <p className="hint">
-                        Fill a bank from one item (max 200). Full-room chairs → Seating planner.
+                        Copy this item into rows and columns (up to 200).
                       </p>
                       <div className="field-row">
                         <div className="field">
@@ -12096,7 +12077,7 @@ export function App() {
                     </div>
 
                     <div className="tool-group">
-                      <span className="tool-label">Distance from wall</span>
+                      <span className="tool-label">Keep off the wall</span>
                       <div className="field-row">
                         <div className="field">
                           <label htmlFor="wall-setback">Setback</label>
@@ -12152,7 +12133,7 @@ export function App() {
                         />
                         <span>Face wall (single item)</span>
                       </label>
-                      <p className="hint">Spaces gear a set distance inside from the nearest wall.</p>
+                      <p className="hint">Moves it this far in from the nearest wall.</p>
                     </div>
 
                     <p className="hint">Drag to move · arrows nudge (Shift fine, Alt 1′) · turn, flip, colour and duplicate are in the bar above the plan.</p>
