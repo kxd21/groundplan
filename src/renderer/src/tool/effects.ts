@@ -188,10 +188,5 @@ export async function runEffect(effect: PendingEffect, api: ToolApi): Promise<Ef
       );
       return { ...reply, status: reply.ok ? (reply.text ? `Added ${reply.text}` : 'Added dimension') : undefined };
     }
-    case 'showReadout':
-      // The temporary measurement never leaves the renderer. The machine has
-      // already put it in `state.readout`; this exists so every click takes the
-      // same path and the epoch guard applies uniformly.
-      return { ok: true };
   }
 }

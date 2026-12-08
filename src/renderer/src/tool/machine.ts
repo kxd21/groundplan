@@ -36,7 +36,10 @@ export type Stamp =
   | { what: 'seating'; request: SeatingRequest; description: string }
   | { what: 'av-pair' };
 
-/** Two clicks make one object, or one readout. */
+/**
+ * Two clicks make one object. Measure is the exception: it keeps chaining
+ * points until it is finished, and reads out every leg plus the running total.
+ */
 export type Span =
   | { what: 'measure' }
   | { what: 'dimension' }
@@ -71,7 +74,30 @@ export type ToolChoice =
 /** What the open document permits. Checked once, here, not at each button. */
 export type Capability = { open: boolean; editable: boolean };
 
-export type Readout = { from: PlanPoint; to: PlanPoint };
+/**
+ * The measured chain, in click order. While the measure is live the last point
+ * is also `tool.from`, and the canvas rubber-bands from it to the pointer.
+ */
+export type Readout = { points: PlanPoint[] };
+
+/** The length of each leg of a measured chain, in plan units. */
+export function measureSegments(points: readonly PlanPoint[]): number[] {
+  const legs: number[] = [];
+  for (let i = 1; i < points.length; i++) {
+    legs.push(Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y));
+  }
+  return legs;
+}
+
+/** The total length of a measured chain, in plan units. */
+export function measureTotal(points: readonly PlanPoint[]): number {
+  return measureSegments(points).reduce((sum, leg) => sum + leg, 0);
+}
+
+/** Whether a chain has at least one leg worth reading out or keeping. */
+export function hasMeasurement(readout: Readout | null): readout is Readout {
+  return !!readout && readout.points.length >= 2;
+}
 
 export type ToolState = {
   tool: Tool;
@@ -123,9 +149,7 @@ export type ToolEffect =
   /** A free curve: its two ends, and either a third point on it or an exact bulge. */
   | { do: 'drawArc'; start: PlanPoint; end: PlanPoint; through: PlanPoint | null; bulge?: number }
   | { do: 'placeAvPair'; at: PlanPoint }
-  | { do: 'addDimension'; from: PlanPoint; to: PlanPoint }
-  /** Local only — the temporary readout, which never reaches the file. */
-  | { do: 'showReadout'; from: PlanPoint; to: PlanPoint };
+  | { do: 'addDimension'; from: PlanPoint; to: PlanPoint };
 
 export type PendingEffect = ToolEffect & { epoch: number };
 
@@ -321,6 +345,11 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
 
     case 'escape': {
       const tool = state.tool;
+      // A live measure stops where it is: the legs already clicked stay on
+      // screen to read or keep, and the next Escape puts the tool down.
+      if (tool.kind === 'span' && tool.span.what === 'measure' && tool.from) {
+        return { state: finishMeasure(state, tool), effect: null };
+      }
       // A mis-clicked corner must not cost the tool: the first Escape drops the
       // half-made span, the second puts the tool down.
       if (tool.kind === 'span' && tool.from) {
@@ -340,6 +369,14 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
 
     case 'undo-point': {
       const tool = state.tool;
+      if (tool.kind === 'span' && tool.span.what === 'measure' && tool.from) {
+        const points = (state.readout?.points ?? [tool.from]).slice(0, -1);
+        const last = points.at(-1) ?? null;
+        return {
+          state: { ...state, tool: { ...tool, from: last }, readout: last ? { points } : null },
+          effect: null,
+        };
+      }
       if (tool.kind !== 'path' || tool.closing || !tool.points.length) return { state, effect: null };
       return {
         state: { ...state, tool: { ...tool, points: tool.points.slice(0, -1) } },
@@ -362,6 +399,9 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
 
     case 'finish': {
       const tool = state.tool;
+      if (tool.kind === 'span' && tool.span.what === 'measure') {
+        return { state: tool.from ? finishMeasure(state, tool) : state, effect: null };
+      }
       if (tool.kind !== 'path') return { state, effect: null };
       if (tool.closing) return { state, effect: null };
       // An arc finishes on its third click or a typed size, never on Enter alone.
@@ -493,6 +533,26 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
         };
       }
 
+      // Measure chains: every click adds a point, and the last one is held so
+      // the next leg rubber-bands from it. Nothing reaches the file.
+      if (tool.span.what === 'measure') {
+        if (!tool.from) {
+          return {
+            state: { ...state, tool: { ...tool, from: event.at }, readout: { points: [event.at] } },
+            effect: null,
+          };
+        }
+        // The second click of a fumbled double-click adds nothing.
+        if (Math.hypot(tool.from.x - event.at.x, tool.from.y - event.at.y) <= 1) {
+          return { state, effect: null };
+        }
+        const points = [...(state.readout?.points ?? [tool.from]), event.at];
+        return {
+          state: { ...state, tool: { ...tool, from: event.at }, readout: { points } },
+          effect: null,
+        };
+      }
+
       // The span. The held point is consumed in this one synchronous step, so
       // it is gone before the caller has an `await` to lose it across. Clicks
       // that arrive while the edit is in flight open a fresh pair; they cannot
@@ -503,12 +563,6 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
       const from = tool.from;
       const to = event.at;
       const cleared: ToolState = { ...state, tool: { ...tool, from: null } };
-      if (tool.span.what === 'measure') {
-        return {
-          state: { ...cleared, readout: { from, to } },
-          effect: { do: 'showReadout', from, to, epoch: state.epoch },
-        };
-      }
       if (tool.span.what === 'dimension') {
         return { state: cleared, effect: { do: 'addDimension', from, to, epoch: state.epoch } };
       }
@@ -520,6 +574,15 @@ export function reduce(state: ToolState, event: ToolEvent): Transition {
   }
   /* c8 ignore next */
   return { state, effect: null };
+}
+
+/** Stops a live measure chain; a lone first point is dropped, not kept. */
+function finishMeasure(state: ToolState, tool: Extract<Tool, { kind: 'span' }>): ToolState {
+  return {
+    ...state,
+    tool: { ...tool, from: null },
+    readout: hasMeasurement(state.readout) ? state.readout : null,
+  };
 }
 
 function stampEffect(stamp: Stamp, at: PlanPoint): ToolEffect {
@@ -606,6 +669,8 @@ export type BannerAction =
   | { id: 'undo-point'; label: string }
   /** Close and create a multi-point room outline. */
   | { id: 'finish-room'; label: string; primary: true }
+  /** Stop adding points to a live measurement. */
+  | { id: 'finish-measure'; label: string; primary: true }
   /** Keep the temporary readout as a real plan dimension. */
   | { id: 'save-dimension'; label: string; primary: true };
 
@@ -705,16 +770,33 @@ export function banner(state: ToolState): Banner | null {
   }
   const done: BannerAction = { id: 'done', label: 'Done' };
   if (tool.span.what === 'measure') {
+    const count = state.readout?.points.length ?? 0;
+    const legs = Math.max(0, count - 1);
+    const kept: BannerAction = {
+      id: 'save-dimension',
+      label: legs > 1 ? `Save ${legs} dimensions` : 'Save dimension',
+      primary: true,
+    };
+    if (tool.from) {
+      return {
+        badge: { text: 'Temporary measure', tone: 'temporary' },
+        message:
+          legs === 0
+            ? 'Click the next point'
+            : 'Click the next point · Enter to finish',
+        actions: [
+          ...(legs ? [{ id: 'finish-measure' as const, label: 'Finish', primary: true as const }] : []),
+          { id: 'undo-point', label: 'Undo point' },
+          done,
+        ],
+      };
+    }
     return {
       badge: { text: 'Temporary measure', tone: 'temporary' },
-      message: tool.from
-        ? 'Click the second point'
-        : state.readout
-          ? 'Review the distance, save it, or click to start another'
-          : 'Click the first point to measure from',
-      actions: state.readout
-        ? [{ id: 'save-dimension', label: 'Save dimension', primary: true }, done]
-        : [done],
+      message: legs
+        ? 'Save it, or click to start a new measure'
+        : 'Click the first point, then keep clicking to add points',
+      actions: legs ? [kept, done] : [done],
     };
   }
   if (tool.span.what === 'dimension') {

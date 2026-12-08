@@ -32,6 +32,9 @@ import {
   DIRECT_SELECT,
   HAND,
   MEASURE,
+  hasMeasurement,
+  measureSegments,
+  measureTotal,
   SELECT,
   avPairChoice,
   banner as toolBanner,
@@ -2211,10 +2214,6 @@ export function App() {
         return;
       }
       if (!effect) return;
-      if (effect.do === 'showReadout') {
-        dispatchTool({ type: 'settled', epoch: effect.epoch, ok: true });
-        return;
-      }
       const turn = placeTurnRef.current;
       const placeOptions =
         placeOnParentId != null || turn
@@ -2985,23 +2984,32 @@ export function App() {
     if (reply.ok) setTextStyleDraft((current) => ({ ...current, ...patch }));
   }, [applied, doc?.editable, selection, textEditingId]);
 
-  /** Turns the temporary two-point readout into real plan annotation. */
+  /** Turns the temporary readout into real plan annotation: one dimension per leg. */
   const keepMeasurement = useCallback(async () => {
     const readout = toolRef.current.readout;
-    if (!readout || !doc?.editable) return;
-    const reply = await api.addDimension(
-      readout.from.x,
-      readout.from.y,
-      readout.to.x,
-      readout.to.y,
-      readout.from.nodeId,
-      readout.to.nodeId,
-    );
-    applied(reply);
-    if (!reply.ok) return;
+    if (!hasMeasurement(readout) || !doc?.editable) return;
+    const points = readout.points;
+    let saved = 0;
+    let lastText: string | undefined;
+    for (let i = 1; i < points.length; i++) {
+      const from = points[i - 1]!;
+      const to = points[i]!;
+      const reply = await api.addDimension(from.x, from.y, to.x, to.y, from.nodeId, to.nodeId);
+      applied(reply);
+      if (!reply.ok) break;
+      saved++;
+      lastText = reply.text;
+    }
+    if (!saved) return;
     dispatchTool({ type: 'pick', choice: MEASURE });
-    showStatus(reply.text ? `Saved ${reply.text} as a dimension` : 'Saved dimension on the plan');
-  }, [doc?.editable, applied, showStatus, dispatchTool, toolRef]);
+    showStatus(
+      saved > 1
+        ? `Saved ${saved} dimensions · total ${formatLength(measureTotal(points.slice(0, saved + 1)), unitSystem)}`
+        : lastText
+          ? `Saved ${lastText} as a dimension`
+          : 'Saved dimension on the plan',
+    );
+  }, [doc?.editable, applied, showStatus, dispatchTool, toolRef, unitSystem]);
 
   /**
    * Hands the drawing to CAD as reusable symbols.
@@ -4464,13 +4472,27 @@ export function App() {
         finishRoomOutline();
         return;
       }
-      if (e.key === 'Enter' && toolRef.current.readout) {
+      if (
+        e.key === 'Enter' &&
+        toolRef.current.tool.kind === 'span' &&
+        toolRef.current.tool.span.what === 'measure' &&
+        toolRef.current.tool.from
+      ) {
+        e.preventDefault();
+        dispatchTool({ type: 'finish' });
+        return;
+      }
+      if (e.key === 'Enter' && hasMeasurement(toolRef.current.readout)) {
         e.preventDefault();
         void keepMeasurement();
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (toolRef.current.tool.kind === 'path' && toolRef.current.tool.points.length) {
+        const held = toolRef.current.tool;
+        if (
+          (held.kind === 'path' && held.points.length) ||
+          (held.kind === 'span' && held.span.what === 'measure' && held.from)
+        ) {
           e.preventDefault();
           dispatchTool({ type: 'undo-point' });
           return;
@@ -9354,6 +9376,11 @@ export function App() {
                   : 'free'
               }
               readout={tool.readout}
+              onFinishMeasure={
+                tool.tool.kind === 'span' && tool.tool.span.what === 'measure'
+                  ? () => dispatchTool({ type: 'finish' })
+                  : undefined
+              }
               onCanvasClick={(at) => {
                 if (bgCalibratePoints) {
                   const next = [...bgCalibratePoints, at];
@@ -9840,7 +9867,9 @@ export function App() {
           )}
           {toolBannerState && (
             <div
-              className={`arming${tool.tool.kind === 'path' ? ' is-path' : ''}`}
+              className={`arming${tool.tool.kind === 'path' ? ' is-path' : ''}${
+                tool.tool.kind === 'span' && tool.tool.span.what === 'measure' ? ' is-measure' : ''
+              }`}
               role="status"
               aria-live="polite"
             >
@@ -9856,6 +9885,14 @@ export function App() {
               <span className="tool-state-message">
                 {toolBannerState.message}
                 {toolBannerState.emphasis && <strong>{toolBannerState.emphasis}</strong>}
+                {tool.tool.kind === 'span' && tool.tool.span.what === 'measure' && hasMeasurement(tool.readout) && (
+                  <span className="tool-state-measure" data-testid="measure-total">
+                    {measureSegments(tool.readout.points).length > 1
+                      ? `${measureSegments(tool.readout.points).length} legs · `
+                      : ''}
+                    Total <strong>{formatLength(measureTotal(tool.readout.points), unitSystem)}</strong>
+                  </span>
+                )}
                 {tool.tool.kind === 'stamp' && (
                   <small className="tool-state-hint">
                     {placeTurn ? ` · turned ${placeTurn}°` : ''} · R turns 15° · [ ] 90°
@@ -9874,6 +9911,15 @@ export function App() {
                         ? 'Keep this distance as an object-linked plan dimension'
                         : 'This plan is read-only'
                     }
+                  >
+                    {action.label}
+                  </button>
+                ) : action.id === 'finish-measure' ? (
+                  <button
+                    key={action.id}
+                    className="btn-primary"
+                    onClick={() => dispatchTool({ type: 'finish' })}
+                    title="Stop adding points (Enter, or double-click the last point)"
                   >
                     {action.label}
                   </button>

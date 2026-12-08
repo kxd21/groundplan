@@ -35,6 +35,8 @@ import {
   DIMENSION,
   HAND,
   MEASURE,
+  measureSegments,
+  measureTotal,
   SELECT,
   banner,
   choiceId,
@@ -128,7 +130,7 @@ const indexOf = (p: PlanPoint): number => p.x / 100;
 type Pair = { from: PlanPoint; to: PlanPoint };
 const pairsOf = (effects: PendingEffect[]): Pair[] =>
   effects
-    .filter((e) => e.do === 'draw' || e.do === 'addDimension' || e.do === 'showReadout')
+    .filter((e) => e.do === 'draw' || e.do === 'addDimension')
     .map((e) => e as PendingEffect & Pair);
 
 const misPaired = (pairs: Pair[]): Pair[] =>
@@ -786,6 +788,7 @@ console.log('\n9. one banner, saying one thing\n');
   const withReadout = play(measure, [
     { type: 'click', at: clickAt(0) },
     { type: 'click', at: clickAt(1) },
+    { type: 'finish' },
   ]).state;
   check('a finished measurement can be kept', banner(withReadout)?.actions.some((a) => a.id === 'save-dimension') === true);
   check('and the readout survives until the tool is put down', withReadout.readout !== null);
@@ -793,6 +796,42 @@ console.log('\n9. one banner, saying one thing\n');
     'putting the tool down takes the readout with it',
     reduce(reduce(withReadout, { type: 'escape' }).state, { type: 'escape' }).state.readout === null,
   );
+  {
+    // Measure chains: every click adds a leg, the total is their sum.
+    const pt = (x: number, y: number): PlanPoint => ({ x, y });
+    const live = play(measure, [
+      { type: 'click', at: pt(0, 0) },
+      { type: 'click', at: pt(300, 0) },
+      { type: 'click', at: pt(300, 400) },
+      { type: 'click', at: pt(300, 400.5) },
+      { type: 'click', at: pt(0, 400) },
+    ]).state;
+    check('measure keeps adding points', live.readout?.points.length === 4, `${live.readout?.points.length}`);
+    check('a repeated click on the same spot adds nothing', live.readout?.points.length === 4);
+    check('the last point is held for the next leg', live.tool.kind === 'span' && live.tool.from?.x === 0 && live.tool.from?.y === 400);
+    check('each leg is measured', measureSegments(live.readout!.points).join(',') === '300,400,300');
+    check('and the total is their sum', measureTotal(live.readout!.points) === 1000);
+    check('a live chain offers Finish', banner(live)?.actions.some((a) => a.id === 'finish-measure') === true);
+    const undone = reduce(live, { type: 'undo-point' }).state;
+    check('undo point removes the last leg', undone.readout?.points.length === 3 && undone.tool.kind === 'span' && undone.tool.from?.y === 400 && undone.tool.from?.x === 300);
+    const finished = reduce(live, { type: 'finish' }).state;
+    check('finish stops the chain but keeps the reading', finished.tool.kind === 'span' && finished.tool.from === null && finished.readout?.points.length === 4);
+    check('a finished chain offers to save every leg', banner(finished)?.actions.some((a) => a.id === 'save-dimension' && a.label === 'Save 3 dimensions') === true);
+    const escaped = reduce(live, { type: 'escape' }).state;
+    check('Escape also finishes, keeping the reading', escaped.readout?.points.length === 4 && isPressed(escaped, MEASURE));
+    const restarted = reduce(finished, { type: 'click', at: pt(50, 50) }).state;
+    check('the next click starts a fresh chain', restarted.readout?.points.length === 1);
+    const lone = reduce(reduce(measure, { type: 'click', at: pt(0, 0) }).state, { type: 'finish' }).state;
+    check('finishing a single point drops it', lone.readout === null && lone.tool.kind === 'span' && lone.tool.from === null);
+    const emptied = reduce(reduce(measure, { type: 'click', at: pt(0, 0) }).state, { type: 'undo-point' }).state;
+    check('undoing the only point empties the measure', emptied.readout === null && emptied.tool.kind === 'span' && emptied.tool.from === null);
+    check('measuring never asks the file for anything', play(measure, [
+      { type: 'click', at: pt(0, 0) },
+      { type: 'click', at: pt(10, 0) },
+      { type: 'click', at: pt(10, 10) },
+      { type: 'finish' },
+    ]).effects.length === 0);
+  }
   check(
     'every banner offers a way out',
     ALL_CHOICES.filter((c) => c.kind !== 'select' && c.kind !== 'hand').every((c) => {
@@ -876,7 +915,7 @@ console.log('\n10. the machine is total, and never leaks a start point\n');
     const next = reduce(state, event);
     const after = next.state.tool.kind === 'span' ? next.state.tool.from : null;
     if (!before && after) starts++;
-    if (next.effect && (next.effect.do === 'draw' || next.effect.do === 'addDimension' || next.effect.do === 'showReadout')) {
+    if (next.effect && (next.effect.do === 'draw' || next.effect.do === 'addDimension')) {
       spans++;
     }
     // A start point can only exist on the span that took it.

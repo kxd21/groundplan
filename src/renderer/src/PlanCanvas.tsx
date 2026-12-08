@@ -194,8 +194,10 @@ interface Props {
   pathGuide?: { width: number; depth: number } | null;
   /** Corner angle lock while tracing a custom room. */
   pathAngleLock?: CustomRoomAngleLock;
-  /** The completed measure readout; stays visible until the tool is put down. */
-  readout?: { from: PlanPoint; to: PlanPoint } | null;
+  /** The measured chain; stays visible until the tool is put down. */
+  readout?: { points: PlanPoint[] } | null;
+  /** Set only while measuring: a double-click stops adding points. */
+  onFinishMeasure?: () => void;
   /** A click that the pointer mode says means something. Already snapped. */
   onCanvasClick?: (at: PlanPoint) => void;
   /** The Hand button and H both ask for the same tool, which App owns. */
@@ -402,6 +404,7 @@ export function PlanCanvas({
   pathGuide = null,
   pathAngleLock = 'free',
   readout,
+  onFinishMeasure,
   onCanvasClick,
   onToggleHand,
   directPaths = [],
@@ -495,6 +498,7 @@ export function PlanCanvas({
   const [peekStack, setPeekStack] = useState<Array<{ id: number; name: string }>>([]);
   const [peekCardPos, setPeekCardPos] = useState<{ x: number; y: number } | null>(null);
   const pointerScreenRef = useRef<{ x: number; y: number } | null>(null);
+  const measureClickRef = useRef<{ t: number; x: number; y: number } | null>(null);
   const stackCycleRef = useRef<{ key: string; index: number; ids: number[] } | null>(null);
   const [dropping, setDropping] = useState<{
     kind: 'inventory' | 'gear';
@@ -1322,8 +1326,11 @@ export function PlanCanvas({
         pointer ?? spanFrom,
         spanConstraintFor(String(pointerMode.preview), shiftHeld),
       );
-      if (pointerMode.preview === 'measure') drawMeasurement(ctx, spanFrom, to, view, paper, units);
-      else if (pointerMode.preview !== 'room' && pointerMode.preview !== 'cable' && pointerMode.preview !== 'arc') {
+      if (pointerMode.preview === 'measure') {
+        // Measure chains its legs (the readout holds them); dimension is one pair.
+        const chain = readout?.points.length ? readout.points : [spanFrom];
+        drawMeasureChain(ctx, [...chain, to], view, paper, units);
+      } else if (pointerMode.preview !== 'room' && pointerMode.preview !== 'cable' && pointerMode.preview !== 'arc') {
         drawShapePreview(ctx, spanFrom, to, pointerMode.preview, view);
       }
     } else if (pointerMode.preview === 'arc') {
@@ -1340,8 +1347,8 @@ export function PlanCanvas({
           ? constrainRoomCorner(pathPoints[pathPoints.length - 1]!, pointer, pathAngleLock, shiftHeld)
           : pointer;
       drawRoomPathPreview(ctx, pathPoints, live, view, { closed: !cable });
-    } else if (readout) {
-      drawMeasurement(ctx, readout.from, readout.to, view, paper, units);
+    } else if (readout && readout.points.length >= 2) {
+      drawMeasureChain(ctx, readout.points, view, paper, units);
     }
 
     if (sightlineMarkers.length) {
@@ -1703,6 +1710,18 @@ export function PlanCanvas({
                 spanConstraintFor(String(pointerMode.preview), e.shiftKey),
               )
             : coordinate;
+      // A second click on the same spot in quick succession finishes a
+      // measurement. Judged on screen, so it works at any zoom.
+      if (onFinishMeasure) {
+        const last = measureClickRef.current;
+        const now = performance.now();
+        measureClickRef.current = { t: now, x: e.clientX, y: e.clientY };
+        if (spanFrom && last && now - last.t < 400 && Math.hypot(e.clientX - last.x, e.clientY - last.y) <= 6) {
+          measureClickRef.current = null;
+          onFinishMeasure();
+          return;
+        }
+      }
       onCanvasClick(nodeId == null ? constrained : { ...constrained, nodeId });
       return;
     }
@@ -2247,7 +2266,12 @@ export function PlanCanvas({
           </span>
         </div>
       )}
-      {showStackPeek && peekCardItems.length >= 2 && peekCardPos && (
+      {/* Not while clicking out points: the card sits under the pointer and would swallow the next click. */}
+      {showStackPeek &&
+        pointerMode.mode !== 'span' &&
+        pointerMode.mode !== 'path' &&
+        peekCardItems.length >= 2 &&
+        peekCardPos && (
         <div
           className="stack-hover-card"
           role="dialog"
@@ -2580,6 +2604,43 @@ function drawRoomPathPreview(
     ctx.lineWidth = 2;
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+/**
+ * Draws a measured chain: every leg labelled with its own length, and once
+ * there is more than one leg, a running total beside the last point.
+ */
+function drawMeasureChain(
+  ctx: CanvasRenderingContext2D,
+  points: readonly { x: number; y: number }[],
+  view: View,
+  paper: boolean,
+  system: UnitSystem,
+): void {
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    drawMeasurement(ctx, points[i - 1]!, points[i]!, view, paper, system);
+    total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
+  }
+  if (points.length < 3) return;
+  const end = points[points.length - 1]!;
+  const x = end.x * view.scale + view.offsetX;
+  const y = screenY(view, end.y);
+  const label = `Total ${formatLength(total, system)}`;
+  ctx.save();
+  ctx.font = '700 12px -apple-system, "Segoe UI", system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const width = ctx.measureText(label).width + 16;
+  const left = x + 12;
+  const top = y + 12;
+  ctx.fillStyle = '#ff9f43';
+  ctx.beginPath();
+  ctx.roundRect(left, top, width, 22, 11);
+  ctx.fill();
+  ctx.fillStyle = '#1a1206';
+  ctx.fillText(label, left + 8, top + 11);
   ctx.restore();
 }
 
