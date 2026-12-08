@@ -61,6 +61,7 @@ import {
   IconCalculator,
   IconChair,
   IconCopy,
+  IconSideBySide,
   IconDimension,
   IconDirectSelect,
   IconDistributeHorizontal,
@@ -123,6 +124,7 @@ import BuildStageDialog from './BuildStageDialog.js';
 import PointEditor, { type EditablePointPath } from './PointEditor.js';
 import SpaceCalculator from './SpaceCalculator.js';
 import type { ProjectionPlacement } from './calculators/LensCalculator.js';
+import { calculatorQuery } from './CalculatorWindow.js';
 import RoomRefineWorkspace from './RoomRefineWorkspace.js';
 import ArcEntry from './ArcEntry.js';
 import WallEditHud from './WallEditHud.js';
@@ -3462,6 +3464,94 @@ export function App() {
     }
   }, [applied, doc?.editable, planClipboard, showStatus]);
 
+  // Another plan window copied items: Paste here will insert them.
+  useEffect(
+    () =>
+      api.onPlanClipboardChanged((status) => {
+        setPlanClipboard({ count: status.count, sourceName: status.sourceName });
+      }),
+    [],
+  );
+
+  /** Window pixels to plan units, filled in by the plan canvas. */
+  const clientToPlanRef = useRef<((clientX: number, clientY: number) => { x: number; y: number } | null) | null>(null);
+
+  // Items dragged here from the plan in another window land where they were let go.
+  useEffect(
+    () =>
+      api.onPlanDropObjects((drop) => {
+        if (view !== 'plan' || !doc) {
+          notify('Open a plan in this window first, then drag the items in again.');
+          return;
+        }
+        if (!doc.editable) {
+          notify('This plan is read-only, so items cannot be dropped into it.');
+          return;
+        }
+        const at = clientToPlanRef.current?.(drop.clientX, drop.clientY) ?? undefined;
+        void api.pastePlanObjects(at).then((reply) => {
+          applied(reply as { ok: boolean; reason?: string; doc?: Doc; created?: number[] });
+          if (reply.ok) {
+            showStatus(
+              `Copied ${drop.count} item${drop.count === 1 ? '' : 's'} from ${drop.sourceName}`,
+            );
+          }
+        });
+      }),
+    [applied, doc, notify, showStatus, view],
+  );
+
+  /** A selection drag let go outside this window: offer it to the plan window there. */
+  const dragSelectionOut = useCallback(
+    (screenX: number, screenY: number) => {
+      if (!selectedIds.length) return;
+      void api.dropSelectionOnWindow(selectedIds, screenX, screenY).then((reply) => {
+        if (!reply.ok && reply.reason) notify(reply.reason);
+      });
+    },
+    [notify, selectedIds],
+  );
+
+  const openPlanBeside = useCallback(
+    async (kind: 'open' | 'new' | 'empty', path?: string) => {
+      if (!(await commitTextEditingRef.current(false))) return false;
+      try {
+        const reply = await api.openBeside(kind, path);
+        if (!reply.ok && !reply.cancelled && reply.reason) notify(reply.reason);
+        return reply.ok;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
+        return false;
+      }
+    },
+    [notify],
+  );
+
+  const focusOtherPlanWindow = useCallback(async () => {
+    const windows = await api.planWindows();
+    if (windows.length < 2) {
+      notify('Only one plan window is open. Use Open plan beside to add another.');
+      return;
+    }
+    const here = windows.findIndex((w) => w.current);
+    const next = windows[(here + 1) % windows.length];
+    if (next) await api.focusPlanWindow(next.windowId);
+  }, [notify]);
+
+  /** Moves the calculator into a window of its own, beside this one. */
+  const popOutCalculator = useCallback(() => {
+    const extent = doc?.scene.roomExtent;
+    void api.popOutCalculator(
+      calculatorQuery(
+        unitSystem,
+        extent ? extent.maxX - extent.minX : undefined,
+        extent ? extent.maxY - extent.minY : undefined,
+        darkMode ? 'dark' : 'light',
+      ),
+    );
+    closeOverlay('calculator');
+  }, [closeOverlay, darkMode, doc?.scene.roomExtent, unitSystem]);
+
   const groupPlanSelection = useCallback(async () => {
     if (!doc?.editable || selectedIds.length < 2) return;
     const reply = await api.groupPlanObjects(selectedIds);
@@ -5801,6 +5891,18 @@ export function App() {
           openOverlay('calculator');
           closeOverlay('seating');
           return;
+        case 'calc.pop-out':
+          popOutCalculator();
+          return;
+        case 'window.open-beside':
+          void openPlanBeside('open');
+          return;
+        case 'window.new-beside':
+          void openPlanBeside('new');
+          return;
+        case 'window.next':
+          void focusOtherPlanWindow();
+          return;
         case 'settings.open':
           setSettingsOpen(true);
           return;
@@ -7621,6 +7723,22 @@ export function App() {
                     <span>{tab.name.replace(/\.[^.]+$/, '')}</span>
                     {!tab.editable && <IconLock size={11} />}
                   </button>
+                  {!active && (
+                    <button
+                      type="button"
+                      className="plan-document-tab-beside"
+                      onClick={() =>
+                        void openPlanBeside('open', tab.path).then((opened) => {
+                          if (opened) setPlanTabs((current) => current.filter((t) => t.path !== tab.path));
+                        })
+                      }
+                      aria-label={`Open ${tab.name} in a window beside this one`}
+                      title="Open beside, in its own window"
+                      disabled={busy}
+                    >
+                      <IconSideBySide size={12} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="plan-document-tab-close"
@@ -7636,6 +7754,15 @@ export function App() {
             })}
           </div>
           <div className="plan-document-tab-actions">
+            <button
+              type="button"
+              onClick={() => void openPlanBeside('open')}
+              disabled={busy}
+              title="Open a plan beside this one, in its own window (⌥⌘O)"
+              aria-label="Open plan beside"
+            >
+              <IconSideBySide size={14} />
+            </button>
             <button
               type="button"
               onClick={() => setOpenPlanChooserOpen(true)}
@@ -9124,6 +9251,8 @@ export function App() {
               showStackPeek={showStackPeek}
               stackPeekItems={stackCandidates.length >= 2 ? stackCandidates : null}
               onMoveSelection={moveSelection}
+              onDragOutOfWindow={dragSelectionOut}
+              clientToPlanRef={clientToPlanRef}
               transformTarget={transformTarget}
               onResizeTo={resizeSelectionTo}
               onRotateBy={rotateSelectionBy}
@@ -12986,6 +13115,7 @@ export function App() {
           onClose={() => closeOverlay('calculator')}
           onPlaceProjector={doc?.editable ? (placement) => void placeProjectionFromCalculator(placement) : undefined}
           placeProjectorHint={calculatorScreenHint}
+          onPopOut={popOutCalculator}
         />
         {doc && wallsEditArmed && !refineRoomOpen && (
           <div className="wall-edit-bridge" hidden aria-hidden>

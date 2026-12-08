@@ -138,6 +138,27 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     inputSchema: { type: 'object', properties: { path: str('Full path to the .rv4 file') }, required: ['path'] },
   },
   {
+    name: 'open_plan_beside',
+    description:
+      'Open a second plan in its own window beside the current one (the screen splits left/right), so two plans ' +
+      'can be worked on side by side. Give a full .rv4 path, or leave it out for an empty window. Your later calls ' +
+      'go to the new window until you call use_window.',
+    inputSchema: { type: 'object', properties: { path: str('Full path to the .rv4 file (optional)') } },
+  },
+  {
+    name: 'list_windows',
+    description:
+      'List the open plan windows: windowId, which plan each shows, unsaved changes, and which one your calls go to.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'use_window',
+    description:
+      'Send your later calls to another plan window (from list_windows). Copy items in one window with the app, ' +
+      'then use_window and paste to move work between plans.',
+    inputSchema: { type: 'object', properties: { windowId: num('windowId from list_windows') }, required: ['windowId'] },
+  },
+  {
     name: 'set_room',
     description:
       'Redraw the room outline on the open plan as a standard shape (rectangle, rounded, circle, stadium, L or U).',
@@ -330,6 +351,20 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       },
       required: ['id', 'columns', 'rows'],
     },
+  },
+  {
+    name: 'copy_objects',
+    description:
+      'Copy objects (ids from get_plan) to the clipboard that every Groundplan window shares, ready to paste into ' +
+      'this plan or another one (see use_window).',
+    inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
+  },
+  {
+    name: 'paste_objects',
+    description:
+      'Paste what copy_objects (or the user) copied into the plan your calls go to. Give xFt/yFt to centre the ' +
+      'pasted items on that spot, in feet from the room\'s top-left; leave them out to paste just offset from the copy.',
+    inputSchema: { type: 'object', properties: { xFt: num('Feet from the left wall'), yFt: num('Feet down from the top wall') } },
   },
   {
     name: 'delete_objects',

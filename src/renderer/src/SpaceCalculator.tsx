@@ -16,6 +16,10 @@ interface Props {
   onPlaceProjector?: (placement: ProjectionPlacement) => void;
   /** Tells the user where a placed projector will go. */
   placeProjectorHint?: string;
+  /** Moves the calculator into a window of its own beside the plan. */
+  onPopOut?: () => void;
+  /** Shown as the whole page of its own window: no close button, fills the window. */
+  standalone?: boolean;
 }
 
 type Mode = 'quick' | 'room' | 'seating' | 'spread' | 'stage' | 'lens' | 'screen' | 'convert';
@@ -98,7 +102,7 @@ export function evaluateMath(input: string): number | null {
   return value != null && index === source.length && Number.isFinite(value) ? value : null;
 }
 
-export default function SpaceCalculator({ open, units, roomWidth, roomHeight, onClose, onPlaceProjector, placeProjectorHint }: Props) {
+export default function SpaceCalculator({ open, units, roomWidth, roomHeight, onClose, onPopOut, standalone, onPlaceProjector, placeProjectorHint }: Props) {
   const [mode, setMode] = useState<Mode>('quick');
   const [screenSeed, setScreenSeed] = useState<ScreenSeed | null>(null);
   const [expression, setExpression] = useState('60 * 40');
@@ -234,14 +238,36 @@ export default function SpaceCalculator({ open, units, roomWidth, roomHeight, on
   };
 
   return (
-    <aside className="space-calculator" role="complementary" aria-labelledby="space-calculator-title">
+    <aside
+      className={`space-calculator${standalone ? ' is-standalone' : ''}`}
+      role="complementary"
+      aria-labelledby="space-calculator-title"
+    >
         <header className="space-calculator-header">
           <span className="space-calculator-mark"><IconCalculator size={20} /></span>
           <span>
             <small>Quick planning math</small>
             <strong id="space-calculator-title">Space calculator</strong>
           </span>
-          <button type="button" onClick={onClose} aria-label="Close space calculator">×</button>
+          <span className="space-calculator-actions">
+            {onPopOut && !standalone && (
+              <button
+                type="button"
+                className="space-calculator-popout"
+                onClick={onPopOut}
+                aria-label="Open calculator in its own window"
+                title="Open in its own window, beside the plan"
+              >
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden>
+                  <rect x="1.75" y="4.75" width="9.5" height="9.5" rx="1.5" />
+                  <path d="M7 1.75h7.25V9M14.25 1.75 8 8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            )}
+            {!standalone && (
+              <button type="button" onClick={onClose} aria-label="Close space calculator">×</button>
+            )}
+          </span>
         </header>
         <nav className="space-calculator-tabs" aria-label="Calculator mode">
           {([

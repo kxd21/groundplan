@@ -199,6 +199,28 @@ export function resetPlanModel(): void {
   pendingCeilingHeight = undefined;
 }
 
+/** The model's state for the open plan, so a second plan window can park it. */
+export interface PlanModelSnapshot {
+  state: PlanModelState;
+  pendingCeilingHeight: number | undefined;
+}
+
+/** Hands back the live model state (not a copy); pair with restorePlanModel. */
+export function capturePlanModel(): PlanModelSnapshot {
+  return { state, pendingCeilingHeight };
+}
+
+/** Makes a parked plan's model state live again. */
+export function restorePlanModel(snapshot: PlanModelSnapshot): void {
+  state = snapshot.state;
+  pendingCeilingHeight = snapshot.pendingCeilingHeight;
+}
+
+/** A fresh, empty model state for a new plan window. */
+export function emptyPlanModel(): PlanModelSnapshot {
+  return { state: structuredClone(EMPTY), pendingCeilingHeight: undefined };
+}
+
 /** Remember a ceiling height until the first authored room lands. */
 export function setPendingCeilingHeight(height: number | undefined): void {
   pendingCeilingHeight =

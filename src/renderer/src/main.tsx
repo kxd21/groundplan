@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { App } from './App.js';
+import { CalculatorWindow } from './CalculatorWindow.js';
 import './styles.css';
 import './refresh.css';
 import './shell.css';
@@ -9,8 +10,13 @@ import './shell.css';
 const container = document.getElementById('root');
 if (!container) throw new Error('root element missing');
 
+// The calculator can live in a window of its own; that window loads this same
+// page with `#calculator?<setup>` and shows only the calculator.
+const hash = window.location.hash;
+const calculatorQuery = hash.startsWith('#calculator') ? hash.slice('#calculator'.length).replace(/^\?/, '') : null;
+
 createRoot(container).render(
   <React.StrictMode>
-    <App />
+    {calculatorQuery !== null ? <CalculatorWindow initialQuery={calculatorQuery} /> : <App />}
   </React.StrictMode>,
 );

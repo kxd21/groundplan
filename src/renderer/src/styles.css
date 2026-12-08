@@ -5115,7 +5115,7 @@ button.text-action.is-danger:hover:not(:disabled) {
 .space-calculator-header {
   min-height: 68px;
   display: grid;
-  grid-template-columns: 38px minmax(0, 1fr) 32px;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 11px 14px;
@@ -5151,7 +5151,28 @@ button.text-action.is-danger:hover:not(:disabled) {
   color: white;
 }
 
-.space-calculator-header > button {
+.space-calculator-actions {
+  display: flex;
+  gap: 4px;
+}
+
+/* The calculator as the whole page of its own window. */
+.space-calculator.is-standalone {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.space-calculator-actions > button {
+  display: grid;
+  place-items: center;
+}
+
+.space-calculator-header > button,
+.space-calculator-actions > button {
   width: 30px;
   height: 30px;
   padding: 0;
@@ -14576,7 +14597,7 @@ a,
 }
 
 .space-calculator-header strong { font-size: 14px; }
-.space-calculator-header > button { width: 28px; height: 28px; }
+.space-calculator-header > button, .space-calculator-actions > button { width: 28px; height: 28px; }
 
 .space-calculator-tabs {
   gap: 3px;
