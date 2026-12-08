@@ -37,6 +37,11 @@ export interface OverlapHit {
 export interface PlaceMoveOverlapOptions {
   allowOverlap?: boolean;
   nudge?: boolean;
+  /**
+   * Rotate only: turn about this plan point instead of the item's own middle.
+   * A drape section joined at one end swings about that joint.
+   */
+  pivot?: { x: number; y: number };
 }
 
 export interface EditReply {

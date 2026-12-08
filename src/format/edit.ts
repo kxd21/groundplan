@@ -647,6 +647,13 @@ export function orientedExtent(
     for (const child of m.children) consider(child, depth + 1);
   };
   consider(root);
+  // A long outline with no rectangle is measured on its drawn points only: an
+  // arc's leading points are construction data, often feet away.
+  let drawnOnly = false;
+  if (!best) {
+    best = longAxis(node, root);
+    drawnOnly = best != null;
+  }
   if (!best) return null;
 
   const { angle } = best;
@@ -655,7 +662,7 @@ export function orientedExtent(
   let box: { minX: number; minY: number; maxX: number; maxY: number } | null = null;
   const add = (m: RVNode, depth = 0): void => {
     if (depth > 64) return;
-    for (const q of m.points) {
+    for (const q of drawnOnly ? drawnPoints(m) : m.points) {
       const x = q.x * cos - q.y * sin;
       const y = q.x * sin + q.y * cos;
       box = box
@@ -676,6 +683,64 @@ export function orientedExtent(
   const height = extent.maxY - extent.minY;
   if (width < 1e-6 || height < 1e-6) return null;
   return { width, height, angleRadians: angle };
+}
+
+/** The points a segment actually draws: an arc draws only its last four. */
+function drawnPoints(m: RVNode): Array<{ x: number; y: number }> {
+  return m.cls === 'RVSegmentArc' && m.points.length >= 4 ? m.points.slice(-4) : m.points;
+}
+
+/**
+ * The facing of a long, thin outline that has no rectangle in it: a run of
+ * pipe and drape is a zigzag between two upright circles, a truss section a
+ * lattice. Without this a turned drape section reported its axis-aligned box,
+ * so its frame on the plan swelled into a square the moment it was angled.
+ *
+ * The long axis is the principal axis of the outline's points; anything less
+ * than three times longer than it is wide (a round table, a speaker) is left
+ * alone. When the shape's own stored facing agrees to within a few degrees it
+ * wins, so an unturned section reads exactly 0° rather than the fraction of a
+ * degree its slightly offset upright circles tilt the points by.
+ */
+function longAxis(node: RVNode, root: RVNode): { angle: number; area: number } | null {
+  const pts: Array<{ x: number; y: number }> = [];
+  const collect = (m: RVNode, depth = 0): void => {
+    if (depth > 64) return;
+    pts.push(...drawnPoints(m));
+    for (const child of m.children) collect(child, depth + 1);
+  };
+  collect(root);
+  if (pts.length < 4) return null;
+  let mx = 0;
+  let my = 0;
+  for (const p of pts) {
+    mx += p.x;
+    my += p.y;
+  }
+  mx /= pts.length;
+  my /= pts.length;
+  let sxx = 0;
+  let syy = 0;
+  let sxy = 0;
+  for (const p of pts) {
+    sxx += (p.x - mx) ** 2;
+    syy += (p.y - my) ** 2;
+    sxy += (p.x - mx) * (p.y - my);
+  }
+  const mean = (sxx + syy) / 2;
+  const spread = Math.sqrt(((sxx - syy) / 2) ** 2 + sxy ** 2);
+  const major = mean + spread;
+  const minor = mean - spread;
+  if (!(major > 0) || minor * 9 > major) return null;
+  let angle = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const stored = shapeFacing(node);
+  if (stored != null) {
+    let diff = (stored - angle) % Math.PI;
+    if (diff > Math.PI / 2) diff -= Math.PI;
+    if (diff < -Math.PI / 2) diff += Math.PI;
+    if (Math.abs(diff) < (5 * Math.PI) / 180) angle = stored;
+  }
+  return { angle, area: 0 };
 }
 
 /** Rewrites a node's cached bounds rect. */
@@ -738,6 +803,35 @@ export function rotateNodeAbout(
   const moved = moveNode(doc, node, nx - centre.x, ny - centre.y);
   if (!moved.ok) return moved;
   return rotateNode(doc, node, radians);
+}
+
+/**
+ * Rotates a placed item about an exact plan point, keeping that point fixed.
+ *
+ * `rotateNodeAbout` orbits the item's cached box centre, which is close enough
+ * for a bank of chairs but not for a joint that has to stay put to the tenth
+ * of an inch: the stored box goes stale and is rounded to whole units. A
+ * placed shape turns about its insertion point, so orbiting the insertion
+ * point instead keeps every point of the item rigid about `pivot`.
+ */
+export function rotateNodeAboutPoint(
+  doc: RVDocument,
+  node: RVNode,
+  radians: number,
+  pivot: { x: number; y: number },
+): EditResult {
+  if (!radians) return { ok: true };
+  const anchor = (node.cls === 'RVShape' || node.cls === 'RVLabel') && node.fields.placementAt != null ? node.points[0] : undefined;
+  if (!anchor) return rotateNodeAbout(doc, node, radians, pivot);
+  const cos = Math.cos(radians);
+  const sin = Math.sin(radians);
+  const dx = anchor.x - pivot.x;
+  const dy = anchor.y - pivot.y;
+  const nx = pivot.x + dx * cos - dy * sin;
+  const ny = pivot.y + dx * sin + dy * cos;
+  const turned = rotateNode(doc, node, radians);
+  if (!turned.ok) return turned;
+  return moveNode(doc, node, nx - anchor.x, ny - anchor.y);
 }
 
 /**

@@ -1,4 +1,5 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
+import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
 import './update-progress.css';
 import {
   useCallback,
@@ -4478,9 +4479,15 @@ export function App() {
 
   /** Commit a rotation from the canvas rotate grip. */
   const rotateSelectionBy = useCallback(
-    async (nodeId: number, degrees: number) => {
+    async (nodeId: number, degrees: number, pivot?: { x: number; y: number }) => {
       if (!doc?.editable || !Number.isFinite(degrees)) return;
-      applied((await api.batch('rotate', [nodeId], degrees)) as { ok: boolean; reason?: string; doc?: Doc });
+      applied(
+        (await api.batch('rotate', [nodeId], degrees, 0, pivot ? { pivot } : undefined)) as {
+          ok: boolean;
+          reason?: string;
+          doc?: Doc;
+        },
+      );
     },
     [doc?.editable, applied],
   );
@@ -6146,6 +6153,53 @@ export function App() {
     const selectedPrims = doc.scene.primitives.filter((p) => selectedIds.includes(p.selectId || p.nodeId));
     const disciplines = [...new Set(selectedPrims.map((p) => p.discipline))];
     const isStage = selectedPrims.some((p) => /stage|stairs|stair/i.test(p.owner || p.cls || ''));
+    // Pipe and drape: carry the run on past its free end, or pick up the
+    // whole run the section belongs to.
+    const drapeRunEntries = (): PlanMenuEntry[] => {
+      const ids = new Set(selectedIds);
+      if (![...ids].some((id) => selectedPrims.some((p) => (p.selectId || p.nodeId) === id && isDrapeName(p.owner)))) return [];
+      const items = collectJointItems(
+        doc.scene.primitives.map((p) => ({ type: p.type, pts: p.pts, selectId: p.selectId || p.nodeId, owner: p.owner })),
+      );
+      const out: PlanMenuEntry[] = [];
+      const only = selectedIds.length === 1 ? selectedIds[0]! : null;
+      const offset = only != null ? nextSectionOffset(items, only) : null;
+      if (offset && only != null) {
+        out.push({
+          id: 'drape-next',
+          label: 'Add next drape section',
+          disabled: !editable,
+          onSelect: () => {
+            void (async () => {
+              const reply = (await api.batch('duplicate', [only], offset.dx, offset.dy)) as {
+                ok: boolean;
+                reason?: string;
+                doc?: Doc;
+                created?: number[];
+              };
+              applied(reply);
+              if (reply.ok && reply.created?.[0] != null) {
+                setSelectionScope(null);
+                setSelectedIds([reply.created[0]]);
+              }
+            })();
+          },
+        });
+      }
+      const run = new Set<number>();
+      for (const id of selectedIds) for (const member of connectedRun(items, id)) run.add(member);
+      if (run.size > ids.size) {
+        out.push({
+          id: 'drape-run',
+          label: `Select whole run (${run.size} pieces)`,
+          onSelect: () => {
+            setSelectionScope(null);
+            setSelectedIds([...run]);
+          },
+        });
+      }
+      return out;
+    };
     const centre = (() => {
       let minX = Infinity;
       let minY = Infinity;
@@ -6186,6 +6240,7 @@ export function App() {
         },
       },
       { id: 'duplicate', label: 'Duplicate', shortcut: hint('edit.duplicate'), disabled: !editable, onSelect: () => runCommand('edit.duplicate') },
+      ...drapeRunEntries(),
       { id: 'sep-pick', separator: true },
       ...(stackItems.length > 1
         ? [{ id: 'items-here', label: 'Select item here', submenu: stackItems } satisfies PlanMenuItem]
