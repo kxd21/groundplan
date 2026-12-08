@@ -12,6 +12,7 @@ import {
   IconMore,
 } from './icons.js';
 import InventoryItemEditor from './InventoryItemEditor.js';
+import AddGearPanel from './AddGearPanel.js';
 
 const api = window.groundplan;
 const PAGE_SIZE = 200;
@@ -186,6 +187,7 @@ export function InventoryView({
   const [wDraft, setWDraft] = useState('');
   const [hDraft, setHDraft] = useState('');
   const [adding, setAdding] = useState(false);
+  const [showAddGear, setShowAddGear] = useState(false);
   const [newName, setNewName] = useState('');
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [harvestProgress, setHarvestProgress] = useState<HarvestProgress | null>(null);
@@ -438,53 +440,65 @@ export function InventoryView({
     </div>
   ) : null;
 
+  const upload = async () => {
+    const reply = await api.inventoryImport();
+    if (!reply) return;
+    if (!reply.ok) {
+      if (reply.reason) onError(reply.reason);
+      return;
+    }
+    onChanged();
+    setShowAddGear(false);
+    const from =
+      reply.inventoryName != null
+        ? ` from ${reply.inventoryName}`
+        : reply.inventoryNames && reply.inventoryNames.length > 1
+          ? ` from ${reply.inventoryNames.length} inventories`
+          : '';
+    onStatus(
+      `Added ${reply.added} new, updated ${reply.updated} from ${reply.files} file${reply.files === 1 ? '' : 's'}${from}`,
+    );
+  };
+
+  const importPack = async () => {
+    const reply = await api.inventoryImportPack();
+    if (reply.cancelled) return;
+    if (reply.ok) {
+      onChanged();
+      setShowAddGear(false);
+      onStatus(`Imported pack: ${reply.added} new, ${reply.updated} updated`);
+    } else if (reply.reason) onError(reply.reason);
+  };
+
+  const addGearPanel = (onClose?: () => void) => (
+    <AddGearPanel
+      busy={!!harvestProgress}
+      onUpload={() => void upload()}
+      onHarvest={() => {
+        setShowAddGear(false);
+        void harvest();
+      }}
+      onImportPack={() => void importPack()}
+      onAddItem={() => {
+        setShowAddGear(false);
+        setAdding(true);
+      }}
+      onClose={onClose}
+    />
+  );
+
   if (!inventory || inventory.total === 0) {
     return (
       <div className="placeholder">
         {harvestStatus}
         <h1>Your equipment inventory is empty</h1>
-        <p>
-          Import gear lists, CSV, Spotlight inventory XML, or shape libraries and every item joins the inventory. It
-          builds up across jobs, so the next plan can be drawn from your real inventory.
-        </p>
         <div className="placeholder-actions">
           <button className="btn-primary" onClick={() => void mergeStarter()}>
             <IconPlus size={14} />
             Restore starter equipment
           </button>
-          <button
-            className="btn-outline"
-            onClick={async () => {
-              const reply = await api.inventoryImport();
-              if (!reply) return;
-              if (!reply.ok) {
-                if (reply.reason) onError(reply.reason);
-                return;
-              }
-              onChanged();
-              const from =
-                reply.inventoryName != null
-                  ? ` from ${reply.inventoryName}`
-                  : reply.inventoryNames && reply.inventoryNames.length > 1
-                    ? ` from ${reply.inventoryNames.length} inventories`
-                    : '';
-              onStatus(
-                `Added ${reply.added} items from ${reply.files} file${reply.files === 1 ? '' : 's'}${from}`,
-              );
-            }}
-          >
-            <IconExport size={14} />
-            Upload assets…
-          </button>
-          <button className="btn-outline" onClick={harvest} disabled={!!harvestProgress}>
-            <IconFit size={14} />
-            Import symbols from plans…
-          </button>
-          <button className="btn-outline" onClick={() => setAdding(true)}>
-            <IconPlus size={14} />
-            Add an item
-          </button>
         </div>
+        {addGearPanel()}
         {adding && (
           <div className="field" style={{ width: 300, marginTop: 8 }}>
             <input
@@ -537,27 +551,13 @@ export function InventoryView({
             New item
           </button>
           <button
-            className="btn-outline"
-            onClick={async () => {
-              const reply = await api.inventoryImport();
-              if (!reply) return;
-              if (!reply.ok) {
-                if (reply.reason) onError(reply.reason);
-                return;
-              }
-              onChanged();
-              const from =
-                reply.inventoryName != null
-                  ? ` · ${reply.inventoryName}`
-                  : reply.inventoryNames && reply.inventoryNames.length > 1
-                    ? ` · ${reply.inventoryNames.length} Spotlight inventories`
-                    : '';
-              onStatus(`Added ${reply.added} new, updated ${reply.updated}${from}`);
-            }}
-            title="Import gear lists, CSV, Spotlight inventory XML, or shape libraries"
+            className={showAddGear ? 'btn-outline is-active' : 'btn-outline'}
+            onClick={() => setShowAddGear((open) => !open)}
+            aria-expanded={showAddGear}
+            title="Upload pull sheets, spreadsheets, Spotlight inventories, DXF symbol libraries or Room Viewer shapes"
           >
             <IconExport size={13} />
-            Import…
+            Add gear…
           </button>
           <details className="inventory-more-actions">
             <summary className="btn-outline">
@@ -612,6 +612,8 @@ export function InventoryView({
           </details>
         </div>
       </header>
+
+      {showAddGear && addGearPanel(() => setShowAddGear(false))}
 
       <div className="inventory-readiness" aria-label="Inventory readiness filters">
         {READINESS_FILTERS.map((filter) => (
