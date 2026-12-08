@@ -12,6 +12,11 @@ export type OverlapHit = Overlap;
 export type PlaceMoveOverlapOptions = {
   allowOverlap?: boolean;
   nudge?: boolean;
+  /**
+   * Rotate only: turn about this plan point instead of the item's own middle.
+   * A drape section joined at one end swings about that joint.
+   */
+  pivot?: { x: number; y: number };
   /** Degrees to turn a freshly placed item (the "turn while placing" angle). */
   rotate?: number;
 };

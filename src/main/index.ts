@@ -99,6 +99,7 @@ import {
   renameNode,
   rotateNode,
   rotateNodeAbout,
+  rotateNodeAboutPoint,
   shapeFacing,
   nodeCentre,
   resizeNode,
@@ -7943,9 +7944,11 @@ function seedSeatingTemplate(
               break;
             case 'rotate': {
               const radians = (a * Math.PI) / 180;
-              result = rotatePivot
-                ? rotateNodeAbout(s.loaded.document, node, radians, rotatePivot)
-                : rotateNode(s.loaded.document, node, radians);
+              result = options?.pivot
+                ? rotateNodeAboutPoint(s.loaded.document, node, radians, options.pivot)
+                : rotatePivot
+                  ? rotateNodeAbout(s.loaded.document, node, radians, rotatePivot)
+                  : rotateNode(s.loaded.document, node, radians);
               break;
             }
             case 'rotate-each': {

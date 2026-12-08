@@ -26,6 +26,11 @@ export interface PlaceMoveOverlapOptions {
   allowOverlap?: boolean;
   nudge?: boolean;
   /**
+   * Rotate only: turn about this plan point instead of the item's own middle.
+   * A drape section joined at one end swings about that joint.
+   */
+  pivot?: { x: number; y: number };
+  /**
    * Extra turn, in degrees, applied to a freshly placed item. Set while placing
    * so every copy lands already facing the way the last one was turned, instead
    * of being placed square and rotated by hand afterwards.

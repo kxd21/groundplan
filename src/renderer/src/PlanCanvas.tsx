@@ -18,6 +18,15 @@ import {
   constrainSpanEnd,
   spanConstraintFor,
 } from './snap.js';
+import {
+  collectJointItems,
+  drapePivot,
+  snapDrapeJoints,
+  snapSwing,
+  turnAbout,
+  JOINED_EPSILON,
+  type Point as JointPoint,
+} from './item-joints.js';
 import { IconPlus, IconMinus, IconFit, IconHand, IconRotateViewLeft, IconRotateViewRight } from './icons.js';
 import type { PlanPoint, PointerSpec } from './tool/machine.js';
 import type { EditablePointPath } from './PointEditor.js';
@@ -182,7 +191,7 @@ interface Props {
   /** Commit an absolute size from a handle drag, in logical units. */
   onResizeTo?: (nodeId: number, width: number, height: number) => void;
   /** Commit a relative rotation from the rotate grip, in degrees. */
-  onRotateBy?: (nodeId: number, degrees: number) => void;
+  onRotateBy?: (nodeId: number, degrees: number, pivot?: { x: number; y: number }) => void;
   editable: boolean;
   /** Reports the pointer position in logical units, or null when outside. */
   onCursor?: (position: { x: number; y: number } | null) => void;
@@ -612,12 +621,19 @@ export function PlanCanvas({
     width: number;
     height: number;
     rotateBy: number;
+    /** A joined drape section swings about its joint rather than its middle. */
+    pivot?: JointPoint;
+    /** That section's other joint, which can click onto a joint it swings past. */
+    free?: JointPoint | null;
   } | null>(null);
   const [transformPreview, setTransformPreview] = useState<{
     handle: HandleId;
     width: number;
     height: number;
     rotateBy: number;
+    pivot?: JointPoint;
+    /** The joint the free end has clicked onto, while it holds. */
+    caught?: JointPoint | null;
   } | null>(null);
   /** The handle under the pointer, so the cursor can say what a drag would do. */
   const [hoverHandle, setHoverHandle] = useState<HandleId | null>(null);
@@ -804,6 +820,24 @@ export function PlanCanvas({
         })),
       ),
     }),
+    [prepared, visibleLayers],
+  );
+
+  /**
+   * Drape sections and uprights with their joints (the upright circles), so a
+   * drag can lock one section's end onto the next. Rebuilt with the layers.
+   */
+  const jointItems = useMemo(
+    () =>
+      collectJointItems(
+        prepared.map((item) => ({
+          type: item.primitive.type,
+          pts: item.primitive.pts,
+          selectId: item.primitive.selectId,
+          owner: item.primitive.owner,
+          visible: visibleLayers.has(item.primitive.discipline),
+        })),
+      ),
     [prepared, visibleLayers],
   );
 
@@ -1362,6 +1396,28 @@ export function PlanCanvas({
         transformTarget?.canRotate ?? false,
       );
     }
+    // A selected drape section shows its joints: hollow where the run is free
+    // to carry on, filled where it already shares an upright.
+    if (selection.length && selection.length <= 40 && jointItems.size) {
+      const marks: Array<{ x: number; y: number; joined: boolean }> = [];
+      for (const id of selection) {
+        const item = jointItems.get(id);
+        if (!item) continue;
+        for (const j of item.joints) {
+          let joined = false;
+          for (const [other, o] of jointItems) {
+            if (other === id || o.family !== item.family) continue;
+            if (o.joints.some((k) => Math.hypot(k.x - j.x, k.y - j.y) <= JOINED_EPSILON)) {
+              joined = true;
+              break;
+            }
+          }
+          marks.push({ x: j.x, y: j.y, joined });
+        }
+      }
+      // While swinging about a joint the marks would sit on the old position.
+      if (marks.length && !(transformPreview?.handle === 'rotate')) drawJointMarks(ctx, marks, view, nudge);
+    }
     for (const id of selection) {
       if (soloTransform) break;
       const b = objectBounds.get(id);
@@ -1673,6 +1729,7 @@ export function PlanCanvas({
     transformFrame,
     transformPreview,
     transformTarget,
+    jointItems,
   ]);
 
   const editingTextPrimitive = useMemo(
@@ -1843,22 +1900,30 @@ export function PlanCanvas({
       const usable = handle === 'rotate' ? transformTarget.canRotate : transformTarget.canResize;
       if (handle && usable) {
         const at = toPlan(e);
+        // A drape section joined at one end swings about that joint. Alt
+        // turns it about its middle as before.
+        const swing = handle === 'rotate' && !e.altKey ? drapePivot(jointItems, transformTarget.nodeId, at) : null;
         transformRef.current = {
           nodeId: transformTarget.nodeId,
           handle,
           frame: transformFrame,
           startX: at.x,
           startY: at.y,
-          grabAngle: angleAt(transformFrame, at.x, at.y),
+          grabAngle: swing
+            ? (Math.atan2(at.y - swing.pivot.y, at.x - swing.pivot.x) * 180) / Math.PI
+            : angleAt(transformFrame, at.x, at.y),
           width: transformFrame.width,
           height: transformFrame.height,
           rotateBy: 0,
+          pivot: swing?.pivot,
+          free: swing?.free,
         };
         setTransformPreview({
           handle,
           width: transformFrame.width,
           height: transformFrame.height,
           rotateBy: 0,
+          pivot: swing?.pivot,
         });
         return;
       }
@@ -2162,14 +2227,24 @@ export function PlanCanvas({
     const transforming = transformRef.current;
     if (transforming) {
       if (transforming.handle === 'rotate') {
-        const rotateBy = rotateFrom(
+        const pivot = transforming.pivot;
+        let rotateBy = rotateFrom(
           transforming.frame,
           transforming.grabAngle,
-          angleAt(transforming.frame, plan.x, plan.y),
+          pivot
+            ? (Math.atan2(plan.y - pivot.y, plan.x - pivot.x) * 180) / Math.PI
+            : angleAt(transforming.frame, plan.x, plan.y),
           e.shiftKey,
         );
+        let caught: JointPoint | null = null;
+        if (pivot && transforming.free && objectSnap && !e.metaKey && !e.ctrlKey) {
+          // The free end clicks onto a joint it swings past: closing a corner.
+          const swung = snapSwing(jointItems, transforming.nodeId, pivot, transforming.free, rotateBy, view.scale);
+          rotateBy = swung.degrees;
+          caught = swung.joint;
+        }
         transforming.rotateBy = rotateBy;
-        setTransformPreview({ handle: 'rotate', width: transforming.width, height: transforming.height, rotateBy });
+        setTransformPreview({ handle: 'rotate', width: transforming.width, height: transforming.height, rotateBy, pivot, caught });
       } else {
         const size = resizeFrom(
           transforming.frame,
@@ -2238,7 +2313,16 @@ export function PlanCanvas({
     const moving = moveRef.current;
     if (moving) {
       const raw = { dx: plan.x - moving.startX, dy: plan.y - moving.startY };
-      const snapped = scene
+      // Drape locks end to end before anything else is considered: a
+      // section's upright landing on the next section's upright is the whole
+      // point of dragging it there. Alt and Command/Control drag past.
+      const joint =
+        scene && objectSnap && !e.altKey && !e.metaKey && !e.ctrlKey
+          ? snapDrapeJoints(jointItems, selection, raw, view.scale)
+          : null;
+      const snapped = joint
+        ? { dx: joint.dx, dy: joint.dy, guides: { points: [joint.joint], joints: [joint.joint] } as SnapGuides }
+        : scene
         ? applySnap(
             objectBounds,
             selection,
@@ -2360,7 +2444,7 @@ export function PlanCanvas({
       setTransformPreview(null);
       if (drag.handle === 'rotate') {
         // Below a twentieth of a degree this was a click on the grip.
-        if (Math.abs(drag.rotateBy) >= 0.05) onRotateBy?.(drag.nodeId, drag.rotateBy);
+        if (Math.abs(drag.rotateBy) >= 0.05) onRotateBy?.(drag.nodeId, drag.rotateBy, drag.pivot);
       } else if (
         Math.abs(drag.width - drag.frame.width) >= 1 ||
         Math.abs(drag.height - drag.frame.height) >= 1
@@ -2911,11 +2995,14 @@ function drawSmartGuides(
   }
   ctx.setLineDash([]);
 
+  const lockedJoints = guides.joints ?? [];
   for (const point of guides.points ?? []) {
+    if (lockedJoints.some((j) => j.x === point.x && j.y === point.y)) continue;
     ctx.beginPath();
     ctx.arc(sx(point.x), sy(point.y), 5, 0, Math.PI * 2);
     ctx.stroke();
   }
+  for (const joint of lockedJoints) drawJointLock(ctx, sx(joint.x), sy(joint.y));
 
   // Distance chips: blue fill, white text, so they read on either sheet.
   ctx.font = '600 11px -apple-system, "Segoe UI", system-ui, sans-serif';
@@ -2935,6 +3022,51 @@ function drawSmartGuides(
     ctx.fillStyle = '#ffffff';
     ctx.fillText(label.text, 0, 0.5);
     ctx.restore();
+  }
+  ctx.restore();
+}
+
+/**
+ * Two joints locked together: a filled blue dot in a ring, bigger than a
+ * corner snap, so it reads as "these share an upright" at a glance.
+ */
+function drawJointLock(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = SNAP_BLUE;
+  ctx.fillStyle = SNAP_BLUE;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * The joints of a selected drape section: a hollow ring on a free end, a
+ * filled one where it shares an upright with the next section.
+ */
+function drawJointMarks(
+  ctx: CanvasRenderingContext2D,
+  marks: Array<{ x: number; y: number; joined: boolean }>,
+  view: View,
+  nudge: { dx: number; dy: number } | null,
+): void {
+  ctx.save();
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = SNAP_BLUE;
+  ctx.fillStyle = SNAP_BLUE;
+  for (const mark of marks) {
+    const x = (mark.x + (nudge?.dx ?? 0)) * view.scale + view.offsetX;
+    const y = screenY(view, mark.y + (nudge?.dy ?? 0));
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    if (mark.joined) ctx.fill();
+    else ctx.stroke();
   }
   ctx.restore();
 }
@@ -3368,16 +3500,28 @@ function drawTransformFrame(
   ctx: CanvasRenderingContext2D,
   frame: TransformFrame,
   view: View,
-  preview: { handle: HandleId; width: number; height: number; rotateBy: number } | null,
+  preview: {
+    handle: HandleId;
+    width: number;
+    height: number;
+    rotateBy: number;
+    pivot?: { x: number; y: number };
+    caught?: { x: number; y: number } | null;
+  } | null,
   nudge: { dx: number; dy: number } | null,
   units: UnitSystem,
   canRotate: boolean,
 ): void {
   // A live drag paints the size and angle it is asking for, not the committed
   // ones, or the frame would lag a whole IPC round-trip behind the pointer.
+  // A drape section swinging about its joint orbits that joint.
+  const centre =
+    preview?.pivot && preview.handle === 'rotate'
+      ? turnAbout({ x: frame.cx, y: frame.cy }, preview.pivot, preview.rotateBy)
+      : { x: frame.cx, y: frame.cy };
   const live: TransformFrame = {
-    cx: frame.cx + (nudge?.dx ?? 0),
-    cy: frame.cy + (nudge?.dy ?? 0),
+    cx: centre.x + (nudge?.dx ?? 0),
+    cy: centre.y + (nudge?.dy ?? 0),
     width: preview && preview.handle !== 'rotate' ? preview.width : frame.width,
     height: preview && preview.handle !== 'rotate' ? preview.height : frame.height,
     angle: frame.angle + (preview?.rotateBy ?? 0),
@@ -3427,6 +3571,13 @@ function drawTransformFrame(
     ctx.strokeStyle = 'rgba(22,135,248,0.95)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+  }
+
+  if (preview?.pivot && preview.handle === 'rotate') {
+    drawJointLock(ctx, preview.pivot.x * view.scale + view.offsetX, screenY(view, preview.pivot.y));
+    if (preview.caught) {
+      drawJointLock(ctx, preview.caught.x * view.scale + view.offsetX, screenY(view, preview.caught.y));
+    }
   }
 
   if (preview) {
