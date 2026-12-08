@@ -401,14 +401,80 @@ const grantedPaths = new Map<string, string>();
 const grantedDirectories = new Map<string, string>();
 const grantPath = (path: string): string => {
   const granted = canonicalPath(path);
-  grantedPaths.set(pathIdentity(granted), granted);
+  const id = pathIdentity(granted);
+  // Re-insert so the Map's order is "most recently granted last".
+  grantedPaths.delete(id);
+  grantedPaths.set(id, granted);
+  scheduleGrantSave();
   return granted;
 };
 const grantDirectory = (path: string): string => {
   const granted = canonicalPath(path);
-  grantedDirectories.set(pathIdentity(granted), granted);
+  const id = pathIdentity(granted);
+  grantedDirectories.delete(id);
+  grantedDirectories.set(id, granted);
+  scheduleGrantSave();
   return granted;
 };
+
+/*
+ * Grants outlive a restart.
+ *
+ * They used to live only in memory, so after relaunching, a file or folder the
+ * user had already picked (a plan in a Plan folder, a linked background image,
+ * a browsed folder) was refused with "not selected in Groundplan" and the user
+ * was sent back to a file picker: "it asks for access every time". The list
+ * holds only paths the user chose through Groundplan itself, so the renderer
+ * still cannot name an arbitrary file.
+ */
+const MAX_SAVED_GRANTS = 500;
+let grantsFile: string | null = null;
+let grantSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleGrantSave(): void {
+  if (!grantsFile || grantSaveTimer) return;
+  grantSaveTimer = setTimeout(() => {
+    grantSaveTimer = null;
+    saveGrantsNow();
+  }, 500);
+}
+
+function saveGrantsNow(): void {
+  if (!grantsFile) return;
+  const newest = (values: Iterable<string>) => [...values].slice(-MAX_SAVED_GRANTS);
+  try {
+    writeFileSync(
+      grantsFile,
+      JSON.stringify(
+        { version: 1, files: newest(grantedPaths.values()), folders: newest(grantedDirectories.values()) },
+        null,
+        1,
+      ),
+      { mode: 0o600 },
+    );
+  } catch (error) {
+    console.error('[groundplan] could not save file access list:', error);
+  }
+}
+
+function loadSavedGrants(file: string): void {
+  grantsFile = file;
+  try {
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { files?: unknown; folders?: unknown };
+    const strings = (value: unknown) =>
+      Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+    for (const path of strings(saved.files).slice(-MAX_SAVED_GRANTS)) {
+      const granted = canonicalPath(path);
+      grantedPaths.set(pathIdentity(granted), granted);
+    }
+    for (const path of strings(saved.folders).slice(-MAX_SAVED_GRANTS)) {
+      const granted = canonicalPath(path);
+      grantedDirectories.set(pathIdentity(granted), granted);
+    }
+  } catch {
+    /* first launch, or an unreadable list: start empty */
+  }
+}
 
 /** True when Electron was started for UI automation / CDP scripts. */
 function e2eAutomationEnabled(): boolean {
@@ -796,6 +862,9 @@ function pathFromArgv(argv: string[]): string | null {
  * Finder can deliver `open-file` before a slow inventory migration or window
  * load finishes. A fixed timer loses that request on slower machines.
  */
+/** Set once startup has created the first window. */
+let startupWindowCreated = false;
+
 function dispatchOpenPath(path: string): void {
   const granted = grantPath(path);
   if (
@@ -1710,6 +1779,18 @@ const RESULT_CHANNELS = new Set([
  */
 const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
 
+/**
+ * True when an IPC call comes from the app's own plan window.
+ *
+ * Compared by webContents id rather than object identity, so a fresh wrapper
+ * for the same page still counts as the app window.
+ */
+function isTrustedSender(sender: Electron.WebContents): boolean {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  const own = mainWindow.webContents;
+  return !own.isDestroyed() && !sender.isDestroyed() && sender.id === own.id;
+}
+
 function handle(
   channel: string,
   listener: (event: Electron.IpcMainInvokeEvent, ...args: never[]) => unknown,
@@ -1717,7 +1798,7 @@ function handle(
 ): void {
   const wrapped = async (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): Promise<unknown> => {
     try {
-      if (!mainWindow || event.sender !== mainWindow.webContents) {
+      if (!isTrustedSender(event.sender)) {
         throw new Error('request rejected from an untrusted renderer');
       }
       if (!args.every((argument) => isSafeIpcValue(argument))) {
@@ -2545,6 +2626,34 @@ async function chooseUpdateSchedule(latestVersion: string): Promise<boolean> {
  * Downloads (or uses a staged package) and installs, quitting only after the
  * user has had a chance to save.
  */
+/**
+ * What the update card in the window shows while an update runs.
+ *
+ * `app` steps: downloading -> verifying -> installing (restart). `catalog`
+ * steps: downloading -> installing -> done. `failed` ends either.
+ */
+interface UpdateProgressEvent {
+  kind: 'app' | 'catalog';
+  phase: 'downloading' | 'verifying' | 'installing' | 'done' | 'failed';
+  version?: string;
+  received?: number;
+  total?: number;
+  message?: string;
+}
+
+function sendUpdateProgress(progress: UpdateProgressEvent): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  mainWindow.webContents.send('app:update-progress', progress);
+  if (progress.phase === 'downloading' && progress.total && progress.total > 0) {
+    mainWindow.setProgressBar(Math.min(1, (progress.received ?? 0) / progress.total));
+  } else if (progress.phase === 'verifying' || progress.phase === 'installing') {
+    // Indeterminate bar on the Dock / taskbar icon.
+    mainWindow.setProgressBar(2);
+  } else {
+    mainWindow.setProgressBar(-1);
+  }
+}
+
 async function installStagedAppUpdate(
   staged: StagedUpdate,
   currentVersion: string,
@@ -2568,8 +2677,10 @@ async function installStagedAppUpdate(
       at: new Date().toISOString(),
     }).catch(() => undefined);
   }
+  sendUpdateProgress({ kind: 'app', phase: 'installing', version: staged.version });
   const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit());
   if (!installed.ok) {
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version: staged.version, message: installed.reason });
     closeConfirmed = false;
     await clearRollback(app.getPath('userData')).catch(() => undefined);
     await dialog.showMessageBox({
@@ -2656,20 +2767,19 @@ async function runAppUpdate(interactive: boolean): Promise<void> {
 
     if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
 
-    mainWindow?.webContents.send('app:update-progress', {
-      phase: 'downloading',
-      received: 0,
-      total: plan.package?.bytes,
-    });
+    const version = latestVersion;
+    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
 
-    const staged = await stageAppUpdate(plan, staging, (received, total) => {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received, total });
-      if (total > 0) mainWindow?.setProgressBar(received / total);
-    });
-    mainWindow?.setProgressBar(-1);
+    const staged = await stageAppUpdate(
+      plan,
+      staging,
+      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+      undefined,
+      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+    );
 
     if (!staged.ok) {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
         message: 'The update could not be downloaded',
@@ -2800,7 +2910,8 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
   }
 
   const applied = await applyUpdate(paths, check.plan, (progress) => {
-    mainWindow?.webContents.send('app:update-progress', progress);
+    if (progress.phase === 'checking') return;
+    sendUpdateProgress({ ...progress, phase: progress.phase, kind: 'catalog', version: check.plan?.toVersion });
   });
 
   if (!applied.ok) {
@@ -2893,20 +3004,19 @@ async function runAppRevert(): Promise<void> {
 
     const staging = join(app.getPath('userData'), 'updates');
     await cleanStaging(staging);
-    mainWindow?.webContents.send('app:update-progress', {
-      phase: 'downloading',
-      received: 0,
-      total: plan.package?.bytes,
-    });
+    const version = target;
+    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
 
-    const staged = await stageAppUpdate(plan, staging, (received, total) => {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received, total });
-      if (total > 0) mainWindow?.setProgressBar(received / total);
-    });
-    mainWindow?.setProgressBar(-1);
+    const staged = await stageAppUpdate(
+      plan,
+      staging,
+      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+      undefined,
+      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+    );
 
     if (!staged.ok) {
-      mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
         message: `Groundplan ${target} could not be downloaded`,
@@ -2923,8 +3033,10 @@ async function runAppRevert(): Promise<void> {
     await clearReminder(app.getPath('userData')).catch(() => undefined);
     clearScheduledUpdateTimer();
     closeConfirmed = true;
+    sendUpdateProgress({ kind: 'app', phase: 'installing', version: target });
     const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit());
     if (!installed.ok) {
+      sendUpdateProgress({ kind: 'app', phase: 'failed', version: target, message: installed.reason });
       closeConfirmed = false;
       await dialog.showMessageBox({
         type: 'error',
@@ -3006,13 +3118,13 @@ async function runUsbUpdate(): Promise<void> {
 
   const staging = join(app.getPath('userData'), 'updates');
   await cleanStaging(staging);
-  mainWindow?.webContents.send('app:update-progress', { phase: 'downloading', received: 0, total: plan.package?.bytes });
+  // Copying off the drive and checking the signature are one step here.
+  sendUpdateProgress({ kind: 'app', phase: 'verifying', version: latestVersion });
 
   const staged = await stageUsbUpdate(source, plan, staging);
-  mainWindow?.setProgressBar(-1);
 
   if (!staged.ok) {
-    mainWindow?.webContents.send('app:update-progress', { phase: 'failed', message: staged.reason });
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version: latestVersion, message: staged.reason });
     await dialog.showMessageBox({
       type: 'error',
       message: 'The update could not be installed',
@@ -3026,6 +3138,16 @@ async function runUsbUpdate(): Promise<void> {
 }
 
 function createWindow(): void {
+  // Only ever one plan window. On macOS, opening a plan from Finder at launch
+  // fires 'open-file' while startup is still loading inventory; its own
+  // createWindow() used to run first, then startup made a second window and
+  // took over mainWindow. The first window stayed on screen, and every button
+  // in it was refused as an "untrusted renderer".
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    return;
+  }
   closeConfirmed = false;
   rendererReady = false;
   mainWindow = new BrowserWindow({
@@ -3052,8 +3174,12 @@ function createWindow(): void {
       harvestCancelled = true;
       if (!harvestCloseRequested) {
         harvestCloseRequested = true;
-        void harvestCompletion.finally(() => {
+        // A stalled harvest must not keep the app from quitting: give it a
+        // few seconds to stop at its next file, then close regardless.
+        const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 5_000));
+        void Promise.race([harvestCompletion, giveUp]).finally(() => {
           harvestCloseRequested = false;
+          harvestRunning = false;
           if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
         });
       }
@@ -3062,6 +3188,14 @@ function createWindow(): void {
     if (closeConfirmed || (!(session && (session.dirty || planSidecarPending)) && !gear?.dirty))
       return;
     event.preventDefault();
+    // The save prompt lives in this window. If the window is minimised, in
+    // the Stage Manager strip or behind other apps, Quit looked ignored.
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      if (process.platform === 'darwin') app.focus({ steal: true });
+    }
     void confirmDiscard('all').then((discard) => {
       if (!discard || !mainWindow) return;
       closeConfirmed = true;
@@ -3409,6 +3543,7 @@ if (!gotTheLock) {
 
 if (!MCP_MODE) app.whenReady().then(async () => {
   recoveryRoot = join(app.getPath('userData'), 'recovery');
+  loadSavedGrants(join(app.getPath('userData'), 'file-access.json'));
 
   handle('recovery:list', async (): Promise<RecoveryEntry[]> => listRecoveries(recoveryRoot), []);
 
@@ -7857,12 +7992,48 @@ function seedSeatingTemplate(
     })();
   }, 8000);
   createWindow();
+  startupWindowCreated = true;
   void syncAgentBridge();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+/**
+ * Quit on SIGUSR2 without the unsaved-changes prompt, keeping the work.
+ *
+ * `pkill -USR2 -x Groundplan` is how scripts (the Mac reinstall script, an
+ * assistant driving the app) ask it to stop. A normal quit, or SIGTERM, which
+ * Electron turns into a normal quit before Node sees it, shows the modal
+ * "Save changes?" prompt and waits for a click; a force quit then lost the
+ * edits. Unsaved plans and gear lists are already journaled
+ * to recovery 1.5 s after each change; this waits for that journal to land,
+ * then quits, and the next launch offers to restore them.
+ */
+let terminating = false;
+async function quitKeepingRecovery(): Promise<void> {
+  if (terminating) return;
+  terminating = true;
+  try {
+    if (planRecoveryTimer || gearRecoveryTimer) await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await Promise.race([
+      Promise.all([planRecoveryWrite.catch(() => undefined), gearRecoveryWrite.catch(() => undefined)]),
+      new Promise((resolve) => setTimeout(resolve, 5_000)),
+    ]);
+  } finally {
+    closeConfirmed = true;
+    harvestCancelled = true;
+    harvestRunning = false;
+    app.quit();
+  }
+}
+if (!MCP_MODE) {
+  process.on('SIGUSR2', () => {
+    console.log('[groundplan] SIGUSR2: quitting, unsaved work kept in recovery');
+    void quitKeepingRecovery();
+  });
+}
 
 app.on('will-quit', () => {
   if (!MCP_MODE) void stopAgentBridge();
@@ -7876,11 +8047,10 @@ app.on('window-all-closed', () => {
 app.on('open-file', (event, path) => {
   event.preventDefault();
   dispatchOpenPath(path);
-  if (!mainWindow) {
-    void app.whenReady().then(() => {
-      if (!mainWindow) createWindow();
-    });
-  }
+  // Before startup has made the window, the path waits in pendingOpenPath and
+  // that window shows it. Only a later request (all windows closed on macOS)
+  // needs a window of its own.
+  if (!mainWindow && startupWindowCreated) createWindow();
 });
 
 export { PLAN_EXTENSIONS, LIBRARY_EXTENSIONS, basename, dirname };

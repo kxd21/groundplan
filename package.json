@@ -56,7 +56,8 @@
     "build:dmg-background": "electron tools/make-dmg-background.cjs",
     "preview:download": "electron tools/capture-download-page.cjs",
     "test:ui-hardcore": "node tools/run-ui-hardcore.mjs",
-    "test:ui-tools": "node tools/run-ui-tools.mjs"
+    "test:ui-tools": "node tools/run-ui-tools.mjs",
+    "mac:reinstall": "bash tools/mac-reinstall.sh"
   },
   "dependencies": {
     "cfb": "^1.2.2",
