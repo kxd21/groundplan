@@ -794,6 +794,9 @@ function pathFromArgv(argv: string[]): string | null {
  * Finder can deliver `open-file` before a slow inventory migration or window
  * load finishes. A fixed timer loses that request on slower machines.
  */
+/** Set once startup has created the first window. */
+let startupWindowCreated = false;
+
 function dispatchOpenPath(path: string): void {
   const granted = grantPath(path);
   if (
@@ -1707,6 +1710,18 @@ const RESULT_CHANNELS = new Set([
  */
 const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
 
+/**
+ * True when an IPC call comes from the app's own plan window.
+ *
+ * Compared by webContents id rather than object identity, so a fresh wrapper
+ * for the same page still counts as the app window.
+ */
+function isTrustedSender(sender: Electron.WebContents): boolean {
+  if (!mainWindow || mainWindow.isDestroyed()) return false;
+  const own = mainWindow.webContents;
+  return !own.isDestroyed() && !sender.isDestroyed() && sender.id === own.id;
+}
+
 function handle(
   channel: string,
   listener: (event: Electron.IpcMainInvokeEvent, ...args: never[]) => unknown,
@@ -1714,7 +1729,7 @@ function handle(
 ): void {
   const wrapped = async (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): Promise<unknown> => {
     try {
-      if (!mainWindow || event.sender !== mainWindow.webContents) {
+      if (!isTrustedSender(event.sender)) {
         throw new Error('request rejected from an untrusted renderer');
       }
       if (!args.every((argument) => isSafeIpcValue(argument))) {
@@ -3023,6 +3038,16 @@ async function runUsbUpdate(): Promise<void> {
 }
 
 function createWindow(): void {
+  // Only ever one plan window. On macOS, opening a plan from Finder at launch
+  // fires 'open-file' while startup is still loading inventory; its own
+  // createWindow() used to run first, then startup made a second window and
+  // took over mainWindow. The first window stayed on screen, and every button
+  // in it was refused as an "untrusted renderer".
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+    return;
+  }
   closeConfirmed = false;
   rendererReady = false;
   mainWindow = new BrowserWindow({
@@ -7797,6 +7822,7 @@ function seedSeatingTemplate(
     })();
   }, 8000);
   createWindow();
+  startupWindowCreated = true;
   void syncAgentBridge();
 
   app.on('activate', () => {
@@ -7816,11 +7842,10 @@ app.on('window-all-closed', () => {
 app.on('open-file', (event, path) => {
   event.preventDefault();
   dispatchOpenPath(path);
-  if (!mainWindow) {
-    void app.whenReady().then(() => {
-      if (!mainWindow) createWindow();
-    });
-  }
+  // Before startup has made the window, the path waits in pendingOpenPath and
+  // that window shows it. Only a later request (all windows closed on macOS)
+  // needs a window of its own.
+  if (!mainWindow && startupWindowCreated) createWindow();
 });
 
 export { PLAN_EXTENSIONS, LIBRARY_EXTENSIONS, basename, dirname };
