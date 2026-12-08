@@ -779,7 +779,9 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
               setCeiling(formatLength(pick.ceilingFt * FT, units));
             }}
           >
-            Use recommendation for {Number(guestTarget) > 0 ? Number(guestTarget).toLocaleString() : '…'}
+            {Number(guestTarget) > 0
+              ? `Use recommendation for ${Number(guestTarget).toLocaleString()} people`
+              : 'Use recommendation'}
           </button>
           {Number(guestTarget) > 0 ? (
             <p className="hint">

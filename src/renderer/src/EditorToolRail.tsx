@@ -38,7 +38,8 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
         className={`${compact ? 'editor-tool-action' : 'editor-workspace-action'}${item.active ? ' is-active' : ''}`}
         onClick={item.onClick}
         disabled={item.disabled}
-        aria-label={tip}
+        aria-label={item.label}
+        aria-keyshortcuts={item.shortcut}
         aria-pressed={Boolean(item.active)}
         data-tool-id={compact ? item.id : undefined}
         title={tip}
