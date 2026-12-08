@@ -93,6 +93,7 @@ import {
   renameNode,
   rotateNode,
   rotateNodeAbout,
+  shapeFacing,
   nodeCentre,
   resizeNode,
   measureNode,
@@ -353,6 +354,7 @@ import {
 import { agentBridgeStatus, startAgentBridge, stopAgentBridge } from './agent-bridge.js';
 import { createAgentDispatcher } from './agent-tools.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
+import { installShapeCatalog } from './shape-libraries.js';
 
 /**
  * `Groundplan --mcp`: run as the stdio MCP server an AI assistant launches.
@@ -3543,6 +3545,17 @@ if (!gotTheLock) {
 }
 
 if (!MCP_MODE) app.whenReady().then(async () => {
+  // Before anything can open a plan: chairs and tables Room Viewer draws from
+  // its libraries have no outline in the plan itself.
+  try {
+    installShapeCatalog({
+      resourcesPath: process.resourcesPath,
+      appPath: app.getAppPath(),
+      userDataDir: app.getPath('userData'),
+    });
+  } catch (err) {
+    console.error('Room Viewer shape libraries could not be loaded:', err);
+  }
   recoveryRoot = join(app.getPath('userData'), 'recovery');
   loadSavedGrants(join(app.getPath('userData'), 'file-access.json'));
 
@@ -7013,7 +7026,7 @@ function seedSeatingTemplate(
             case 'orient': {
               // Absolute facing in degrees — spin each piece in place to that angle.
               const target = (a * Math.PI) / 180;
-              const current = node.angle != null && Number.isFinite(node.angle) ? node.angle : 0;
+              const current = shapeFacing(node) ?? 0;
               let delta = target - current;
               while (delta > Math.PI) delta -= Math.PI * 2;
               while (delta < -Math.PI) delta += Math.PI * 2;
@@ -7175,8 +7188,9 @@ function seedSeatingTemplate(
           }
           if (faceWall && targets.length === 1) {
             const node = s.index.byId.get(targets[0]!.id);
-            if (node && node.angle != null) {
-              let delta = setback.angle - node.angle;
+            const facing = node ? shapeFacing(node) : null;
+            if (node && facing != null) {
+              let delta = setback.angle - facing;
               while (delta > Math.PI) delta -= Math.PI * 2;
               while (delta < -Math.PI) delta += Math.PI * 2;
               if (Math.abs(delta) > 1e-6) {
@@ -7196,8 +7210,9 @@ function seedSeatingTemplate(
           if (!node) continue;
           const moved = moveNode(s.loaded.document, node, setback.x - t.fromX, setback.y - t.fromY);
           if (!moved.ok) return moved;
-          if (faceWall && targets.length === 1 && node.angle != null) {
-            let delta = setback.angle - node.angle;
+          const facing = shapeFacing(node);
+          if (faceWall && targets.length === 1 && facing != null) {
+            let delta = setback.angle - facing;
             while (delta > Math.PI) delta -= Math.PI * 2;
             while (delta < -Math.PI) delta += Math.PI * 2;
             if (Math.abs(delta) > 1e-6) {
@@ -7326,8 +7341,8 @@ function seedSeatingTemplate(
       Math.round(((((degrees + 180) % 360) + 360) % 360 - 180) * 10) / 10;
     const facing = own
       ? normalise((own.angleRadians * 180) / Math.PI)
-      : node.angle != null && Number.isFinite(node.angle)
-        ? normalise((node.angle * 180) / Math.PI)
+      : shapeFacing(node) != null
+        ? normalise((shapeFacing(node)! * 180) / Math.PI)
         : null;
     const chairsAround = isTableNode(node)
       ? (() => {

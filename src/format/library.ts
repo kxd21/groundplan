@@ -137,7 +137,7 @@ const DRAWABLE = new Set([
 ]);
 
 /**
- * Flattens a definition into outline runs centred on its insertion point.
+ * Flattens a definition into outline runs relative to its insertion point.
  *
  * This is what turns a catalogue entry into something placeable: `createShape`
  * wants runs of points relative to where the item will sit, and a definition
@@ -158,11 +158,13 @@ const DRAWABLE = new Set([
  * geometry before anything is written as a rect.
  */
 export function libraryOutline(entry: LibraryEntry): OutlineRun[] {
-  const cx = (entry.node.bounds.left + entry.node.bounds.right) / 2;
-  const cy = (entry.node.bounds.top + entry.node.bounds.bottom) / 2;
+  // A definition's points are already relative to its insertion point. Its
+  // `CRect` is not: in 821 of the 829 bundled definitions it sits somewhere
+  // else entirely, so subtracting its centre slid every library placement off
+  // its own insertion point (the stock 18in chair by about two feet). Room Viewer's own
+  // plans confirm it: a placed outline is the definition's points, turned.
   const runs: OutlineRun[] = [];
-  const local = (points: Array<{ x: number; y: number }>) =>
-    points.map((p) => ({ x: p.x - cx, y: p.y - cy }));
+  const local = (points: Array<{ x: number; y: number }>) => points.map((p) => ({ x: p.x, y: p.y }));
 
   const visit = (node: RVNode, depth = 0): void => {
     if (depth > 64) return;
