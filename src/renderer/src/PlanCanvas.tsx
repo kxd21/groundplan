@@ -130,6 +130,8 @@ interface Props {
     clientX: number;
     clientY: number;
     nodeId: number | null;
+    /** Everything selectable under the pointer, nearest first (for "Items here ▸"). */
+    stack: Array<{ id: number; name: string }>;
   }) => void;
   /**
    * Objects under the pointer when ≥2 overlap (for the Properties stack list).
@@ -2371,6 +2373,9 @@ export function PlanCanvas({
           clientX: e.clientX,
           clientY: e.clientY,
           nodeId: hitTest(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet),
+          stack: hitTestCandidates(prepared, visibleLayers, at.x, at.y, 8 / view.scale, lockedLayers, focusSet)
+            .slice(0, 12)
+            .map((candidate) => ({ id: candidate.id, name: candidate.name })),
         });
       }
     }
