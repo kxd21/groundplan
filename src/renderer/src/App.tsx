@@ -1510,6 +1510,16 @@ export function App() {
       setBusy(true);
       setBusyMessage('Opening…');
       setError(null);
+      // Never leave the window stuck on "Opening…": if the main process has
+      // not answered in 30 s, give the UI back and say so. A late answer
+      // still opens the plan.
+      const releaseBusy = window.setTimeout(() => {
+        if (generation !== loadGeneration.current) return;
+        setBusy(false);
+        setBusyMessage(null);
+        setStatus('Still opening that plan. Keep working; it will appear when it is ready.');
+        window.setTimeout(() => setStatus(null), 6000);
+      }, 30_000);
       try {
         const result = await api.openPath(path);
         if (generation !== loadGeneration.current) return false;
@@ -1524,6 +1534,7 @@ export function App() {
         if (generation !== loadGeneration.current) return false;
         setError(err instanceof Error ? err.message : String(err));
       } finally {
+        window.clearTimeout(releaseBusy);
         if (generation === loadGeneration.current) {
           setBusy(false);
           setBusyMessage(null);

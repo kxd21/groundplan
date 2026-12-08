@@ -400,14 +400,80 @@ const grantedPaths = new Map<string, string>();
 const grantedDirectories = new Map<string, string>();
 const grantPath = (path: string): string => {
   const granted = canonicalPath(path);
-  grantedPaths.set(pathIdentity(granted), granted);
+  const id = pathIdentity(granted);
+  // Re-insert so the Map's order is "most recently granted last".
+  grantedPaths.delete(id);
+  grantedPaths.set(id, granted);
+  scheduleGrantSave();
   return granted;
 };
 const grantDirectory = (path: string): string => {
   const granted = canonicalPath(path);
-  grantedDirectories.set(pathIdentity(granted), granted);
+  const id = pathIdentity(granted);
+  grantedDirectories.delete(id);
+  grantedDirectories.set(id, granted);
+  scheduleGrantSave();
   return granted;
 };
+
+/*
+ * Grants outlive a restart.
+ *
+ * They used to live only in memory, so after relaunching, a file or folder the
+ * user had already picked (a plan in a Plan folder, a linked background image,
+ * a browsed folder) was refused with "not selected in Groundplan" and the user
+ * was sent back to a file picker: "it asks for access every time". The list
+ * holds only paths the user chose through Groundplan itself, so the renderer
+ * still cannot name an arbitrary file.
+ */
+const MAX_SAVED_GRANTS = 500;
+let grantsFile: string | null = null;
+let grantSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function scheduleGrantSave(): void {
+  if (!grantsFile || grantSaveTimer) return;
+  grantSaveTimer = setTimeout(() => {
+    grantSaveTimer = null;
+    saveGrantsNow();
+  }, 500);
+}
+
+function saveGrantsNow(): void {
+  if (!grantsFile) return;
+  const newest = (values: Iterable<string>) => [...values].slice(-MAX_SAVED_GRANTS);
+  try {
+    writeFileSync(
+      grantsFile,
+      JSON.stringify(
+        { version: 1, files: newest(grantedPaths.values()), folders: newest(grantedDirectories.values()) },
+        null,
+        1,
+      ),
+      { mode: 0o600 },
+    );
+  } catch (error) {
+    console.error('[groundplan] could not save file access list:', error);
+  }
+}
+
+function loadSavedGrants(file: string): void {
+  grantsFile = file;
+  try {
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { files?: unknown; folders?: unknown };
+    const strings = (value: unknown) =>
+      Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+    for (const path of strings(saved.files).slice(-MAX_SAVED_GRANTS)) {
+      const granted = canonicalPath(path);
+      grantedPaths.set(pathIdentity(granted), granted);
+    }
+    for (const path of strings(saved.folders).slice(-MAX_SAVED_GRANTS)) {
+      const granted = canonicalPath(path);
+      grantedDirectories.set(pathIdentity(granted), granted);
+    }
+  } catch {
+    /* first launch, or an unreadable list: start empty */
+  }
+}
 
 /** True when Electron was started for UI automation / CDP scripts. */
 function e2eAutomationEnabled(): boolean {
@@ -3106,8 +3172,12 @@ function createWindow(): void {
       harvestCancelled = true;
       if (!harvestCloseRequested) {
         harvestCloseRequested = true;
-        void harvestCompletion.finally(() => {
+        // A stalled harvest must not keep the app from quitting: give it a
+        // few seconds to stop at its next file, then close regardless.
+        const giveUp = new Promise<void>((resolve) => setTimeout(resolve, 5_000));
+        void Promise.race([harvestCompletion, giveUp]).finally(() => {
           harvestCloseRequested = false;
+          harvestRunning = false;
           if (mainWindow && !mainWindow.isDestroyed()) mainWindow.close();
         });
       }
@@ -3116,6 +3186,14 @@ function createWindow(): void {
     if (closeConfirmed || (!(session && (session.dirty || planSidecarPending)) && !gear?.dirty))
       return;
     event.preventDefault();
+    // The save prompt lives in this window. If the window is minimised, in
+    // the Stage Manager strip or behind other apps, Quit looked ignored.
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.show();
+      mainWindow.focus();
+      if (process.platform === 'darwin') app.focus({ steal: true });
+    }
     void confirmDiscard('all').then((discard) => {
       if (!discard || !mainWindow) return;
       closeConfirmed = true;
@@ -3463,6 +3541,7 @@ if (!gotTheLock) {
 
 if (!MCP_MODE) app.whenReady().then(async () => {
   recoveryRoot = join(app.getPath('userData'), 'recovery');
+  loadSavedGrants(join(app.getPath('userData'), 'file-access.json'));
 
   handle('recovery:list', async (): Promise<RecoveryEntry[]> => listRecoveries(recoveryRoot), []);
 
