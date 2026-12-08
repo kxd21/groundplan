@@ -562,6 +562,10 @@ export function App() {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
   const darkMode = appearance === 'dark' || (appearance === 'system' && systemDark);
   const paper = paperChoice ?? !darkMode;
+  // Overlays portaled to <body> (command palette) read the theme from here.
+  useEffect(() => {
+    document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+  }, [darkMode]);
   const setPaper = useCallback((next: boolean | ((current: boolean) => boolean)) => {
     setPaperChoice((choice) => {
       const current = choice ?? !darkMode;

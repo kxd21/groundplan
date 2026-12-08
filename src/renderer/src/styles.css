@@ -12469,15 +12469,28 @@ a,
 }
 
 /* Compact density: narrower columns only — do not override nested row padding
-   (palette-place / layer-select-surface own their own vertical rhythm). */
-.app[data-density='compact'] .body {
+   (palette-place / layer-select-surface own their own vertical rhythm).
+   Only the master-detail workspaces (Gear, Inventory) take these columns; the
+   plan dock, the welcome screen and room refine own their grids, and every
+   hidden-panel state needs its own rule or a hidden panel keeps its column. */
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open) {
   grid-template-columns: 200px minmax(0, 1fr) 236px;
 }
-.app[data-density='compact'] .body.is-rail-hidden {
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open).is-rail-hidden {
   grid-template-columns: minmax(0, 1fr) 236px;
 }
-.app[data-density='compact'] .body.is-inspector-hidden {
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open).is-inspector-hidden {
   grid-template-columns: 200px minmax(0, 1fr);
+}
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open).is-rail-hidden.is-inspector-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open).is-create-open {
+  grid-template-columns: 200px minmax(0, 1fr) minmax(300px, 380px);
+}
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open).is-create-open.is-rail-hidden,
+.app[data-density='compact'] .body:not(.is-plan-dock, .is-welcome, .is-refine-open).is-create-open.is-rail-hidden.is-inspector-hidden {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
 }
 .app[data-density='compact'] .rail .section,
 .app[data-density='compact'] .inspector .section,

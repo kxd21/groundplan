@@ -80,6 +80,36 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   sign: [14, 4],
 };
 
+const MM = INCH / 25.4;
+
+/** Marshall CV503 body, from its data sheet: 44 mm wide, 47.95 mm deep. */
+const MINI_CAMERA_BODY = { width: 44 * MM, depth: 47.95 * MM };
+
+/**
+ * A miniature box camera seen from above, lens forward (+y).
+ *
+ * Square aluminium body, the M12 lens barrel and its hood standing proud of
+ * the front face, and the two connector-guard wings on the back panel —
+ * which is how a Marshall CV503 actually reads from above.
+ */
+function miniCamera(hw: number, hd: number): SymbolPath[] {
+  const barrelR = hw * 0.36;
+  const barrel = hd * 0.36;
+  const wing = hw * 0.16;
+  return [
+    rect(-hw, -hd, hw, hd),
+    // Lens barrel and the wider hood at its tip.
+    rect(-barrelR, hd, barrelR, hd + barrel * 0.7),
+    rect(-barrelR * 1.25, hd + barrel * 0.7, barrelR * 1.25, hd + barrel),
+    // Connector guards on the back panel, with the cable between them.
+    rect(-hw, -hd - wing, -hw + wing, -hd),
+    rect(hw - wing, -hd - wing, hw, -hd),
+    line(0, -hd, 0, -hd - wing * 1.6),
+    // Front-face bezel, so the facing reads even at small scale.
+    line(-hw, hd - hd * 0.18, hw, hd - hd * 0.18),
+  ];
+}
+
 function rect(x0: number, y0: number, x1: number, y1: number): SymbolPath {
   return { points: [x0, y0, x1, y0, x1, y1, x0, y1], closed: true };
 }
@@ -256,6 +286,31 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'camera': {
+      const label = `${product.name ?? ''} ${product.model ?? ''}`;
+      if (/\btripod\b/i.test(label) && Math.min(width, depth) >= 12 * INCH) {
+        // A miniature camera on a tripod: what takes floor space is the leg
+        // spread, so draw the three legs at full reach, the hub, and the
+        // camera itself at its real size with its lens pointing forward.
+        const reach = Math.min(hw, hd);
+        paths.push(circle(0, 0, reach * 0.07, 16));
+        for (const angle of [90, 210, 330]) {
+          const a = (angle * Math.PI) / 180;
+          const x = Math.cos(a) * reach;
+          const y = -Math.sin(a) * reach;
+          paths.push(line(0, 0, x, y));
+          // Rubber foot at the end of each leg.
+          paths.push(circle(x, y, reach * 0.035, 10));
+        }
+        paths.push(...miniCamera(MINI_CAMERA_BODY.width / 2, MINI_CAMERA_BODY.depth / 2));
+        basis = 'camera (mini camera on tripod)';
+        break;
+      }
+      if (Math.max(width, depth) <= 6 * INCH) {
+        // A miniature box camera (Marshall CV-series and similar).
+        paths.push(...miniCamera(hw, hd));
+        basis = 'camera (miniature box camera)';
+        break;
+      }
       paths.push(rect(-hw, -hd, hw, hd * 0.4));
       paths.push(circle(0, hd * 0.65, Math.min(hw, hd) * 0.35));
       break;

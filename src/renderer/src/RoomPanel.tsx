@@ -24,7 +24,6 @@ import {
   IconChair,
   IconDrawEllipse,
   IconDrawPolygon,
-  IconDrawRect,
   IconEdit,
   IconPlus,
   IconRuler,
@@ -1047,17 +1046,6 @@ export default function RoomPanel({
 
   return (
     <>
-      {mode === 'refine' && (
-        <div className="room-refine-panel-hero">
-          <strong>{workspaceFocus === 'walls' ? 'Wall editing' : 'Whole-room layout'}</strong>
-          <small>
-            {workspaceFocus === 'walls'
-              ? 'Select a wall on the plan, then push, curve, or stretch it.'
-              : 'Change overall size, add or cut space, then refine each wall on the plan.'}
-          </small>
-        </div>
-      )}
-
       {mode === 'room' && (
       <div className="seg tabs room-panel-tabs" role="tablist" aria-label="Room panel">
         {(
@@ -1154,34 +1142,26 @@ export default function RoomPanel({
           </div>
         )}
 
-        <div className="room-shape-picker is-expanded" role="radiogroup" aria-label="Room shape">
-          {(
-            [
-              ['rectangle', 'Rectangle', 'Width and depth', IconDrawRect],
-              ['rounded', 'Rounded', 'True-radius corners', IconDrawRect],
-              ['circle', 'Circle', 'Exact diameter', IconDrawEllipse],
-              ['stadium', 'Stadium', 'Semicircle ends', IconDrawEllipse],
-              ['l-shape', 'L-shaped', 'One recessed corner', IconDrawPolygon],
-              ['u-shape', 'U-shaped', 'Centred recess', IconDrawPolygon],
-              ['custom', 'Draw custom', 'Click every corner', IconDrawPolygon],
-            ] as const
-          ).map(([shape, label, description, Icon]) => (
-            <button
-              type="button"
-              key={shape}
-              className={roomShape === shape ? 'active' : ''}
-              role="radio"
-              aria-checked={roomShape === shape}
-              disabled={!editable}
-              onClick={() => {
-                if (drawingRoomOutline && shape !== 'custom') onDrawRoomOutline();
-                setRoomShape(shape);
-              }}
-            >
-              <Icon size={17} />
-              <span><strong>{label}</strong><small>{description}</small></span>
-            </button>
-          ))}
+        <div className="field room-shape-select">
+          <label htmlFor="room-shape">Shape</label>
+          <select
+            id="room-shape"
+            value={roomShape}
+            disabled={!editable}
+            onChange={(e) => {
+              const shape = e.target.value as typeof roomShape;
+              if (drawingRoomOutline && shape !== 'custom') onDrawRoomOutline();
+              setRoomShape(shape);
+            }}
+          >
+            <option value="rectangle">Rectangle</option>
+            <option value="rounded">Rounded corners</option>
+            <option value="circle">Circle</option>
+            <option value="stadium">Stadium</option>
+            <option value="l-shape">L-shaped</option>
+            <option value="u-shape">U-shaped</option>
+            <option value="custom">Draw custom</option>
+          </select>
         </div>
 
         {roomShape === 'circle' ? (
@@ -1279,7 +1259,7 @@ export default function RoomPanel({
             <span className="section-count">{room.walls}</span>
           </div>
 
-          <div className="room-outline-modes" role="tablist" aria-label="Wall editing mode">
+          <div className="seg tabs room-outline-modes" role="tablist" aria-label="Wall editing mode">
             <button
               type="button"
               role="tab"
@@ -1288,8 +1268,7 @@ export default function RoomPanel({
               onClick={() => setOutlineMode('walls')}
               disabled={!editable}
             >
-              <IconEdit size={15} />
-              <span><strong>One wall</strong><small>Move, length, curve</small></span>
+              One wall
             </button>
             <button
               type="button"
@@ -1299,8 +1278,7 @@ export default function RoomPanel({
               onClick={() => setOutlineMode('reshape')}
               disabled={!editable}
             >
-              <IconPlus size={15} />
-              <span><strong>Add / cut</strong><small>Rectangular patch</small></span>
+              Add or cut area
             </button>
           </div>
 
@@ -1374,31 +1352,46 @@ export default function RoomPanel({
             </div>
           ) : (
             <div className="room-outline-pane" role="tabpanel">
-              <div className="field room-corner-select">
-                <label htmlFor="outline-line">Wall</label>
+              <div className="room-wall-picker">
+                <button
+                  type="button"
+                  className="room-wall-step"
+                  aria-label="Previous wall"
+                  disabled={!editable || !(room.wallDetails?.length)}
+                  onClick={() => {
+                    const n = room.wallDetails?.length ?? 0;
+                    if (n) setEditCorner((editCorner - 1 + n) % n);
+                  }}
+                >
+                  ‹
+                </button>
                 <select
                   id="outline-line"
+                  aria-label="Wall"
                   value={editCorner}
                   onChange={(e) => setEditCorner(Number(e.target.value))}
                   disabled={!editable || !(room.wallDetails?.length)}
                 >
                   {(room.wallDetails ?? []).map((wall) => (
                     <option key={wall.index} value={wall.index}>
-                      Wall {wall.index + 1} · {wall.lengthText}
-                      {wall.curved ? ` · curved` : ''}
+                      Wall {wall.index + 1} · {wall.curved && wall.radiusText ? `radius ${wall.radiusText}` : wall.lengthText}
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  className="room-wall-step"
+                  aria-label="Next wall"
+                  disabled={!editable || !(room.wallDetails?.length)}
+                  onClick={() => {
+                    const n = room.wallDetails?.length ?? 0;
+                    if (n) setEditCorner((editCorner + 1) % n);
+                  }}
+                >
+                  ›
+                </button>
               </div>
-              <p className="hint room-wall-hint">
-                Use <strong>Edit walls</strong> in the top bar, click a wall, then drag the handle.
-                Push · Curve · Length snap to <strong>1″</strong> (Shift = fine, Alt = free). Arrow keys nudge the selected wall.
-                {selectedWallCurved && selectedWall?.radiusText
-                  ? ` · Wall ${editCorner + 1} radius ${selectedWall.radiusText} · arc ${selectedWall.lengthText}`
-                  : selectedWall
-                    ? ` · Wall ${editCorner + 1} · ${selectedWall.lengthText}`
-                    : ''}
-              </p>
+              <p className="hint room-wall-hint">Click a wall on the plan to pick it, or step through them here.</p>
 
               <div className="seg tabs wall-action-tabs" role="tablist" aria-label="What to change">
                 {(
@@ -1406,9 +1399,9 @@ export default function RoomPanel({
                     ['push', 'Push'],
                     ['curve', 'Curve'],
                     ['length', 'Length'],
-                    ['move', 'Move'],
+                    ['move', 'Corner'],
                     ['round', 'Round'],
-                    ['corners', 'Corners'],
+                    ['corners', 'Split'],
                   ] as const
                 ).map(([id, label]) => (
                   <button
@@ -1431,46 +1424,33 @@ export default function RoomPanel({
               </div>
 
               {wallAction === 'push' && (
-                <div className="room-edit-card is-prominent">
+                <div className="room-edit-card">
                   <div className="room-edit-card-title">
-                    <strong>Push / pull this wall</strong>
-                    <small>
-                      Drag the mid-wall handle on the plan, or set a distance here. Positive grows the room.
-                    </small>
+                    <strong>Push or pull wall {editCorner + 1}</strong>
+                    <small>Positive moves it out and grows the room. Negative moves it in. You can also drag its handle on the plan.</small>
                   </div>
-                  <SnappySlider
-                    label="Move wall"
-                    values={[-10 * 120, -5 * 120, -2 * 120, -120, -60, -10, 0, 10, 60, 120, 2 * 120, 5 * 120, 10 * 120]}
-                    defaultValue={2 * 120}
-                    min={-20 * 120}
-                    max={20 * 120}
-                    step={1}
-                    compact
-                    disabled={!editable || selectedWallCurved}
-                    value={wallPush.value ?? 2 * 120}
-                    config={{
-                      labelFormatter: (value) => formatLength(value, units),
-                    }}
-                    onChange={(next) => wallPush.setText(formatLength(next, units))}
-                  />
-                  <p className="hint">
-                    Drag the slider to set the distance, then Apply. The room updates when you apply — not while dragging.
-                  </p>
-                  {selectedWallCurved && (
-                    <p className="hint">Straighten the wall (Curve → Straighten) before pushing it.</p>
-                  )}
-                  <div className="actions-row room-edit-actions">
+                  <div className="room-edit-inline">
+                    <LengthField
+                      id="wall-push"
+                      label="Distance"
+                      field={wallPush}
+                      units={units}
+                      disabled={!editable || selectedWallCurved}
+                    />
                     <button
                       type="button"
-                      className="btn-solid"
+                      className="primary"
                       disabled={!editable || !wallPush.valid || selectedWallCurved || !(wallPush.value !== 0)}
                       onClick={() =>
                         void run('Wall moved', () => api.roomWallOffset(editCorner, wallPush.value!))
                       }
                     >
-                      Apply push / pull
+                      Apply
                     </button>
                   </div>
+                  {selectedWallCurved && (
+                    <p className="hint">This wall is curved. Straighten it under Curve first.</p>
+                  )}
                 </div>
               )}
 
