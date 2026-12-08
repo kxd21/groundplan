@@ -4045,19 +4045,27 @@ export function App() {
       return;
     }
     if (model?.stage?.widthFt != null && model.stage.depthFt != null) {
-      // Keep origin near current stage centre when rebuilding.
-      const prim = doc.scene.primitives.find((p) => /stage/i.test(p.owner || ''));
-      if (prim?.pts?.length) {
-        let sx = 0;
-        let sy = 0;
-        let n = 0;
+      // Rebuild in place. The builder takes the stage's centre line and its
+      // FRONT edge (decks run from y to y + depth), so hand it those — the
+      // average of one outline's points put the front edge at the old centre
+      // and the stage jumped half its depth.
+      let best: { minX: number; maxX: number; minY: number; area: number } | null = null;
+      for (const prim of doc.scene.primitives) {
+        if (!/stage/i.test(prim.owner || '') || !prim.pts?.length) continue;
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
         for (let i = 0; i + 1 < prim.pts.length; i += 2) {
-          sx += prim.pts[i]!;
-          sy += prim.pts[i + 1]!;
-          n++;
+          minX = Math.min(minX, prim.pts[i]!);
+          maxX = Math.max(maxX, prim.pts[i]!);
+          minY = Math.min(minY, prim.pts[i + 1]!);
+          maxY = Math.max(maxY, prim.pts[i + 1]!);
         }
-        if (n > 0) setStageRebuildOrigin({ x: sx / n, y: sy / n });
+        const area = (maxX - minX) * (maxY - minY);
+        if (Number.isFinite(area) && (!best || area > best.area)) best = { minX, maxX, minY, area };
       }
+      if (best) setStageRebuildOrigin({ x: (best.minX + best.maxX) / 2, y: best.minY });
     }
     setStageRebuild(build);
     setBuildStageOpen(true);
@@ -4295,15 +4303,25 @@ export function App() {
   // is a multi-selection, so `selectedId` is null even though there is exactly
   // one actionable table. Read that table directly instead of falling back to
   // the global chair default shown by the old Properties workflow.
+  //
+  // Several tables (a stamped bank) read the same way: the count most of them
+  // carry. Leaving the global default there showed "Chairs per table 10" over
+  // a row of six-tops, one Redistribute away from re-seating all of them.
   useEffect(() => {
-    if (selectedTableIds.length !== 1) return;
-    const tableId = selectedTableIds[0]!;
+    if (!selectedTableIds.length) return;
+    const tableIds = selectedTableIds.slice(0, 60);
     let live = true;
-    void api
-      .selectionInfo(tableId)
-      .then((info) => {
-        if (!live || typeof info?.chairsAround !== 'number') return;
-        if (!propertiesEditingRef.current) setTableSeatsDraft(String(info.chairsAround));
+    void Promise.all(tableIds.map((id) => api.selectionInfo(id).catch(() => null)))
+      .then((infos) => {
+        if (!live) return;
+        const tally = new Map<number, number>();
+        for (const info of infos) {
+          const n = (info as { chairsAround?: unknown } | null)?.chairsAround;
+          if (typeof n === 'number') tally.set(n, (tally.get(n) ?? 0) + 1);
+        }
+        let best: number | undefined;
+        for (const [n, hits] of tally) if (best == null || hits > tally.get(best)!) best = n;
+        if (best != null && !propertiesEditingRef.current) setTableSeatsDraft(String(best));
       })
       .catch(() => undefined);
     return () => {
@@ -9736,6 +9754,9 @@ export function App() {
                       }
                       const id = prim.selectId || prim.nodeId;
                       if (!id) continue;
+                      // Flat drawing (bare lines, rectangles, arcs) and cable
+                      // runs lie on the floor; they have nothing to stand up.
+                      if (!prim.owner || /^(power|signal) run\b/i.test(prim.owner)) continue;
                       const pts = prim.pts;
                       if (!pts || pts.length < 4) continue;
                       let minX = Infinity;
@@ -9776,6 +9797,15 @@ export function App() {
               ) : (
               <PlanCanvas
               lockedLayers={lockedLayers}
+              onUnlockLayer={(layer) => {
+                setLockedLayers((current) => {
+                  const next = new Set(current);
+                  next.delete(layer);
+                  return next;
+                });
+                const label = layer.charAt(0).toUpperCase() + layer.slice(1);
+                showStatus(`${label} unlocked · lock it again in Layers`);
+              }}
               onContextMenu={(info) => {
                 // Right-clicking an object that is not in the selection selects
                 // it first. Anything else means the menu acts on something the
@@ -11193,7 +11223,9 @@ export function App() {
                         : tool.tool.kind === 'span'
                           ? 'Drawing tool active'
                         : tool.tool.kind === 'path'
-                            ? 'Room outline active'
+                            ? tool.tool.path.what === 'room'
+                              ? 'Room outline active'
+                              : 'Drawing tool active'
                           : tool.tool.kind === 'direct-select'
                             ? 'Edit points active'
                           : tool.tool.kind === 'hand'

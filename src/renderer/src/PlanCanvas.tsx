@@ -93,6 +93,12 @@ interface Props {
   visibleLayers: Set<string>;
   /** Layers that cannot be selected or dragged, by id. */
   lockedLayers?: Set<string>;
+  /**
+   * Unlocks a layer from the plan. When given, resting the pointer on an item
+   * of a locked layer offers an Unlock button there, so a door on the locked
+   * Architecture layer is one click from editable instead of a trip to Layers.
+   */
+  onUnlockLayer?: (layer: string) => void;
   paper: boolean;
   /** When false, the drawing grid is hidden (rulers stay). */
   showGrid?: boolean;
@@ -391,6 +397,7 @@ export function PlanCanvas({
   scene,
   visibleLayers,
   lockedLayers,
+  onUnlockLayer,
   paper,
   showGrid = true,
   objectSnap = true,
@@ -607,6 +614,23 @@ export function PlanCanvas({
   const [hover, setHover] = useState<number | null>(null);
   const [peekStack, setPeekStack] = useState<Array<{ id: number; name: string }>>([]);
   const [peekCardPos, setPeekCardPos] = useState<{ x: number; y: number } | null>(null);
+  /** A locked item under the pointer, offered for unlocking. */
+  const [lockedHover, setLockedHover] = useState<{ x: number; y: number; layer: string; name: string } | null>(
+    null,
+  );
+  const lockedHoverTimerRef = useRef<number | null>(null);
+  const keepLockedHover = useCallback(() => {
+    if (lockedHoverTimerRef.current != null) window.clearTimeout(lockedHoverTimerRef.current);
+    lockedHoverTimerRef.current = null;
+  }, []);
+  const dropLockedHover = useCallback(() => {
+    // A short grace so the pointer can travel from the item onto the button.
+    if (lockedHoverTimerRef.current != null) return;
+    lockedHoverTimerRef.current = window.setTimeout(() => {
+      lockedHoverTimerRef.current = null;
+      setLockedHover(null);
+    }, 700);
+  }, []);
   const pointerScreenRef = useRef<{ x: number; y: number } | null>(null);
   const measureClickRef = useRef<{ t: number; x: number; y: number } | null>(null);
   const stackCycleRef = useRef<{ key: string; index: number; ids: number[] } | null>(null);
@@ -2183,6 +2207,43 @@ export function PlanCanvas({
             focusSet,
           );
           setHover(candidates[0]?.id ?? null);
+          if (!candidates.length && onUnlockLayer && lockedLayers?.size && pointerMode.mode === 'select') {
+            const under = hitTestCandidates(
+              prepared,
+              visibleLayers,
+              point.x,
+              point.y,
+              8 / viewRef.current.scale,
+              undefined,
+              focusSet,
+            )[0];
+            const item = under ? prepared.find((entry) => entry.primitive.selectId === under.id) : undefined;
+            const layer = item?.primitive.discipline;
+            // Walls and the room outline are locked on purpose and run under
+            // everything; offering to unlock them on every pass is noise.
+            const structural = item?.primitive.layer === 'walls' || item?.primitive.layer === 'region';
+            if (under && layer && lockedLayers.has(layer) && !structural && wrapRef.current) {
+              keepLockedHover();
+              const rect = wrapRef.current.getBoundingClientRect();
+              const client = pointerScreenRef.current;
+              const x = client ? client.x - rect.left + 10 : point.x * viewRef.current.scale + viewRef.current.offsetX + 10;
+              const y = client ? client.y - rect.top + 10 : point.y * viewRef.current.scale + viewRef.current.offsetY + 10;
+              setLockedHover((current) =>
+                current && current.layer === layer && current.name === under.name
+                  ? current
+                  : {
+                      x: Math.max(8, Math.min(rect.width - 230, x)),
+                      y: Math.max(8, Math.min(rect.height - 40, y)),
+                      layer,
+                      name: under.name,
+                    },
+              );
+            } else {
+              dropLockedHover();
+            }
+          } else {
+            dropLockedHover();
+          }
           const peek =
             candidates.length >= 2 ? candidates.map((c) => ({ id: c.id, name: c.name })) : [];
           setPeekStack(peek);
@@ -2365,6 +2426,7 @@ export function PlanCanvas({
         scheduleCursor(null);
         setHover(null);
         clearStackPeek();
+        dropLockedHover();
       }}
     >
       <canvas
@@ -2463,6 +2525,33 @@ export function PlanCanvas({
             <strong>{dropping.label}</strong>
             <small>Release to place{snapStep ? ' · grid snap on' : ''}</small>
           </span>
+        </div>
+      )}
+      {lockedHover && onUnlockLayer && lockedLayers?.has(lockedHover.layer) && (
+        <div
+          className="locked-hover-chip"
+          role="group"
+          aria-label={`${lockedHover.name} is on a locked layer`}
+          style={{ left: lockedHover.x, top: lockedHover.y }}
+          onPointerEnter={keepLockedHover}
+          onPointerLeave={dropLockedHover}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <span className="locked-hover-text">
+            <strong>{lockedHover.name}</strong>
+            <small>{lockedHover.layer.charAt(0).toUpperCase() + lockedHover.layer.slice(1)} is locked</small>
+          </span>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              onUnlockLayer(lockedHover.layer);
+              keepLockedHover();
+              setLockedHover(null);
+            }}
+          >
+            Unlock
+          </button>
         </div>
       )}
       {/* Not while clicking out points: the card sits under the pointer and would swallow the next click. */}

@@ -21242,6 +21242,55 @@ svg.add-item-preview {
   cursor: pointer;
 }
 
+/* Offered when the pointer rests on an item of a locked layer. */
+.locked-hover-chip {
+  position: absolute;
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 230px;
+  padding: 5px 5px 5px 10px;
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 96%, #fff);
+  box-shadow:
+    0 1px 2px rgba(20, 22, 25, 0.05),
+    0 8px 18px rgba(20, 22, 25, 0.12);
+  color: var(--ink);
+  user-select: none;
+}
+
+.locked-hover-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.locked-hover-text strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locked-hover-text small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.locked-hover-chip button {
+  flex: none;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 /* The tabs share the width instead of scrolling, so all six fit without a
    scrollbar in the side panel and in the pop-out calculator window. */
 .space-calculator-tabs {

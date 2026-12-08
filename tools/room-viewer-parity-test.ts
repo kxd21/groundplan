@@ -56,6 +56,14 @@ async function main(): Promise<void> {
   ]);
   check('chiavari counts as chairs', rental.chairs === 40, String(rental.chairs));
   check('round size counts as tables', rental.tables === 5, String(rental.tables));
+  // Room Viewer names its stock chair "Standard 18\"x18\"", which no word list
+  // catches. The scene knows it is the chair of a table set and says so.
+  const stock = countFurniture([
+    { name: 'Standard 18"x18"', count: 108, category: 'chair' },
+    { name: 'Round 60"', count: 18, category: 'table' },
+  ]);
+  check('table-set chairs count by role', stock.chairs === 108, String(stock.chairs));
+  check('table-set tables count by role', stock.tables === 18, String(stock.tables));
 
   console.log('\ninsert catalog\n');
   const leaves = flattenInsertLeaves();
