@@ -1711,6 +1711,25 @@
     }
   },
   {
+    "id": "gp:camera:marshall-cv503",
+    "manufacturer": "Marshall",
+    "model": "CV503",
+    "name": "Marshall CV503 Mini HD Camera",
+    "category": "camera",
+    "dimensions": {
+      "width": 17.3,
+      "depth": 18.9,
+      "height": 18.3
+    },
+    "specifications": {
+      "Type": "Miniature Full-HD box camera, 3G/HD-SDI",
+      "Body": "44 x 46.5 x 47.95 mm (W x H x D) without lens",
+      "Plan symbol": "Body, M12 lens barrel and hood forward, connector guards on the back panel",
+      "Dimensions source": "https://www.fullcompass.com/common/files/47790-CV503U3SpecSheet.pdf"
+    },
+    "department": "Video"
+  },
+  {
     "id": "gp:switcher:atem-2me-constellation",
     "manufacturer": "Blackmagic Design",
     "model": "ATEM 2 M/E Constellation 4K",

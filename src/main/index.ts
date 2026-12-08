@@ -193,6 +193,7 @@ import {
 } from '../inventory/model.js';
 import { parseSpotlightInventoryXml } from '../inventory/spotlight-xml.js';
 import { mapSymbols, chooseSymbol } from '../inventory/match.js';
+import { fixMiniCameras, isMiniCamera, miniCameraIcon } from '../inventory/mini-camera.js';
 import { resolveInventoryQuery, resolveFailureMessage } from '../inventory/resolve.js';
 import {
   classify,
@@ -5303,6 +5304,14 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       return { ok: false, reason: resolveFailureMessage(resolved) ?? 'ambiguous inventory name' };
     }
 
+    // A miniature camera with no inventory row still draws as itself.
+    if (isMiniCamera(desc)) {
+      const icon = miniCameraIcon(desc);
+      return alignIfDoor(
+        guarded((s) => placeTracedIcon(s.loaded.document, s.index, description, atX, atY, icon)),
+      );
+    }
+
     // Exact name miss — still try a classified symbol so gear lines like
     // "Panasonic PT-RZ21KU" can place as the shop's LCD projector silhouette.
     const choice = chooseSymbol(inventory, desc);
@@ -6914,8 +6923,13 @@ function seedSeatingTemplate(
         let moveDx = a;
         let moveDy = b;
         let moveText: string | undefined;
-        if (kind === 'move' && ids.length) {
-          const primaryId = ids[0]!;
+        // Lead with an id that still exists: one stale id in a selection
+        // must not refuse the whole group move.
+        const primaryId = kind === 'move' ? ids.find((id) => s.index.byId.has(id)) : undefined;
+        if (kind === 'move' && ids.length && primaryId == null) {
+          return { ok: false, reason: 'object no longer exists' };
+        }
+        if (kind === 'move' && primaryId != null) {
           const resolved = resolveMoveDelta(s.loaded.document, primaryId, a, b, options);
           if (!resolved.ok) {
             return {
@@ -7953,8 +7967,11 @@ function seedSeatingTemplate(
   inventoryNotice = inventoryMessages.length ? inventoryMessages.join(' ') : undefined;
   // Inventories saved before categories existed get them filled in on load.
   const filledCategories = ensureCategories(inventory);
+  // Miniature cameras drawn as a full camera rig get their real outline.
+  const fixedCameras = fixMiniCameras(inventory);
   if (
     filledCategories > 0 ||
+    fixedCameras > 0 ||
     starter.seeded ||
     (starter.toppedUp ?? 0) > 0 ||
     (loadedInventory.migration?.changed && !loadedInventory.warnings.some((message) => message.includes('could not be read')))

@@ -735,7 +735,7 @@
   color: var(--sh-ink);
 }
 
-.app[data-theme] .body.is-plan-dock > .stage {
+.app[data-theme] :is(.body.is-plan-dock, .body.is-refine-open) > .stage {
   min-width: 0;
   border: 1px solid var(--sh-line);
   border-radius: 14px;
@@ -744,7 +744,7 @@
   overflow: hidden;
 }
 
-.app[data-theme='light'] .body.is-plan-dock > .stage {
+.app[data-theme='light'] :is(.body.is-plan-dock, .body.is-refine-open) > .stage {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
 }
 
@@ -1440,4 +1440,1331 @@
 
 .app[data-theme='light'] :is(.selection-repeat-hud, .table-quick-hud) .icon-btn:hover:not(:disabled) {
   background: var(--sh-fill-2);
+}
+
+/* ── Sheets (dialogs): one surface, one header, no light bar on black ──── */
+
+.app[data-theme] .sheet {
+  border: 1px solid var(--sh-line);
+  border-radius: 18px;
+  background: var(--sh-panel-solid);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 0 0 0.5px rgba(255, 255, 255, 0.06) inset;
+  color: var(--sh-ink);
+}
+
+.app[data-theme='light'] .sheet {
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18);
+}
+
+.app[data-theme] .sheet .sheet-header {
+  gap: 14px;
+  padding: 20px 22px 14px;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .sheet .sheet-header-mark {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--sh-line);
+  border-radius: 10px;
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .sheet .sheet-header-copy small {
+  color: var(--sh-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .sheet .sheet-header-copy strong {
+  color: var(--sh-ink);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.app[data-theme] .sheet .sheet-header-copy span {
+  color: var(--sh-ink-3);
+  font-size: 13px;
+}
+
+.app[data-theme] .sheet .sheet-header-close {
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sh-fill-2);
+  color: var(--sh-ink-2);
+}
+
+.app[data-theme] .sheet .sheet-header-close:hover:not(:disabled) {
+  background: var(--sh-fill-3);
+  color: var(--sh-ink);
+}
+
+/* New plan */
+
+.app[data-theme] .new-plan-sheet {
+  width: min(820px, calc(100vw - 48px));
+}
+
+.app[data-theme] .new-plan-unit-badge {
+  padding: 4px 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-3);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.app[data-theme] .new-plan-steps {
+  display: flex;
+  gap: 4px;
+  margin: 0 22px 6px;
+  padding: 3px;
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 999px;
+  background: var(--sh-fill);
+}
+
+.app[data-theme] .new-plan-steps li {
+  flex: 1;
+  justify-content: center;
+  gap: 8px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .new-plan-steps li::after {
+  display: none;
+}
+
+.app[data-theme] .new-plan-steps li span {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 10px;
+}
+
+.app[data-theme] .new-plan-steps li strong {
+  color: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.app[data-theme] .new-plan-steps li.is-current {
+  background: var(--sh-on);
+  box-shadow: var(--sh-on-glow);
+  color: var(--sh-on-ink);
+}
+
+.app[data-theme] .new-plan-steps li.is-current span {
+  border-color: var(--sh-on-ink);
+  background: transparent;
+  color: var(--sh-on-ink);
+}
+
+.app[data-theme] .new-plan-steps li.is-complete {
+  color: var(--sh-ink-2);
+}
+
+.app[data-theme] .new-plan-start-step {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 14px 22px 18px;
+}
+
+/* Brief: a plain two-by-two form, no card around it. */
+.app[data-theme] .new-plan-brief {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app[data-theme] .new-plan-brief-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 0;
+}
+
+.app[data-theme] .new-plan-brief-head strong {
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app[data-theme] .new-plan-brief-head small {
+  display: block;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+}
+
+.app[data-theme] .new-plan-brief-head .link-btn {
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .new-plan-brief-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  padding: 0;
+}
+
+.app[data-theme] .new-plan-sheet .brief-field label,
+.app[data-theme] .new-plan-guest-row label,
+.app[data-theme] .new-plan-sheet .field > label {
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app[data-theme] .new-plan-sheet :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select) {
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--sh-line);
+  border-radius: 9px;
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+  font-size: 13px;
+  box-shadow: none;
+}
+
+.app[data-theme] .new-plan-sheet :is(input, select)::placeholder {
+  color: var(--sh-ink-4);
+}
+
+.app[data-theme] .new-plan-sheet :is(input, select):focus-visible {
+  border-color: var(--sh-accent);
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--sh-accent-soft);
+}
+
+/* Room choices: one tidy grid of equal tiles. */
+.app[data-theme] .new-plan-quick-start {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+
+.app[data-theme] .new-plan-quick-start button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: 10px 14px;
+  border: 1px solid var(--sh-line);
+  border-radius: 12px;
+  background: var(--sh-fill);
+  box-shadow: none;
+  color: var(--sh-ink);
+  text-align: left;
+}
+
+.app[data-theme] .new-plan-quick-start button:hover:not(:disabled) {
+  border-color: var(--sh-line-strong, rgba(255, 255, 255, 0.28));
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-quick-start button strong {
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app[data-theme] .new-plan-quick-start button small {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+}
+
+.app[data-theme] .new-plan-quick-start button.is-on,
+.app[data-theme] .new-plan-quick-start button.is-on:hover:not(:disabled) {
+  border-color: var(--sh-accent);
+  background: var(--sh-accent-soft);
+  box-shadow: 0 0 0 1px var(--sh-accent) inset;
+}
+
+.app[data-theme] .new-plan-quick-start button.is-on::after {
+  top: 9px;
+  right: 10px;
+  border: 0;
+  background: var(--sh-accent-fill);
+  color: #fff;
+}
+
+/* Attendance: label, field and button on one line. */
+.app[data-theme] .new-plan-guest-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.app[data-theme] .new-plan-guest-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.app[data-theme] .new-plan-guest-row input {
+  width: 140px;
+}
+
+.app[data-theme] .new-plan-guest-row .btn-solid {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.app[data-theme] .new-plan-guest-row .btn-solid:hover:not(:disabled) {
+  background: var(--sh-fill-3);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-guest-row .btn-solid:disabled {
+  opacity: 1;
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .new-plan-guest-row .hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+}
+
+/* The summary repeated what the tiles already show. */
+.app[data-theme] .new-plan-start-summary {
+  display: none;
+}
+
+.app[data-theme] .new-plan-foot {
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid var(--sh-line-soft);
+  background: transparent;
+}
+
+.app[data-theme] .new-plan-foot-note {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+}
+
+.app[data-theme] .new-plan-foot > button:not(.primary) {
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-2);
+}
+
+.app[data-theme] .new-plan-foot > button:not(.primary):hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-foot > button.primary,
+.app[data-theme] .new-plan-foot > button.primary:hover:not(:disabled) {
+  height: 32px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sh-accent-fill);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 0 16px rgba(10, 132, 255, 0.3);
+}
+
+.app[data-theme] .new-plan-foot > button.primary:disabled {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink-3);
+  box-shadow: none;
+}
+
+/* New plan · room and review steps: flat sections, sentence-case labels,
+   the same tiles and fields as the first step. */
+.app[data-theme] .new-plan-sheet .new-plan-body {
+  padding: 14px 22px 18px;
+  background: transparent;
+}
+
+.app[data-theme] .new-plan-sheet :is(.new-plan-builder-section, .new-plan-preview-panel, .new-plan-review-section, .new-plan-dimension-option) {
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 14px;
+  background: var(--sh-fill);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-section-title strong,
+.app[data-theme] .new-plan-sheet .new-plan-dimension-option strong,
+.app[data-theme] .new-plan-sheet .new-plan-review-section strong {
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app[data-theme] .new-plan-sheet :is(.new-plan-section-title, .new-plan-dimension-option, .new-plan-review-section) small,
+.app[data-theme] .new-plan-sheet .field-help,
+.app[data-theme] .new-plan-sheet .hint {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-section-title > span {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-2);
+  font-size: 11px;
+}
+
+.app[data-theme] .new-plan-sheet .field > label,
+.app[data-theme] .new-plan-sheet .field > span:first-child,
+.app[data-theme] .new-plan-sheet .new-plan-eyebrow,
+.app[data-theme] .new-plan-sheet .new-plan-preview-heading,
+.app[data-theme] .new-plan-sheet .new-plan-room-stats small,
+.app[data-theme] .new-plan-sheet .new-plan-room-stats span > :first-child {
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button {
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1px solid var(--sh-line);
+  border-radius: 12px;
+  background: var(--sh-fill);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button strong {
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button small {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button.active,
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button.active:hover:not(:disabled) {
+  border-color: var(--sh-accent);
+  background: var(--sh-accent-soft);
+  box-shadow: 0 0 0 1px var(--sh-accent) inset;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-advanced-toggle {
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink-2);
+  font-size: 12px;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-advanced-toggle:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-room-stats > * {
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 10px;
+  background: transparent;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-room-stats strong {
+  color: var(--sh-ink);
+  font-size: 13px;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-preview-panel .new-plan-preview-svg {
+  border-radius: 10px;
+  background: #000;
+}
+
+.app[data-theme='light'] .new-plan-sheet .new-plan-preview-panel .new-plan-preview-svg {
+  background: #fff;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-room-stats dt {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-room-stats dd {
+  color: var(--sh-ink);
+  font-family: var(--sh-mono);
+  font-size: 13px;
+}
+
+/* The footer already says the room stays editable. */
+.app[data-theme] .new-plan-sheet .new-plan-after-create {
+  display: none;
+}
+
+.app[data-theme] .new-plan-sheet .new-plan-shape-grid button small {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.app[data-theme] .new-plan-sheet .link-btn {
+  color: #4ea1ff;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme='light'] .new-plan-sheet .link-btn {
+  color: #0062cc;
+}
+
+.app[data-theme] .new-plan-layout-choice button {
+  border: 1px solid var(--sh-line);
+  border-radius: 12px;
+  background: var(--sh-fill);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .new-plan-layout-choice button small {
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .new-plan-layout-choice button.is-on {
+  border-color: var(--sh-accent);
+  background: var(--sh-accent-soft);
+  box-shadow: 0 0 0 1px var(--sh-accent) inset;
+}
+
+.app[data-theme] .new-plan-layout-choice button.is-on .new-plan-choice-mark {
+  border-color: transparent;
+  background: var(--sh-accent-fill);
+  color: #fff;
+}
+
+/* ── Room layout panel: a floating card like the inspector ─────────────── */
+
+.app[data-theme] .room-refine-workspace {
+  border: 1px solid var(--sh-line);
+  border-radius: 16px;
+  background: var(--sh-panel);
+  box-shadow: var(--sh-shadow);
+  backdrop-filter: blur(24px) saturate(140%);
+  color: var(--sh-ink);
+  overflow: hidden;
+}
+
+.app[data-theme] .room-refine-header {
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 12px 8px 14px;
+  border: 0;
+  background: transparent;
+}
+
+.app[data-theme] .room-refine-mark {
+  display: none;
+}
+
+.app[data-theme] .room-refine-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.app[data-theme] .room-refine-body {
+  overflow-x: hidden;
+}
+
+.app[data-theme] .room-refine-body * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app[data-theme] .room-refine-title strong {
+  color: var(--sh-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.app[data-theme] .room-refine-title span {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+}
+
+.app[data-theme] .room-refine-close {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--sh-fill-2);
+  color: var(--sh-ink-2);
+  font-size: 16px;
+}
+
+/* Every segmented control in the room panel uses the white pill. */
+.app[data-theme] :is(.room-refine-workspace, .room-panel) .seg.tabs {
+  display: flex;
+  gap: 2px;
+  height: auto;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 999px;
+  background: var(--sh-fill);
+  box-shadow: none;
+}
+
+.app[data-theme] .room-refine-workspace .room-refine-sections {
+  margin: 0 12px 6px;
+}
+
+.app[data-theme] :is(.room-refine-workspace, .room-panel) .seg.tabs > button {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  min-height: 0;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.app[data-theme] :is(.room-refine-workspace, .room-panel) .seg.tabs > button:hover:not(:disabled):not(.active) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] :is(.room-refine-workspace, .room-panel) .seg.tabs > button.active,
+.app[data-theme] :is(.room-refine-workspace, .room-panel) .seg.tabs > button.active:hover:not(:disabled) {
+  background: var(--sh-on);
+  box-shadow: var(--sh-on-glow);
+  color: var(--sh-on-ink);
+  font-weight: 600;
+}
+
+.app[data-theme] .room-refine-body {
+  padding: 0 12px 12px;
+  background: transparent;
+}
+
+.app[data-theme] .room-refine-body .section {
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--sh-line-soft);
+  background: transparent;
+}
+
+.app[data-theme] .room-refine-body .section:first-child {
+  border-top: 0;
+}
+
+.app[data-theme] .room-refine-body .section-title {
+  margin-bottom: 8px;
+}
+
+.app[data-theme] .room-refine-body .section-title > span:first-child {
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .room-refine-body .section-count {
+  color: var(--sh-ink-3);
+  font-family: var(--sh-mono);
+  font-size: 11.5px;
+}
+
+.app[data-theme] .room-refine-body :is(.field > label, .tool-label) {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app[data-theme] .room-refine-body .room-summary-line,
+.app[data-theme] .room-refine-body .hint {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.app[data-theme] .room-refine-body :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select) {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 8px;
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+  font-size: 13px;
+}
+
+.app[data-theme] .room-refine-body .field-row {
+  gap: 8px;
+}
+
+.app[data-theme] .room-refine-body .actions-row {
+  gap: 6px;
+}
+
+.app[data-theme] .room-refine-body .actions-row > button,
+.app[data-theme] .room-refine-body .actions-row > .btn-outline {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.app[data-theme] .room-refine-body .actions-row > button:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .room-refine-body :is(.actions-row > button.primary, .room-edit-inline > button.primary),
+.app[data-theme] .room-refine-body :is(.actions-row > button.primary, .room-edit-inline > button.primary):hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--sh-accent-fill);
+  color: #fff;
+  font-weight: 600;
+}
+
+.app[data-theme] .room-refine-body :is(.actions-row > button.primary, .room-edit-inline > button.primary):disabled {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink-3);
+}
+
+/* Wall picker: ‹ Wall 3 · 25′ ›, then one card per action. */
+.room-wall-picker {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.room-wall-picker select {
+  flex: 1;
+  min-width: 0;
+}
+
+.app[data-theme] .room-wall-picker .room-wall-step {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 8px;
+  background: var(--sh-fill);
+  color: var(--sh-ink);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.app[data-theme] .room-wall-picker .room-wall-step:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .room-refine-body .room-outline-modes {
+  margin-bottom: 10px;
+}
+
+.app[data-theme] .room-refine-body .wall-action-tabs {
+  margin: 8px 0 10px;
+}
+
+.app[data-theme] .room-refine-body .room-edit-card,
+.app[data-theme] .room-refine-body .room-edit-card.is-prominent {
+  padding: 12px;
+  border: 1px solid var(--sh-line-soft);
+  border-radius: 12px;
+  background: var(--sh-fill);
+  box-shadow: none;
+}
+
+.app[data-theme] .room-refine-body .room-edit-card-title strong {
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.app[data-theme] .room-refine-body .room-edit-card-title small {
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.room-edit-inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.room-edit-inline > .field {
+  flex: 1;
+  margin: 0;
+}
+
+.app[data-theme] .room-edit-inline > button {
+  flex: none;
+  height: 30px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+}
+
+.app[data-theme] .body.is-refine-open,
+.app[data-theme] .body.is-refine-open.is-rail-hidden,
+.app[data-theme] .body.is-refine-open.is-inspector-hidden,
+.app[data-theme] .body.is-refine-open.is-rail-hidden.is-inspector-hidden {
+  gap: 8px;
+  padding: 2px 8px 8px;
+  grid-template-columns: minmax(0, 1fr) 312px;
+  background: transparent;
+}
+
+.app[data-theme] .room-refine-header {
+  display: flex;
+  align-items: center;
+}
+
+.app[data-theme] .room-refine-workspace > .room-refine-sections {
+  width: auto;
+  margin: 0 12px 8px;
+}
+
+.app[data-theme] .room-wall-picker .room-wall-step {
+  display: grid;
+  place-items: center;
+}
+
+.app[data-theme] .room-refine-body .wall-action-tabs > button {
+  padding: 0 4px;
+  font-size: 11.5px;
+}
+
+.app[data-theme] aside.room-refine-workspace.has-sections > .room-refine-sections.seg.tabs {
+  width: auto;
+  margin: 0 12px 8px;
+}
+
+/* ── Command palette (portaled to <body>, so themed from <html>) ──────── */
+
+:root[data-theme] .command-palette {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 16px;
+  background: #161618;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  color: #f5f5f7;
+}
+
+:root[data-theme] .command-palette-header {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: transparent;
+}
+
+:root[data-theme] .command-palette-input {
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f5f5f7;
+}
+
+:root[data-theme] .command-palette-input::placeholder {
+  color: #959595;
+}
+
+:root[data-theme] .command-palette-input:focus-visible {
+  border-color: #0a84ff;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
+}
+
+:root[data-theme='light'] .command-palette {
+  border-color: rgba(0, 0, 0, 0.12);
+  background: #fff;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18);
+  color: #1d1d1f;
+}
+
+:root[data-theme='light'] .command-palette-header {
+  border-bottom-color: rgba(0, 0, 0, 0.07);
+}
+
+:root[data-theme='light'] .command-palette-input {
+  border-color: rgba(0, 0, 0, 0.12);
+  background: rgba(0, 0, 0, 0.035);
+  color: #1d1d1f;
+}
+
+:root[data-theme='light'] .command-palette-input::placeholder {
+  color: #636366;
+}
+
+/* Inspector groups are grids; keep their single column inside the card. */
+.app[data-theme] .inspector .tool-group {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.app[data-theme] .inspector .tool-group > * {
+  min-width: 0;
+}
+
+.app[data-theme] .inspector .selected-item-facts {
+  min-width: 0;
+  width: 100%;
+}
+
+.app[data-theme] .inspector .selected-item-facts > div {
+  gap: 8px;
+  min-width: 0;
+}
+
+.app[data-theme] .inspector .selected-item-facts dt {
+  flex: none;
+}
+
+.app[data-theme] .inspector .selected-item-facts dd {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Status toasts: quiet glass pill, never on top of a canvas bar ─────── */
+
+.app[data-theme] .stage .toast {
+  max-width: min(560px, calc(100% - 48px));
+  padding: 7px 14px;
+  border: 1px solid var(--sh-line);
+  border-radius: 14px;
+  background: var(--sh-panel);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  color: var(--sh-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: bottom 160ms ease;
+}
+
+.app[data-theme] .stage .toast-ok::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--sh-ok);
+}
+
+.app[data-theme] .stage .toast-error {
+  border-color: rgba(255, 69, 58, 0.5);
+  color: var(--sh-ink);
+}
+
+/* The array / table bars sit at the bottom of the canvas; lift the toast
+   above them so neither covers the other. */
+.app[data-theme] .stage:has(.selection-repeat-hud, .table-quick-hud) .toast {
+  bottom: 84px;
+}
+
+.app[data-theme] .stage:has(.table-quick-hud):has(.selection-repeat-hud) .toast {
+  bottom: 140px;
+}
+
+/* ── Welcome header ────────────────────────────────────────────────────── */
+
+/* Legacy styles pin the brand and actions absolutely; inside the shell's
+   three-column header that let the workspace switcher slide under the brand. */
+.app[data-theme] .toolbar .ribbon-titlebar > .brand,
+.app[data-theme] .toolbar .ribbon-titlebar > .ribbon-title-actions {
+  position: static;
+  left: auto;
+  right: auto;
+}
+
+/* No plan open: the plan options bar (Undo, Top/Front/Side, Snap…) has
+   nothing to act on, and the welcome rail already offers New and Open. */
+.app[data-theme] .toolbar.is-welcome-toolbar .ribbon-panel {
+  display: none;
+}
+
+.app[data-theme] .toolbar.is-welcome-toolbar {
+  height: auto;
+  min-height: 0;
+}
+
+/* ── Compact density inside the shell ──────────────────────────────────── */
+
+/* Compact used to set a three-column grid on every .body, which squeezed the
+   welcome screen into a 200px column. Inside the shell the side panels keep
+   their width (narrower ones truncate gear names and layer rows); compact
+   only tightens the gutters and the list rows. */
+.app[data-theme][data-density='compact'] .body.is-plan-dock,
+.app[data-theme][data-density='compact'] .body.is-refine-open {
+  gap: 6px;
+  padding: 0 6px 6px;
+}
+
+.app[data-theme][data-density='compact'] .rail .add-item-row .palette-place {
+  height: 24px;
+  min-height: 24px;
+  font-size: 12px;
+}
+
+.app[data-theme][data-density='compact'] .rail .palette-group-head {
+  min-height: 26px;
+}
+
+/* ── Readability fixes found in the Compact pass ───────────────────────── */
+
+/* The selected workspace pill is white, so its count badge needs dark ink. */
+.app[data-theme] .toolbar .workspace-tabs > button.active .num {
+  color: rgba(0, 0, 0, 0.62);
+  background: rgba(0, 0, 0, 0.08);
+}
+
+/* Inventory readiness filter: the selected chip's label was #3a3a3a on #272727. */
+.app[data-theme='dark'] .inventory-readiness > button.active {
+  color: #000;
+  background: #f2f2f2;
+  border-color: #f2f2f2;
+}
+.app[data-theme='dark'] .inventory-readiness > button.active .num {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+/* Inventory's "Changes save automatically" was clipped to "Changes s…" in the
+   header; the status bar already says it, so the header drops it. */
+.app[data-theme] .toolbar .ribbon-title-actions .autosave-label {
+  display: none;
+}
+
+/* ── Layers tab ────────────────────────────────────────────────────────── */
+
+/* The inspector's sticky header (tabs + "Nothing selected") was transparent,
+   so layer rows scrolled visibly underneath it. */
+.app[data-theme] .inspector .inspector-chrome {
+  background: var(--sh-panel-solid);
+}
+
+/* Main row: eye · thumbnail + name + count · lock · print. Focus / Only moved
+   to the second row, so the name finally has room (it was 0px wide). */
+.app[data-theme] .layer-manager .layer-row-main {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 26px 26px;
+  align-items: center;
+  gap: 2px;
+  min-height: 36px;
+  padding-right: 4px;
+}
+.app[data-theme] .layer-manager .layer-select-surface {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  padding: 4px 6px 4px 2px;
+  text-align: left;
+}
+.app[data-theme] .layer-manager .layer-thumbnail {
+  width: 24px;
+  height: 24px;
+}
+.app[data-theme] .layer-manager .layer-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+}
+.app[data-theme] .layer-manager .layer-copy :is(strong, small) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app[data-theme] .layer-manager .layer-copy small {
+  color: var(--sh-ink-4);
+}
+.app[data-theme] .layer-manager .layer-object-count {
+  min-width: 20px;
+  text-align: right;
+  color: var(--sh-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.app[data-theme] .layer-manager :is(.layer-lock, .layer-print) {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* Second row: Items · count, then Select / Focus / Only on the right, lined up
+   under the name column. */
+.app[data-theme] .layer-manager .layer-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0 4px 4px 30px;
+  background: transparent;
+}
+.app[data-theme] .layer-manager .layer-row-actions .layer-items-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px 4px;
+  font-size: 11.5px;
+  color: var(--sh-ink-3);
+  background: transparent;
+  border: 0;
+  text-align: left;
+}
+.app[data-theme] .layer-manager .layer-row-actions :is(.layer-select, .layer-only) {
+  flex: none;
+  height: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  font-size: 11.5px;
+  line-height: 22px;
+  color: var(--sh-ink-2);
+  background: transparent;
+  align-self: center;
+}
+.app[data-theme] .layer-manager .layer-row-actions :is(.layer-select, .layer-only):hover:not(:disabled) {
+  background: var(--sh-hover, rgba(127, 127, 127, 0.16));
+}
+.app[data-theme] .layer-manager .layer-row-actions .layer-only.is-on {
+  color: #fff;
+  background: var(--sh-accent-fill);
+}
+
+.app[data-theme] .layer-manager .layer-empty-toggle {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 12px 6px 30px;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink-4);
+  font-size: 11.5px;
+  text-align: left;
+}
+.app[data-theme] .layer-manager .layer-empty-toggle:hover:not(:disabled) {
+  color: var(--sh-ink);
+  background: transparent;
+}
+
+/* Group headings: give the group name the room, keep Select / Hide compact. */
+.app[data-theme] .layer-manager .layer-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+.app[data-theme] .layer-manager .layer-group-disclosure {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 2px 4px 4px;
+}
+.app[data-theme] .layer-manager .layer-group-copy {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.app[data-theme] .layer-manager :is(.layer-group-select, .layer-group-visibility) {
+  flex: none;
+  gap: 3px;
+  padding: 0 5px;
+  font-size: 11.5px;
+}
+.app[data-theme] .layer-manager .layer-row-actions {
+  padding-left: 32px;
+}
+.app[data-theme] .layer-manager .layers > li,
+.app[data-theme] .layer-manager .layer-row-main,
+.app[data-theme] .layer-manager .layer-row-actions {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.app[data-theme] .layer-manager .layer-row-actions {
+  padding-left: 30px;
+}
+.app[data-theme] .layer-manager .layer-row-actions :is(.layer-select, .layer-only) {
+  padding: 0 5px;
+}
+.app[data-theme] .layer-manager .layer-row-actions .layer-items-disclosure {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.app[data-theme] .inspector .section.layer-manager {
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.app[data-theme] .layer-manager .layer-row-main {
+  grid-template-columns: 24px minmax(0, 1fr) 24px 24px;
+  gap: 1px;
+}
+.app[data-theme] .layer-manager .layer-eye {
+  width: 24px;
+  min-width: 24px;
+  padding: 0;
+}
+.app[data-theme] .layer-manager .layer-select-surface {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 4px 4px 4px 0;
+}
+.app[data-theme] .layer-manager .layer-thumbnail {
+  width: 22px;
+  height: 22px;
+}
+.app[data-theme] .layer-manager :is(.layer-lock, .layer-print) {
+  width: 24px;
+  height: 24px;
+}
+/* A locked layer showed a grey square with an invisible (#3a3a3a) padlock. */
+.app[data-theme] .layer-manager .layer-lock.is-on {
+  color: var(--sh-accent-text, #4ea1ff);
+  background: color-mix(in srgb, var(--sh-accent-fill) 18%, transparent);
+}
+.app[data-theme] .layer-manager .layer-row-actions {
+  padding-left: 26px;
+}
+.app[data-theme] .layer-manager .layer-row-actions .layer-items-disclosure {
+  flex: 0 0 auto;
+}
+.app[data-theme] .layer-manager .layer-row-actions .layer-select {
+  margin-left: auto;
+}
+
+/* ── Tool rail fits the window ─────────────────────────────────────────── */
+
+/* 22 buttons at 32px plus a divider overflowed a 727px-tall rail, cutting off
+   Calculate at the bottom. The rail scrolls when it must (no visible bar),
+   and on shorter windows the buttons step down to 28px. */
+.app[data-theme] .body.is-plan-dock > .editor-tool-rail {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.app[data-theme] .body.is-plan-dock > .editor-tool-rail::-webkit-scrollbar {
+  display: none;
+}
+@media (max-height: 940px) {
+  .app[data-theme] .editor-tool-rail :is(.editor-tool-actions, .editor-workspace-actions) > button,
+  .app[data-theme] .editor-tool-rail .editor-workspace-split > button:first-child {
+    height: 28px;
+    min-height: 28px;
+  }
+  .app[data-theme] .editor-tool-rail .editor-workspace-split {
+    height: 28px;
+    min-height: 28px;
+  }
+}
+
+/* Open panels (Assets, Properties…) looked identical to the active drawing
+   tool: two white buttons. A panel toggle now shows a soft tint and a blue
+   icon; only the active tool gets the solid fill. */
+.app[data-theme] .editor-tool-rail .editor-workspace-action.is-active,
+.app[data-theme] .editor-tool-rail .editor-workspace-split.is-active > button {
+  background: color-mix(in srgb, var(--sh-accent-fill) 20%, transparent);
+  color: var(--sh-accent-text, #4ea1ff);
+  box-shadow: none;
+}
+.app[data-theme] .editor-tool-rail .editor-workspace-action.is-active svg,
+.app[data-theme] .editor-tool-rail .editor-workspace-split.is-active > button svg {
+  color: inherit;
+}
+.app[data-theme='dark'] { --sh-accent-text: #4ea1ff; }
+.app[data-theme='light'] { --sh-accent-text: #0062cc; }
+
+/* Rail buttons inherited a two-row grid (icon + a hidden label row), so the
+   icon sat at the top and the active tint hung below it into the next button.
+   One row, icon centred; and the little side marker on open panels is gone,
+   the tint already says it. */
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+}
+.app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action)::before {
+  content: none;
 }
