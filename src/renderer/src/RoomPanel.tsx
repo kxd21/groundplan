@@ -736,6 +736,24 @@ export default function RoomPanel({
       if (typeof snap.stampTableSpacing === 'number' && snap.stampTableSpacing > 0) {
         stampTableSpacing.setText(formatLength(snap.stampTableSpacing, units));
       }
+    } else {
+      // Nothing seated yet: start from the layout the brief asks for. The
+      // planner always opened on Theatre, so a banquet brief for 108 guests
+      // was offered 482 theatre seats.
+      void api
+        .showBrief()
+        .then((brief) => {
+          const wanted =
+            brief?.layoutType === 'banquet'
+              ? 'banquet'
+              : brief?.layoutType === 'classroom'
+                ? 'schoolroom'
+                : brief?.layoutType === 'theatre'
+                  ? 'theatre'
+                  : null;
+          if (wanted) setRvStyle(wanted);
+        })
+        .catch(() => {});
     }
     setSessionHydrated(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- hydrate once per plan open after model loads

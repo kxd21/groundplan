@@ -8,14 +8,11 @@
 
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
-import { classify, type ItemView } from '../../inventory/classify.js';
 import { UNITS_PER_INCH, type UnitSystem } from '../../format/units.js';
 import { elevationAxis } from './plan-view.js';
 
 const MIN_SILHOUETTE_HEIGHT = 36 * UNITS_PER_INCH;
 const PAD = 28;
-const FRONT_VIEWS: ReadonlySet<ItemView> = new Set(['front', 'front-side', 'rear']);
-const SIDE_VIEWS: ReadonlySet<ItemView> = new Set(['side', 'front-side']);
 
 export interface ElevationItem {
   id: number;
@@ -59,33 +56,30 @@ interface Silhouette {
   selected: boolean;
 }
 
-function resolveView(hint: ElevationInventoryHint): ItemView {
-  const raw = hint.view;
-  if (raw === 'plan' || raw === 'front' || raw === 'side' || raw === 'rear' || raw === 'front-side') {
-    return raw;
-  }
-  return classify(hint.name).view;
-}
-
-function hasElevationSibling(
-  item: ElevationItem,
-  planView: 'front' | 'side',
-  inventory: ElevationInventoryHint[] | undefined,
-): boolean {
-  if (!inventory?.length) return false;
-  const wanted = planView === 'front' ? FRONT_VIEWS : SIDE_VIEWS;
-  const base = classify(item.name).baseName.toLowerCase();
-  return inventory.some((hint) => {
-    if (!wanted.has(resolveView(hint))) return false;
-    return classify(hint.name).baseName.toLowerCase() === base;
-  });
+/**
+ * How tall an item stands, when its name says so: the third figure of
+ * "Stage 24' x 12' x 24\"". Anything else gets the default silhouette.
+ *
+ * `ElevationItem.height` is the plan DEPTH, not a height. Using it for the
+ * silhouette drew a 24x12ft stage twelve feet tall and a 30ft cable run as a
+ * 30ft tower in Front and Side views.
+ */
+export function standingHeight(name: string): number | null {
+  const match = name.match(
+    /\d+(?:\.\d+)?\s*(?:['’]|ft|["”]|in)?\s*[xX×]\s*\d+(?:\.\d+)?\s*(?:['’]|ft|["”]|in)?\s*[xX×]\s*(\d+(?:\.\d+)?)\s*(['’]|ft|feet|["”]|in)?/,
+  );
+  if (!match) return null;
+  const n = Number(match[1]);
+  if (!(n > 0)) return null;
+  const unit = match[2];
+  const inches = unit === '"' || unit === '”' || unit === 'in';
+  return inches ? n * UNITS_PER_INCH : n * 12 * UNITS_PER_INCH;
 }
 
 function silhouettesFor(
   items: ElevationItem[],
   planView: 'front' | 'side',
   selected: ReadonlySet<number>,
-  inventory: ElevationInventoryHint[] | undefined,
 ): Silhouette[] {
   const axis = elevationAxis(planView);
   return items.map((item) => {
@@ -93,10 +87,8 @@ function silhouettesFor(
     // Front: width along X. Side: plan depth (height) along Y.
     const span = axis === 'y' ? Math.max(item.height, UNITS_PER_INCH) : Math.max(item.width, UNITS_PER_INCH);
     const elev = item.elevation != null && Number.isFinite(item.elevation) ? item.elevation : 0;
-    // No FV/SV sibling → extruded silhouette at least 36″ tall.
-    const body = hasElevationSibling(item, planView, inventory)
-      ? Math.max(item.height, UNITS_PER_INCH)
-      : Math.max(item.height, MIN_SILHOUETTE_HEIGHT);
+    // The name's own height when it gives one; otherwise a 36″ silhouette.
+    const body = standingHeight(item.name) ?? MIN_SILHOUETTE_HEIGHT;
     return {
       id: item.id,
       name: item.name,
@@ -170,7 +162,6 @@ export function ElevationCanvas({
   selectedIds,
   units: _units,
   onSelect,
-  inventory,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -194,7 +185,7 @@ export function ElevationCanvas({
     }
 
     const selected = new Set(selectedIds);
-    const boxes = silhouettesFor(items, planView, selected, inventory);
+    const boxes = silhouettesFor(items, planView, selected);
     boxesRef.current = boxes;
 
     if (!fittedRef.current) {
@@ -263,7 +254,7 @@ export function ElevationCanvas({
         ctx.restore();
       }
     }
-  }, [inventory, items, planView, selectedIds]);
+  }, [items, planView, selectedIds]);
 
   useEffect(() => {
     fittedRef.current = false;

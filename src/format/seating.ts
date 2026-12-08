@@ -107,7 +107,11 @@ export function addSeating(doc: RVDocument, index: DocumentIndex, request: Seati
     const result = placeGear(doc, live, name, x, y, known);
     if (!result.ok || !result.created?.length) return result;
 
-    created.push(...result.created);
+    // Only the placed shape itself. A matched clone also reports the outline
+    // inside it, which doubled the selection ("70 selected" for 35 pieces) and
+    // handed geometry ids to callers that link the first id as the table and
+    // the rest as its chairs.
+    created.push(result.created[0]!);
     placed++;
 
     if (rotate) {
