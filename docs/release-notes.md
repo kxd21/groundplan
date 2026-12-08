@@ -3,6 +3,32 @@
 Installers for a first-time setup. Existing copies can update from
 **Help → Check for Updates** or from a signed update folder on a USB drive.
 
+### A cleaner, faster workspace
+
+- A new look throughout, with a Guide panel that walks through quick drawing
+  and every tool.
+- Placing gear needs no confirm step: click to drop. While placing, **R** /
+  **Shift+R** turns the next piece 15° and **[ ]** turns it 90°.
+- The gear list is grouped by category. Press **Tab** to hide the panels,
+  **F** to focus one layer, and use Present mode to show the plan cleanly.
+- A live **Pull sheet** tab compares what the plan needs with what you own.
+
+### Gear
+
+- Pull sheet gear, DXF symbol import, and a clear **Add gear** panel.
+
+### Columns and curves
+
+- Edit a column's exact size and position, and draw measured arcs: click
+  both ends and the bow, or type a radius.
+
+### Bring your own AI
+
+- **Settings → App → AI assistants** lets an assistant you already use
+  (Claude Desktop, ChatGPT desktop, Cursor or any MCP client) draw in
+  Groundplan. There's no built-in AI and no API key, and it's off by default.
+- Seat caps on table layouts now drop the tables left without chairs.
+
 ### Room Viewer plans open as Room Viewer drew them
 
 - Walls draw at their real 4″ thickness, door openings cut through them, and
