@@ -155,7 +155,8 @@ for (const action of CONTROL_SURFACE_ACTIONS) {
 let stale = 0;
 for (const [name, text] of files) {
   const target = join(pluginDir, name);
-  const current = existsSync(target) ? readFileSync(target, 'utf8') : null;
+  // Windows checkouts may turn LF into CRLF; that is not a stale file.
+  const current = existsSync(target) ? readFileSync(target, 'utf8').replace(/\r\n/g, '\n') : null;
   if (current === text) continue;
   stale++;
   if (check) {
