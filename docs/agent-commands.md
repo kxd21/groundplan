@@ -175,3 +175,23 @@ Two surfaces, deliberately: `list_commands` is for driving the live app through
 file with no app running. `npm run test:mcp` walks a full round trip — open,
 find by name, move, verify the coordinate changed, undo, verify it changed back,
 save byte-identical.
+
+## Guide and "Ask AI to draw"
+
+- `guide.open` opens the Guide panel (Help ▸ Guide, the ? button in the title bar, or "Learn to draw a plan" on Home): a step-by-step Quick draw walkthrough and a tour of every tool. Content lives in `src/renderer/src/guide/guide-content.ts`.
+- `ai.draw` opens the Guide's **Ask AI** tab. Requests go to whichever assistant is registered in `src/renderer/src/guide/draw-assist.ts`:
+
+```ts
+import { registerDrawAssistant } from './guide/draw-assist.js';
+registerDrawAssistant({
+  id: 'claude',
+  label: 'Claude',
+  ai: true,
+  async draw({ prompt, context }, { runCommand, notify }) {
+    // edit the plan, then e.g. runCommand('view.fit')
+    return { ok: true, summary: 'Drew sections A–H.' };
+  },
+});
+```
+
+Outside the bundle the same hook is `window.groundplanDrawAssist.register(...)`. Groundplan ships no AI of its own: users bring their own assistant via Settings → AI assistants, and the Ask AI tab points them there. With nothing registered, a built-in "Quick actions" assistant maps plain requests (dimension the room, seating for 200, build a stage, add a door) onto the commands above.

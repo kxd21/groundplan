@@ -542,6 +542,31 @@ export const COMMAND_CATALOG: CommandDef[] = [
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
+    id: 'view.panels',
+    title: 'Hide or show all panels',
+    subtitle: 'Just the plan; press Tab again to bring them back',
+    keywords: ['panels', 'hide', 'full canvas', 'clean', 'tab'],
+    section: 'View',
+    shortcut: 'Tab',
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
+    id: 'view.present',
+    title: 'Present mode',
+    subtitle: 'Plan only, no toolbars; Esc leaves',
+    keywords: ['present', 'client', 'fullscreen', 'show', 'review'],
+    section: 'View',
+    shortcut: 'F',
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
+    id: 'view.focus-layer-exit',
+    title: 'Exit layer focus',
+    keywords: ['layer', 'focus', 'dim', 'solo'],
+    section: 'View',
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
     id: 'settings.open',
     title: 'Settings',
     section: 'Help',
@@ -552,6 +577,20 @@ export const COMMAND_CATALOG: CommandDef[] = [
     title: 'Keyboard shortcuts',
     section: 'Help',
     shortcut: '?',
+  },
+  {
+    id: 'guide.open',
+    title: 'Guide',
+    subtitle: 'Draw a diagram step by step, and learn every tool',
+    section: 'Help',
+    keywords: ['help', 'tutorial', 'tour', 'learn', 'onboarding', 'getting started', 'how'],
+  },
+  {
+    id: 'ai.draw',
+    title: 'Ask AI to draw',
+    subtitle: 'Describe what you want on the plan',
+    section: 'Help',
+    keywords: ['ai', 'assistant', 'claude', 'generate', 'auto', 'draw for me'],
   },
 ];
 

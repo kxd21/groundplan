@@ -135,6 +135,8 @@ import BackgroundImageDialog from './BackgroundImageDialog.js';
 import { scaleBackgroundToSegment } from './background-calibrate.js';
 import PlanFolderWorkspace from './PlanFolderWorkspace.js';
 import WelcomeHome from './WelcomeHome.js';
+import GuidePanel, { GUIDE_SEEN_KEY, type GuideTab } from './guide/GuidePanel.js';
+import type { GuideContext } from './guide/guide-content.js';
 import { flattenInsertLeaves, matchInsertItem } from '../../inventory/insert-catalog.js';
 import { type PlanIdentityFields, type ShowKitInfo } from './ShowSetupPanel.js';
 import { suggestKit } from '../../format/kit-fit.js';
@@ -711,6 +713,15 @@ export function App() {
   const [bulkDeleteWarning, setBulkDeleteWarning] = useState(25);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [guideTab, setGuideTab] = useState<GuideTab>('quick');
+  const [guideSeen, setGuideSeen] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_SEEN_KEY) === '1';
+    } catch {
+      return true;
+    }
+  });
   const [hoverTip, setHoverTip] = useState<{
     text: string;
     left: number;
@@ -900,6 +911,10 @@ export function App() {
     ok: number;
     untracked: number;
   } | null>(null);
+  /** Per-item need vs stock for the live pull sheet in the Assets panel. */
+  const [allocationLines, setAllocationLines] = useState<
+    Map<string, { owned: number | null; shortfall: number; state: string }>
+  >(new Map());
   const [roomSizeText, setRoomSizeText] = useState<string | null>(null);
   const [roomCeilingHeight, setRoomCeilingHeight] = useState<number>(0);
   const [elevationDraft, setElevationDraft] = useState('');
@@ -972,6 +987,22 @@ export function App() {
   const [stageRebuild, setStageRebuild] = useState<import('../../format/stage.js').StageBuild | null>(
     null,
   );
+  /**
+   * The "turn while placing" angle, in degrees. R / Shift+R and [ / ] change it
+   * while a stamp is armed, and every further copy lands already turned, so a
+   * row of angled pieces is click, click, click instead of place-then-rotate.
+   */
+  /**
+   * How much chrome surrounds the plan. `hidden` (Tab) drops the side panels
+   * and the tool rail; `present` (F) also drops the toolbar and status bar so a
+   * client sees only the drawing. Esc or the same key brings everything back.
+   */
+  const [chrome, setChrome] = useState<'normal' | 'hidden' | 'present'>('normal');
+  /** The layer that layer focus is working in, for the on-canvas chip. */
+  const [focusLayerId, setFocusLayerId] = useState<string | null>(null);
+  const [placeTurn, setPlaceTurn] = useState(0);
+  const placeTurnRef = useRef(0);
+  placeTurnRef.current = placeTurn;
   const [collisionPending, setCollisionPending] = useState<{
     overlaps: OverlapHit[];
     suggested?: { x: number; y: number };
@@ -2141,7 +2172,14 @@ export function App() {
         dispatchTool({ type: 'settled', epoch: effect.epoch, ok: true });
         return;
       }
-      const placeOptions = placeOnParentId != null ? { allowOverlap: true as const } : undefined;
+      const turn = placeTurnRef.current;
+      const placeOptions =
+        placeOnParentId != null || turn
+          ? {
+              ...(placeOnParentId != null ? { allowOverlap: true as const } : {}),
+              ...(turn ? { rotate: turn } : {}),
+            }
+          : undefined;
       const result = await runEffect(effect, {
         ...api,
         placeGear: (description, x, y, options) =>
@@ -2252,10 +2290,12 @@ export function App() {
             suggested,
             retry: async (opts: { allowOverlap?: boolean; nudge?: boolean }) => {
               setCollisionPending(null);
-              const placeOptions =
-                placeOnParentId != null
-                  ? { allowOverlap: true as const, ...opts }
-                  : opts;
+              const turnNow = placeTurnRef.current;
+              const placeOptions = {
+                ...(placeOnParentId != null ? { allowOverlap: true as const } : {}),
+                ...(turnNow ? { rotate: turnNow } : {}),
+                ...opts,
+              };
               const retryResult = await runEffect(effect, {
                 ...api,
                 placeGear: (description, x, y, options) =>
@@ -2278,9 +2318,18 @@ export function App() {
               dispatchTool({ type: 'settled', epoch: effect.epoch, ok: retryResult.ok });
             },
           };
-          setCollisionPending(pending);
-          showStatus(formatCollisionPrompt(overlaps), 6000);
-          dispatchTool({ type: 'settled', epoch: effect.epoch, ok: false });
+          // No confirm step while placing: placing the same item again and
+          // again was the most-complained-about chore, and a blocking
+          // "nudge / allow / cancel" choice on every touch made it worse. Move
+          // it clear when there is a free spot beside, otherwise place it where
+          // it was clicked; either way one ⌘Z undoes it.
+          await pending.retry(suggested ? { nudge: true } : { allowOverlap: true });
+          showStatus(
+            `${suggested ? 'Moved clear of' : 'Placed over'} ${overlaps[0]?.name ?? 'another item'} · ${
+              api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'
+            } to undo`,
+            4200,
+          );
           return;
         }
         notify(result.reason);
@@ -2398,8 +2447,20 @@ export function App() {
   }, [dispatchTool, openCreateDialog, showStatus, toolRef]);
 
   /** Leave stamp mode and open Properties so rotate / repeat are one click away. */
+  // A new placement starts square: leaving the stamp (Esc, another tool) clears
+  // the turn so it never leaks into the next, unrelated item.
+  const stampArmed = tool.tool.kind === 'stamp';
+  useEffect(() => {
+    if (!stampArmed && placeTurnRef.current !== 0) {
+      placeTurnRef.current = 0;
+      setPlaceTurn(0);
+    }
+  }, [stampArmed]);
+
   const finishPlacement = useCallback(() => {
     const hadSelection = selectedIds.length > 0;
+    placeTurnRef.current = 0;
+    setPlaceTurn(0);
     setArmedInventoryId(null);
     dispatchTool({ type: 'pick', choice: SELECT });
     if (hadSelection) {
@@ -3091,11 +3152,14 @@ export function App() {
         notify('This plan is read-only, so items cannot be placed on it.');
         return;
       }
+      const turn = placeTurnRef.current;
       const reply = (await api.inventoryPlace(
         id,
         x,
         y,
-        placeOnParentId != null ? { allowOverlap: true } : undefined,
+        placeOnParentId != null || turn
+          ? { ...(placeOnParentId != null ? { allowOverlap: true } : {}), ...(turn ? { rotate: turn } : {}) }
+          : undefined,
       )) as {
         ok: boolean;
         reason?: string;
@@ -3128,13 +3192,15 @@ export function App() {
         });
         showStatus(`${placeMethodStatus(reply.method)} · still armed: click or drag again`);
       } else if (reply.overlaps?.length) {
-        setCollisionPending({
-          overlaps: reply.overlaps,
+        const overlaps = reply.overlaps;
+        const settle = {
+          overlaps,
           suggested: reply.suggested,
-          retry: async (opts) => {
+          retry: async (opts: { allowOverlap?: boolean; nudge?: boolean }) => {
             setCollisionPending(null);
             const again = (await api.inventoryPlace(id, x, y, {
               ...(placeOnParentId != null ? { allowOverlap: true } : {}),
+              ...(turn ? { rotate: turn } : {}),
               ...opts,
             })) as typeof reply;
             if (again.ok && again.doc) {
@@ -3144,11 +3210,28 @@ export function App() {
                 setSelection(null);
                 void attachPlacedToParent(again.created);
               }
-              showStatus(placeMethodStatus(again.method));
+              const name =
+                inventoryRows.find((row) => row.id === id)?.name ??
+                recentInventory.find((row) => row.id === id)?.name ??
+                'item';
+              rememberRecentInventory(id, name);
+              // Same keep-placing flow as a clean drop: still armed afterwards.
+              setArmedInventoryId(id);
+              dispatchTool({
+                type: 'pick',
+                choice: { kind: 'stamp', stamp: { what: 'inventory', id, name } },
+              });
+              showStatus(
+                `${settle.suggested ? 'Moved clear of' : 'Placed over'} ${overlaps[0]?.name ?? 'another item'} · ${
+                  api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'
+                } to undo`,
+                4200,
+              );
             } else if (again.reason) notify(again.reason);
           },
-        });
-        showStatus(formatCollisionPrompt(reply.overlaps), 6000);
+        };
+        // No confirm step: settle the overlap automatically (see applyToolEffect).
+        await settle.retry(settle.suggested ? { nudge: true } : { allowOverlap: true });
       } else {
         notify(reply.reason ?? 'Could not place that item');
       }
@@ -3163,18 +3246,36 @@ export function App() {
         notify('This plan is read-only, so gear cannot be placed on it.');
         return;
       }
-      const reply = (await api.placeGear(
-        description,
-        x,
-        y,
-        placeOnParentId != null ? { allowOverlap: true } : undefined,
-      )) as {
+      const turn = placeTurnRef.current;
+      const baseOptions = {
+        ...(placeOnParentId != null ? { allowOverlap: true } : {}),
+        ...(turn ? { rotate: turn } : {}),
+      };
+      type GearReply = {
         ok: boolean;
         reason?: string;
         doc?: Doc;
         method?: string;
         created?: number[];
+        overlaps?: Array<{ id: number; name: string; area: number; fraction: number }>;
+        suggested?: { x: number; y: number };
       };
+      let reply = (await api.placeGear(
+        description,
+        x,
+        y,
+        Object.keys(baseOptions).length ? baseOptions : undefined,
+      )) as GearReply;
+      let settledNote: string | null = null;
+      if (!reply.ok && reply.overlaps?.length) {
+        // No confirm step: settle the overlap automatically (see applyToolEffect).
+        const nudge = Boolean(reply.suggested);
+        settledNote = `${nudge ? 'Moved clear of' : 'Placed over'} ${reply.overlaps[0]?.name ?? 'another item'}`;
+        reply = (await api.placeGear(description, x, y, {
+          ...baseOptions,
+          ...(nudge ? { nudge: true } : { allowOverlap: true }),
+        })) as GearReply;
+      }
       if (reply.ok && reply.doc) {
         setDoc(reply.doc as Doc);
         if (reply.created?.length) {
@@ -3189,7 +3290,11 @@ export function App() {
           type: 'pick',
           choice: { kind: 'stamp', stamp: { what: 'gear', description } },
         });
-        showStatus(`${placeMethodStatus(reply.method, description)} · still armed: click or drag again`);
+        showStatus(
+          settledNote
+            ? `${settledNote} · ${api.platform === 'darwin' ? '⌘Z' : 'Ctrl+Z'} to undo`
+            : `${placeMethodStatus(reply.method, description)} · still armed: click or drag again`,
+        );
       } else {
         notify(reply.reason ?? `Could not place ${description}`);
       }
@@ -3537,6 +3642,23 @@ export function App() {
       applied((await api.batch('rotate', selectedIds, degrees)) as { ok: boolean; reason?: string; doc?: Doc });
     },
     [selectedIds, applied],
+  );
+
+  /** Changes the "turn while placing" angle and turns the piece just placed to match. */
+  const turnWhilePlacing = useCallback(
+    (delta: number) => {
+      const next = (((placeTurnRef.current + delta) % 360) + 360) % 360;
+      placeTurnRef.current = next;
+      setPlaceTurn(next);
+      if (selectedIds.length) void rotateSelection(delta);
+      showStatus(
+        next === 0
+          ? 'Placing square · R turns 15°, [ ] turn 90°'
+          : `Placing turned ${next}° · R / Shift+R turn 15°, [ ] turn 90°`,
+        3200,
+      );
+    },
+    [selectedIds.length, rotateSelection, showStatus],
   );
 
   const rotateEachSelection = useCallback(
@@ -4216,6 +4338,20 @@ export function App() {
         dispatchTool({ type: 'pick', choice: SELECT });
         return;
       }
+      // Turn while placing. With a stamp armed, R turns the next copy 15°
+      // (Shift+R back 15°) and also turns the piece just put down, so what you
+      // see is what the next click drops. Outside placing, R stays Rectangle.
+      if (
+        !mod &&
+        !e.altKey &&
+        doc?.editable &&
+        e.key.toLowerCase() === 'r' &&
+        toolRef.current.tool.kind === 'stamp'
+      ) {
+        e.preventDefault();
+        turnWhilePlacing(e.shiftKey ? -15 : 15);
+        return;
+      }
       if (!mod && !e.altKey && doc?.editable && /^[lre]$/i.test(e.key)) {
         e.preventDefault();
         const shape = ({ l: 'line', r: 'rect', e: 'ellipse' } as const)[e.key.toLowerCase() as 'l' | 'r' | 'e'];
@@ -4292,6 +4428,11 @@ export function App() {
         return;
       }
 
+      if ((e.key === '[' || e.key === ']') && doc?.editable && toolRef.current.tool.kind === 'stamp') {
+        e.preventDefault();
+        turnWhilePlacing(e.key === '[' ? -90 : 90);
+        return;
+      }
       if ((e.key === '[' || e.key === ']') && doc?.editable && selectedIds.length) {
         e.preventDefault();
         void rotateSelection(e.key === '[' ? -90 : 90);
@@ -4415,6 +4556,7 @@ export function App() {
     deleteSelection,
     moveSelection,
     rotateSelection,
+    turnWhilePlacing,
     groupPlanSelection,
     ungroupPlanSelection,
     printOpen,
@@ -4607,6 +4749,82 @@ export function App() {
     },
     [showStatus],
   );
+
+  /**
+   * Layer focus: keep one layer bright and selectable, dim the rest. Unlike
+   * Only, the other layers stay on screen, so you still see what you are
+   * placing against. Esc or the chip on the canvas leaves.
+   */
+  const focusLayer = useCallback(
+    (id: string) => {
+      if (!doc) return;
+      if (focusLayerId === id) {
+        setIsolationFocusIds(null);
+        setFocusLayerId(null);
+        showStatus('Left layer focus');
+        return;
+      }
+      const ids = new Set<number>();
+      for (const primitive of doc.scene.primitives) {
+        if (primitive.discipline === id) ids.add(primitive.selectId);
+      }
+      const layer = LAYERS.find((candidate) => candidate.id === id);
+      setVisible((current) => (current.has(id) ? current : new Set([...current, id])));
+      setIsolationFocusIds([...ids]);
+      setFocusLayerId(id);
+      showStatus(`Focused on ${layer?.label ?? id} · other layers dimmed · Esc leaves`, 3500);
+    },
+    [doc, focusLayerId, showStatus],
+  );
+
+  useEffect(() => {
+    if (isolationFocusIds == null && focusLayerId != null) setFocusLayerId(null);
+  }, [isolationFocusIds, focusLayerId]);
+
+  // Tab hides every panel, F presents, Esc comes back. Tab only does this when
+  // nothing in the interface has keyboard focus (the canvas or the page), so
+  // keyboard users can still Tab through controls inside panels and dialogs.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!doc || view !== 'plan') return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (typing) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const onCanvasOrPage =
+        !target ||
+        target === document.body ||
+        target.tagName === 'CANVAS' ||
+        !!target.closest('.plan-canvas-host');
+      if (e.key === 'Escape' && chrome !== 'normal') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setChrome('normal');
+        return;
+      }
+      if (e.key === 'Tab' && !e.shiftKey && onCanvasOrPage) {
+        e.preventDefault();
+        setChrome((current) => (current === 'normal' ? 'hidden' : 'normal'));
+        return;
+      }
+      if (e.key.toLowerCase() === 'f' && !e.shiftKey && onCanvasOrPage) {
+        e.preventDefault();
+        setChrome((current) => (current === 'present' ? 'normal' : 'present'));
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [doc, view, chrome]);
+
+  useEffect(() => {
+    if (!doc || view !== 'plan') setChrome('normal');
+  }, [doc, view]);
 
   const layerCounts = useMemo(() => {
     const idsByLayer = new Map<string, Set<number>>(LAYERS.map((layer) => [layer.id, new Set()]));
@@ -5094,6 +5312,7 @@ export function App() {
   useEffect(() => {
     if (!doc) {
       setAllocationSummary(null);
+      setAllocationLines(new Map());
       return;
     }
     let cancelled = false;
@@ -5108,6 +5327,14 @@ export function App() {
           result.summary.shortLines -
           result.summary.untrackedLines -
           result.summary.conceptualLines,
+      );
+      setAllocationLines(
+        new Map(
+          result.lines.map((line) => [
+            line.name.trim().toLowerCase(),
+            { owned: line.owned, shortfall: line.shortfall, state: line.state },
+          ]),
+        ),
       );
       setAllocationSummary({
         short: result.summary.shortLines,
@@ -5399,6 +5626,16 @@ export function App() {
           setPlanView('side');
           showStatus('Side elevation', 2200);
           return;
+        case 'view.panels':
+          setChrome((current) => (current === 'normal' ? 'hidden' : 'normal'));
+          return;
+        case 'view.present':
+          setChrome((current) => (current === 'present' ? 'normal' : 'present'));
+          return;
+        case 'view.focus-layer-exit':
+          setIsolationFocusIds(null);
+          setFocusLayerId(null);
+          return;
         case 'isolation.exit':
           if (isolationFocusIds != null) {
             setIsolationFocusIds(null);
@@ -5463,6 +5700,16 @@ export function App() {
           return;
         case 'help.shortcuts':
           setShortcutsOpen(true);
+          return;
+        case 'guide.open':
+          setGuideTab('quick');
+          setGuideOpen(true);
+          setGuideSeen(true);
+          return;
+        case 'ai.draw':
+          setGuideTab('ai');
+          setGuideOpen(true);
+          setGuideSeen(true);
           return;
         case 'edit.undo':
           void undo();
@@ -5581,6 +5828,17 @@ export function App() {
     ],
   );
 
+  const guideContext = useMemo<GuideContext>(
+    () => ({
+      hasDoc: !!doc,
+      editable: !!doc?.editable,
+      hasRoom: !!doc?.hasRoom,
+      revision: doc?.revision ?? 0,
+      lastCommandId,
+    }),
+    [doc, lastCommandId],
+  );
+
   const commandCatalog = useMemo<RunnableCommand[]>(
     () =>
       COMMAND_CATALOG.map((def) => ({
@@ -5639,7 +5897,7 @@ export function App() {
 
   return (
     <div
-      className="app"
+      className={`app${chrome !== 'normal' && doc && view === 'plan' ? ` is-chrome-${chrome}` : ''}`}
       data-platform={api.platform}
       data-theme={darkMode ? 'dark' : 'light'}
       data-density={density}
@@ -5684,6 +5942,15 @@ export function App() {
         </div>
       )}
 
+      <GuidePanel
+        open={guideOpen}
+        tab={guideTab}
+        onTab={setGuideTab}
+        onClose={() => setGuideOpen(false)}
+        context={guideContext}
+        onRunCommand={runCommand}
+        notify={notify}
+      />
       <CommandPalette
         open={commandPaletteOpen}
         catalog={commandCatalog}
@@ -6180,6 +6447,19 @@ export function App() {
               onClick={() => setCommandPaletteOpen(true)}
             >
               <span className="command-palette-trigger-label">{shortcut('K')}</span>
+            </button>
+            <button
+              type="button"
+              className={`icon-btn ribbon-action gp-guide-launcher${guideSeen ? '' : ' has-dot'}${guideOpen ? ' is-on' : ''}`}
+              data-tooltip="Guide: draw a diagram step by step, learn every tool, or ask AI"
+              aria-label="Guide"
+              aria-pressed={guideOpen}
+              onClick={() => {
+                setGuideOpen((open) => !open);
+                setGuideSeen(true);
+              }}
+            >
+              <IconHelp size={15} />
             </button>
             {view === 'gear' && gear && (
               <div className="doc-title">
@@ -7937,9 +8217,9 @@ export function App() {
                       className={equipmentSource === 'plan' ? 'active' : ''}
                       aria-selected={equipmentSource === 'plan'}
                       onClick={() => setEquipmentSource('plan')}
-                      title={`On plan (${inventoryTotal.toLocaleString()})`}
+                      title={`Pull sheet: what this plan needs against stock (${inventoryTotal.toLocaleString()})`}
                     >
-                      <span className="tab-label">On plan</span>
+                      <span className="tab-label">Pull sheet</span>
                     </button>
                   </div>
                   {/* Shown while something is actually armed, not always. This
@@ -7986,9 +8266,27 @@ export function App() {
                   ) : (
                     <div className="plan-items-palette">
                       <div className="section-title">
-                        <span>Items placed on this plan</span>
+                        <span>Pull sheet · live from this plan</span>
                         <span className="num">{inventoryTotal.toLocaleString()}</span>
                       </div>
+                      {allocationSummary && (
+                        <div className="pull-sheet-summary" role="status">
+                          <span className={`pull-chip${allocationSummary.short ? ' is-short' : ' is-ok'}`}>
+                            {allocationSummary.short
+                              ? `${allocationSummary.short} short`
+                              : 'Nothing short'}
+                          </span>
+                          <span className="pull-chip">{allocationSummary.ok} covered</span>
+                          {allocationSummary.untracked > 0 && (
+                            <span
+                              className="pull-chip is-untracked"
+                              title="Placed on the plan but no stock count is recorded in Inventory"
+                            >
+                              {allocationSummary.untracked} no stock count
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div className="search inv-search">
                         <IconSearch size={13} />
                         <input
@@ -8026,7 +8324,28 @@ export function App() {
                                     {item.name}
                                     {item.category && <em className="icat">{item.category}</em>}
                                   </span>
-                                  <span className="icount num">{item.count}</span>
+                                  {(() => {
+                                    const line = allocationLines.get(item.name.trim().toLowerCase());
+                                    if (!line || line.state === 'conceptual') {
+                                      return <span className="icount num">{item.count}</span>;
+                                    }
+                                    return (
+                                      <span
+                                        className={`icount num pull-need is-${line.state}`}
+                                        title={
+                                          line.owned == null
+                                            ? `Need ${item.count} · no stock count recorded`
+                                            : line.shortfall > 0
+                                              ? `Need ${item.count} · own ${line.owned} · ${line.shortfall} short`
+                                              : `Need ${item.count} · own ${line.owned}`
+                                        }
+                                      >
+                                        {item.count}
+                                        <small>/{line.owned ?? '?'}</small>
+                                        {line.shortfall > 0 && <em>−{line.shortfall}</em>}
+                                      </span>
+                                    );
+                                  })()}
                                   <IconPlus size={12} className="inv-plus" />
                                 </button>
                               </li>
@@ -8056,6 +8375,24 @@ export function App() {
                           }}
                         >
                           Full schedule
+                        </button>
+                        <button
+                          type="button"
+                          className="is-primary"
+                          onClick={() => {
+                            void (async () => {
+                              const owned = (catalogInventory?.items ?? [])
+                                .filter((item) => typeof item.quantityOwned === 'number')
+                                .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
+                              const reply = await api.pullSheetExport(owned);
+                              if (reply.cancelled) return;
+                              if (reply.ok)
+                                showStatus(`Exported pull sheet${reply.path ? ` · ${reply.path.split(/[\\/]/).pop()}` : ''}`, 4000);
+                              else notify(reply.reason ?? 'Could not export pull sheet');
+                            })();
+                          }}
+                        >
+                          Export pull sheet
                         </button>
                       </div>
                     </div>
@@ -8151,6 +8488,27 @@ export function App() {
             `${view === 'plan' && doc?.dimensionWarning ? ' has-dimension-warning' : ''}`
           }
         >
+          {view === 'plan' && doc && (chrome !== 'normal' || focusLayerId) && (
+            <div className="canvas-mode-chips" role="status" aria-live="polite">
+              {focusLayerId && (
+                <span className="canvas-mode-chip is-focus">
+                  <span className="canvas-mode-dot" aria-hidden />
+                  Focus: {LAYERS.find((layer) => layer.id === focusLayerId)?.label ?? focusLayerId}
+                  <button type="button" onClick={() => runCommand('view.focus-layer-exit')}>
+                    Exit
+                  </button>
+                </span>
+              )}
+              {chrome !== 'normal' && (
+                <span className="canvas-mode-chip">
+                  {chrome === 'present' ? 'Presenting' : 'Panels hidden'}
+                  <button type="button" onClick={() => setChrome('normal')}>
+                    {chrome === 'present' ? 'Esc' : 'Tab'} to show
+                  </button>
+                </span>
+              )}
+            </div>
+          )}
           {view === 'inventory' ? (
             <InventoryView
               inventory={inventory}
@@ -8836,6 +9194,7 @@ export function App() {
               onOpenShortcuts={() => void runCommand('help.shortcuts')}
               onOpenSettings={() => void runCommand('settings.open')}
               onOpenCommandPalette={() => void runCommand('palette.open')}
+              onOpenGuide={() => void runCommand('guide.open')}
               commandPaletteShortcut={shortcut('K')}
             />
           )}
@@ -9126,6 +9485,11 @@ export function App() {
               <span className="tool-state-message">
                 {toolBannerState.message}
                 {toolBannerState.emphasis && <strong>{toolBannerState.emphasis}</strong>}
+                {tool.tool.kind === 'stamp' && (
+                  <small className="tool-state-hint">
+                    {placeTurn ? ` · turned ${placeTurn}°` : ''} · R turns 15° · [ ] 90°
+                  </small>
+                )}
               </span>
               {toolBannerState.actions.map((action) =>
                 action.id === 'save-dimension' ? (
@@ -9850,7 +10214,9 @@ export function App() {
                     </strong>
                     <small>
                       {tool.tool.kind === 'stamp'
-                        ? 'Click to place more · drag a placed piece to adjust it'
+                        ? placeTurn
+                          ? `Click to place more, turned ${placeTurn}° · R turns 15° · [ ] 90°`
+                          : 'Click to place more · R turns 15° · [ ] 90° · drag a placed piece to adjust it'
                         : tool.tool.kind === 'span'
                           ? toolBannerState?.message ?? 'Follow the prompt over the plan'
                         : tool.tool.kind === 'path'
@@ -12059,6 +12425,20 @@ export function App() {
                                       aria-label={`${unprintedLayers.has(layer.id) ? 'Include' : 'Leave'} ${layer.label} ${unprintedLayers.has(layer.id) ? 'on' : 'off'} printed sheets`}
                                     >
                                       <IconPrint size={13} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`layer-only layer-focus${focusLayerId === layer.id ? ' is-on' : ''}`}
+                                      onClick={() => focusLayer(layer.id)}
+                                      disabled={!doc || count === 0}
+                                      aria-pressed={focusLayerId === layer.id}
+                                      title={
+                                        focusLayerId === layer.id
+                                          ? `Leave focus on ${layer.label}`
+                                          : `Work on ${layer.label} only; other layers stay visible but dimmed`
+                                      }
+                                    >
+                                      Focus
                                     </button>
                                     <button
                                       type="button"

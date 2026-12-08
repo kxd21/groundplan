@@ -952,6 +952,14 @@ function findDocNode(doc: RVDocument, id: number): RVNode | null {
  * After a successful place inside applyEdit: block, nudge, or allow overlap.
  * Returning ok:false rolls the place back via applyEdit.
  */
+/** The "turn while placing" angle from place options, in radians (0 when unset). */
+function placementTurnRadians(options?: PlaceMoveOverlapOptions): number {
+  const degrees = options?.rotate;
+  if (typeof degrees !== 'number' || !Number.isFinite(degrees)) return 0;
+  const wrapped = ((degrees % 360) + 360) % 360;
+  return wrapped === 0 ? 0 : (wrapped * Math.PI) / 180;
+}
+
 function settlePlacedOverlap(
   doc: RVDocument,
   result: EditRunResult,
@@ -3341,6 +3349,14 @@ function buildMenu(): void {
           label: 'Keyboard Shortcuts…',
           click: () => mainWindow?.webContents.send('menu:shortcuts'),
         },
+        {
+          label: 'Guide: Draw a Diagram…',
+          click: () => mainWindow?.webContents.send('menu:guide'),
+        },
+        {
+          label: 'Ask AI to Draw…',
+          click: () => mainWindow?.webContents.send('menu:ai-draw'),
+        },
         { type: 'separator' },
         { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
         { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
@@ -4684,12 +4700,14 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const guarded = (run: (s: Session) => EditRunResult) =>
       applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
 
+    const extraTurn = placementTurnRadians(options);
     const finish = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
-      if (!reply.ok || alignAngle == null || !reply.created?.length) return reply;
+      const turn = (alignAngle ?? 0) + extraTurn;
+      if (!reply.ok || turn === 0 || !reply.created?.length) return reply;
       const rotated = applyEdit((s) => {
         const node = s.index.byId.get(reply.created![0]!);
         if (!node) return { ok: false, reason: 'placed item missing' };
-        return rotateNode(s.loaded.document, node, alignAngle!);
+        return rotateNode(s.loaded.document, node, turn);
       });
       if (!rotated.ok) return reply;
       return { ...reply, doc: rotated.doc, created: reply.created, method: reply.method };
@@ -5069,12 +5087,14 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const guarded = (run: (s: Session) => EditRunResult) =>
       applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
 
+    const extraTurn = placementTurnRadians(options);
     const alignIfDoor = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
-      if (!reply.ok || alignAngle == null || !reply.created?.length) return reply;
+      const turn = (alignAngle ?? 0) + extraTurn;
+      if (!reply.ok || turn === 0 || !reply.created?.length) return reply;
       const rotated = applyEdit((s) => {
         const node = s.index.byId.get(reply.created![0]!);
         if (!node) return { ok: false, reason: 'placed item missing' };
-        return rotateNode(s.loaded.document, node, alignAngle!);
+        return rotateNode(s.loaded.document, node, turn);
       });
       if (!rotated.ok) return reply;
       return {

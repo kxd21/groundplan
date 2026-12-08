@@ -20786,6 +20786,87 @@ svg.add-item-preview {
   .editor-workspaces-label { padding-top: 5px; }
 }
 
+/* -------------------------------------------------------------------------
+   Gear palette groups
+
+   Browsing the gear palette shows fixed groups (Video, Audio, Lighting…)
+   with a colour dot each, collapsed until opened, instead of one long list.
+   ------------------------------------------------------------------------- */
+
+.file-list.palette .palette-group {
+  list-style: none;
+  padding: 0;
+  border-top: 1px solid var(--line, rgba(127, 127, 127, 0.18));
+}
+
+.file-list.palette .palette-group:first-child {
+  border-top: 0;
+}
+
+.file-list.palette .palette-group-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-1, inherit);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-list.palette .palette-group-head:hover:not(:disabled) {
+  background: var(--hover, rgba(127, 127, 127, 0.12));
+  color: var(--ink-1, inherit);
+}
+
+.file-list.palette .palette-group-head:focus-visible {
+  outline: 2px solid #0a84ff;
+  outline-offset: 1px;
+}
+
+.file-list.palette .palette-group-caret {
+  width: 10px;
+  font-size: 10px;
+  color: var(--ink-3, #8a8a8a);
+}
+
+.file-list.palette .palette-group-dot {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+}
+
+.file-list.palette .palette-group-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-list.palette .palette-group-count {
+  font-weight: 400;
+  font-size: 11px;
+  color: var(--ink-3, #8a8a8a);
+}
+
+.file-list.palette .palette-group-items {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.arming .tool-state-hint {
+  margin-left: 2px;
+  font-size: 12px;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
 /* ------------------------------------------------------------- add gear */
 
 .add-gear {
