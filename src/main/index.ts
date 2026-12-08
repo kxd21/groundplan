@@ -269,6 +269,8 @@ import {
   offsetRoomWall,
   openPlanModel,
   placeScreenProjectorPair,
+  placeProjection,
+  type ProjectionRequest,
   placementElevations,
   placedItems,
   planAllocation,
@@ -2059,6 +2061,7 @@ const RESULT_CHANNELS = new Set([
   'plan:column-delete',
   'plan:add-cable-path',
   'plan:place-av-pair',
+  'plan:place-projection',
   'plan:set-elevation',
   'plan:selection-elevation',
   'plan:selection-elevations',
@@ -7156,6 +7159,63 @@ function seedSeatingTemplate(
   handle('plan:place-av-pair', (_event, x: number, y: number) =>
     applyEdit((s) => placeScreenProjectorPair(s, { x: Number(x) || 0, y: Number(y) || 0 })),
   );
+
+  /**
+   * Lens calculator: projector at a computed throw in front of the selected (or
+   * a new) screen. Uses the gear library's symbol for the projector when the
+   * inventory has one, so the plan shows the real body rather than a box.
+   */
+  handle('plan:place-projection', async (_event, request: ProjectionRequest) => {
+    if (!request || typeof request !== 'object') return { ok: false, reason: 'nothing to place' };
+    const name = String(request.projectorName ?? '').trim() || 'Projector';
+    const body = {
+      width: Math.max(1, Number(request.body?.width) || 240),
+      depth: Math.max(1, Number(request.body?.depth) || 300),
+    };
+    let library: ReturnType<typeof loadBuffer>['document'] | null = null;
+    let lookFor = name;
+    const item = inventory.items.find((entry) => normaliseName(entry.name) === normaliseName(name));
+    if (item?.symbolPath && existsSync(item.symbolPath)) {
+      try {
+        let source = symbolCache.get(item.symbolPath);
+        if (!source) {
+          source = loadBuffer(await readFile(item.symbolPath), item.symbolPath).document;
+          symbolCache.set(item.symbolPath, source);
+        }
+        if (isLibrary(source)) {
+          library = source;
+          lookFor = item.symbolName ?? item.name;
+        }
+      } catch {
+        library = null;
+      }
+    }
+    const footprint = item?.width && item?.height ? { width: item.width, height: item.height } : { width: body.width, height: body.depth };
+    let outcome: ReturnType<typeof placeProjection> | null = null;
+    const reply = applyEdit((s) =>
+      (outcome = placeProjection(
+        s,
+        {
+          screenNodeId: request.screenNodeId == null ? null : Number(request.screenNodeId),
+          projectorName: name,
+          body,
+          throwDistance: Number(request.throwDistance),
+          screenWidth: Math.max(12, Number(request.screenWidth) || 0),
+          screenHeight: Math.max(12, Number(request.screenHeight) || 0),
+          aspectLabel: typeof request.aspectLabel === 'string' ? request.aspectLabel.slice(0, 12) : undefined,
+        },
+        (doc, index, x, y) => {
+          if (library) {
+            const built = placeFromLibrary(doc, library, lookFor, x, y);
+            if (built.ok) return built;
+          }
+          return placeGear(doc, index, name, x, y, footprint);
+        },
+      )),
+    );
+    const done = outcome as ReturnType<typeof placeProjection> | null;
+    return reply.ok ? { ...reply, note: done?.note, primary: done?.primary } : reply;
+  });
 
   handle('plan:set-elevation', async (_event, key: string, elevation: number | null) => {
     const s = session;

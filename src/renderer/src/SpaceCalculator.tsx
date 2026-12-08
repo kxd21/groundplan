@@ -3,6 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatLength, parseLength, type UnitSystem } from '../../format/units.js';
 import { IconCalculator } from './icons.js';
 import { SnappySlider } from './SnappySlider.js';
+import LensCalculator, { type ProjectionPlacement, type ScreenSeed } from './calculators/LensCalculator.js';
+import ScreenCalculator from './calculators/ScreenCalculator.js';
 
 interface Props {
   open: boolean;
@@ -10,13 +12,17 @@ interface Props {
   roomWidth?: number;
   roomHeight?: number;
   onClose: () => void;
+  /** Places a projector at a computed throw; omitted when no plan is open. */
+  onPlaceProjector?: (placement: ProjectionPlacement) => void;
+  /** Tells the user where a placed projector will go. */
+  placeProjectorHint?: string;
   /** Moves the calculator into a window of its own beside the plan. */
   onPopOut?: () => void;
   /** Shown as the whole page of its own window: no close button, fills the window. */
   standalone?: boolean;
 }
 
-type Mode = 'quick' | 'room' | 'seating' | 'spread' | 'stage' | 'convert';
+type Mode = 'quick' | 'room' | 'seating' | 'spread' | 'stage' | 'lens' | 'screen' | 'convert';
 type SpreadMode = 'between' | 'around';
 
 interface CalculationHistoryEntry {
@@ -96,8 +102,9 @@ export function evaluateMath(input: string): number | null {
   return value != null && index === source.length && Number.isFinite(value) ? value : null;
 }
 
-export default function SpaceCalculator({ open, units, roomWidth, roomHeight, onClose, onPopOut, standalone }: Props) {
+export default function SpaceCalculator({ open, units, roomWidth, roomHeight, onClose, onPopOut, standalone, onPlaceProjector, placeProjectorHint }: Props) {
   const [mode, setMode] = useState<Mode>('quick');
+  const [screenSeed, setScreenSeed] = useState<ScreenSeed | null>(null);
   const [expression, setExpression] = useState('60 * 40');
   const [width, setWidth] = useState(() => roomWidth ? formatLength(roomWidth, units) : units === 'metric' ? '20m' : "60'");
   const [depth, setDepth] = useState(() => roomHeight ? formatLength(roomHeight, units) : units === 'metric' ? '12m' : "40'");
@@ -269,6 +276,8 @@ export default function SpaceCalculator({ open, units, roomWidth, roomHeight, on
             ['seating', 'Seating'],
             ['spread', 'Spread'],
             ['stage', 'Stage'],
+            ['lens', 'Lens'],
+            ['screen', 'Screen'],
             ['convert', 'Convert'],
           ] as Array<[Mode, string]>).map(([id, label]) => (
             <button key={id} className={mode === id ? 'is-active' : ''} onClick={() => setMode(id)}>{label}</button>
@@ -400,6 +409,20 @@ export default function SpaceCalculator({ open, units, roomWidth, roomHeight, on
               </div>
             </>
           )}
+          {/* Kept mounted while hidden so their inputs survive a tab switch. */}
+          <div hidden={mode !== 'lens'}>
+            <LensCalculator units={units} seed={screenSeed} onPlace={onPlaceProjector} placeHint={placeProjectorHint} />
+          </div>
+          <div hidden={mode !== 'screen'}>
+            <ScreenCalculator
+              units={units}
+              roomDepth={roomHeight}
+              onSendToLens={(screen) => {
+                setScreenSeed((current) => ({ ...screen, key: (current?.key ?? 0) + 1 }));
+                setMode('lens');
+              }}
+            />
+          </div>
           {mode === 'convert' && (
             <>
               <div className="calc-fields one">{lengthInput('Length to convert', convertValue, setConvertValue)}</div>

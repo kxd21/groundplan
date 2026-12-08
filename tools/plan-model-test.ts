@@ -26,6 +26,8 @@ import {
   dimensionOneWall,
   dimensionTheRoom,
   openPlanModel,
+  placeProjection,
+  placedItems,
   planAllocation,
   planModelView,
   planReport,
@@ -100,6 +102,66 @@ async function main(): Promise<void> {
     check('and the ones that do not, do not', !view.seatingStyles.find((s) => s.id === 'theatre')!.needsTable);
     check('placed items are counted', view.itemCount === 1, `${view.itemCount}`);
     check('no stage yet', view.stage === null);
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\nplacing a projector from the lens calculator\n');
+
+  {
+    const session = await open();
+    commit(session, () => createRectangularRoom(session, 60 * F, 80 * F, 'imperial'));
+    const before = placedItems(session.loaded.document).length;
+    const placed = commit(session, () =>
+      placeProjection(session, {
+        projectorName: 'Barco UDX-4K40',
+        body: { width: 259.8, depth: 326.8 },
+        throwDistance: 40 * F,
+        screenWidth: 20 * F,
+        screenHeight: 11.25 * F,
+        aspectLabel: '16:9',
+      }),
+    );
+    check('the projection places', placed.ok, placed.reason);
+    const items = placedItems(session.loaded.document);
+    check('a screen and a projector are added', items.length === before + 2, `${before} -> ${items.length}`);
+    const screen = items.find((i) => /^Screen/.test(i.name));
+    const projector = items.find((i) => i.name === 'Barco UDX-4K40');
+    check('the screen is named for its size', screen?.name === "Screen 11' 3\" x 20' 16:9", screen?.name);
+    if (screen && projector) {
+      const centreGap = Math.hypot(projector.x - screen.x, projector.y - screen.y);
+      // Lens at 40 ft, so the body centre is half its depth further.
+      check('the projector lens is at the throw distance', Math.abs(centreGap - (40 * F + 326.8 / 2)) < 2, `${centreGap / F} ft`);
+      check('in front of the screen, down the room', projector.y > screen.y);
+    }
+    if (screen) {
+      const aimed = commit(session, () =>
+        placeProjection(session, {
+          screenNodeId: screen.nodeId,
+          projectorName: 'Aimed projector',
+          body: { width: 200, depth: 300 },
+          throwDistance: 30 * F,
+          screenWidth: 20 * F,
+          screenHeight: 11.25 * F,
+        }),
+      );
+      check('a selected screen is aimed at rather than duplicated', aimed.ok && placedItems(session.loaded.document).filter((i) => /^Screen/.test(i.name)).length === 1, aimed.reason);
+      const second = placedItems(session.loaded.document).find((i) => i.name === 'Aimed projector');
+      check(
+        'at its throw from the selected screen',
+        !!second && Math.abs(Math.hypot(second.x - screen.x, second.y - screen.y) - (30 * F + 150)) < 2,
+        second ? `${Math.hypot(second.x - screen.x, second.y - screen.y) / F} ft` : 'missing',
+      );
+    }
+    const reject = commit(session, () =>
+      placeProjection(session, {
+        projectorName: 'X',
+        body: { width: 100, depth: 100 },
+        throwDistance: 0,
+        screenWidth: 10 * F,
+        screenHeight: 5 * F,
+      }),
+    );
+    check('a zero throw is refused', !reject.ok);
   }
 
   // -------------------------------------------------------------------------
