@@ -4130,3 +4130,324 @@
   border: 0 !important;
   box-shadow: none !important;
 }
+
+/* ── DialKit look for the side panel (Prince, Dec 8) ───────────────────────
+   Rows are filled rounded pills with the label on the left and the value on
+   the right; every group heading folds its section (useCollapsibleGroups);
+   sliders are one filled pill with the label and value inside. */
+.app[data-theme='dark'] {
+  --dk-row: var(--sh-fill-2);
+  --dk-row-hover: var(--sh-fill-3);
+  --dk-slider-fill: rgba(255, 255, 255, 0.15);
+  --dk-handle: rgba(255, 255, 255, 0.7);
+}
+.app[data-theme='light'] {
+  --dk-row: rgba(0, 0, 0, 0.05);
+  --dk-row-hover: rgba(0, 0, 0, 0.08);
+  --dk-slider-fill: rgba(0, 0, 0, 0.11);
+  --dk-handle: rgba(0, 0, 0, 0.55);
+}
+
+/* Section headers: title on the left, chevron on the right. */
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 24px;
+  cursor: pointer;
+  user-select: none;
+  border-radius: 6px;
+}
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label::after { order: 1; }
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label::before {
+  content: '';
+  order: 2;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  background: var(--sh-ink-3);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.25 8 9.75l3.5-3.5'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+  transition: transform 140ms ease;
+}
+.app[data-theme] .inspector .tool-group[data-collapsed='true'] > .tool-label::before {
+  transform: rotate(-90deg);
+}
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label:hover::before { background: var(--sh-ink); }
+.app[data-theme] .inspector .tool-group[data-collapsible='true'] > .tool-label:focus-visible {
+  outline: 2px solid var(--gp-accent, #0a84ff);
+  outline-offset: 2px;
+}
+.app[data-theme] .inspector .tool-group[data-collapsed='true'] > :not(.tool-label) {
+  display: none !important;
+}
+.app[data-theme] .inspector .selected-item-section > section > .tool-group[data-collapsed='true'] {
+  padding-bottom: 8px;
+}
+
+/* Label/value pill rows. */
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: var(--dk-row);
+  transition: background 120ms ease;
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))):hover {
+  background: var(--dk-row-hover);
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))):focus-within {
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff);
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) > label {
+  margin: 0;
+  white-space: nowrap;
+}
+.app[data-theme] .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  height: 28px;
+  padding: 0;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-align-last: right;
+}
+.app[data-theme] .inspector .selected-item-section .field-row:has(> .field) {
+  gap: 4px;
+}
+
+/* Read-only facts: the same pills, stacked with a small gap. */
+.app[data-theme] .inspector .selected-item-facts {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .inspector .selected-item-facts > div {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+}
+.app[data-theme] .inspector .selected-item-facts dt {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.app[data-theme] .inspector .selected-item-facts dd {
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Segmented choices: one filled pill, the picked option raised. */
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+}
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button {
+  flex: 1 1 0;
+  min-height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-2);
+}
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button:hover:not(:disabled):not(.is-on) {
+  background: var(--dk-row);
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button.is-on,
+.app[data-theme] .inspector .selected-item-section .seg:not(.tabs) > button.is-on:hover:not(:disabled) {
+  background: var(--dk-slider-fill);
+  color: var(--sh-ink);
+}
+
+/* Quiet secondary buttons inside the panel are filled pills, no outline. */
+.app[data-theme] .inspector .selected-item-section :is(.btn-outline, .text-action) {
+  min-height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section :is(.btn-outline, .text-action):hover:not(:disabled) {
+  background: var(--dk-row-hover);
+  color: var(--sh-ink);
+}
+
+/* Sliders: one filled pill, label left and value right, a thin handle. */
+.app[data-theme] .snappy-slider,
+.app[data-theme] .snappy-slider.is-compact {
+  position: relative;
+  gap: 0;
+  padding-bottom: 0;
+}
+.app[data-theme] .snappy-slider-header {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 0 10px;
+  pointer-events: none;
+}
+.app[data-theme] .snappy-slider-label {
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app[data-theme] .snappy-slider-value {
+  pointer-events: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .snappy-slider-input,
+.app[data-theme='dark'] .snappy-slider-input {
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .snappy-slider-value:focus-within {
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff);
+}
+.app[data-theme] .snappy-slider-track-wrap { height: 30px; }
+.app[data-theme] .snappy-slider-track,
+.app[data-theme='dark'] .snappy-slider-track {
+  top: 0;
+  height: 100%;
+  transform: none;
+  border-radius: 8px;
+  background: var(--dk-row);
+}
+.app[data-theme] .snappy-slider-fill { background: var(--dk-slider-fill); }
+.app[data-theme] .snappy-slider-mark,
+.app[data-theme='dark'] .snappy-slider-mark {
+  top: auto;
+  bottom: 4px;
+  height: 4px;
+  background: var(--sh-ink-4);
+  opacity: 0.45;
+}
+.app[data-theme] .snappy-slider-thumb {
+  top: 0;
+  height: 100%;
+  justify-content: center;
+  transform: translateX(-50%);
+}
+.app[data-theme] .snappy-slider-thumb-triangle,
+.app[data-theme] .snappy-slider-thumb-label { display: none; }
+.app[data-theme] .snappy-slider-thumb-square {
+  width: 2px;
+  height: 14px;
+  border-radius: 1px;
+  background: var(--dk-handle);
+}
+.app[data-theme] .snappy-slider:hover .snappy-slider-thumb-square,
+.app[data-theme] .snappy-slider.is-dragging .snappy-slider-thumb-square { background: var(--sh-ink); }
+
+/* Text formatting is an ordinary foldable section, not a tinted card. */
+.app[data-theme] .inspector .selected-item-section > section > .tool-group.text-format-inspector {
+  padding: 12px 0 !important;
+  border: 0;
+  border-top: 1px solid var(--sh-line-soft);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.app[data-theme] .inspector .text-format-heading button:not(.primary) {
+  width: 100%;
+  min-height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+  box-shadow: none;
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .text-format-heading button:not(.primary):hover:not(:disabled) {
+  background: var(--dk-row-hover);
+}
+.app[data-theme] .inspector .text-format-heading button { flex: 1 1 auto; }
+.app[data-theme] .inspector .selected-item-section :is(.field > textarea, .rotation-row input, .text-format-number input) {
+  border: 0 !important;
+  border-radius: 8px;
+  background: var(--dk-row) !important;
+  box-shadow: none !important;
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section :is(.field > textarea, .rotation-row input, .text-format-number input):focus {
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff) !important;
+}
+.app[data-theme] .inspector .selected-item-section :is(.text-format-toggle-grid button, .rotation-row button, .text-angle-presets button) {
+  border: 0;
+  border-radius: 8px;
+  background: var(--dk-row);
+  box-shadow: none;
+  color: var(--sh-ink-2);
+}
+.app[data-theme] .inspector .selected-item-section :is(.text-format-toggle-grid button, .rotation-row button, .text-angle-presets button):hover:not(:disabled) {
+  background: var(--dk-row-hover);
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section .text-format-toggle-grid button.is-on,
+.app[data-theme] .inspector .selected-item-section .text-format-toggle-grid button.is-on:hover:not(:disabled) {
+  background: var(--dk-slider-fill);
+  color: var(--sh-ink);
+}
+.app[data-theme] .inspector .selected-item-section .text-angle-presets { gap: 4px; }
+.app[data-theme] .inspector .selected-item-section .text-angle-presets button { min-height: 24px; }
+/* Position & size: the X/Y/W/D/Z boxes are filled pills too. */
+.app[data-theme] .inspector .selected-item-section .transform-row :is(.size-row input, > input) {
+  border: 0 !important;
+  border-radius: 8px;
+  background: var(--dk-row) !important;
+  box-shadow: none !important;
+  color: var(--sh-ink);
+  text-align: right;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row :is(.size-row input, > input):hover:not(:disabled) {
+  background: var(--dk-row-hover) !important;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row :is(.size-row input, > input):focus {
+  box-shadow: inset 0 0 0 1px var(--gp-accent, #0a84ff) !important;
+}
+.app[data-theme] .inspector .selected-item-section .field > input:not(.num):not([type='checkbox']) {
+  font-family: inherit;
+}
+.app[data-theme] .snappy-slider .snappy-slider-input {
+  height: 24px;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  text-align: right;
+}

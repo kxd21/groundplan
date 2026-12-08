@@ -23,6 +23,7 @@ import { InventoryView, type InventoryState } from './InventoryView.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
+import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
 import { planViewLabel, type PlanViewMode } from './plan-view.js';
 import { SettingsDialog, type SettingsAppPreferences } from './SettingsDialog.js';
@@ -1148,6 +1149,7 @@ export function App() {
   const [annotationColor, setAnnotationColor] = useState('#242424');
   const annotationInputRef = useRef<HTMLTextAreaElement | null>(null);
   const inspectorRef = useRef<HTMLElement | null>(null);
+  useCollapsibleGroups(inspectorRef);
   /** Snap step in logical units; 0 is off. Object alignment always applies. */
   const [snapStep, setSnapStep] = useState(UNITS_PER_INCH);
   /** Last non-zero snap, so the magnet toggle can restore Off ↔ step. */
@@ -12104,11 +12106,8 @@ export function App() {
 
                     {selection.cls === 'RVLabel' && selection.textStyle && (
                       <div className="tool-group text-format-inspector">
+                        <span className="tool-label">Text formatting</span>
                         <div className="text-format-heading">
-                          <span>
-                            <small>Typography</small>
-                            <strong>Advanced text formatting</strong>
-                          </span>
                           {textEditingId === selection.nodeId ? (
                             <button className="primary" onClick={() => void commitTextEditing(true)}>Done editing</button>
                           ) : (
