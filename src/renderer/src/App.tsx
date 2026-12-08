@@ -528,6 +528,8 @@ export function App() {
   const [unitSystem, setUnitSystem] = useState<'imperial' | 'metric'>('imperial');
   const [folder, setFolder] = useState<string | null>(null);
   const [entries, setEntries] = useState<FileEntry[]>([]);
+  /** Set while the browsed folder's drive is unplugged or unreadable. */
+  const [folderUnavailable, setFolderUnavailable] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const [recent, setRecent] = useState<RecentFile[]>([]);
   const [planFolders, setPlanFolders] = useState<PlanFolderState | null>(null);
@@ -1448,6 +1450,37 @@ export function App() {
 
   useEffect(refreshPlanFolders, [refreshPlanFolders]);
 
+  // Plugging in or ejecting a drive refreshes everything that lists files, so
+  // a show on a USB stick appears (or greys out) without a relaunch. Coming
+  // back to the window does the same, for drives mounted while it was hidden.
+  const folderRef = useRef(folder);
+  folderRef.current = folder;
+  useEffect(() => {
+    const refreshFileLists = () => {
+      refreshRecent();
+      refreshPlanFolders();
+      const browsed = folderRef.current;
+      if (browsed) {
+        api
+          .listDirectory(browsed)
+          .then((list) => {
+            setEntries(list);
+            setFolderUnavailable(null);
+          })
+          .catch((err) => {
+            setEntries([]);
+            setFolderUnavailable(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err));
+          });
+      }
+    };
+    const stop = api.onVolumesChanged(refreshFileLists);
+    window.addEventListener('focus', refreshFileLists);
+    return () => {
+      stop();
+      window.removeEventListener('focus', refreshFileLists);
+    };
+  }, [refreshRecent, refreshPlanFolders]);
+
   const refreshRecoveries = useCallback(() => {
     api.recoveryList().then(setRecoveries).catch(() => undefined);
   }, []);
@@ -1646,6 +1679,7 @@ export function App() {
       if (!dir) return;
       setFolder(dir);
       setEntries(await api.listDirectory(dir));
+      setFolderUnavailable(null);
       dispatchWorkspace({ type: 'browse-source', source: 'folder' });
       setView('plan');
       enterMode('place');
@@ -8620,7 +8654,7 @@ export function App() {
                                 disabled={plan.missing || busy}
                                 title={
                                   plan.missing
-                                    ? `Original file not found:\n${plan.path}`
+                                    ? `${plan.unavailableMessage ?? 'Original file not found'}:\n${plan.path}`
                                     : `${plan.path}\n${formatBytes(plan.size)}`
                                 }
                               >
@@ -8628,7 +8662,7 @@ export function App() {
                                 <span className="recent-copy">
                                   <span className="recent-name">{plan.name.replace(/\.[^.]+$/, '')}</span>
                                   <span className="recent-meta">
-                                    <span>{plan.missing ? 'Original file missing' : plan.sourceFolder}</span>
+                                    <span>{plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}</span>
                                     <span aria-hidden="true">·</span>
                                     <span>{plan.extension}</span>
                                     <span className={`plan-folder-status is-${plan.status}`}>
@@ -8668,7 +8702,10 @@ export function App() {
                       onClick={() => {
                         void api
                           .listDirectory(folder)
-                          .then(setEntries)
+                          .then((list) => {
+                            setEntries(list);
+                            setFolderUnavailable(null);
+                          })
                           .catch((err) => notify(err instanceof Error ? err.message : String(err)));
                       }}
                     >
@@ -8698,7 +8735,9 @@ export function App() {
                         </button>
                       </li>
                     ))}
-                    {filtered.length === 0 && <li className="empty">No plans match that filter.</li>}
+                    {filtered.length === 0 && (
+                      <li className="empty">{folderUnavailable ?? 'No plans match that filter.'}</li>
+                    )}
                   </ul>
                 </>
               ) : planRailSource === 'folder' ? (
@@ -8974,17 +9013,22 @@ export function App() {
                       {recent.map((entry) => (
                         <li key={entry.path}>
                           <button
-                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}`}
+                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}${entry.unavailable ? ' is-unavailable' : ''}`}
                             onClick={() => load(entry.path)}
-                            title={`${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`}
+                            disabled={!!entry.unavailable}
+                            title={
+                              entry.unavailable
+                                ? `${entry.unavailableMessage}\n${entry.path}`
+                                : `${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
+                            }
                           >
-                            <IconFile size={14} />
+                            {entry.unavailable ? <IconWarning size={14} /> : <IconFile size={14} />}
                             <span className="recent-copy">
                               <span className="recent-name">{entry.name.replace(/\.[^.]+$/, '')}</span>
                               <span className="recent-meta">
                                 <span>{entry.folder}</span>
                                 <span aria-hidden="true">·</span>
-                                <span>{formatRecentTime(entry.openedAt)}</span>
+                                <span>{entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}</span>
                               </span>
                             </span>
                             <span className="recent-ext">{entry.extension}</span>

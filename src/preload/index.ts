@@ -254,6 +254,12 @@ const api = {
     ipcRenderer.on('app:update-progress', handler);
     return () => ipcRenderer.removeListener('app:update-progress', handler);
   },
+  /** A USB stick, external drive or network share was connected or ejected. */
+  onVolumesChanged: (fn: () => void): (() => void) => {
+    const handler = () => fn();
+    ipcRenderer.on('volumes:changed', handler);
+    return () => ipcRenderer.removeListener('volumes:changed', handler);
+  },
   onRecoveryChanged: (fn: () => void): (() => void) => {
     const handler = () => fn();
     ipcRenderer.on('recovery:changed', handler);

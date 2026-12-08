@@ -205,11 +205,16 @@ export default function WelcomeHome({
           <div className="welcome-recent-grid">
             {matchingRecent.map((entry, index) => (
               <div className="welcome-recent-card-wrap" key={entry.path}>
-                <button className="welcome-recent-card" onClick={() => onOpenPath(entry.path)} title={entry.path}>
+                <button
+                  className={`welcome-recent-card${entry.unavailable ? ' is-unavailable' : ''}`}
+                  onClick={() => onOpenPath(entry.path)}
+                  disabled={!!entry.unavailable}
+                  title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
+                >
                   <span className={`welcome-plan-preview preview-${index % 4}`} aria-hidden="true"><i /><i /><i /><i /><b /></span>
-                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{entry.folder} · {entry.extension}</small><small>{openedLabel(entry.openedAt)}</small></span>
+                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{entry.folder} · {entry.extension}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
                 </button>
-                {onDuplicatePath ? (
+                {onDuplicatePath && !entry.unavailable ? (
                   <button
                     type="button"
                     className="welcome-recent-duplicate"
