@@ -7207,183 +7207,172 @@ export function App() {
                   and what is left is genuinely contextual: the row appears with
                   the selection it acts on and reads as an answer to "what can I
                   do with this?" */}
-              <span className="object-tools-count" aria-live="polite">
-                {selectedIds.length} selected
+              <span
+                className="object-tools-count"
+                aria-live="polite"
+                title={selectedIds.length === 1 && selection ? selection.name ?? selection.cls.replace(/^RV/, '') : undefined}
+              >
+                {selectedIds.length === 1 && selection
+                  ? selection.name ?? selection.cls.replace(/^RV/, '')
+                  : `${selectedIds.length} selected`}
               </span>
-              <span className="seg-divider" aria-hidden />
-              <button
-                className="icon-btn"
-                onClick={() => void rotateSelection(-90)}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Rotate left 90° ([)"
-                aria-label="Rotate anticlockwise"
-              >
-                <IconRotateLeft />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void rotateSelection(90)}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Rotate right 90° (])"
-                aria-label="Rotate clockwise"
-              >
-                <IconRotateRight />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void flipSelection('horizontal')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Flip shapes horizontally"
-                aria-label="Flip horizontal"
-              >
-                <IconFlipHorizontal />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void flipSelection('vertical')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Flip shapes vertically"
-                aria-label="Flip vertical"
-              >
-                <IconFlipVertical />
-              </button>
-              <span className="seg-divider" aria-hidden />
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('align-left')}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip="Align selected shapes left"
-                aria-label="Align left"
-              >
-                <IconAlignLeft />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('align-center')}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip="Align selected shapes to horizontal centre"
-                aria-label="Align centre"
-              >
-                <IconAlignCenter />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('align-right')}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip="Align selected shapes right"
-                aria-label="Align right"
-              >
-                <IconAlignRight />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('align-top')}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip="Align selected shapes to top"
-                aria-label="Align top"
-              >
-                <IconAlignTop />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('align-middle')}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip="Align selected shapes to vertical middle"
-                aria-label="Align middle"
-              >
-                <IconAlignMiddle />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('align-bottom')}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip="Align selected shapes to bottom"
-                aria-label="Align bottom"
-              >
-                <IconAlignBottom />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('distribute-horizontal')}
-                disabled={!doc?.editable || selectedIds.length < 3}
-                data-tooltip="Distribute three or more shapes horizontally"
-                aria-label="Distribute horizontally"
-              >
-                <IconDistributeHorizontal />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void arrangeSelection('distribute-vertical')}
-                disabled={!doc?.editable || selectedIds.length < 3}
-                data-tooltip="Distribute three or more shapes vertically"
-                aria-label="Distribute vertically"
-              >
-                <IconDistributeVertical />
-              </button>
-              <span className="seg-divider" aria-hidden />
-              <button
-                className="icon-btn"
-                onClick={() => void reorderSelection('bring-to-front')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Bring selected shapes to front"
-                aria-label="Bring to front"
-              >
-                <IconBringFront />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void reorderSelection('send-to-back')}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Send selected shapes to back"
-                aria-label="Send to back"
-              >
-                <IconSendBack />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void copyPlanSelection()}
-                disabled={!selectedIds.length}
-                data-tooltip={`Copy selected shapes (${shortcut('C')})`}
-                aria-label="Copy selected shapes"
-              >
-                <IconCopy />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void groupPlanSelection()}
-                disabled={!doc?.editable || selectedIds.length < 2}
-                data-tooltip={`Group selected shapes (${shortcut('G')})`}
-                aria-label="Group selected shapes"
-              >
-                <IconGroup />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={() => void ungroupPlanSelection()}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip={`Ungroup selected shapes (${shortcut('G', true)})`}
-                aria-label="Ungroup selected shapes"
-              >
-                <IconUngroup />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={duplicateSelection}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip={`Duplicate selected shapes (${shortcut('D')})`}
-                aria-label="Duplicate"
-              >
-                <IconDuplicate />
-              </button>
-              <button
-                className="icon-btn"
-                onClick={deleteSelection}
-                disabled={!doc?.editable || !selectedIds.length}
-                data-tooltip="Delete selected shapes (Backspace)"
-                aria-label="Delete"
-              >
-                <IconTrash />
-              </button>
+              {/* Every group has a word on it, so the bar reads left to right
+                  without hovering: Turn, Flip, Colour, Arrange, then the two
+                  actions. Exact numbers live in the Properties panel. */}
+              <div className="object-tools-group" role="group" aria-label="Turn">
+                <span className="object-tools-caption" aria-hidden>Turn</span>
+                <button
+                  className="icon-btn"
+                  onClick={() => void rotateSelection(-90)}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Turn left 90° ([)"
+                  aria-label="Rotate anticlockwise"
+                >
+                  <IconRotateLeft />
+                </button>
+                <button
+                  className="icon-btn"
+                  onClick={() => void rotateSelection(90)}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Turn right 90° (])"
+                  aria-label="Rotate clockwise"
+                >
+                  <IconRotateRight />
+                </button>
+                {selectedIds.length === 1 && selection && canTransformSelection && selection.angleDegrees != null && (
+                  <div className="object-tools-angle" data-tooltip="Type an angle and press Enter, or drag the ° sign">
+                    <input
+                      className="num"
+                      value={angleAbsoluteDraft}
+                      onChange={(event) => setAngleAbsoluteDraft(event.target.value)}
+                      disabled={!doc?.editable}
+                      onBlur={() => void commitSelectionAngle()}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') void commitSelectionAngle();
+                      }}
+                      aria-label="Rotation degrees"
+                      inputMode="decimal"
+                    />
+                    <ScrubLabel
+                      disabled={!doc?.editable}
+                      pixelsPerUnit={3}
+                      onDelta={(d) => {
+                        beginTransformScrub();
+                        setAngleAbsoluteDraft((prev) => {
+                          const base = Number(prev);
+                          const start = Number.isFinite(base) ? base : selection.angleDegrees ?? 0;
+                          const next = String(Math.round((start + d) * 10) / 10);
+                          angleAbsoluteDraftRef.current = next;
+                          return next;
+                        });
+                        scrubRotatePending.current += d;
+                        queueScrubCommit(flushScrubRotate);
+                      }}
+                      onScrubEnd={() => endTransformScrub(() => void flushScrubRotate())}
+                    >
+                      °
+                    </ScrubLabel>
+                  </div>
+                )}
+              </div>
+              <div className="object-tools-group" role="group" aria-label="Flip">
+                <span className="object-tools-caption" aria-hidden>Flip</span>
+                <button
+                  className="icon-btn"
+                  onClick={() => void flipSelection('horizontal')}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Flip left to right"
+                  aria-label="Flip horizontal"
+                >
+                  <IconFlipHorizontal />
+                </button>
+                <button
+                  className="icon-btn"
+                  onClick={() => void flipSelection('vertical')}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Flip top to bottom"
+                  aria-label="Flip vertical"
+                >
+                  <IconFlipVertical />
+                </button>
+              </div>
+              <label className="object-tools-group object-tools-colour">
+                <span className="object-tools-caption">Colour</span>
+                <input
+                  type="color"
+                  value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#000000'}
+                  onChange={(event) => {
+                    const hex = event.target.value;
+                    setColorDraft(hex);
+                    void applyColor(hex);
+                  }}
+                  disabled={!doc?.editable}
+                  aria-label={selection?.cls === 'RVLabel' ? 'Text colour' : 'Line colour'}
+                />
+              </label>
+              <div className="object-tools-group">
+                <select
+                  className="object-tools-arrange"
+                  value=""
+                  disabled={!doc?.editable}
+                  aria-label="Arrange"
+                  data-tooltip="Order, group, align and distribute"
+                  onChange={(event) => {
+                    const action = event.target.value;
+                    if (action === 'front') void reorderSelection('bring-to-front');
+                    else if (action === 'back') void reorderSelection('send-to-back');
+                    else if (action === 'group') void groupPlanSelection();
+                    else if (action === 'ungroup') void ungroupPlanSelection();
+                    else if (action) void arrangeSelection(action as ArrangeMode);
+                  }}
+                >
+                  <option value="" disabled>
+                    Arrange
+                  </option>
+                  <optgroup label="Order">
+                    <option value="front">Bring to front</option>
+                    <option value="back">Send to back</option>
+                  </optgroup>
+                  <optgroup label="Group">
+                    <option value="group" disabled={selectedIds.length < 2}>Group</option>
+                    <option value="ungroup">Ungroup</option>
+                  </optgroup>
+                  <optgroup label={selectedIds.length < 2 ? 'Align (select 2 or more)' : 'Align'}>
+                    <option value="align-left" disabled={selectedIds.length < 2}>Align left</option>
+                    <option value="align-center" disabled={selectedIds.length < 2}>Align centre</option>
+                    <option value="align-right" disabled={selectedIds.length < 2}>Align right</option>
+                    <option value="align-top" disabled={selectedIds.length < 2}>Align top</option>
+                    <option value="align-middle" disabled={selectedIds.length < 2}>Align middle</option>
+                    <option value="align-bottom" disabled={selectedIds.length < 2}>Align bottom</option>
+                  </optgroup>
+                  <optgroup label={selectedIds.length < 3 ? 'Distribute (select 3 or more)' : 'Distribute'}>
+                    <option value="distribute-horizontal" disabled={selectedIds.length < 3}>Space evenly across</option>
+                    <option value="distribute-vertical" disabled={selectedIds.length < 3}>Space evenly down</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div className="object-tools-group object-tools-actions">
+                <button
+                  className="object-tools-text-btn"
+                  onClick={duplicateSelection}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip={`Duplicate (${shortcut('D')})`}
+                  aria-label="Duplicate"
+                >
+                  <IconDuplicate size={14} />
+                  <span>Duplicate</span>
+                </button>
+                <button
+                  className="object-tools-text-btn is-danger"
+                  onClick={deleteSelection}
+                  disabled={!doc?.editable || !selectedIds.length}
+                  data-tooltip="Delete (Backspace)"
+                  aria-label="Delete"
+                >
+                  <IconTrash size={14} />
+                  <span>Delete</span>
+                </button>
+              </div>
             </div>
             )}
             {wallEditLive && (
@@ -11083,23 +11072,9 @@ export function App() {
                 {selection && selectedIds.length === 1 && /shape/i.test(selection.cls) && (
                   <div className="tool-group place-on-group stack-coach">
                     <span className="tool-label">Build upward</span>
-                    <div className="place-on-steps" aria-hidden>
-                      <div className={`place-on-step${placeOnParentId === selection.nodeId ? ' is-active' : ''}`}>
-                        <b>1</b>
-                        <span>Select base</span>
-                      </div>
-                      <div className={`place-on-step${placeOnParentId === selection.nodeId ? ' is-active' : ''}`}>
-                        <b>2</b>
-                        <span>Arm place-on</span>
-                      </div>
-                      <div className="place-on-step">
-                        <b>3</b>
-                        <span>Insert next</span>
-                      </div>
-                    </div>
                     <p className="hint">
-                      Example: rectangle deck → curve deck → podium → table → mic. Each piece sits on
-                      the one below digitally (height + move together).
+                      Stack the next piece on this one (deck → podium → table → mic); they then
+                      move and rise together.
                     </p>
                     <button
                       type="button"
@@ -11602,6 +11577,10 @@ export function App() {
                   </>
                 ) : selection ? (
                   <>
+                    {/* The Transform grid below already shows size, centre and
+                        angle as editable fields; this read-only list is only
+                        for items that can't be transformed. */}
+                    {!(canResizeSelection || canPositionSelection) && (
                     <dl className="facts selected-item-facts">
                       <div>
                         <dt>Name</dt>
@@ -11631,6 +11610,7 @@ export function App() {
                         </div>
                       )}
                     </dl>
+                    )}
 
                     {tool.tool.kind === 'direct-select' && (
                       <div className="tool-group point-editor-group">
@@ -11798,7 +11778,7 @@ export function App() {
                         <span className="field-help">
                           {selection.cls === 'RVLabel'
                             ? `Press ${api.platform === 'darwin' ? '⌘' : 'Ctrl'}+Enter to apply.`
-                            : 'Shown in the inventory and on the drawing.'}
+                            : 'Shown on the plan and in the pull sheet.'}
                         </span>
                       </div>
                     )}
@@ -11916,9 +11896,9 @@ export function App() {
 
                     {(canResizeSelection || canPositionSelection || canTransformSelection || elevationKey) && (
                       <div className="tool-group transform-panel">
-                        <span className="tool-label">Transform</span>
+                        <span className="tool-label">Position &amp; size</span>
                         <p className="hint transform-hint">
-                          Exact X, Y, W, H, and rotation — drag a label to scrub live on the plan.
+                          X and Y place its centre; W and D are its footprint; Z lifts it off the floor.
                         </p>
 
                         {(canResizeSelection || canPositionSelection) && (
@@ -12063,7 +12043,7 @@ export function App() {
                                 }}
                                 onScrubEnd={() => endTransformScrub(() => void commitSelectionSize())}
                               >
-                                H
+                                D
                               </ScrubLabel>
                               <button
                                 type="button"
@@ -12107,83 +12087,9 @@ export function App() {
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') void commitSelectionSize();
                                 }}
-                                aria-label="Height"
+                                aria-label="Depth"
                                 placeholder={unitSystem === 'metric' ? '80cm' : "3'"}
                               />
-                            </div>
-                          </div>
-                        )}
-
-                        {canTransformSelection && selection.angleDegrees != null && (
-                          <div className="field transform-row">
-                            <div className="transform-labels">
-                              <ScrubLabel
-                                disabled={!doc.editable}
-                                pixelsPerUnit={3}
-                                onDelta={(d) => {
-                                  beginTransformScrub();
-                                  setAngleAbsoluteDraft((prev) => {
-                                    const base = Number(prev);
-                                    const start = Number.isFinite(base)
-                                      ? base
-                                      : selection.angleDegrees ?? 0;
-                                    const next = String(Math.round((start + d) * 10) / 10);
-                                    angleAbsoluteDraftRef.current = next;
-                                    return next;
-                                  });
-                                  scrubRotatePending.current += d;
-                                  queueScrubCommit(flushScrubRotate);
-                                }}
-                                onScrubEnd={() => endTransformScrub(() => void flushScrubRotate())}
-                              >
-                                Rotation
-                              </ScrubLabel>
-                            </div>
-                            <div className="size-row">
-                              <input
-                                id="item-rotation"
-                                className="num"
-                                value={angleAbsoluteDraft}
-                                onChange={(event) => setAngleAbsoluteDraft(event.target.value)}
-                                disabled={!doc.editable}
-                                onBlur={() => void commitSelectionAngle()}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') void commitSelectionAngle();
-                                }}
-                                aria-label="Rotation degrees"
-                                placeholder="0"
-                              />
-                              <span className="inv-x">°</span>
-                              <div className="text-angle-presets transform-angle-presets">
-                                {[0, 15, 30, 45, 90].map((deg) => (
-                                  <button
-                                    key={deg}
-                                    type="button"
-                                    disabled={!doc.editable}
-                                    aria-label={`Set rotation to ${deg}°`}
-                                    title={`Set rotation to ${deg}°`}
-                                    onClick={() => {
-                                      setAngleAbsoluteDraft(String(deg));
-                                      void (async () => {
-                                        if (selection.angleDegrees == null) return;
-                                        let delta = deg - selection.angleDegrees;
-                                        while (delta > 180) delta -= 360;
-                                        while (delta < -180) delta += 360;
-                                        if (Math.abs(delta) < 0.05) return;
-                                        applied(
-                                          (await api.batch('rotate', [selection.nodeId], delta)) as {
-                                            ok: boolean;
-                                            reason?: string;
-                                            doc?: Doc;
-                                          },
-                                        );
-                                      })();
-                                    }}
-                                  >
-                                    {deg}°
-                                  </button>
-                                ))}
-                              </div>
                             </div>
                           </div>
                         )}
@@ -12210,7 +12116,7 @@ export function App() {
                                 }}
                                 onScrubEnd={() => endTransformScrub(() => void commitElevation())}
                               >
-                                Height
+                                Z height
                               </ScrubLabel>
                             </div>
                             <div className="size-row">
@@ -12254,112 +12160,13 @@ export function App() {
                           </div>
                         )}
 
-                        {canTransformSelection && (
-                          <>
-                            <div className="text-action-row" style={{ marginTop: 8 }}>
-                              <button
-                                type="button"
-                                className="text-action"
-                                onClick={() => rotateSelection(-90)}
-                                disabled={!doc.editable}
-                                title="Rotate left 90° ( [ )"
-                              >
-                                −90°
-                              </button>
-                              <button
-                                type="button"
-                                className="text-action"
-                                onClick={() => rotateSelection(90)}
-                                disabled={!doc.editable}
-                                title="Rotate right 90° ( ] )"
-                              >
-                                +90°
-                              </button>
-                              <button
-                                type="button"
-                                className="text-action"
-                                onClick={() => flipSelection('horizontal')}
-                                disabled={!doc.editable}
-                                title="Mirror left to right"
-                              >
-                                Flip H
-                              </button>
-                              <button
-                                type="button"
-                                className="text-action"
-                                onClick={() => flipSelection('vertical')}
-                                disabled={!doc.editable}
-                                title="Mirror top to bottom"
-                              >
-                                Flip V
-                              </button>
-                            </div>
-                            <SnappySlider
-                              label="Rotate by"
-                              values={[-180, -90, -45, -30, -15, 15, 30, 45, 90, 180]}
-                              defaultValue={15}
-                              min={-180}
-                              max={180}
-                              step={1}
-                              suffix="°"
-                              compact
-                              disabled={!doc.editable}
-                              value={Number.isFinite(Number(rotationDraft)) ? Number(rotationDraft) : 15}
-                              onChange={(next) => setRotationDraft(String(next))}
-                              onChangeEnd={(next) => rotateByDraft(next)}
-                            />
-                          </>
-                        )}
                       </div>
                     )}
 
-                    <div className="tool-group">
-                      <span className="tool-label">{selection.cls === 'RVLabel' ? 'Text colour' : 'Line colour'}</span>
-                      <div className="colour-row">
-                        <input
-                          type="color"
-                          value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#000000'}
-                          onChange={(event) => {
-                            const hex = event.target.value;
-                            setColorDraft(hex);
-                            void applyColor(hex);
-                          }}
-                          aria-label="Line colour"
-                          disabled={!doc.editable}
-                        />
-                        <input
-                          value={colorDraft}
-                          onChange={(event) => setColorDraft(event.target.value)}
-                          onBlur={() => void applyColor()}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter') void applyColor();
-                          }}
-                          aria-label="Hex line colour"
-                          disabled={!doc.editable}
-                        />
-                        <button onClick={() => void applyColor()} disabled={!doc.editable}>
-                          Apply
-                        </button>
-                      </div>
-                      <div className="colour-presets" aria-label="Colour presets">
-                        {['#20252b', '#ffffff', '#4d94ff', '#e05252', '#e6a73d', '#4fb879', '#9b7bd8'].map((hex) => (
-                          <button
-                            key={hex}
-                            className={colorDraft.toLowerCase() === hex ? 'active' : ''}
-                            style={{ '--swatch-colour': hex } as React.CSSProperties}
-                            onClick={() => void applyColor(hex)}
-                            disabled={!doc.editable}
-                            aria-label={`Apply ${hex}`}
-                            title={hex}
-                          />
-                        ))}
-                      </div>
-                    </div>
-
                     <div className="tool-group repeat-group">
-                      <span className="tool-label">Array</span>
+                      <span className="tool-label">Repeat in rows</span>
                       <p className="hint">
-                        Fill a bank from one item (max 200). Full-room chairs → Seating planner.
+                        Copy this item into rows and columns (up to 200).
                       </p>
                       <div className="field-row">
                         <div className="field">
@@ -12442,7 +12249,7 @@ export function App() {
                     </div>
 
                     <div className="tool-group">
-                      <span className="tool-label">Distance from wall</span>
+                      <span className="tool-label">Keep off the wall</span>
                       <div className="field-row">
                         <div className="field">
                           <label htmlFor="wall-setback">Setback</label>
@@ -12498,24 +12305,10 @@ export function App() {
                         />
                         <span>Face wall (single item)</span>
                       </label>
-                      <p className="hint">Spaces gear a set distance inside from the nearest wall.</p>
+                      <p className="hint">Moves it this far in from the nearest wall.</p>
                     </div>
 
-                    <div className="text-action-row">
-                      <button type="button" className="text-action" onClick={duplicateSelection} disabled={!doc.editable} title="Duplicate (Cmd/Ctrl+D)">
-                        Duplicate
-                      </button>
-                      <button
-                        type="button"
-                        className="text-action is-danger"
-                        onClick={deleteSelection}
-                        disabled={!doc.editable || !selection.canDelete}
-                        title={selection.canDelete ? 'Delete (Del)' : 'Shared with other items'}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                    <p className="hint">Drag to move. Arrows nudge · Shift fine · Alt 1′.</p>
+                    <p className="hint">Drag to move · arrows nudge (Shift fine, Alt 1′) · turn, flip, colour and duplicate are in the bar above the plan.</p>
                   </>
                 ) : null}
                 </InspectorSection>

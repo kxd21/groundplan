@@ -2796,3 +2796,394 @@
 .app[data-theme] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action)::before {
   content: none;
 }
+
+/* ── Selection bar (top tool-options row) ──────────────────────────────── */
+
+/* Quick, repeated edits sit here with the selection; exact numbers live in
+   the Properties panel. */
+.app[data-theme] .toolbar .object-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+.app[data-theme] .toolbar .object-tools .object-tools-count {
+  max-width: 180px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 6px 0 2px;
+  color: var(--sh-ink);
+  font-weight: 600;
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-angle {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 26px;
+  margin: 0 4px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .toolbar .object-tools-angle .scrub-label,
+.app[data-theme] .toolbar .object-tools-angle > :first-child {
+  display: inline-grid;
+  place-items: center;
+  cursor: ew-resize;
+}
+.app[data-theme] .toolbar .object-tools-angle input {
+  width: 38px;
+  height: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12.5px;
+  text-align: right;
+  box-shadow: none;
+}
+.app[data-theme] .toolbar .object-tools-colour {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: 0 2px;
+  cursor: pointer;
+}
+.app[data-theme] .toolbar .object-tools-colour input[type='color'] {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--sh-line);
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.app[data-theme] .toolbar .object-tools-colour input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.app[data-theme] .toolbar .object-tools-colour input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 50%;
+}
+.app[data-theme] .toolbar .object-tools-align {
+  height: 26px;
+  min-height: 26px;
+  margin: 0 4px;
+  padding: 0 24px 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--sh-ink-2);
+  font-size: 12.5px;
+}
+
+/* With a selection, its bar follows the tool name on the left and the view
+   controls keep their place at the right end, as they do with no selection. */
+.app[data-theme] .toolbar.is-plan-toolbar .ribbon-panel > .ribbon-quickbar:has(.object-tools) {
+  order: -1;
+  flex: 0 1 auto;
+}
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar .object-tools) > .plan-view-controls {
+  margin-left: auto;
+}
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar .object-tools) > .tool-options::after {
+  content: '';
+  width: 1px;
+  height: 16px;
+  background: var(--sh-line);
+}
+.app[data-theme] .toolbar .ribbon-panel:has(> .ribbon-quickbar .object-tools) > :is(.plan-view-controls, .plan-snap-controls, .utility-controls) {
+  order: 1;
+}
+
+/* ── Properties: one selected item ─────────────────────────────────────── */
+
+/* Read top to bottom: what it is (name), exact numbers (Transform), then the
+   less frequent tools. Build upward and Isolation used to come first and push
+   the Transform grid below the fold. */
+.app[data-theme] .inspector .selected-item-section > section {
+  display: flex;
+  flex-direction: column;
+}
+.app[data-theme] .inspector .selected-item-section > section > * { order: 3; }
+.app[data-theme] .inspector .selected-item-section > section > .section-title { order: 0; }
+.app[data-theme] .inspector .selected-item-section > section > .field { order: 1; }
+.app[data-theme] .inspector .selected-item-section > section > .transform-panel { order: 2; }
+.app[data-theme] .inspector .selected-item-section > section > .place-on-group { order: 5; }
+.app[data-theme] .inspector .selected-item-section > section > .isolation-group { order: 6; }
+.app[data-theme] .inspector .selected-item-section > section > .hint:last-child { order: 9; }
+.app[data-theme] .inspector .transform-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.app[data-theme] .inspector .transform-panel > * { margin-top: 0; margin-bottom: 0; }
+/* Units is a plan-wide setting; it sits under the numbers, not above them. */
+.app[data-theme] .inspector .transform-panel > .field:has(#drawing-units) { order: 9; }
+.app[data-theme] .inspector .transform-panel > .field:has(#drawing-units) label {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.app[data-theme] .toolbar .object-tools-align {
+  width: auto;
+  flex: none;
+  max-width: 92px;
+}
+.app[data-theme='dark'] .toolbar .object-tools-colour input[type='color'] {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.app[data-theme='light'] .toolbar .object-tools-colour input[type='color'] {
+  border-color: rgba(0, 0, 0, 0.3);
+}
+
+/* Selection bar, round 2: labelled groups that read left to right. */
+.app[data-theme] .toolbar .object-tools {
+  gap: 6px;
+}
+.app[data-theme] .toolbar .object-tools .object-tools-count {
+  margin-right: 4px;
+}
+.app[data-theme] .toolbar .object-tools-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 28px;
+  padding: 0 4px 0 9px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+}
+.app[data-theme] .toolbar .object-tools-caption {
+  margin-right: 4px;
+  color: var(--sh-ink-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .toolbar .object-tools-group .icon-btn {
+  width: 26px;
+  height: 22px;
+  border-radius: 999px;
+}
+.app[data-theme] .toolbar .object-tools-angle {
+  height: 22px;
+  margin: 0 0 0 4px;
+  padding: 0 6px 0 2px;
+  border: 0;
+  border-left: 1px solid var(--sh-line);
+  border-radius: 0;
+  gap: 0;
+}
+.app[data-theme] .toolbar .object-tools-angle input {
+  width: 34px;
+}
+.app[data-theme] .toolbar .object-tools-angle .scrub-label,
+.app[data-theme] .toolbar .object-tools-angle > :last-child {
+  cursor: ew-resize;
+  color: var(--sh-ink-3);
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-colour {
+  width: auto;
+  height: 28px;
+  margin: 0;
+  padding: 0 6px 0 9px;
+  display: inline-flex;
+}
+.app[data-theme] .toolbar .object-tools-group:has(> .object-tools-arrange) {
+  padding: 0;
+  border: 0;
+}
+.app[data-theme] .toolbar .object-tools-arrange {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 26px 0 12px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background-color: transparent;
+  color: var(--sh-ink);
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-actions {
+  padding: 0;
+  border: 0;
+  gap: 2px;
+}
+.app[data-theme] .toolbar .object-tools-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12.5px;
+}
+.app[data-theme] .toolbar .object-tools-text-btn:hover:not(:disabled) {
+  background: var(--sh-hover, rgba(127, 127, 127, 0.14));
+}
+.app[data-theme='dark'] .toolbar .object-tools-text-btn.is-danger { color: #ff7b72; }
+.app[data-theme='light'] .toolbar .object-tools-text-btn.is-danger { color: #c4271d; }
+.app[data-theme] .toolbar .object-tools .object-tools-count {
+  flex: 0 1 auto;
+  min-width: 60px;
+  max-width: 170px;
+}
+.app[data-theme] .toolbar .object-tools > .object-tools-group { flex: none; }
+.app[data-theme] .toolbar .object-tools-arrange {
+  width: 104px;
+  max-width: 104px;
+  flex: none;
+}
+.app[data-theme] .toolbar .object-tools-angle input { width: 30px; padding-right: 1px; }
+
+/* Properties: one heading style, one label style. Section headings are the
+   bold ink lines; field labels are small sentence-case grey, never caps. */
+.app[data-theme] .inspector .selected-item-section > section > .tool-group > .tool-label,
+.app[data-theme] .inspector .selected-item-section > section > .tool-group > .tool-label {
+  display: block;
+  margin: 0 0 2px;
+  color: var(--sh-ink);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app[data-theme] .inspector .selected-item-section .field > label,
+.app[data-theme] .inspector .selected-item-section .transform-labels,
+.app[data-theme] .inspector .selected-item-section .transform-labels * {
+  color: var(--sh-ink-3);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.app[data-theme] .inspector .selected-item-section > section > .tool-group,
+.app[data-theme] .inspector .selected-item-section > section > .field {
+  padding: 12px 0;
+  border-top: 1px solid var(--sh-line-soft);
+}
+.app[data-theme] .inspector .selected-item-section > section > .tool-group .hint {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+/* The item's name is already in the panel header and the Name field. */
+.app[data-theme] .inspector .selected-item-section > section > .section-title:not(.inspector-kind-chip) { display: none; }
+
+/* Leftover blue-grey ("steel") tints from the old theme: the selected-item
+   card was accent-mixed into the surface (#1d242c), and a few borders were
+   slate. Panels are neutral; colour only where it means something. */
+.app[data-theme] .inspector .selected-item-section,
+.app[data-theme] .inspector .selected-item-section.has-selection {
+  background: transparent;
+  border-color: var(--sh-line-soft);
+  box-shadow: none;
+}
+.app[data-theme] .toolbar .ribbon-quickbar,
+.app[data-theme] .toolbar .object-tools .object-tools-group,
+.app[data-theme] .toolbar .object-tools .object-tools-actions {
+  border-color: var(--sh-line);
+}
+.app[data-theme] .toolbar .object-tools .object-tools-actions,
+.app[data-theme] .toolbar .object-tools .object-tools-group:has(> .object-tools-arrange) {
+  border-color: transparent;
+}
+.app[data-theme] .plan-document-tabs .plan-document-tab.is-active {
+  border-color: var(--sh-line);
+}
+.app[data-theme='dark'] .layer-manager :is(.layer-group, .layer-group-heading, .layer-group-panel, .layers > li, .layer-row-actions) {
+  background: transparent;
+  border-color: var(--sh-line-soft);
+}
+.app[data-theme='dark'] .layer-manager .layer-group {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--sh-line);
+}
+.app[data-theme='dark'] .layer-manager .layer-items-disclosure[aria-expanded='true'],
+.app[data-theme='dark'] .layer-manager .layer-items-disclosure:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+.app[data-theme] .inspector-context-marker {
+  background: var(--sh-ink-4);
+}
+.app[data-theme] .toolbar .ribbon-quickbar { color: var(--sh-ink); }
+
+/* ── Properties: explanations behind an ⓘ ──────────────────────────────── */
+
+/* Prince: the explanation text made the panel look busy. Each explanation now
+   sits behind a small ⓘ beside its heading and opens on hover, or while you
+   are working inside that section. It stays in the page for screen readers. */
+.app[data-theme] .inspector .selected-item-section :is(.tool-group, .field) {
+  position: relative;
+}
+.app[data-theme] .inspector .selected-item-section .tool-group:has(> .hint) > .tool-label,
+.app[data-theme] .inspector .selected-item-section .field:has(> .field-help) > label,
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: help;
+}
+.app[data-theme] .inspector .selected-item-section .tool-group:has(> .hint) > .tool-label::after,
+.app[data-theme] .inspector .selected-item-section .field:has(> .field-help) > label::after,
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels::after {
+  content: 'i';
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--sh-ink-4);
+  border-radius: 50%;
+  color: var(--sh-ink-3);
+  font: italic 600 9.5px/1 Georgia, 'Times New Roman', serif;
+  text-transform: none;
+}
+.app[data-theme] .inspector .selected-item-section :is(.tool-group > .hint, .field > .field-help, .transform-row > .hint) {
+  position: absolute;
+  z-index: 30;
+  top: 30px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 10px;
+  background: var(--sh-panel-solid);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  color: var(--sh-ink-2);
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+.app[data-theme] .inspector .selected-item-section .field > .field-help { top: 22px; }
+.app[data-theme] .inspector .selected-item-section .transform-row > .hint { top: 22px; }
+.app[data-theme] .inspector .selected-item-section .tool-group:has(> .tool-label:hover) > .hint,
+.app[data-theme] .inspector .selected-item-section .field:has(> label:hover) > .field-help,
+.app[data-theme] .inspector .selected-item-section .transform-row:has(.transform-labels:hover) > .hint {
+  opacity: 1;
+  visibility: visible;
+}
+/* The closing "drag to move…" line repeated what the bar above shows. */
+.app[data-theme] .inspector .selected-item-section > section > .hint:last-child {
+  display: none;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
+  justify-content: flex-start;
+  width: auto;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels > * {
+  flex: none;
+}
+.app[data-theme] .inspector .selected-item-section .transform-row:has(> .hint) .transform-labels {
+  align-self: flex-start;
+  display: inline-flex;
+}
