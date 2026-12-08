@@ -4195,7 +4195,7 @@ button.text-action.is-danger:hover:not(:disabled) {
   gap: 10px;
   min-width: 0;
   padding: 11px 13px;
-  background: #fbfcfd;
+  background: #fcfcfc;
   border-bottom: 1px solid var(--line);
 }
 
@@ -4692,7 +4692,7 @@ button.text-action.is-danger:hover:not(:disabled) {
   align-items: center;
   gap: 12px;
   padding: 10px 13px;
-  background: #fbfcfd;
+  background: #fcfcfc;
   border-top: 1px solid var(--line);
 }
 
@@ -14341,7 +14341,7 @@ a,
   align-items: center;
   padding: 12px 14px;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, #fbfcfd 0%, #f6f6f6 100%);
+  background: linear-gradient(180deg, #fcfcfc 0%, #f6f6f6 100%);
 }
 
 .room-refine-gestures {
@@ -15019,6 +15019,26 @@ a,
   background: color-mix(in srgb, var(--accent) 16%, var(--surface-1));
   border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
   box-shadow: none;
+}
+
+.app[data-theme='dark'] .sheet-actions {
+  background: var(--surface-2);
+  border-top-color: var(--line);
+}
+
+.app[data-theme='dark'] .settings-header,
+.app[data-theme='dark'] .settings-footer {
+  background: var(--surface-2);
+  border-color: var(--line);
+}
+
+.app[data-theme='dark'] .settings-header small,
+.app[data-theme='dark'] .settings-footer > span {
+  color: var(--ink-3);
+}
+
+.app[data-theme='dark'] .settings-header strong {
+  color: var(--ink-1);
 }
 
 .app[data-theme='dark'] .settings-header > button:hover {
@@ -21126,4 +21146,20 @@ svg.add-item-preview {
   color: var(--ink-2);
   font-size: 12px;
   cursor: pointer;
+}
+
+/* The tabs share the width instead of scrolling, so all six fit without a
+   scrollbar in the side panel and in the pop-out calculator window. */
+.space-calculator-tabs {
+  scrollbar-width: none;
+}
+
+.space-calculator-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.space-calculator-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 4px;
 }

@@ -16,7 +16,7 @@ import {
   renameVersion,
   saveVersion,
 } from './version-store.js';
-import { app, BrowserWindow, dialog, ipcMain, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
 import { join, dirname, basename, extname } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
@@ -3893,7 +3893,15 @@ async function closeBesideWindows(contexts: PlanWindowContext[]): Promise<boolea
 /** A small window holding only the calculator, so it can sit beside a plan. */
 let calculatorWindow: BrowserWindow | null = null;
 
+/** The calculator's native title bar follows nativeTheme, so match the app's theme. */
+function calculatorTheme(query: string): 'dark' | 'light' | null {
+  const theme = new URLSearchParams(query).get('theme');
+  return theme === 'dark' || theme === 'light' ? theme : null;
+}
+
 function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void {
+  const theme = calculatorTheme(query);
+  if (theme) nativeTheme.themeSource = theme;
   if (calculatorWindow && !calculatorWindow.isDestroyed()) {
     calculatorWindow.webContents.send('calculator:update', query);
     if (calculatorWindow.isMinimized()) calculatorWindow.restore();
@@ -3914,6 +3922,7 @@ function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void
     minHeight: 420,
     title: 'Calculator — Groundplan',
     titleBarStyle: 'default',
+    backgroundColor: theme === 'light' ? '#ffffff' : '#141414',
   });
   const win = calculatorWindow;
   // A small tool window: the app menu stays in the plan windows (and the Mac menu bar).

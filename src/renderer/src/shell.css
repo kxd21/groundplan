@@ -14,8 +14,8 @@
 
 .app {
   --sh-bg: #000;
-  --sh-panel: rgba(22, 22, 24, 0.94);
-  --sh-panel-solid: #161618;
+  --sh-panel: rgba(22, 22, 22, 0.94);
+  --sh-panel-solid: #161616;
   --sh-line: rgba(255, 255, 255, 0.13);
   --sh-line-soft: rgba(255, 255, 255, 0.08);
   --sh-rule: #262626;
@@ -43,14 +43,14 @@
 }
 
 .app[data-theme='light'] {
-  --sh-bg: #ececee;
+  --sh-bg: #ececec;
   --sh-panel: rgba(255, 255, 255, 0.94);
   --sh-panel-solid: #ffffff;
   --sh-line: rgba(0, 0, 0, 0.12);
   --sh-line-soft: rgba(0, 0, 0, 0.07);
   --sh-rule: #e3e3e3;
-  --sh-ink: #1d1d1f;
-  --sh-ink-2: #3a3a3c;
+  --sh-ink: #1d1d1d;
+  --sh-ink-2: #3a3a3a;
   --sh-ink-3: #545454;
   --sh-ink-4: #636363;
   --sh-fill: rgba(0, 0, 0, 0.035);
@@ -816,7 +816,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active {
-  background: #1d1d1f;
+  background: #1d1d1d;
   color: #fff;
   box-shadow: none;
 }
@@ -1182,7 +1182,7 @@
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
-  background: rgba(28, 28, 30, 0.95);
+  background: rgba(28, 28, 28, 0.95);
   overflow: hidden;
 }
 
@@ -2430,9 +2430,9 @@
 :root[data-theme] .command-palette {
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 16px;
-  background: #161618;
+  background: #161616;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 :root[data-theme] .command-palette-header {
@@ -2444,7 +2444,7 @@
   border: 1px solid rgba(255, 255, 255, 0.13);
   border-radius: 10px;
   background: rgba(255, 255, 255, 0.05);
-  color: #f5f5f7;
+  color: #f5f5f5;
 }
 
 :root[data-theme] .command-palette-input::placeholder {
@@ -2461,7 +2461,7 @@
   border-color: rgba(0, 0, 0, 0.12);
   background: #fff;
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.18);
-  color: #1d1d1f;
+  color: #1d1d1d;
 }
 
 :root[data-theme='light'] .command-palette-header {
@@ -2471,7 +2471,7 @@
 :root[data-theme='light'] .command-palette-input {
   border-color: rgba(0, 0, 0, 0.12);
   background: rgba(0, 0, 0, 0.035);
-  color: #1d1d1f;
+  color: #1d1d1d;
 }
 
 :root[data-theme='light'] .command-palette-input::placeholder {
