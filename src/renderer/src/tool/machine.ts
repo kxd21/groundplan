@@ -802,7 +802,9 @@ export function banner(state: ToolState): Banner | null {
   if (tool.span.what === 'dimension') {
     return {
       badge: { text: 'Saved dimension', tone: 'persistent' },
-      message: tool.from ? 'Click the dimension end point' : 'Click the dimension start point',
+      message: tool.from
+        ? 'Click the dimension end point'
+        : 'Click the dimension start point, or drag from it to the end',
       actions: [done],
     };
   }
@@ -813,10 +815,10 @@ export function banner(state: ToolState): Banner | null {
       shape === 'line'
         ? tool.from
           ? 'Click the end point'
-          : 'Click the start point'
+          : 'Click the start point, or drag the line out'
         : tool.from
           ? 'Click the opposite corner'
-          : 'Click the first corner',
+          : 'Click the first corner, or drag the shape out',
     actions: [done],
   };
 }

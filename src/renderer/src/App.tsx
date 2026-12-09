@@ -119,6 +119,7 @@ import {
 import type { Scene } from '../../format/scene.js';
 import type { PlanBackground } from '../../format/companion.js';
 import RoomPanel from './RoomPanel.js';
+import { fittingPrintSetup } from './print-fit.js';
 import { countFurniture } from './furniture-counts.js';
 import ObjectPalette from './ObjectPalette.js';
 import PlanToolDock, { type PlanToolDockSide } from './PlanToolDock.js';
@@ -226,6 +227,20 @@ const LAYER_ITEM_KINDS: Record<string, string> = {
   RVDimensionLine: 'Dimension',
   RVLabel: 'Label',
 };
+
+/** What the Properties chip calls each selection kind; the catch-all shows none. */
+const SELECTION_KIND_WORDS: Record<string, string | undefined> = {
+  table: 'Table',
+  chair: 'Chair',
+  stage: 'Stage',
+  wall: 'Wall',
+  label: 'Text',
+  mixed: 'Mixed selection',
+};
+
+/** A file class (RVSegmentRect) as a person would say it (Rectangle). */
+const itemKind = (cls: string): string =>
+  LAYER_ITEM_KINDS[cls] ?? cls.replace(/^RV/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
 
 const LAYER_GROUPS: Array<{
   id: LayerGroupId;
@@ -601,6 +616,9 @@ export function App() {
   // open plan only, like the layer toggles above.
   const [hiddenObjectIds, setHiddenObjectIds] = useState<Set<number>>(() => new Set());
   const [lockedObjectIds, setLockedObjectIds] = useState<Set<number>>(() => new Set());
+  /** A click landed on something locked: say which and offer Unlock. */
+  const [lockedNotice, setLockedNotice] = useState<{ id: number; layer: string; itemLocked: boolean } | null>(null);
+  const lockedNoticeTimer = useRef<number | null>(null);
   /** Layers left off the printed sheet, by id. */
   const [unprintedLayers, setUnprintedLayers] = useState<Set<string>>(new Set());
 
@@ -1185,6 +1203,19 @@ export function App() {
   });
   const pointerMode = useMemo(() => pointerSpec(tool), [tool]);
   const toolBannerState = useMemo(() => toolBanner(tool), [tool]);
+  /**
+   * A single text label or dimension. Arrays and wall setbacks mean nothing
+   * for these, so the floating Array bar and Keep off the wall stay hidden.
+   */
+  const selectionIsMarkup =
+    selectedIds.length === 1 && !!selection && (selection.cls === 'RVLabel' || selection.cls === 'RVDimensionLine');
+  /**
+   * The panel's status card speaks for stamps, the hand and edit points. A
+   * drawing span or path already has its step over the plan and its keys in
+   * the options bar, so here the card keeps showing the selection instead of
+   * repeating the prompt a third time.
+   */
+  const inspectorShowsTool = tool.tool.kind !== 'select' && tool.tool.kind !== 'span' && tool.tool.kind !== 'path';
   const armedGearDescription =
     tool.tool.kind === 'stamp' && tool.tool.stamp.what === 'gear' ? tool.tool.stamp.description : null;
   const [annotationDraft, setAnnotationDraft] = useState('');
@@ -3288,10 +3319,24 @@ export function App() {
       return;
     }
     if (!doc) return;
+    // Layers are production layers (p.discipline), not the file's geometry
+    // buckets (p.layer): filtering on p.layer matched only 'annotation', so
+    // Select All picked up the notes and nothing else. Locked and hidden
+    // things stay out, the same as a rubber band.
     setSelectedIds([
-      ...new Set(doc.scene.primitives.filter((p) => visible.has(p.layer)).map((p) => p.selectId)),
+      ...new Set(
+        doc.scene.primitives
+          .filter(
+            (p) =>
+              visible.has(p.discipline) &&
+              !lockedLayers.has(p.discipline) &&
+              !lockedObjectIds.has(p.selectId) &&
+              !hiddenObjectIds.has(p.selectId),
+          )
+          .map((p) => p.selectId),
+      ),
     ]);
-  }, [doc, printableLayers]);
+  }, [doc, visible, lockedLayers, lockedObjectIds, hiddenObjectIds]);
 
   const printPdf = useCallback(async () => {
     if (!doc || printBusy || visible.size === 0) return;
@@ -5231,6 +5276,37 @@ export function App() {
     });
   }, []);
 
+  const showLockedNotice = useCallback((hit: { id: number; layer: string; itemLocked: boolean }) => {
+    if (lockedNoticeTimer.current != null) window.clearTimeout(lockedNoticeTimer.current);
+    setLockedNotice(hit);
+    lockedNoticeTimer.current = window.setTimeout(() => {
+      setLockedNotice(null);
+      lockedNoticeTimer.current = null;
+    }, 6000);
+  }, []);
+
+  /** Unlocks what the notice named and selects the item that was clicked. */
+  const unlockFromNotice = useCallback(() => {
+    if (!lockedNotice) return;
+    if (lockedNotice.itemLocked) {
+      setLockedObjectIds((current) => {
+        const next = new Set(current);
+        next.delete(lockedNotice.id);
+        return next;
+      });
+    }
+    if (lockedNotice.layer) {
+      setLockedLayers((current) => {
+        if (!current.has(lockedNotice.layer)) return current;
+        const next = new Set(current);
+        next.delete(lockedNotice.layer);
+        return next;
+      });
+    }
+    setSelectedIds([lockedNotice.id]);
+    setLockedNotice(null);
+  }, [lockedNotice]);
+
   const toggleLayerLock = useCallback((id: string) => {
     setLockedLayers((current) => {
       const next = new Set(current);
@@ -5356,7 +5432,7 @@ export function App() {
     for (const primitive of doc?.scene.primitives ?? []) {
       const items = itemsByLayer.get(primitive.discipline);
       if (!items || items.has(primitive.selectId)) continue;
-      const kind = LAYER_ITEM_KINDS[primitive.cls] ?? primitive.cls.replace(/^RV/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+      const kind = itemKind(primitive.cls);
       const owner = primitive.owner?.trim();
       const text = primitive.text?.trim();
       const label = owner || text || kind || `Object ${primitive.selectId}`;
@@ -5549,7 +5625,8 @@ export function App() {
     let maxY = Number.NEGATIVE_INFINITY;
     const visibleIds = new Set<number>();
     for (const primitive of doc.scene.primitives) {
-      if (!visible.has(primitive.layer)) continue;
+      // Production layers, as printed (toSvg takes printableLayers).
+      if (!printableLayers.has(primitive.discipline)) continue;
       visibleIds.add(primitive.selectId);
       for (let index = 0; index + 1 < primitive.pts.length; index += 2) {
         const x = primitive.pts[index];
@@ -5613,6 +5690,31 @@ export function App() {
       alternateOrientation: printLandscape ? 'Portrait' : 'Landscape',
     };
   }, [doc, printLandscape, printPaper, printScale, printableLayers]);
+  // Opening Export: keep the saved scale if the plan fits, otherwise turn the
+  // sheet or step down to the largest measurable scale that shows all of it,
+  // so the dialog never opens on a cropped drawing. Runs once per opening;
+  // what the user picks after that is theirs.
+  const printFittedRef = useRef(false);
+  useEffect(() => {
+    if (!printOpen) {
+      printFittedRef.current = false;
+      return;
+    }
+    if (printFittedRef.current || !printPreview) return;
+    printFittedRef.current = true;
+    const paper = PRINT_PAPERS[printPaper] ?? PRINT_PAPERS.Tabloid;
+    const next = fittingPrintSetup({
+      drawingWidth: printPreview.drawingWidth,
+      drawingHeight: printPreview.drawingHeight,
+      paper,
+      scales: PRINT_SCALES,
+      scaleId: printScale,
+      landscape: printLandscape,
+    });
+    if (next.scaleId !== printScale) setPrintScale(next.scaleId);
+    if (next.landscape !== printLandscape) setPrintLandscape(next.landscape);
+  }, [printOpen, printPreview, printPaper, printScale, printLandscape]);
+
   /** Placed items no loaded shape library draws (dashed stand-ins on the plan). */
   const missingLibraryItems = useMemo(
     () => (doc?.scene.unresolved ?? []).reduce((n, item) => n + item.count, 0),
@@ -6512,6 +6614,9 @@ export function App() {
         case 'view.rotate-reset':
           announceTurn(turnView(0));
           return;
+        case 'view.appearance':
+          setAppearance(darkMode ? 'light' : 'dark');
+          return;
         case 'view.labels-level':
           showStatus(
             levelLabels
@@ -6786,6 +6891,7 @@ export function App() {
       closeOverlay,
       popOutCalculator,
       reloadGear,
+      darkMode,
     ],
   );
 
@@ -7077,6 +7183,15 @@ export function App() {
         context={commandContext}
         onClose={() => setCommandPaletteOpen(false)}
         platform={api.platform}
+        onSearchGear={
+          doc && view === 'plan'
+            ? (query) => {
+                setEquipmentSource('inventory');
+                setPaletteQuery(query);
+                setShellMode('place');
+              }
+            : undefined
+        }
       />
       {pdfImportOpen && (
         <PdfImportDialog
@@ -7733,9 +7848,26 @@ export function App() {
               </>
             ) : (
               <span className="tool-options-label">
-                {selectedIds.length
-                  ? `${selectedIds.length.toLocaleString()} selected`
-                  : 'Click to select · drag to move · Alt-click picks what is underneath'}
+                {/* The tool's own next step while one is in hand, so this
+                    bar never tells someone drawing a rectangle to "click to
+                    select". */}
+                {tool.tool.kind === 'span'
+                  ? tool.tool.span.what === 'draw'
+                    ? tool.tool.span.shape === 'line'
+                      ? 'Shift locks to 45° · ⌘/Ctrl ignores snaps · Esc stops'
+                      : 'Shift keeps it square · ⌘/Ctrl ignores snaps · Esc stops'
+                    : tool.tool.span.what === 'measure'
+                      ? 'Shift locks to 45° · Enter finishes · Backspace removes a point'
+                      : '⌘/Ctrl ignores snaps · Esc stops'
+                  : tool.tool.kind === 'path'
+                    ? 'Enter finishes · Backspace removes the last point · Esc stops'
+                    : tool.tool.kind === 'hand'
+                    ? 'Drag to pan · H or Esc to finish'
+                    : tool.tool.kind === 'direct-select'
+                      ? 'Drag an anchor, or select an item to show its anchors'
+                      : selectedIds.length
+                        ? `${selectedIds.length.toLocaleString()} selected`
+                        : 'Click to select · drag to move · Alt-click picks what is underneath'}
               </span>
             )}
             <span className="tool-options-label">Snap</span>
@@ -8137,10 +8269,10 @@ export function App() {
               <span
                 className="object-tools-count"
                 aria-live="polite"
-                title={selectedIds.length === 1 && selection ? selection.name ?? selection.cls.replace(/^RV/, '') : undefined}
+                title={selectedIds.length === 1 && selection ? selection.name ?? itemKind(selection.cls) : undefined}
               >
                 {selectedIds.length === 1 && selection
-                  ? selection.name ?? selection.cls.replace(/^RV/, '')
+                  ? selection.name ?? itemKind(selection.cls)
                   : `${selectedIds.length} selected`}
               </span>
               {/* Every group has a word on it, so the bar reads left to right
@@ -8902,7 +9034,6 @@ export function App() {
                   enterMode('canvas');
                   const { refusal } = dispatchTool({ type: 'toggle', choice: arcChoice });
                   if (refusal) notify(refusal);
-                  else showStatus('Click the two ends of the curve, then its bow, or type a radius', 4500);
                 },
               },
               {
@@ -8928,7 +9059,6 @@ export function App() {
                   enterMode('canvas');
                   const { refusal } = dispatchTool({ type: 'toggle', choice: powerCableChoice });
                   if (refusal) notify(refusal);
-                  else showStatus('Click bends along the power run. Enter finishes', 4500);
                 },
               },
               {
@@ -8941,7 +9071,6 @@ export function App() {
                   enterMode('canvas');
                   const { refusal } = dispatchTool({ type: 'toggle', choice: signalCableChoice });
                   if (refusal) notify(refusal);
-                  else showStatus('Click bends along the signal run. Enter finishes', 4500);
                 },
               },
               {
@@ -9952,7 +10081,7 @@ export function App() {
                   </button>
                 </div>
               )}
-              {doc.editable && selectedIds.length === 1 && (
+              {doc.editable && selectedIds.length === 1 && !selectionIsMarkup && (
                 <div className="selection-repeat-hud" role="toolbar" aria-label="Array selection">
                   <span className="selection-repeat-hud-label">Array</span>
                   <div className="seg repeat-dirs" role="group" aria-label="1-row direction">
@@ -10113,6 +10242,7 @@ export function App() {
               ) : (
               <PlanCanvas
               lockedLayers={lockedLayers}
+              onLockedClick={showLockedNotice}
               hiddenObjectIds={hiddenObjectIds}
               lockedObjectIds={lockedObjectIds}
               onUnlockLayer={(layer) => {
@@ -10783,11 +10913,39 @@ export function App() {
                 </div>
 
                 <footer className="print-dialog-footer">
-                  <span>
-                    {visible.size === 0
-                      ? 'Show at least one layer before printing.'
-                      : 'Creates a sharp, single-page vector PDF.'}
-                  </span>
+                  {/* The Export button promised DXF and SVG; they lived only in
+                      the … menu. The other formats sit here, beside the PDF. */}
+                  <div className="print-dialog-formats" role="group" aria-label="Other formats">
+                    {visible.size === 0 ? (
+                      <span>Show at least one layer before printing.</span>
+                    ) : (
+                      <>
+                        <span>Or save as</span>
+                        <button
+                          type="button"
+                          disabled={printBusy}
+                          data-tooltip="CAD drawing for Vectorworks, AutoCAD or Spotlight"
+                          onClick={() => {
+                            setPrintOpen(false);
+                            void exportDxf();
+                          }}
+                        >
+                          DXF…
+                        </button>
+                        <button
+                          type="button"
+                          disabled={printBusy}
+                          data-tooltip="Vector image for a website, Keynote or Illustrator"
+                          onClick={() => {
+                            setPrintOpen(false);
+                            void exportSvg();
+                          }}
+                        >
+                          SVG…
+                        </button>
+                      </>
+                    )}
+                  </div>
                   <div>
                     <button type="button" onClick={() => setPrintOpen(false)} disabled={printBusy}>Cancel</button>
                     <button
@@ -10900,6 +11058,19 @@ export function App() {
           <div className="sr-only" role="status" aria-live="polite">{modeAnnouncement}</div>
           {busy && <div className="toast" role="status">{busyMessage ?? 'Working…'}</div>}
           {status && <div className="toast toast-ok" role="status">{status}</div>}
+          {lockedNotice && (
+            <div className="toast toast-ok toast-action" role="status">
+              <span>
+                {lockedNotice.itemLocked && !lockedLayers.has(lockedNotice.layer)
+                  ? 'That item is locked'
+                  : `${LAYERS.find((layer) => layer.id === lockedNotice.layer)?.label ?? 'That layer'} is locked`}
+              </span>
+              <button className="btn-outline" onClick={unlockFromNotice}>
+                Unlock
+              </button>
+              <button onClick={() => setLockedNotice(null)}>Dismiss</button>
+            </div>
+          )}
           {inventoryUndoNotice && (
             <div className="toast toast-ok toast-action" role="status">
               <span>{inventoryUndoNotice}</span>
@@ -11257,13 +11428,14 @@ export function App() {
                   [
                     ...(
                       [
-                        ['line', 'Line', IconDrawLine],
-                        ['rect', 'Rectangle', IconDrawRect],
-                        ['ellipse', 'Ellipse', IconDrawEllipse],
+                        ['line', 'Line', 'L', IconDrawLine],
+                        ['rect', 'Rectangle', 'R', IconDrawRect],
+                        ['ellipse', 'Ellipse', 'E', IconDrawEllipse],
                       ] as const
-                    ).map(([shape, label, Icon]) => ({
+                    ).map(([shape, label, key, Icon]) => ({
                       id: shape,
                       label,
+                      shortcut: key,
                       icon: <Icon />,
                       active: isPressed(tool, drawChoice(shape)),
                       disabled: !doc.editable,
@@ -11306,7 +11478,6 @@ export function App() {
                       onClick: () => {
                         const { refusal } = dispatchTool({ type: 'toggle', choice: powerCableChoice });
                         if (refusal) notify(refusal);
-                        else showStatus('Click bends along the power run. Enter finishes', 4500);
                       },
                     },
                     {
@@ -11318,7 +11489,6 @@ export function App() {
                       onClick: () => {
                         const { refusal } = dispatchTool({ type: 'toggle', choice: signalCableChoice });
                         if (refusal) notify(refusal);
-                        else showStatus('Click bends along the signal run. Enter finishes', 4500);
                       },
                     },
                     {
@@ -11532,7 +11702,7 @@ export function App() {
                 </nav>
 
                 <div
-                  className={`inspector-context${tool.tool.kind !== 'select' ? ' is-tool-active' : ''}`}
+                  className={`inspector-context${inspectorShowsTool ? ' is-tool-active' : ''}`}
                   aria-live="polite"
                 >
                   <span className="inspector-context-marker" aria-hidden />
@@ -11540,13 +11710,7 @@ export function App() {
                     <strong>
                       {tool.tool.kind === 'stamp'
                         ? 'Placing'
-                        : tool.tool.kind === 'span'
-                          ? 'Drawing tool active'
-                        : tool.tool.kind === 'path'
-                            ? tool.tool.path.what === 'room'
-                              ? 'Room outline active'
-                              : 'Drawing tool active'
-                          : tool.tool.kind === 'direct-select'
+                        : tool.tool.kind === 'direct-select'
                             ? 'Edit points active'
                           : tool.tool.kind === 'hand'
                             ? 'Hand tool active'
@@ -11561,11 +11725,7 @@ export function App() {
                         ? placeTurn
                           ? `Click to place more, turned ${placeTurn}° · R turns 15° · [ ] 90°`
                           : 'Click to place more · R turns 15° · [ ] 90° · drag a placed piece to adjust it'
-                        : tool.tool.kind === 'span'
-                          ? toolBannerState?.message ?? 'Follow the prompt over the plan'
-                        : tool.tool.kind === 'path'
-                            ? toolBannerState?.message ?? 'Click around the room boundary'
-                          : tool.tool.kind === 'direct-select'
+                        : tool.tool.kind === 'direct-select'
                             ? selectedIds.length
                               ? 'Drag blue anchors on the plan or enter exact coordinates below'
                               : 'Select an item to reveal its anchors and Bézier handles'
@@ -11574,15 +11734,19 @@ export function App() {
                             : selectedIds.length
                               ? selectionScopeMeta
                                 ? `${selectedIds.length.toLocaleString()} objects will change together`
-                                : selection?.name ?? selection?.cls.replace(/^RV/, '') ?? 'Use the controls below to edit the selection'
+                                : selection?.name ?? (selection ? itemKind(selection.cls) : undefined) ?? 'Use the controls below to edit the selection'
                               : 'Select a shape on the plan to edit it here'}
                     </small>
                   </span>
-                  {(tool.tool.kind !== 'select' || selectedIds.length > 0) && (
+                  {(inspectorShowsTool || selectedIds.length > 0) && (
                     <button
                       type="button"
                       className="link-btn"
                       onClick={() => {
+                        if (!inspectorShowsTool) {
+                          setSelectedIds([]);
+                          return;
+                        }
                         if (tool.tool.kind === 'stamp') {
                           finishPlacement();
                           return;
@@ -11593,7 +11757,7 @@ export function App() {
                         if (tool.tool.kind === 'select') setSelectedIds([]);
                       }}
                     >
-                      {tool.tool.kind === 'select'
+                      {!inspectorShowsTool
                         ? 'Clear'
                         : tool.tool.kind === 'stamp'
                           ? 'Done placing'
@@ -11625,9 +11789,10 @@ export function App() {
                         : 'Selected item'
                   }
                 >
-                <div className="section-title inspector-kind-chip">
-                  <span>
-                    {classifySelectionKind(
+                {(() => {
+                  // The kind the panel tailors itself to, said as a word, and
+                  // not at all when it is the catch-all ("generic").
+                  const kind = classifySelectionKind(
                       selectedIds.length
                         ? selectedIds.map((id) => {
                             const prim = doc.scene.primitives.find(
@@ -11638,9 +11803,14 @@ export function App() {
                         : selection?.name
                           ? [selection.name]
                           : [],
-                    )}
-                  </span>
-                </div>
+                    );
+                  const word = SELECTION_KIND_WORDS[kind];
+                  return word ? (
+                    <div className="section-title inspector-kind-chip">
+                      <span>{word}</span>
+                    </div>
+                  ) : null;
+                })()}
 
                 {selectedIds.length > 0 && (
                   <div className="tool-group isolation-group">
@@ -12048,7 +12218,7 @@ export function App() {
                           return;
                         }
                         setPlaceOnParentId(selection.nodeId);
-                        setPlaceOnParentName(selection.name ?? selection.cls.replace(/^RV/, ''));
+                        setPlaceOnParentName(selection.name ?? itemKind(selection.cls));
                         showStatus(
                           `Place on: ${selection.name ?? 'item'}: insert podium, table, mic…`,
                           4500,
@@ -12470,6 +12640,7 @@ export function App() {
                         </button>
                       </div>
                     </div>
+                    {!selectionIsMarkup && (
                     <div className="tool-group repeat-group">
                       <span className="tool-label">Array</span>
                       <p className="hint selection-repeat-hint">
@@ -12490,6 +12661,7 @@ export function App() {
                         Keep first · enable Array
                       </button>
                     </div>
+                    )}
                     <div className="tool-group">
                       <span className="tool-label">Order</span>
                       <div className="text-action-row">
@@ -12543,11 +12715,11 @@ export function App() {
                     <dl className="facts selected-item-facts">
                       <div>
                         <dt>Name</dt>
-                        <dd>{selection.name ?? selection.cls.replace(/^RV/, '')}</dd>
+                        <dd>{selection.name ?? itemKind(selection.cls)}</dd>
                       </div>
                       <div>
                         <dt>Type</dt>
-                        <dd>{selection.cls.replace(/^RV/, '')}</dd>
+                        <dd>{itemKind(selection.cls)}</dd>
                       </div>
                       <div>
                         <dt>Size</dt>
@@ -13119,6 +13291,7 @@ export function App() {
                       </div>
                     )}
 
+                    {!selectionIsMarkup && (
                     <div className="tool-group repeat-group">
                       <span className="tool-label">Repeat in rows</span>
                       <p className="hint">
@@ -13203,7 +13376,9 @@ export function App() {
                         </button>
                       </div>
                     </div>
+                    )}
 
+                    {!selectionIsMarkup && (
                     <div className="tool-group">
                       <span className="tool-label">Keep off the wall</span>
                       <div className="field-row">
@@ -13263,6 +13438,7 @@ export function App() {
                       </label>
                       <p className="hint">Moves it this far in from the nearest wall.</p>
                     </div>
+                    )}
 
                     <p className="hint">Drag to move · arrows nudge (Shift fine, Alt 1′) · turn, flip, colour and duplicate are in the bar above the plan.</p>
                   </>
@@ -13935,7 +14111,7 @@ export function App() {
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (
           <>
-            <span>{selection.name ?? selection.cls.replace(/^RV/, '')} selected</span>
+            <span>{selection.name ?? itemKind(selection.cls)} selected</span>
             <span className="status-sep" />
           </>
         )}
