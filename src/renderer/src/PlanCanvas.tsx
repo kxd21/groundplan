@@ -1357,8 +1357,20 @@ export function PlanCanvas({
           ctx.font = `${style?.italic ? 'italic ' : ''}${style?.bold ? '700' : '400'} ${fontPx}px "${family}", -apple-system, "Segoe UI", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
+          // A dimension's value sits on the middle of its own line. Room
+          // Viewer breaks the line behind the number; without that the line
+          // ran straight through it and read as struck out.
+          const knockout = p.discipline === 'measurements' && !isSelected && !isHovered;
           lines.forEach((line, index) => {
             const y = (index - (lines.length - 1) / 2) * lineHeight;
+            if (knockout) {
+              const width = ctx.measureText(line).width;
+              const pad = fontPx * 0.25;
+              const ink = ctx.fillStyle;
+              ctx.fillStyle = sheet;
+              ctx.fillRect(-width / 2 - pad, y - fontPx * 0.6, width + pad * 2, fontPx * 1.2);
+              ctx.fillStyle = ink;
+            }
             ctx.fillText(line, 0, y);
             if (style?.underline || style?.strikeOut) {
               const half = ctx.measureText(line).width / 2;
