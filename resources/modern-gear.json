@@ -2170,5 +2170,1428 @@
       "Dimensions source": "Nominal size from the item description"
     },
     "department": "Venue"
+  },
+  {
+    "id": "gp:box-truss:12-2ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 2ft",
+    "name": "12\" Box Truss 2 ft",
+    "dimensions": {
+      "width": 240,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Length": "2 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 12,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:12-4ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 4ft",
+    "name": "12\" Box Truss 4 ft",
+    "dimensions": {
+      "width": 480,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Length": "4 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 12,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:12-5ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 5ft",
+    "name": "12\" Box Truss 5 ft",
+    "dimensions": {
+      "width": 600,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Length": "5 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 12,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:12-8ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 8ft",
+    "name": "12\" Box Truss 8 ft",
+    "dimensions": {
+      "width": 960,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Length": "8 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 12,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:12-10ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 10ft",
+    "name": "12\" Box Truss 10 ft",
+    "dimensions": {
+      "width": 1200,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Length": "10 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 12,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:12-block-2way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 2-way corner",
+    "name": "12\" Box Truss Corner Block 2-Way Corner",
+    "dimensions": {
+      "width": 120,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in cube",
+      "Joins": "right, front",
+      "Use": "90\u00b0 corner in the same plane",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 12,
+      "chord": 2,
+      "ways": [
+        "right",
+        "front"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:12-block-3way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 3-way corner",
+    "name": "12\" Box Truss Corner Block 3-Way Corner",
+    "dimensions": {
+      "width": 120,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in cube",
+      "Joins": "right, front, down",
+      "Use": "90\u00b0 corner with a leg down",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 12,
+      "chord": 2,
+      "ways": [
+        "right",
+        "front",
+        "down"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:12-block-4way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 4-way tee",
+    "name": "12\" Box Truss Corner Block 4-Way Tee",
+    "dimensions": {
+      "width": 120,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in cube",
+      "Joins": "left, right, front, down",
+      "Use": "T junction with a leg down",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 12,
+      "chord": 2,
+      "ways": [
+        "left",
+        "right",
+        "front",
+        "down"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:12-block-6way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in box truss 6-way block",
+    "name": "12\" Box Truss Corner Block 6-Way Block",
+    "dimensions": {
+      "width": 120,
+      "depth": 120,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in cube",
+      "Joins": "left, right, front, back, up, down",
+      "Use": "Universal junction block, takes truss on every face",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 12,
+      "chord": 2,
+      "ways": [
+        "left",
+        "right",
+        "front",
+        "back",
+        "up",
+        "down"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:12-circle-5ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 5ft full",
+    "name": "12\" Circle Truss 5 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 60,
+      "sweep": 360,
+      "segments": 2
+    },
+    "dimensions": {
+      "width": 600,
+      "depth": 600,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "5 ft",
+      "Inside diameter": "36 in",
+      "Arc": "Full circle in 2 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-5ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 5ft half",
+    "name": "12\" Circle Truss 5 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 60,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 600,
+      "depth": 300,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "5 ft",
+      "Inside diameter": "36 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-5ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 5ft quarter",
+    "name": "12\" Circle Truss 5 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 60,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 424.3,
+      "depth": 172.7,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "5 ft",
+      "Inside diameter": "36 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-10ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 10ft full",
+    "name": "12\" Circle Truss 10 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 120,
+      "sweep": 360,
+      "segments": 4
+    },
+    "dimensions": {
+      "width": 1200,
+      "depth": 1200,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "10 ft",
+      "Inside diameter": "96 in",
+      "Arc": "Full circle in 4 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-10ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 10ft half",
+    "name": "12\" Circle Truss 10 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 120,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 1200,
+      "depth": 600,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "10 ft",
+      "Inside diameter": "96 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-10ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 10ft quarter",
+    "name": "12\" Circle Truss 10 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 120,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 848.5,
+      "depth": 260.6,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "10 ft",
+      "Inside diameter": "96 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-15ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 15ft full",
+    "name": "12\" Circle Truss 15 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 180,
+      "sweep": 360,
+      "segments": 4
+    },
+    "dimensions": {
+      "width": 1800,
+      "depth": 1800,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "15 ft",
+      "Inside diameter": "156 in",
+      "Arc": "Full circle in 4 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-15ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 15ft half",
+    "name": "12\" Circle Truss 15 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 180,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 1800,
+      "depth": 900,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "15 ft",
+      "Inside diameter": "156 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-15ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 15ft quarter",
+    "name": "12\" Circle Truss 15 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 180,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 1272.8,
+      "depth": 348.5,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "15 ft",
+      "Inside diameter": "156 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-20ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 20ft full",
+    "name": "12\" Circle Truss 20 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 240,
+      "sweep": 360,
+      "segments": 6
+    },
+    "dimensions": {
+      "width": 2400,
+      "depth": 2400,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "20 ft",
+      "Inside diameter": "216 in",
+      "Arc": "Full circle in 6 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-20ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 20ft half",
+    "name": "12\" Circle Truss 20 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 240,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 2400,
+      "depth": 1200,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "20 ft",
+      "Inside diameter": "216 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-20ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 20ft quarter",
+    "name": "12\" Circle Truss 20 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 240,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 1697.1,
+      "depth": 436.3,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "20 ft",
+      "Inside diameter": "216 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-30ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 30ft full",
+    "name": "12\" Circle Truss 30 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 360,
+      "sweep": 360,
+      "segments": 8
+    },
+    "dimensions": {
+      "width": 3600,
+      "depth": 3600,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "30 ft",
+      "Inside diameter": "336 in",
+      "Arc": "Full circle in 8 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-30ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 30ft half",
+    "name": "12\" Circle Truss 30 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 360,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 3600,
+      "depth": 1800,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "30 ft",
+      "Inside diameter": "336 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:12-circle-30ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "12in circle truss 30ft quarter",
+    "name": "12\" Circle Truss 30 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 12,
+      "chord": 2,
+      "diameter": 360,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 2545.6,
+      "depth": 612.1,
+      "height": 120
+    },
+    "specifications": {
+      "Section": "12 in x 12 in",
+      "Outside diameter": "30 ft",
+      "Inside diameter": "336 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-2ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 2ft",
+    "name": "20.5\" Box Truss 2 ft",
+    "dimensions": {
+      "width": 240,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Length": "2 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 20.5,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-4ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 4ft",
+    "name": "20.5\" Box Truss 4 ft",
+    "dimensions": {
+      "width": 480,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Length": "4 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 20.5,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-5ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 5ft",
+    "name": "20.5\" Box Truss 5 ft",
+    "dimensions": {
+      "width": 600,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Length": "5 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 20.5,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-8ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 8ft",
+    "name": "20.5\" Box Truss 8 ft",
+    "dimensions": {
+      "width": 960,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Length": "8 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 20.5,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-10ft",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 10ft",
+    "name": "20.5\" Box Truss 10 ft",
+    "dimensions": {
+      "width": 1200,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Length": "10 ft",
+      "Chords": "2 in OD",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "straight",
+      "section": 20.5,
+      "chord": 2
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-block-2way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 2-way corner",
+    "name": "20.5\" Box Truss Corner Block 2-Way Corner",
+    "dimensions": {
+      "width": 205,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in cube",
+      "Joins": "right, front",
+      "Use": "90\u00b0 corner in the same plane",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 20.5,
+      "chord": 2,
+      "ways": [
+        "right",
+        "front"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-block-3way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 3-way corner",
+    "name": "20.5\" Box Truss Corner Block 3-Way Corner",
+    "dimensions": {
+      "width": 205,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in cube",
+      "Joins": "right, front, down",
+      "Use": "90\u00b0 corner with a leg down",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 20.5,
+      "chord": 2,
+      "ways": [
+        "right",
+        "front",
+        "down"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-block-4way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 4-way tee",
+    "name": "20.5\" Box Truss Corner Block 4-Way Tee",
+    "dimensions": {
+      "width": 205,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in cube",
+      "Joins": "left, right, front, down",
+      "Use": "T junction with a leg down",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 20.5,
+      "chord": 2,
+      "ways": [
+        "left",
+        "right",
+        "front",
+        "down"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-block-6way",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in box truss 6-way block",
+    "name": "20.5\" Box Truss Corner Block 6-Way Block",
+    "dimensions": {
+      "width": 205,
+      "depth": 205,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in cube",
+      "Joins": "left, right, front, back, up, down",
+      "Use": "Universal junction block, takes truss on every face",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-corner",
+      "box-truss"
+    ],
+    "truss": {
+      "kind": "block",
+      "section": 20.5,
+      "chord": 2,
+      "ways": [
+        "left",
+        "right",
+        "front",
+        "back",
+        "up",
+        "down"
+      ]
+    }
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-10ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 10ft full",
+    "name": "20.5\" Circle Truss 10 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 120,
+      "sweep": 360,
+      "segments": 4
+    },
+    "dimensions": {
+      "width": 1200,
+      "depth": 1200,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "10 ft",
+      "Inside diameter": "79 in",
+      "Arc": "Full circle in 4 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-10ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 10ft half",
+    "name": "20.5\" Circle Truss 10 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 120,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 1200,
+      "depth": 600,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "10 ft",
+      "Inside diameter": "79 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-10ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 10ft quarter",
+    "name": "20.5\" Circle Truss 10 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 120,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 848.5,
+      "depth": 320.7,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "10 ft",
+      "Inside diameter": "79 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-15ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 15ft full",
+    "name": "20.5\" Circle Truss 15 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 180,
+      "sweep": 360,
+      "segments": 4
+    },
+    "dimensions": {
+      "width": 1800,
+      "depth": 1800,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "15 ft",
+      "Inside diameter": "139 in",
+      "Arc": "Full circle in 4 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-15ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 15ft half",
+    "name": "20.5\" Circle Truss 15 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 180,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 1800,
+      "depth": 900,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "15 ft",
+      "Inside diameter": "139 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-15ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 15ft quarter",
+    "name": "20.5\" Circle Truss 15 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 180,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 1272.8,
+      "depth": 408.6,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "15 ft",
+      "Inside diameter": "139 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-20ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 20ft full",
+    "name": "20.5\" Circle Truss 20 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 240,
+      "sweep": 360,
+      "segments": 6
+    },
+    "dimensions": {
+      "width": 2400,
+      "depth": 2400,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "20 ft",
+      "Inside diameter": "199 in",
+      "Arc": "Full circle in 6 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-20ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 20ft half",
+    "name": "20.5\" Circle Truss 20 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 240,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 2400,
+      "depth": 1200,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "20 ft",
+      "Inside diameter": "199 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-20ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 20ft quarter",
+    "name": "20.5\" Circle Truss 20 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 240,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 1697.1,
+      "depth": 496.4,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "20 ft",
+      "Inside diameter": "199 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-30ft-full",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 30ft full",
+    "name": "20.5\" Circle Truss 30 ft Full Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 360,
+      "sweep": 360,
+      "segments": 8
+    },
+    "dimensions": {
+      "width": 3600,
+      "depth": 3600,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "30 ft",
+      "Inside diameter": "319 in",
+      "Arc": "Full circle in 8 segments",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-30ft-half",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 30ft half",
+    "name": "20.5\" Circle Truss 30 ft Half Circle",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 360,
+      "sweep": 180
+    },
+    "dimensions": {
+      "width": 3600,
+      "depth": 1800,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "30 ft",
+      "Inside diameter": "319 in",
+      "Arc": "180\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
+  },
+  {
+    "id": "gp:box-truss:20-5-circle-30ft-quarter",
+    "manufacturer": "Generic",
+    "category": "truss",
+    "department": "Rigging",
+    "model": "20.5in circle truss 30ft quarter",
+    "name": "20.5\" Circle Truss 30 ft Quarter Arc",
+    "truss": {
+      "kind": "arc",
+      "section": 20.5,
+      "chord": 2,
+      "diameter": 360,
+      "sweep": 90
+    },
+    "dimensions": {
+      "width": 2545.6,
+      "depth": 672.2,
+      "height": 205
+    },
+    "specifications": {
+      "Section": "20.5 in x 20.5 in",
+      "Outside diameter": "30 ft",
+      "Inside diameter": "319 in",
+      "Arc": "90\u00b0",
+      "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
+    },
+    "tags": [
+      "truss-segment",
+      "circle-truss",
+      "box-truss"
+    ]
   }
 ]

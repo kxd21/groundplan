@@ -54,6 +54,28 @@ export interface CatalogPower {
 }
 
 /**
+ * How a truss piece is built, in inches.
+ *
+ * `straight` is a section `dimensions.width` long. `block` is a corner or
+ * junction block the size of the section, with `ways` naming the faces it
+ * takes truss on (`left`, `right`, `front`, `back` in plan, plus `up` and
+ * `down`). `arc` is circle truss: `diameter` is the outside diameter and
+ * `sweep` the angle in degrees (360 for a full circle).
+ */
+export interface CatalogTruss {
+  kind: 'straight' | 'block' | 'arc';
+  /** Outside width of the square section, e.g. 12 or 20.5. */
+  section: number;
+  /** Outside diameter of a main chord tube. */
+  chord: number;
+  ways?: Array<'left' | 'right' | 'front' | 'back' | 'up' | 'down'>;
+  diameter?: number;
+  sweep?: number;
+  /** Pieces a full circle is made of, where it ships in segments. */
+  segments?: number;
+}
+
+/**
  * One publicly shared product.
  *
  * Every field here is safe for anyone to see. Nothing about who owns one, what
@@ -94,6 +116,9 @@ export interface CatalogProduct {
   replacedBy?: string;
 
   tags?: string[];
+
+  /** Truss geometry, so the plan symbol is drawn to the real section. */
+  truss?: CatalogTruss;
 
   /**
    * Set when a product is withdrawn.
