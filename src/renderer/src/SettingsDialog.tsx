@@ -35,8 +35,35 @@ interface Settings {
   };
   app: { checkOnLaunch: boolean };
   inventory: { autoAbsorbGear: boolean; autoMatchShapes: boolean };
+  colors?: DefaultColors;
   assistants?: { allowLocalAgents: boolean };
 }
+
+/** `#rrggbb`, or `auto` to keep the plan's or the symbol's own colour. */
+interface DefaultColors {
+  measurements: string;
+  screens: string;
+  text: string;
+  lines: string;
+  drape: string;
+}
+
+const COLOR_DEFAULTS: DefaultColors = {
+  measurements: '#ff0000',
+  screens: '#ffcc00',
+  text: 'auto',
+  lines: '#000000',
+  drape: 'auto',
+};
+
+/** The rows of Settings → Default colours, in the order they are listed. */
+const COLOR_ROWS: Array<{ key: keyof DefaultColors; label: string; hint: string; auto?: string }> = [
+  { key: 'measurements', label: 'Measurements', hint: 'Dimension lines, saved measurements and their lengths' },
+  { key: 'screens', label: 'Projection screens', hint: 'Screens placed from the gear list' },
+  { key: 'text', label: 'Text', hint: 'New text labels', auto: 'Match the plan' },
+  { key: 'lines', label: 'Lines and shapes', hint: 'Lines, rectangles and ellipses you draw' },
+  { key: 'drape', label: 'Drape and scenic', hint: 'Drape, pipe and scenic placed from the gear list', auto: "Symbol's own" },
+];
 
 export interface SettingsAppPreferences {
   appearance: 'light' | 'dark' | 'system';
@@ -71,7 +98,8 @@ const SNAP_STEPS = [
   [FOOT * 5, '5 feet'],
 ] as const;
 
-const PLAN_DEFAULTS: Pick<Settings, 'print' | 'dxf' | 'drawing'> = {
+const PLAN_DEFAULTS: Pick<Settings, 'print' | 'dxf' | 'drawing' | 'colors'> = {
+  colors: COLOR_DEFAULTS,
   print: { scale: '1/8', paper: 'Tabloid', landscape: true, subtitle: '' },
   dxf: { includeSchedule: true, visibleLayersOnly: true },
   drawing: {
@@ -219,6 +247,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
   }
 
   const drawing = settings.drawing;
+  const colors: DefaultColors = { ...COLOR_DEFAULTS, ...(settings.colors ?? {}) };
   const snapLabel = SNAP_STEPS.find(([value]) => value === drawing.snapStep)?.[1] ?? 'Custom';
   const openPanelCount = [appPreferences.railOpen, appPreferences.inspectorOpen, appPreferences.toolDockOpen]
     .filter(Boolean).length;
@@ -321,6 +350,65 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                       <input type="checkbox" checked={drawing.autoFitOnOpen} onChange={(event) => void patch({ drawing: { ...drawing, autoFitOnOpen: event.target.checked } })} />
                       <span><strong>Zoom to fit on open</strong><small>Frame the room automatically after loading.</small></span>
                     </label>
+                  </div>
+                </section>
+
+                <section className="settings-card" aria-labelledby="s-colors-title">
+                  <div className="settings-card-title">
+                    <strong id="s-colors-title">Default colours</strong>
+                    <span>The colour new things are drawn in. Anything already in a plan keeps its colour, and you can recolour any item after.</span>
+                  </div>
+                  <div className="default-colors">
+                    {COLOR_ROWS.map((row) => {
+                      const value = colors[row.key];
+                      const isAuto = value === 'auto';
+                      const changed = value !== COLOR_DEFAULTS[row.key];
+                      const inputId = `s-color-${row.key}`;
+                      return (
+                        <div className="default-color-row" key={row.key}>
+                          <span className="default-color-copy">
+                            <label htmlFor={inputId}><strong>{row.label}</strong></label>
+                            <small>{row.hint}</small>
+                          </span>
+                          {row.auto ? (
+                            <select
+                              aria-label={`${row.label} colour source`}
+                              value={isAuto ? 'auto' : 'custom'}
+                              onChange={(event) =>
+                                void patch({
+                                  colors: {
+                                    ...colors,
+                                    [row.key]: event.target.value === 'auto' ? 'auto' : isAuto ? '#000000' : value,
+                                  },
+                                })
+                              }
+                            >
+                              <option value="auto">{row.auto}</option>
+                              <option value="custom">Pick a colour</option>
+                            </select>
+                          ) : (
+                            <span />
+                          )}
+                          <input
+                            id={inputId}
+                            type="color"
+                            className="default-color-swatch"
+                            value={isAuto ? '#808080' : value}
+                            disabled={isAuto}
+                            aria-label={`${row.label} colour`}
+                            onChange={(event) => void patch({ colors: { ...colors, [row.key]: event.target.value } })}
+                          />
+                          <button
+                            type="button"
+                            className="default-color-reset"
+                            disabled={!changed}
+                            onClick={() => void patch({ colors: { ...colors, [row.key]: COLOR_DEFAULTS[row.key] } })}
+                          >
+                            Reset
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </section>
 

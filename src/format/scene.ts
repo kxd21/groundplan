@@ -280,7 +280,7 @@ export function buildScene(doc: RVDocument, options: SceneOptions = {}): Scene {
           color: node.color ?? 0x000000,
           cls: node.cls,
           layer,
-          discipline: disciplineFor(layer, owner),
+          discipline: disciplineFor(layer, owner, type),
           owner,
           ...(type !== 'text' && node.pen && node.pen.width > 1 ? { penWidth: node.pen.width } : {}),
           ...(type !== 'text' && node.pen && node.pen.style >= 1 && node.pen.style <= 4
@@ -435,6 +435,8 @@ export function buildScene(doc: RVDocument, options: SceneOptions = {}): Scene {
     doc.trailerStrings[TRAILER_VENUE] ||
     doc.roots[0]?.labels.find((s) => s.length > 6);
 
+  fileDimensionValues(primitives);
+
   // Room Viewer paints the room before what stands in it, which is what lets a
   // door's white-pen rectangle open a gap in the wall. The walls sit last in
   // the file, so in file order every door was painted over by its own wall.
@@ -472,3 +474,37 @@ export function formatLength(units: number): string {
 }
 
 export { UNITS_PER_FOOT };
+
+/**
+ * How far a dimension's value may sit from the middle of its line and still be
+ * that dimension's value: six inches. Room Viewer and Groundplan both put the
+ * label exactly on the midpoint (measured across every dimension in the sample
+ * plans), so this only allows for rounding and a small nudge.
+ */
+const DIMENSION_VALUE_REACH = 60;
+
+/**
+ * Moves each dimension's value onto the Measurements layer with its line.
+ *
+ * The format stores the number as an ordinary label beside the line, so on
+ * its own it would land with the plan's text. Hiding measurements would then
+ * leave every number floating where its line was. A label counts as a value
+ * when it sits on a dimension line's midpoint and reads like a length.
+ */
+function fileDimensionValues(primitives: ScenePrimitive[]): void {
+  const mids: Array<{ x: number; y: number }> = [];
+  for (const p of primitives) {
+    if (p.type !== 'dimension' || p.pts.length < 4) continue;
+    const n = p.pts.length;
+    mids.push({ x: (p.pts[0] + p.pts[n - 2]) / 2, y: (p.pts[1] + p.pts[n - 1]) / 2 });
+  }
+  if (!mids.length) return;
+  for (const p of primitives) {
+    if (p.type !== 'text' || p.discipline !== 'annotation' || !p.text || !/\d/.test(p.text)) continue;
+    if (p.text.length > 24 || p.text.includes('\n')) continue;
+    const [x, y] = p.pts;
+    if (mids.some((m) => Math.hypot(m.x - x, m.y - y) <= DIMENSION_VALUE_REACH)) {
+      p.discipline = 'measurements';
+    }
+  }
+}
