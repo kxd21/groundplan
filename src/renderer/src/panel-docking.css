@@ -22,7 +22,6 @@
 }
 
 .app[data-theme] .inspector .dock-column {
-  position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
@@ -34,12 +33,26 @@
   border-left: 1px solid var(--sh-rule);
 }
 
-.app[data-theme] .inspector .dock-column > .inspector-tabs {
+/* Groups stacked in one column share its height evenly. */
+.app[data-theme] .inspector .dock-group {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app[data-theme] .inspector .dock-group + .dock-group {
+  border-top: 1px solid var(--sh-rule);
+}
+
+.app[data-theme] .inspector .dock-group > .inspector-tabs {
   position: static;
   margin: 8px 8px 4px;
 }
 
-.app[data-theme] .inspector .dock-column-body {
+.app[data-theme] .inspector .dock-group-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
@@ -69,8 +82,8 @@
   box-shadow: inset -2px 0 0 var(--sh-accent);
 }
 
-/* Dropping onto a column's body adds the panel as a tab there. */
-.app[data-theme] .inspector .dock-column.is-drop-target::after {
+/* Dropping onto a group's body adds the panel as a tab there. */
+.app[data-theme] .inspector .dock-group.is-drop-target::after {
   content: '';
   position: absolute;
   inset: 4px;
@@ -80,23 +93,29 @@
   pointer-events: none;
 }
 
-/* Left and right edges open a new column there. */
+/* Strips round a group's edges dock the panel on that side. Left and right
+   run the full height; top and bottom sit between them. */
 .app[data-theme] .inspector .dock-split-zone {
+  --zone: 52px;
   position: absolute;
-  top: 44px;
-  bottom: 0;
   z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 56px;
   border: 1px dashed var(--sh-line);
   border-radius: 10px;
   background: var(--sh-panel-solid);
   color: var(--sh-ink-3);
   font-size: 11px;
+  white-space: nowrap;
+  opacity: 0.94;
+}
+
+.app[data-theme] .inspector .dock-split-zone:is(.is-left, .is-right) {
+  top: 2px;
+  bottom: 2px;
+  width: var(--zone);
   writing-mode: vertical-rl;
-  opacity: 0.92;
 }
 
 .app[data-theme] .inspector .dock-split-zone.is-left {
@@ -105,6 +124,21 @@
 
 .app[data-theme] .inspector .dock-split-zone.is-right {
   right: 2px;
+}
+
+.app[data-theme] .inspector .dock-split-zone:is(.is-top, .is-bottom) {
+  left: calc(var(--zone) + 6px);
+  right: calc(var(--zone) + 6px);
+  height: min(var(--zone), 30%);
+}
+
+/* The top strip sits under the tab row so the tabs stay a drop target. */
+.app[data-theme] .inspector .dock-split-zone.is-top {
+  top: 40px;
+}
+
+.app[data-theme] .inspector .dock-split-zone.is-bottom {
+  bottom: 2px;
 }
 
 .app[data-theme] .inspector .dock-split-zone.is-active {
