@@ -7,7 +7,9 @@ import './styles.css';
 import './refresh.css';
 import './shell.css';
 import './menus-panels.css';
+// Loaded last so the shared picker, menu and file-row looks win ties with older rules.
 import './ui/picker.css';
+import './ui/file-row.css';
 import { installGlide } from './ui/glide.js';
 
 installGlide();

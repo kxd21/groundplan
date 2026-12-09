@@ -34,7 +34,6 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
-import './picker.css';
 
 export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
   /** An icon for a value, shown on the row and on the trigger. */

@@ -13,7 +13,6 @@ import { useRef, useState, type ReactNode } from 'react';
 
 import PlanContextMenu, { type PlanMenuEntry } from '../PlanContextMenu.js';
 import { IconMore, IconWarning } from '../icons.js';
-import './file-row.css';
 
 export interface FileKind {
   label: string;
