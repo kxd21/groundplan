@@ -53,6 +53,35 @@ for (const name of names) {
   assert.ok(model.box.max.y > 0.05 && model.box.max.y < 7, `${name} height ${model.box.max.y.toFixed(2)} m`);
   assert.ok(model.box.min.y > -0.05, `${name} stands on the floor`);
 }
+// To scale: gear that stands on its plan footprint fills that footprint
+// (within the cloth's fall and a skirt's pleats), and stands as tall as the
+// Front/Side views draw it.
+{
+  const m = (inches: number) => inches * 0.0254;
+  const cases: Array<[string, number, number, number]> = [
+    // name, plan width and depth (inches), expected height (inches)
+    ['Standard 18"x18"', 18, 18, 33],
+    ['Round 60"', 60, 60, 30],
+    ['6\' x 30"', 72, 30, 30],
+    ['Stage 24\' x 12\' x 24"', 288, 144, 24],
+    ['Barco LC w/1.2 Lens', 25, 51, 36],
+    ['Podium/Lectern', 24, 20, 46],
+    ['Subwoofer 18"', 24, 30, 20.4],
+  ];
+  for (const [name, w, d, h] of cases) {
+    const k = new Kit();
+    buildGear(k, { name, w: m(w), d: m(d) });
+    const b = k.build().box;
+    const bw = b.max.x - b.min.x;
+    const bd = b.max.z - b.min.z;
+    assert.ok(Math.abs(bw - m(w)) < 0.09 && Math.abs(bd - m(d)) < 0.09, `${name}: ${(bw / 0.0254).toFixed(1)}x${(bd / 0.0254).toFixed(1)} in, plan ${w}x${d}`);
+    assert.ok(b.max.y >= m(h) - 0.02, `${name}: ${(b.max.y / 0.0254).toFixed(1)} in tall, expected at least ${h}`);
+  }
+  // The stage deck is exactly the height its name gives.
+  const k = new Kit();
+  buildGear(k, { name: 'Stage 24\' x 12\' x 32"', w: m(288), d: m(144) });
+  assert.ok(Math.abs(k.build().box.max.y - m(32)) < 0.005, 'deck height from the name');
+}
 assert.equal(gearKind('Standard 18"x18"'), 'chair');
 assert.equal(gearKind('Door - Double (In)'), 'door');
 assert.equal(buildGear(new Kit(), { name: 'Door - Double (In)', w: 1, d: 0.2 }), false, 'doors open walls, not models');

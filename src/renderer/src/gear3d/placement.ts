@@ -509,7 +509,8 @@ function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): Dr
     }
   }
   const runs: DrapeRun[] = chained.map((c) => ({ joints: c.joints, sectionIds: c.ids, sectionNames: c.names, openings: [] }));
-  const BOTTOM = 5 * FT;
+  // Screens stand with their bottom at 48″, as the Front/Side views draw them.
+  const BOTTOM = 48 * IN;
 
   for (const run of runs) {
     const a = run.joints[0]!;

@@ -143,10 +143,11 @@ function chair(k: Kit, w: number, d: number, name: string): void {
   const chiavari = /chiavari/i.test(name);
   const frame = chiavari ? 'metal:gold' : 'metal:chrome';
   const pad = /white/i.test(name) ? 'fabric:ivory' : chiavari ? 'fabric:ivory' : 'fabric:charcoal';
-  const cw = Math.min(w, 0.56);
-  const cd = Math.min(d, 0.6);
+  // The plan footprint is the chair's: seat and frame fill it exactly.
+  const cw = w;
+  const cd = d;
   const seat = 18 * IN;
-  const back = 34 * IN;
+  const back = 33 * IN; // same as the Front/Side views
   // Legs, back legs carry on up as the back frame.
   k.mirrorX((k) => {
     k.rod([cw / 2 - 0.03, 0, cd / 2 - 0.04], [cw / 2 - 0.035, seat - 0.03, cd / 2 - 0.05], 0.011, { mat: frame });
@@ -190,7 +191,9 @@ function roundTable(k: Kit, w: number, d: number, name: string): void {
     );
     return;
   }
-  k.skirt(r + 0.02, top, { mat: 'fabric:linen' });
+  // The top is the table's own 60″ (or whatever the plan says); the cloth falls a
+  // few millimetres proud of it and puddles a little at the floor.
+  k.skirt(r + 0.004, top, { mat: 'fabric:linen', flare: 0.02, depth: 0.012 });
   // Centrepiece: a low vase.
   if (r > 0.6) {
     k.cyl(0.07, 0.012, { at: [0, top, 0], mat: 'metal:silver' });
@@ -236,7 +239,7 @@ function riser(k: Kit, w: number, d: number, h: number): void {
 }
 
 function stairs(k: Kit, w: number, d: number, h: number): void {
-  const steps = Math.max(1, Math.round(h / (7 * IN)));
+  const steps = Math.max(1, Math.round(h / (7.5 * IN)));
   const run = d / steps;
   for (let i = 0; i < steps; i++) {
     const top = (h * (i + 1)) / steps;
@@ -245,7 +248,7 @@ function stairs(k: Kit, w: number, d: number, h: number): void {
     k.box(w, 0.012, 0.015, { at: [0, top - 0.012, d / 2 - run * i], mat: 'metal:aluminium', r: 0.002 });
   }
   // Handrail on one side: a post at each end and a rail 34″ above the nosings.
-  const rail = 34 * IN;
+  const rail = 36 * IN;
   const x = w / 2 - 0.03;
   k.rod([x, 0, d / 2 - 0.05], [x, rail, d / 2 - 0.05], 0.016, { mat: 'metal:silver' });
   k.rod([x, h, -d / 2 + 0.05], [x, h + rail, -d / 2 + 0.05], 0.016, { mat: 'metal:silver' });
@@ -253,9 +256,9 @@ function stairs(k: Kit, w: number, d: number, h: number): void {
 }
 
 function podium(k: Kit, w: number, d: number): void {
-  const pw = Math.min(w, 0.65);
-  const pd = Math.min(d, 0.55);
-  const h = 44 * IN;
+  const pw = w;
+  const pd = d;
+  const h = 46 * IN;
   k.box(pw, h - 0.06, pd, { mat: 'wood:walnut', r: 0.01 });
   // Slanted reading top, high edge at the back.
   k.group({ at: [0, h - 0.06, 0], rot: [12, 0, 0] }, (k) => k.box(pw + 0.04, 0.03, pd + 0.06, { mat: 'wood:walnut' }));
@@ -282,7 +285,7 @@ function aspectFor(name: string): number {
 function screen(k: Kit, w: number, _d: number, name: string): void {
   const sw = w;
   const sh = sw / aspectFor(name);
-  const bottom = Math.max(3 * FT, 4 * FT - (sh > 3 ? 1 * FT : 0));
+  const bottom = 48 * IN; // as the Front/Side views draw it
   const border = Math.max(0.05, sw * 0.025);
   k.box(sw, sh, 0.03, { at: [0, bottom, 0], mat: 'matte:black', r: 0.005 });
   k.box(sw - border * 2, sh - border * 2, 0.005, { at: [0, bottom + border, 0.016], mat: 'screen:screen', r: 0 });
@@ -297,7 +300,7 @@ function screen(k: Kit, w: number, _d: number, name: string): void {
 function flatPanel(k: Kit, w: number, d: number): void {
   const pw = Math.max(w, 0.6);
   const ph = (pw * 9) / 16;
-  const centre = 60 * IN;
+  const centre = 48 * IN + ph / 2;
   k.box(pw, ph, 0.06, { at: [0, centre - ph / 2, 0], mat: 'satin:black', r: 0.006 });
   k.box(pw - 0.02, ph - 0.02, 0.004, { at: [0, centre - ph / 2 + 0.01, 0.031], mat: 'screen:#20314a', r: 0 });
   k.cyl(0.03, centre - 0.1, { at: [0, 0, -0.06], mat: 'metal:black' });
@@ -316,16 +319,19 @@ function speakerCabinet(k: Kit, w: number, h: number, d: number): void {
 }
 
 function speaker(k: Kit, w: number, d: number): void {
-  const cw = Math.min(Math.max(w, 0.33), 0.5);
-  const cd = Math.min(Math.max(d, 0.3), 0.45);
-  const ch = cw * 1.65;
-  const pole = 5 * FT;
-  k.tripod(pole, 1.1);
+  // The plan draws the cabinet, so the cabinet takes the plan size.
+  const cw = w;
+  const cd = d;
+  // Heights as the Front/Side views draw them: a cabinet 1.6 times as tall
+  // as it is wide (20″ at least), its centre near 5′.
+  const ch = Math.max(Math.min(cw, cd) * 1.6, 20 * IN);
+  const pole = 60 * IN - ch * 0.3;
+  k.tripod(pole, Math.min(1.1, Math.max(cw, cd) * 2.4));
   k.group({ at: [0, pole, 0] }, (k) => speakerCabinet(k, cw, ch, cd));
 }
 
 function subwoofer(k: Kit, w: number, d: number): void {
-  const h = Math.min(Math.max(w, d) * 0.9, 0.75);
+  const h = Math.min(Math.max(w * 0.85, 20 * IN), 34 * IN);
   k.box(w, h, d, { mat: 'satin:black', r: 0.012 });
   k.group({ at: [0, h / 2, d / 2 + 0.003], rot: [90, 0, 0] }, (k) => {
     k.cyl(Math.min(w, h) * 0.38, 0.008, { mat: 'rubber:#111' });
@@ -335,14 +341,14 @@ function subwoofer(k: Kit, w: number, d: number): void {
 }
 
 function projector(k: Kit, w: number, d: number): void {
-  const pw = Math.min(w, 0.7);
-  const pd = Math.min(d, 0.8);
-  const ph = Math.min(pw * 0.42, 0.3);
+  const pw = w;
+  const pd = d;
+  const ph = Math.min(Math.max(pw * 0.22, 7 * IN), 14 * IN);
   const top = 36 * IN;
   // Projector stand / cart.
-  k.box(pw + 0.1, 0.03, pd + 0.1, { at: [0, top - 0.03, 0], mat: 'matte:black' });
-  k.legs(pw + 0.1, pd + 0.1, top - 0.03, { mat: 'metal:black', r: 0.015, inset: 0.03 });
-  k.box(pw + 0.06, 0.02, pd + 0.06, { at: [0, 0.12, 0], mat: 'matte:black' });
+  k.box(pw, 0.03, pd, { at: [0, top - 0.03, 0], mat: 'matte:black' });
+  k.legs(pw, pd, top - 0.03, { mat: 'metal:black', r: 0.015, inset: 0.03 });
+  k.box(pw - 0.04, 0.02, pd - 0.04, { at: [0, 0.12, 0], mat: 'matte:black' });
   k.group({ at: [0, top, 0] }, (k) => {
     k.box(pw, ph, pd, { mat: 'satin:#e8e8e6', r: 0.02 });
     k.group({ at: [pw * 0.18, ph / 2, pd / 2], rot: [90, 0, 0] }, (k) => {
@@ -374,7 +380,7 @@ function console_(k: Kit, w: number, d: number, lighting: boolean): void {
 
 function camera(k: Kit, w: number, d: number): void {
   const head = 5 * FT;
-  k.tripod(head, Math.max(Math.min(Math.max(w, d), 1.2), 0.8));
+  k.tripod(head, Math.max(Math.min(w, d), 0.4));
   k.group({ at: [0, head, 0] }, (k) => {
     k.box(0.12, 0.06, 0.12, { mat: 'metal:black' });
     k.box(0.14, 0.16, 0.32, { at: [0, 0.06, 0], mat: 'satin:#2a2b2e', r: 0.015 });
@@ -386,8 +392,8 @@ function camera(k: Kit, w: number, d: number): void {
 }
 
 function movingLight(k: Kit, w: number, d: number): void {
-  const bw = Math.min(Math.max(w, 0.3), 0.5);
-  const bd = Math.min(Math.max(d, 0.3), 0.45);
+  const bw = w;
+  const bd = d;
   k.box(bw, 0.18, bd, { mat: 'satin:black', r: 0.02 });
   k.mirrorX((k) => k.box(0.04, 0.32, 0.1, { at: [bw / 2 - 0.05, 0.18, 0], mat: 'satin:black', r: 0.01 }));
   k.group({ at: [0, 0.42, 0], rot: [-30, 0, 0] }, (k) => {
@@ -396,12 +402,15 @@ function movingLight(k: Kit, w: number, d: number): void {
   });
 }
 
-function fixtureOnStand(k: Kit, _w: number, _d: number, leko: boolean): void {
+/** The plan draws the fixture body: its length is the barrel, its width the lens. */
+function fixtureOnStand(k: Kit, w: number, d: number, leko: boolean): void {
   const top = 6 * FT;
-  k.tripod(top, 0.9);
+  const len = Math.max(d, 0.15);
+  const r = Math.max(w * (leko ? 0.4 : 0.5), 0.05);
+  k.tripod(top, Math.max(0.6, Math.min(0.9, len * 1.6)));
   k.group({ at: [0, top + 0.05, 0], rot: [-20, 0, 0] }, (k) => {
-    k.group({ rot: [90, 0, 0] }, (k) => k.cyl(leko ? 0.08 : 0.11, leko ? 0.5 : 0.28, { at: [0, -0.18, 0], mat: 'satin:black' }));
-    k.group({ at: [0, 0, leko ? 0.32 : 0.1], rot: [90, 0, 0] }, (k) => k.cyl(leko ? 0.07 : 0.1, 0.004, { mat: 'glow:lamp' }));
+    k.group({ rot: [90, 0, 0] }, (k) => k.cyl(r, len, { at: [0, -len / 2, 0], mat: 'satin:black' }));
+    k.group({ at: [0, 0, len / 2 + 0.002], rot: [90, 0, 0] }, (k) => k.cyl(r * 0.85, 0.004, { mat: 'glow:lamp' }));
   });
 }
 
@@ -414,8 +423,9 @@ function batten(k: Kit, w: number, d: number): void {
 
 function lightTree(k: Kit, w: number, d: number): void {
   const top = 9 * FT;
-  k.tripod(top, Math.max(Math.min(Math.max(w, d), 1.4), 0.9));
-  const bar = 1.2;
+  // The plan draws the T-bar (its length across) and the stand's base.
+  k.tripod(top, Math.max(Math.min(w, d), 0.5));
+  const bar = w;
   k.rod([-bar / 2, top, 0], [bar / 2, top, 0], 0.02, { mat: 'metal:black' });
   k.array(4, [bar / 4, 0, 0], (k) =>
     k.group({ at: [0, top - 0.25, 0.06], rot: [-25, 0, 0] }, (k) => {
