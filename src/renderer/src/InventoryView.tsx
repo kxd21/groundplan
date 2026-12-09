@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { formatLength, parseLength, type UnitSystem } from '../../format/units.js';
+import { isListOnly } from '../../inventory/classify.js';
 import {
   IconPlus,
   IconTrash,
@@ -127,7 +128,13 @@ function matchesReadiness(item: InventoryItem, filter: InventoryReadiness): bool
   if (filter === 'placeable') return isPlaceable(item);
   if (filter === 'needs-size') return !item.width || !item.height;
   if (filter === 'needs-shape') {
-    return (item.view ?? 'plan') === 'plan' && !item.symbolPath && !(item.tracedIcon?.paths.length ?? 0);
+    // Cable, cases and consumables are never drawn, so they never need one.
+    return (
+      (item.view ?? 'plan') === 'plan' &&
+      !item.symbolPath &&
+      !(item.tracedIcon?.paths.length ?? 0) &&
+      !isListOnly(item)
+    );
   }
   return (item.view ?? 'plan') !== 'plan';
 }
@@ -538,13 +545,15 @@ export function InventoryView({
         </div>
       )}
       {harvestStatus}
-      {health && !health.ok && health.issues.length > 0 && (
+      {health && !health.ok && health.issues.length > 0 && health.issues[0] !== inventory.notice && (
         <div className="recovery-notice" role="status">
           <IconWarning size={14} />
           <span>{health.issues[0]}</span>
-          <button type="button" className="btn-outline" onClick={() => void mergeStarter()}>
-            Merge starter shapes
-          </button>
+          {health.missingOutline > 0 && readiness !== 'needs-shape' && (
+            <button type="button" className="btn-outline" onClick={() => setReadiness('needs-shape')}>
+              Show them
+            </button>
+          )}
         </div>
       )}
       <header className="inventory-workspace-head">
@@ -579,10 +588,10 @@ export function InventoryView({
               <button
                 role="menuitem"
                 onClick={() => void mergeStarter()}
-                title="Add missing starter chairs, tables, doors, and AV shapes without wiping your library"
+                title="Adds back any starter Room Viewer shapes, chairs, tables and gear your library is missing. Nothing you have is removed or changed."
               >
                 <IconPlus size={13} />
-                Merge starter equipment
+                Add missing starter equipment
               </button>
               <button
                 role="menuitem"

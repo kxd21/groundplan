@@ -348,3 +348,18 @@ export const LAYER_LABELS: Record<CategoryLayer, string> = {
 
 /** Display order, matching the Layers panel. */
 export const LAYER_ORDER: CategoryLayer[] = ['walls', 'furniture', 'region', 'annotation', 'other'];
+
+/** Reason classify gives when a name simply matches no pattern. */
+const UNRECOGNISED = 'nothing recognisable to draw';
+
+/**
+ * Gear that belongs on a pull sheet but never on a plan: cable, connectors,
+ * cases, consumables, spares. classify() says so explicitly; an unrecognised
+ * name is not the same thing (a "Salad Bowl" is unrecognised but drawable).
+ */
+export function isListOnly(item: { name: string; category?: string; categoryBy?: 'auto' | 'user' }): boolean {
+  if (item.categoryBy === 'user') return item.category === 'not-drawn';
+  const verdict = classify(item.name);
+  return verdict.category === 'not-drawn' && verdict.reason !== UNRECOGNISED;
+}
+

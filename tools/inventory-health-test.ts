@@ -22,6 +22,12 @@ function check(label: string, ok: boolean, detail = ''): void {
 const pack = JSON.parse(
   readFileSync('resources/starter-inventory/inventory.json', 'utf8'),
 ) as Inventory;
+// Stored paths are relative to the pack, as loadInventory would resolve them.
+for (const item of pack.items) {
+  if (item.symbolPath && !item.symbolPath.startsWith('/')) {
+    item.symbolPath = `resources/starter-inventory/${item.symbolPath}`;
+  }
+}
 
 check('starter has items', pack.items.length >= 50, `${pack.items.length}`);
 check(

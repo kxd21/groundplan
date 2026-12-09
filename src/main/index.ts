@@ -210,9 +210,15 @@ import {
   LAYER_ORDER,
   type Category,
 } from '../inventory/classify.js';
-import { loadInventoryWithStatus, saveInventory, inventoryPath } from '../inventory/store.js';
+import { loadInventory, loadInventoryWithStatus, saveInventory, inventoryPath } from '../inventory/store.js';
 import { exportInventoryPack, importInventoryPack } from '../inventory/share.js';
-import { ensureStarterInventory, mergeStarterInventory, topUpStarterLibraries } from '../inventory/seed.js';
+import {
+  ensureStarterInventory,
+  findStarterInventoryDir,
+  mergeStarterInventory,
+  topUpStarterLibraries,
+} from '../inventory/seed.js';
+import { repairMissingOutlines, type OutlineRepairSummary } from '../inventory/repair-outlines.js';
 import { inventoryHealth } from '../inventory/health.js';
 import { dxfSymbolItems, readDxfSymbols } from '../inventory/dxf-symbols.js';
 import { applyFullLayoutRecipe, clearGearShapes, clearSeatingShapes } from '../inventory/apply-layout.js';
@@ -1427,6 +1433,23 @@ function stampForPack(): string {
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+}
+
+/**
+ * Gives outline-less rows real geometry from the bundled starter pack, then a
+ * drawn shape of the same kind. Never adds or removes rows.
+ */
+async function repairOutlinesFromStarter(): Promise<OutlineRepairSummary> {
+  const dir = findStarterInventoryDir({ resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
+  let starter: { dir: string; inventory: Inventory } | null = null;
+  if (dir) {
+    try {
+      starter = { dir, inventory: await loadInventory(join(dir, 'inventory.json')) };
+    } catch {
+      starter = null;
+    }
+  }
+  return repairMissingOutlines({ inventoryFile, inventory, starter });
 }
 
 /** Folds every open gear list into the company inventory. */
@@ -5114,6 +5137,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     });
     if (!result.ok) return { ok: false, reason: result.reason };
     ensureCategories(inventory);
+    await repairOutlinesFromStarter().catch(() => null);
     await persistInventory();
     inventoryNotice =
       (result.toppedUp ?? 0) > 0
@@ -9005,9 +9029,21 @@ function seedSeatingTemplate(
     }
   }
 
-  const health = inventoryHealth(inventory);
-  if (!health.ok && health.issues[0]) {
-    inventoryMessages.push(health.issues[0]);
+  // Rows with no outline get the same-named Room Viewer shape, or a drawn
+  // shape of the same kind, every launch: nobody should have to find a button.
+  // (The Inventory view shows what is still missing in its own banner, so the
+  // health line is no longer repeated here.)
+  let repairedOutlines = 0;
+  try {
+    const repair = await repairOutlinesFromStarter();
+    repairedOutlines = repair.fromStarter + repair.matched;
+    if (repairedOutlines > 0) {
+      inventoryMessages.push(
+        `Gave ${repairedOutlines} equipment item${repairedOutlines === 1 ? '' : 's'} a shape to place.`,
+      );
+    }
+  } catch {
+    // A failed repair leaves the inventory exactly as it was loaded.
   }
 
   inventoryNotice = inventoryMessages.length ? inventoryMessages.join(' ') : undefined;
@@ -9018,6 +9054,7 @@ function seedSeatingTemplate(
   if (
     filledCategories > 0 ||
     fixedCameras > 0 ||
+    repairedOutlines > 0 ||
     starter.seeded ||
     (starter.toppedUp ?? 0) > 0 ||
     (loadedInventory.migration?.changed && !loadedInventory.warnings.some((message) => message.includes('could not be read')))
