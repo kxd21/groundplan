@@ -39,6 +39,14 @@ export interface JointItem {
   joints: Point[];
   /** True for a free-standing upright (a joint with no drape of its own). */
   upright: boolean;
+  /**
+   * True for a section whose two joints sit on opposite sides of its long
+   * axis. Room Viewer's drape is drawn as a zigzag with an upright at each
+   * end of it, one at a low point and one at a high point, about 9 in apart
+   * across the run. Laid joint to joint unchanged, such sections climb at
+   * about 4°; a straight run mirrors every other one instead.
+   */
+  staggered?: boolean;
 }
 
 /** How close, in screen pixels, a joint has to come before it locks. */
@@ -251,6 +259,23 @@ export function drapeJoints(
 }
 
 /**
+ * True when a section's joints are a little off its long axis, on opposite
+ * sides of it (between 0.5° and 15°). The axis comes from the straight
+ * strokes, which are the panel itself; the joint circles would pull it over.
+ */
+function staggeredJoints(prims: Array<{ type: string; pts: number[] }>, a: Point, b: Point): boolean {
+  const strokes = prims.filter((p) => p.type !== 'bezier');
+  const ends = axisEnds(strokes.length ? strokes : prims);
+  if (ends.length !== 2) return false;
+  const axis = Math.atan2(ends[1]!.y - ends[0]!.y, ends[1]!.x - ends[0]!.x);
+  const chord = Math.atan2(b.y - a.y, b.x - a.x);
+  let off = Math.abs(chord - axis) % Math.PI;
+  if (off > Math.PI / 2) off = Math.PI - off;
+  const degrees = (off * 180) / Math.PI;
+  return degrees > 0.5 && degrees < 15;
+}
+
+/**
  * Every jointed item in a draw list (drape, and any other family in
  * `JOINT_FAMILIES`), by selectable id.
  */
@@ -278,7 +303,10 @@ export function collectJointItems(
   const out = new Map<number, JointItem>();
   for (const [id, g] of groups) {
     const { joints, upright } = g.rule.joints(g.name, g.prims);
-    if (joints.length) out.set(id, { id, family: g.rule.family, joints, upright });
+    if (!joints.length) continue;
+    const item: JointItem = { id, family: g.rule.family, joints, upright };
+    if (!upright && joints.length === 2 && staggeredJoints(g.prims, joints[0]!, joints[1]!)) item.staggered = true;
+    out.set(id, item);
   }
   return out;
 }
@@ -451,7 +479,10 @@ export function connectedRun(items: Map<number, JointItem>, id: number): number[
  * has no free end). A section joined at neither end carries on past its
  * second joint.
  */
-export function nextSectionOffset(items: Map<number, JointItem>, id: number): { dx: number; dy: number } | null {
+export function nextSectionOffset(
+  items: Map<number, JointItem>,
+  id: number,
+): { dx: number; dy: number; mirrorAt?: Point } | null {
   const item = items.get(id);
   if (!item || item.upright || item.joints.length !== 2) return null;
   const joined = joinedJoints(items, id);
@@ -460,7 +491,11 @@ export function nextSectionOffset(items: Map<number, JointItem>, id: number): { 
   if (isJoined(a) && isJoined(b)) return null;
   // Carry on away from the joined end; with neither joined, toward the second.
   const [from, to] = isJoined(b) ? [b, a] : [a, b];
-  return { dx: to.x - from.x, dy: to.y - from.y };
+  // A staggered section is copied mirrored across its long axis, its near
+  // joint put back on `to` afterwards, so the run stays straight.
+  return item.staggered
+    ? { dx: to.x - from.x, dy: to.y - from.y, mirrorAt: { x: to.x, y: to.y } }
+    : { dx: to.x - from.x, dy: to.y - from.y };
 }
 
 /**

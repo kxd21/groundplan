@@ -31,6 +31,11 @@ export interface PlaceMoveOverlapOptions {
    */
   pivot?: { x: number; y: number };
   /**
+   * Duplicate only: mirror the copy across its long axis, then move it so its
+   * joint nearest this plan point sits on it (a staggered drape run).
+   */
+  mirrorAt?: { x: number; y: number };
+  /**
    * Extra turn, in degrees, applied to a freshly placed item. Set while placing
    * so every copy lands already facing the way the last one was turned, instead
    * of being placed square and rotated by hand afterwards.
