@@ -68087,6 +68087,213 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_13iztn",
+      "name": "Wooden Floor Stands",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 300,
+      "height": 240,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Wooden floor stand. Plan footprint: two wooden feet with a centre post, for a monitor or sign Dimensions: Nominal size; no published size for this item",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -135.3,
+              -120,
+              -132.9,
+              -119.5,
+              -130.8,
+              -118.2,
+              -129.5,
+              -116.1,
+              -129,
+              -113.7,
+              -129,
+              113.7,
+              -129.5,
+              116.1,
+              -130.8,
+              118.2,
+              -132.9,
+              119.5,
+              -135.3,
+              120,
+              -143.7,
+              120,
+              -146.1,
+              119.5,
+              -148.2,
+              118.2,
+              -149.5,
+              116.1,
+              -150,
+              113.7,
+              -150,
+              -113.7,
+              -149.5,
+              -116.1,
+              -148.2,
+              -118.2,
+              -146.1,
+              -119.5,
+              -143.7,
+              -120
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -142.6,
+              -102,
+              -142.6,
+              102
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -136.3,
+              -84,
+              -136.3,
+              72
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              143.7,
+              -120,
+              146.1,
+              -119.5,
+              148.2,
+              -118.2,
+              149.5,
+              -116.1,
+              150,
+              -113.7,
+              150,
+              113.7,
+              149.5,
+              116.1,
+              148.2,
+              118.2,
+              146.1,
+              119.5,
+              143.7,
+              120,
+              135.3,
+              120,
+              132.9,
+              119.5,
+              130.8,
+              118.2,
+              129.5,
+              116.1,
+              129,
+              113.7,
+              129,
+              -113.7,
+              129.5,
+              -116.1,
+              130.8,
+              -118.2,
+              132.9,
+              -119.5,
+              135.3,
+              -120
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              136.4,
+              -102,
+              136.4,
+              102
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              142.7,
+              -84,
+              142.7,
+              72
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -129,
+              -14.4,
+              129,
+              -14.4,
+              129,
+              14.4,
+              -129,
+              14.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -26.4,
+              -26.4,
+              26.4,
+              -26.4,
+              26.4,
+              26.4,
+              -26.4,
+              26.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -26.4,
+              -26.4,
+              26.4,
+              26.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -26.4,
+              26.4,
+              26.4,
+              -26.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -67.5,
+              26.4,
+              67.5,
+              26.4,
+              67.5,
+              36,
+              -67.5,
+              36
+            ],
+            "closed": true
+          }
+        ],
+        "width": 300,
+        "height": 240
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_d5bf5ec3c95e",
       "name": "Xenon Projector",
       "department": "Projectors",

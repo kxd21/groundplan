@@ -267,7 +267,23 @@ export function elevationProfile(input: ProfileInput): Profile {
   const mid = span / 2;
   let cat: Profile['category'] = category;
 
-  switch (category) {
+  if (/\bfloor stands?\b/i.test(name)) {
+    // Wooden floor stand: feet, centre post, mounting plate near the top.
+    const top = given ?? 60 * IN;
+    const post = 3.5 * IN;
+    if (facing === 'front') {
+      ops.push(rect(0, 0, 3.5 * IN, 3.5 * IN, 'sheet'), rect(span - 3.5 * IN, 0, span, 3.5 * IN, 'sheet'));
+      ops.push(rect(3.5 * IN, 1 * IN, span - 3.5 * IN, 3.5 * IN, 'sheet'));
+    } else {
+      ops.push(rect(0, 0, span, 3.5 * IN, 'sheet'));
+      ops.push(thin(1 * IN, 1.75 * IN, span - 1 * IN, 1.75 * IN));
+    }
+    ops.push(rect(mid - post / 2, 3.5 * IN, mid + post / 2, top, 'sheet'));
+    ops.push(thin(mid, 5 * IN, mid, top - 2 * IN));
+    ops.push(facing === 'front' ? rect(mid - 8 * IN, top - 14 * IN, mid + 8 * IN, top - 2 * IN, 'sheet') : rect(mid + post / 2, top - 14 * IN, mid + post / 2 + 1 * IN, top - 2 * IN, 'sheet'));
+    ops.push(rect(mid - post / 2 - 0.5 * IN, top, mid + post / 2 + 0.5 * IN, top + 1 * IN, 'sheet'));
+    cat = 'generic';
+  } else switch (category) {
     case 'chair':
       ops.push(...chair(span, facing));
       break;

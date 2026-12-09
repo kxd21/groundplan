@@ -3847,5 +3847,21 @@
       "Dimensions source": "Nominal size from the item description"
     },
     "department": "Venue"
+  },
+  {
+    "id": "gp:video:wooden-floor-stand",
+    "manufacturer": "Generic",
+    "model": "Wooden floor stand",
+    "name": "Wooden Floor Stands",
+    "category": "floor-stand",
+    "dimensions": {
+      "width": 300,
+      "depth": 240
+    },
+    "specifications": {
+      "Plan footprint": "two wooden feet with a centre post, for a monitor or sign",
+      "Dimensions source": "Nominal size; no published size for this item"
+    },
+    "department": "Video"
   }
 ]
