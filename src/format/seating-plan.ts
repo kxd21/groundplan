@@ -455,7 +455,9 @@ interface Accumulator {
   dropped: number;
   notes: string[];
   full: boolean;
-  occupied: Map<string, Array<{ minX: number; minY: number; maxX: number; maxY: number }>>;
+  occupied: Map<string, Array<{ minX: number; minY: number; maxX: number; maxY: number; corners: Point[] }>>;
+  /** Compare turned chairs by their outlines rather than their boxes (chairs round a table). */
+  exactOutlines?: boolean;
 }
 
 function footprintBounds(point: Point, width: number, depth: number, rotation: number) {
@@ -466,13 +468,45 @@ function footprintBounds(point: Point, width: number, depth: number, rotation: n
   return { minX: point.x - halfW, minY: point.y - halfD, maxX: point.x + halfW, maxY: point.y + halfD };
 }
 
+/** The four corners of a turned chair footprint. */
+function footprintCorners(point: Point, width: number, depth: number, rotation: number): Point[] {
+  const cos = Math.cos(rotation);
+  const sin = Math.sin(rotation);
+  return [
+    [-width / 2, -depth / 2],
+    [width / 2, -depth / 2],
+    [width / 2, depth / 2],
+    [-width / 2, depth / 2],
+  ].map(([dx, dy]) => ({ x: point.x + dx! * cos - dy! * sin, y: point.y + dx! * sin + dy! * cos }));
+}
+
+/** Separating-axis test for two convex outlines; touching edges do not count. */
+function outlinesOverlap(a: Point[], b: Point[]): boolean {
+  for (const shape of [a, b]) {
+    for (let i = 0; i < shape.length; i++) {
+      const p = shape[i]!;
+      const q = shape[(i + 1) % shape.length]!;
+      const axis = { x: q.y - p.y, y: p.x - q.x };
+      const project = (pts: Point[]) => pts.map((v) => v.x * axis.x + v.y * axis.y);
+      const pa = project(a);
+      const pb = project(b);
+      const slack = 1e-6 * Math.hypot(axis.x, axis.y);
+      if (Math.max(...pa) <= Math.min(...pb) + slack || Math.max(...pb) <= Math.min(...pa) + slack) return false;
+    }
+  }
+  return true;
+}
+
 /** Claims a chair footprint in a small spatial grid, rejecting chair-on-chair overlap. */
 function claimSeat(acc: Accumulator, plan: SeatingPlan, seat: SeatPosition): boolean {
   const width = plan.chairWidth ?? 0;
   const depth = plan.chairDepth ?? 0;
   if (width <= 0 || depth <= 0) return true;
 
-  const box = footprintBounds({ x: seat.x, y: seat.y }, width, depth, seat.rotation);
+  const box = {
+    ...footprintBounds({ x: seat.x, y: seat.y }, width, depth, seat.rotation),
+    corners: footprintCorners({ x: seat.x, y: seat.y }, width, depth, seat.rotation),
+  };
   const cell = Math.max(width, depth);
   const minCol = Math.floor(box.minX / cell);
   const maxCol = Math.floor(box.maxX / cell);
@@ -482,7 +516,17 @@ function claimSeat(acc: Accumulator, plan: SeatingPlan, seat: SeatPosition): boo
   for (let row = minRow; row <= maxRow; row++) {
     for (let col = minCol; col <= maxCol; col++) {
       for (const other of acc.occupied.get(`${col}:${row}`) ?? []) {
-        if (box.maxX > other.minX && box.minX < other.maxX && box.maxY > other.minY && box.minY < other.maxY) {
+        // The boxes round two turned chairs overlap long before the chairs
+        // do: around a round table that dropped every chair at a diagonal,
+        // so "crescent rounds of 6" came out with 4. Round tables test the
+        // real outlines; rows keep the boxes, which also keep aisles clear.
+        if (
+          box.maxX > other.minX &&
+          box.minX < other.maxX &&
+          box.maxY > other.minY &&
+          box.minY < other.maxY &&
+          (!acc.exactOutlines || outlinesOverlap(box.corners, other.corners))
+        ) {
           return false;
         }
       }
@@ -651,9 +695,17 @@ function solveRounds(plan: SeatingPlan, room: RoomModel, acc: Accumulator): numb
   let index = 0;
   let rows = 0;
 
+  // Rows start at the stage end, so a seat cap leaves the back of the room
+  // empty rather than the front. Plan y points up: a stage at the top of the
+  // page (forward.y > 0) starts from maxY.
+  const fromTop = forward.y > 0.5;
   for (let row = 0; ; row++) {
-    const y = bounds.minY + inset + row * pitch * 0.87; // staggered rows nest closer
-    if (y > bounds.maxY - inset) break;
+    const step = row * pitch * 0.87; // staggered rows nest closer
+    // The front clearance is floor kept clear in front of the first row (for a
+    // stage, a dance floor, a camera riser). Rounds used to ignore it.
+    const lead = inset + Math.max(0, plan.clearances.frontWall + plan.clearances.front - plan.clearances.perimeter);
+    const y = fromTop ? bounds.maxY - lead - step : bounds.minY + lead + step;
+    if (fromTop ? y < bounds.minY + inset : y > bounds.maxY - inset) break;
     const shift = plan.stagger && row % 2 === 1 ? pitch / 2 : 0;
     let placedInRow = 0;
 
@@ -716,7 +768,9 @@ function solveRounds(plan: SeatingPlan, room: RoomModel, acc: Accumulator): numb
       }
 
       const seatStart = acc.seats.length;
+      acc.exactOutlines = true;
       for (const chair of chairs) push(acc, plan, room, chair);
+      acc.exactOutlines = false;
       const placedChairs = acc.seats.length - seatStart;
       if (placedChairs < 1) {
         acc.dropped++;

@@ -94,10 +94,12 @@ export async function handleMcpMessage(msg: JsonRpc, options: McpServerOptions =
         capabilities: { tools: {} },
         serverInfo: { name: 'groundplan', version: options.version ?? '1' },
         instructions:
-          'Groundplan is a floor-plan editor for event rooms. These tools draw live in the window the user has open. ' +
+          'Groundplan is a floor-plan editor for live events. These tools draw live in the window the user has open, ' +
+          "through the same code as a click, and every change is on the app's Undo. " +
           'Lengths are in feet from the top-left corner of the room as seen on screen, x right and y down. ' +
-          'The bottom wall is the front of the room: stages go there and seating faces it. ' +
-          'Start with get_plan, look things up with search_library, and check your work with get_plan_image.',
+          'The bottom wall is the default front: stages go there and seating faces it. ' +
+          'Start with get_plan, find exact names with search_library, batch calls with run_steps, and check your ' +
+          'work with get_plan_image (labelIds: true prints object ids). Call help once for the full guide.',
       },
     };
   }

@@ -6838,6 +6838,142 @@ export function App() {
     });
   }, [adopt]);
 
+  // The user's own AI assistant asked about, or changed, something that lives in
+  // the window rather than the file: layers shown/locked/printed, single items
+  // hidden or locked, the selection, the view, and the drawing as the sheet
+  // shows it. Read through a ref so the answer is always about the window as
+  // it is now, not as it was when this listener was installed.
+  const agentUiRef = useRef<(op: string, args: Record<string, unknown>) => Promise<unknown>>(async () => null);
+  agentUiRef.current = async (op, args) => {
+    const scene = doc?.scene;
+    const countOn = (layerId: string) =>
+      scene ? new Set(scene.primitives.filter((p) => p.discipline === layerId).map((p) => p.selectId)).size : 0;
+    const bool = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined);
+    const idsOf = (value: unknown): number[] =>
+      Array.isArray(value) ? value.map(Number).filter((id) => Number.isSafeInteger(id)) : [];
+    const turnTo = (set: Set<string>, id: string, on: boolean | undefined) => {
+      if (on === undefined) return set;
+      const next = new Set(set);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    };
+    switch (op) {
+      case 'layers.get':
+        return {
+          layers: LAYERS.map((layer) => ({
+            id: layer.id,
+            name: layer.label,
+            about: layer.description,
+            objects: countOn(layer.id),
+            visible: visible.has(layer.id),
+            locked: lockedLayers.has(layer.id),
+            printed: !unprintedLayers.has(layer.id),
+          })),
+          hiddenObjects: [...hiddenObjectIds],
+          lockedObjects: [...lockedObjectIds],
+        };
+      case 'layers.set': {
+        const id = String(args.layer ?? '');
+        if (id === 'all') {
+          if (bool(args.visible) !== undefined) setAllLayersVisible(Boolean(args.visible));
+          if (bool(args.locked) !== undefined) setLockedLayers(args.locked ? new Set(LAYERS.map((l) => l.id)) : new Set());
+          if (bool(args.printed) !== undefined) setUnprintedLayers(args.printed ? new Set() : new Set(LAYERS.map((l) => l.id)));
+          return { layer: 'all' };
+        }
+        const layer = LAYERS.find((candidate) => candidate.id === id || candidate.label.toLowerCase() === id.toLowerCase());
+        if (!layer) throw new Error(`no layer "${id}"; layers are ${LAYERS.map((l) => l.id).join(', ')}`);
+        if (args.only === true) setVisible(new Set([layer.id]));
+        else setVisible((current) => turnTo(current, layer.id, bool(args.visible)));
+        setLockedLayers((current) => turnTo(current, layer.id, bool(args.locked)));
+        const printed = bool(args.printed);
+        setUnprintedLayers((current) => turnTo(current, layer.id, printed === undefined ? undefined : !printed));
+        if (args.visible === false || args.locked === true || args.only === true) setSelectedIds([]);
+        return { layer: layer.id };
+      }
+      case 'objects.state': {
+        const ids = idsOf(args.ids);
+        const apply = (current: Set<number>, on: boolean | undefined) => {
+          if (on === undefined) return current;
+          const next = new Set(current);
+          for (const id of ids) {
+            if (on) next.add(id);
+            else next.delete(id);
+          }
+          return next;
+        };
+        setHiddenObjectIds((current) => apply(current, bool(args.hidden)));
+        setLockedObjectIds((current) => apply(current, bool(args.locked)));
+        if (args.hidden === true) setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
+        return { ids };
+      }
+      case 'selection.get':
+        return { ids: selectedIds };
+      case 'selection.set': {
+        const ids = idsOf(args.ids);
+        setSelectionScope(null);
+        setSelectedIds(ids);
+        return { ids };
+      }
+      case 'view.set': {
+        if (args.fit === true) setFitToken((t) => t + 1);
+        if (typeof args.rotationDeg === 'number' && Number.isFinite(args.rotationDeg)) {
+          announceTurn(turnView(args.rotationDeg));
+        }
+        return { rotationDeg: viewRotationRef.current };
+      }
+      case 'drawing.svg': {
+        if (!scene) throw new Error('no plan is open');
+        const forSheet = args.sheet === true;
+        const layers = forSheet ? printableLayers : visible;
+        const scale = typeof args.scale === 'string' && args.scale ? args.scale : printScale;
+        const paper = typeof args.paper === 'string' && args.paper ? args.paper : printPaper;
+        const landscape = typeof args.landscape === 'boolean' ? args.landscape : printLandscape;
+        const shown = hiddenObjectIds.size
+          ? { ...scene, primitives: scene.primitives.filter((p) => !hiddenObjectIds.has(p.selectId)) }
+          : scene;
+        const svg = toSvg(shown, layers, scale, planBackground, { paper, landscape });
+        const extent = scene.roomExtent ?? scene.extent;
+        return {
+          svg,
+          layers: [...layers],
+          sheet: {
+            title: scene.title ?? doc!.name.replace(/\.[^.]+$/, ''),
+            subtitle: gear?.lists[gearIndex]?.jobNumber
+              ? `Job ${gear.lists[gearIndex].jobNumber}`
+              : [planIdentityFields.venue, planIdentityFields.event].filter(Boolean).join(' · ') || printSubtitle || undefined,
+            venue: planIdentityFields.venue || undefined,
+            event: planIdentityFields.event || undefined,
+            contact: planIdentityFields.contact || undefined,
+            drawnBy: printDrawnBy.trim() || undefined,
+            revision: printRevision.trim() || undefined,
+            roomWidth: extent ? extent.maxX - extent.minX : undefined,
+            roomHeight: extent ? extent.maxY - extent.minY : undefined,
+            ceilingHeight: roomCeilingHeight > 0 ? roomCeilingHeight : undefined,
+            scale,
+            paper,
+            landscape,
+            tilePages: true,
+          },
+        };
+      }
+      default:
+        throw new Error(`the window does not know "${op}"`);
+    }
+  };
+  useEffect(() => {
+    return api.onAgentUiRequest(({ id, op, args }) => {
+      void (async () => {
+        try {
+          const result = await agentUiRef.current(op, args ?? {});
+          api.agentUiReply(id, { ok: true, result });
+        } catch (error) {
+          api.agentUiReply(id, { ok: false, reason: error instanceof Error ? error.message : String(error) });
+        }
+      })();
+    });
+  }, []);
+
   // The user's own AI assistant (Settings → AI assistants) drew something. The
   // main process already applied it through the normal edit path; show it.
   useEffect(() => {

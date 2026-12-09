@@ -11,7 +11,7 @@
  *    window's handlers take, and reads a real plan back in feet.
  */
 
-import { existsSync, mkdtempSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -193,6 +193,8 @@ async function main() {
     moved.channel === 'edit:batch' && moved.args[0] === 'move' && moved.args[2] === 300 && moved.args[3] === 120,
     moved,
   );
+  await dispatch('move_objects', { id: 5, dxFt: 1, dyFt: 0 });
+  check('a lone "id" is taken where "ids" is wanted', JSON.stringify(invoked.at(-1)!.args[1]) === '[5]', invoked.at(-1));
 
   await dispatch('fill_seating', { style: 'banquet', chair: 'Chair', table: '60in Round', seatsPerTable: 10, maxSeats: 200 });
   const seating = invoked.at(-1)!;
@@ -203,12 +205,23 @@ async function main() {
     req,
   );
 
-  await dispatch('add_stage', { xFt: 50, yFt: 50, widthFt: 24, depthFt: 12, heightIn: 32 });
+  const depthFt = (extent.maxY - extent.minY) / 120;
+  await dispatch('add_stage', { xFt: 50, yFt: depthFt - 6, widthFt: 24, depthFt: 12, heightIn: 32 });
   const stage = invoked.at(-1)!;
   check(
-    'a stage at y = room depth sits on the front (bottom) wall',
-    stage.channel === 'plan:stage-add' && stage.args[1] === extent.minY,
+    'a stage centred 6 ft off the bottom wall sits on it, centred on x',
+    stage.channel === 'plan:stage-add' &&
+      Math.abs(Number(stage.args[1]) - extent.minY) < 1 &&
+      Math.abs(Number(stage.args[0]) - (extent.minX + 50 * 120 - 12 * 120)) < 1 &&
+      JSON.stringify(stage.args[6]) === '["front"]',
     { args: stage.args, extent },
+  );
+  await dispatch('add_stage', { xFt: 30, yFt: 20, widthFt: 24, depthFt: 12, facing: 'bottom', stairs: ['front', 'left'] });
+  const flipped = invoked.at(-1)!;
+  check(
+    'a stage facing an audience below it puts its front stairs on the lower edge',
+    JSON.stringify(flipped.args[6]) === '["back","left"]',
+    flipped.args,
   );
   check('stage height is in inches, size in feet', stage.args[2] === 24 * 120 && stage.args[4] === 320, stage.args);
 
@@ -274,6 +287,58 @@ async function main() {
 
   const bad = await dispatch('move_objects', { ids: [], dxFt: 1, dyFt: 1 });
   check('bad input comes back as a reason, not a crash', !bad.ok && /ids/.test(bad.reason ?? ''), bad);
+
+  // --- the tools added so an assistant can do everything a person can ----
+  await dispatch('fill_seating', { style: 'crescent', chair: 'Chair', table: 'Round 60"', seatsPerTable: 6, front: 'top' });
+  const crescent = invoked.at(-1)!.args[0] as { seatsPerTable: number; focusY: number };
+  check('"crescent rounds of 6" asks the solver for six chairs a table', crescent.seatsPerTable === 10, crescent);
+  check('front: top faces the audience the other way', crescent.focusY === extent.maxY + 720, crescent);
+
+  const catalog = [
+    { id: 'a', name: 'Round 60"', category: 'table-round', width: 600, height: 600 },
+    { id: 'b', name: 'Door - Double (In)', category: 'door', width: 600, height: 400 },
+    { id: 'c', name: '6\' x 30"', category: 'table-rect', width: 720, height: 300 },
+    { id: 'd', name: 'Round 72"', category: 'table-round', width: 720, height: 720 },
+  ];
+  const searching = createAgentDispatcher({
+    invoke: async (channel) => (channel === 'inventory:list' ? { items: catalog, total: catalog.length } : { ok: true }),
+    session: () => session,
+    capturePng: async () => null,
+    showDoc: () => undefined,
+    openPlan: async () => null,
+  });
+  const names = async (query: string) =>
+    ((await searching('search_library', { query })).result as { items: Array<{ name: string }> }).items.map((i) => i.name);
+  check('"60in round" finds Round 60"', (await names('60in round'))[0] === 'Round 60"');
+  check('"double door" finds the double door', (await names('double door'))[0] === 'Door - Double (In)');
+  check('"6ft x 30 table" finds the 6\' x 30" table', (await names('6ft x 30 table'))[0] === '6\' x 30"');
+
+  const aligned = await dispatch('align_objects', { ids: [5, 6], mode: 'left' });
+  check('align goes to the arrange handler', aligned.ok && invoked.at(-1)!.channel === 'edit:arrange' && invoked.at(-1)!.args[0] === 'align-left');
+  await dispatch('set_color', { ids: [5], color: '#ff0000' });
+  check('colours become COLORREF (0x00BBGGRR)', invoked.at(-1)!.args[0] === 'recolor' && invoked.at(-1)!.args[2] === 0x0000ff);
+  const badColor = await dispatch('set_color', { ids: [5], color: 'red' });
+  check('a colour that is not #rrggbb says so', !badColor.ok && /#rrggbb/.test(badColor.reason ?? ''));
+
+  const calc = await dispatch('calculate_projection', { screenWidthFt: 16, projector: 'UDX' });
+  const lenses = (calc.result as { lenses?: Array<{ throwFt: { nearest: number } }> }).lenses ?? [];
+  check('the lens calculator gives throws in feet for a named projector', lenses.length > 0 && lenses.every((l) => l.throwFt.nearest > 0), calc);
+  const projectorList = await dispatch('calculate_projection', {});
+  check('with nothing given it lists the projectors', ((projectorList.result as { projectors?: unknown[] }).projectors ?? []).length > 0);
+
+  const help = await dispatch('help', {});
+  check('help returns the guide', /# Driving Groundplan/.test(String((help.result as { guide: string }).guide)));
+  const { aiQuickStart } = await import('./build-ai-quick-start.js');
+  check(
+    'docs/ai-quick-start.md is up to date (npx tsx tools/build-ai-quick-start.ts)',
+    readFileSync(join(import.meta.dirname, '..', 'docs', 'ai-quick-start.md'), 'utf8') === aiQuickStart(),
+  );
+  check(
+    'every tool says whether it only reads',
+    AGENT_TOOLS.every((t) => typeof t.annotations?.readOnlyHint === 'boolean'),
+  );
+  const windowless = await dispatch('list_layers', {});
+  check('window-only tools say so when there is no window', !windowless.ok && /window/.test(windowless.reason ?? ''), windowless);
 
   const noPlan = createAgentDispatcher({
     invoke: async () => ({ ok: true }),

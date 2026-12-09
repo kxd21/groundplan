@@ -277,6 +277,45 @@ console.log('\nrounds\n');
   );
 }
 
+{
+  // "Crescent rounds of 6" on 60-inch rounds with real 20-inch chairs: the
+  // chairs at the diagonals used to be refused because their bounding boxes
+  // touched, leaving four a table.
+  const room = hall();
+  const plan = {
+    ...createSeatingPlan('crescent', stage),
+    tableDiameter: 60 * UNITS_PER_INCH,
+    seatsPerTable: 10,
+    chairWidth: 20 * UNITS_PER_INCH,
+    chairDepth: 20 * UNITS_PER_INCH,
+  };
+  const solution = solveSeating(plan, room);
+  check(
+    'crescent rounds keep six 20-inch chairs a table',
+    solution.tables.length > 0 && solution.tables.every((t) => t.seats === 6),
+    solution.tables.map((t) => t.seats).join(',') + ' ' + solution.notes.join(' '),
+  );
+}
+
+{
+  // A seat cap keeps the rows nearest the stage, whichever end it is at. With
+  // the stage at the far end (plan y up), rows used to start at the near wall,
+  // so the cap left the front empty and one lone table by the stage.
+  const room = hall();
+  for (const [where, focus, nearStage] of [
+    ['near', stage, (y: number) => y < 20 * F],
+    ['far', { x: 30 * F, y: 46 * F }, (y: number) => y > 20 * F],
+  ] as const) {
+    const plan = { ...createSeatingPlan('crescent', focus), tableDiameter: 60 * UNITS_PER_INCH, seatsPerTable: 6, maxSeats: 20 };
+    const solution = solveSeating(plan, room);
+    check(
+      `a capped round layout fills from the stage (stage at the ${where} end)`,
+      solution.tables.length > 0 && solution.tables.every((t) => nearStage(t.y)),
+      solution.tables.map((t) => Math.round(t.y / F)).join(','),
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 console.log('\nfurniture footprints\n');
 
