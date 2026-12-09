@@ -30,8 +30,20 @@ export const CHANGELOG: ReleaseEntry[] = [
   {
     version: '1.4.1',
     date: '2026-12-10',
-    title: 'Clearer updates, and a changelog',
+    title: 'Dockable panels, airwalls and doors, smarter decks, clearer updates',
     changes: [
+      { kind: 'new', text: 'Properties, Layers and Room panels dock to any side of the window; Layers sits under Properties.' },
+      { kind: 'new', text: 'Airwalls and overhead roll-up and sectional doors.' },
+      {
+        kind: 'new',
+        text: 'Stream Deck and Loupedeck pages follow what you are doing: the selected item, a wall, the view, or typed numbers.',
+      },
+      {
+        kind: 'new',
+        text: 'Gear drawn from set photos: wooden floor monitor stands, column PA, line arrays and a clear podium, with depth in Front and Side views.',
+      },
+      { kind: 'improved', text: '3D opens old Room Viewer plans, works with trackpad gestures, pans faster and shows more gear.' },
+      { kind: 'improved', text: 'Every dropdown, button group and file list has a cleaner, consistent look.' },
       { kind: 'improved', text: 'A new update prompt shows the version, its release date and what changed in it.' },
       {
         kind: 'new',
