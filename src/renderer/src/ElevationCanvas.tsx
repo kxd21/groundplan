@@ -363,8 +363,19 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     }
 
     // ── Gear ─────────────────────────────────────────────────────────
+    // Depth cue: gear farther from the viewer is drawn lighter, so rows of
+    // chairs and the set behind a stage read in depth.
+    let nearest = -Infinity;
+    let farthest = Infinity;
+    for (const p of placed) {
+      nearest = Math.max(nearest, p.depth);
+      farthest = Math.min(farthest, p.depth);
+    }
+    const depthRange = nearest - farthest;
     for (const p of placed) {
       const color = p.selected ? accent : ink;
+      const near = depthRange > 2 * FT ? (p.depth - farthest) / depthRange : 1;
+      ctx.globalAlpha = p.selected ? 1 : 0.38 + 0.62 * near;
       for (const op of p.profile.ops) {
         ctx.beginPath();
         if (op.k === 'circle') {
@@ -380,8 +391,12 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
         }
         const fill = op.k === 'line' ? undefined : op.fill;
         if (fill) {
+          // Fills stay opaque so nearer gear still hides what is behind it.
+          const alpha = ctx.globalAlpha;
+          ctx.globalAlpha = 1;
           ctx.fillStyle = fill === 'ink' ? color : sheet;
           ctx.fill();
+          ctx.globalAlpha = alpha;
         }
         const isThin = (op.k === 'line' || op.k === 'circle') && op.thin;
         ctx.strokeStyle = isThin && !p.selected ? ink2 : color;
@@ -389,6 +404,8 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
         ctx.stroke();
       }
     }
+
+    ctx.globalAlpha = 1;
 
     // ── Annotation ───────────────────────────────────────────────────
     ctx.font = `11px ${FONT}`;

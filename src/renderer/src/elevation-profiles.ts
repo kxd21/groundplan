@@ -267,7 +267,154 @@ export function elevationProfile(input: ProfileInput): Profile {
   const mid = span / 2;
   let cat: Profile['category'] = category;
 
-  if (/\bfloor stands?\b/i.test(name)) {
+  if (/\bevox\b|column (array|speaker|system)|\bmaui\b|\bl1 pro\b/i.test(name)) {
+    // Column PA: sub on the floor, spacer pole, slim column of small
+    // drivers on top (RCF EVOX style).
+    const subH = 23 * IN;
+    const poleTop = 45 * IN;
+    const colH = given && given > poleTop ? given - poleTop : 38 * IN;
+    const sw = Math.min(span, 16 * IN);
+    const s0 = mid - sw / 2;
+    ops.push(rect(s0, 0.5 * IN, s0 + sw, subH, 'sheet'));
+    ops.push(rect(s0 + 0.5 * IN, 0, s0 + 2 * IN, 0.5 * IN, 'sheet'), rect(s0 + sw - 2 * IN, 0, s0 + sw - 0.5 * IN, 0.5 * IN, 'sheet'));
+    if (facing === 'front') {
+      ops.push(rect(s0 + 1 * IN, 1.5 * IN, s0 + sw - 1 * IN, subH - 1 * IN));
+      ops.push({ k: 'circle', cx: mid, cy: subH * 0.5, r: sw * 0.36, thin: true });
+    } else {
+      ops.push(thin(s0 + 1 * IN, 1.5 * IN, s0 + 1 * IN, subH - 1 * IN));
+      ops.push(rect(s0 + sw * 0.4, subH * 0.6, s0 + sw * 0.6, subH * 0.75)); // hand-hold
+    }
+    ops.push(rect(mid - 0.75 * IN, subH, mid + 0.75 * IN, poleTop, 'sheet'));
+    const cw = facing === 'front' ? 3.5 * IN : 5 * IN;
+    ops.push(rect(mid - cw / 2, poleTop, mid + cw / 2, poleTop + colH, 'sheet'));
+    if (facing === 'front') {
+      const n = 8;
+      for (let i = 0; i < n; i++) ops.push(circle(mid, poleTop + (colH * (i + 0.5)) / n, 1.2 * IN));
+    } else {
+      ops.push(thin(mid - cw / 2 + 0.6 * IN, poleTop + 1 * IN, mid - cw / 2 + 0.6 * IN, poleTop + colH - 1 * IN));
+    }
+    cat = 'speaker';
+  } else if (/\bkiva\b|\bkara\b|\bk[123]\b|line ?array|\bla-?\d|\bleopard\b|\bvera\b/i.test(name)) {
+    // Ground-stacked line array: bumper on the floor, a column of cabinets
+    // splayed progressively (L-Acoustics Kiva style).
+    const count = Number(name.match(/\bx\s*(\d{1,2})\b|\((\d{1,2})\)/i)?.slice(1).find(Boolean) ?? 6);
+    const boxH = /\bk[12]\b/i.test(name) ? 14 * IN : 6.6 * IN;
+    const bumper = 3 * IN;
+    if (facing === 'front') {
+      const w = Math.min(span, 21 * IN);
+      const x0 = mid - w / 2;
+      ops.push(rect(x0 - 1 * IN, 0, x0 + w + 1 * IN, bumper, 'sheet'));
+      for (let i = 0; i < count; i++) {
+        const y = bumper + i * boxH;
+        ops.push(rect(x0, y, x0 + w, y + boxH, 'sheet'));
+        ops.push(rect(x0 + 0.6 * IN, y + 0.6 * IN, x0 + w - 0.6 * IN, y + boxH - 0.6 * IN));
+        const r = Math.min(boxH * 0.32, w * 0.14);
+        ops.push({ k: 'circle', cx: x0 + w * 0.22, cy: y + boxH / 2, r, thin: true }, { k: 'circle', cx: x0 + w * 0.78, cy: y + boxH / 2, r, thin: true });
+        ops.push(thin(mid - 0.6 * IN, y + 1 * IN, mid - 0.6 * IN, y + boxH - 1 * IN), thin(mid + 0.6 * IN, y + 1 * IN, mid + 0.6 * IN, y + boxH - 1 * IN));
+      }
+    } else {
+      const d = Math.min(Math.max(span, 12 * IN), 24 * IN);
+      const x0 = mid - d / 2;
+      ops.push(rect(x0 - 1 * IN, 0, x0 + d + 1 * IN, bumper, 'sheet'));
+      // Each cabinet hinges on the front rigging of the one below and tips
+      // back a little more than the last.
+      let hx = x0;
+      let hy = bumper;
+      let angle = 0;
+      for (let i = 0; i < count; i++) {
+        angle += i === 0 ? 0 : (0.5 + i * 0.6) * (Math.PI / 180);
+        const c = Math.cos(angle);
+        const sn = Math.sin(angle);
+        // Trapezoid: full height at the grille, 70% at the back.
+        const local = [0, 0, d, boxH * 0.15, d, boxH * 0.85, 0, boxH];
+        const pts: number[] = [];
+        for (let j = 0; j < local.length; j += 2) {
+          const lx = local[j]!;
+          const ly = local[j + 1]!;
+          pts.push(hx + lx * c + ly * sn, hy - lx * sn + ly * c);
+        }
+        ops.push({ k: 'shape', fill: 'sheet', pts });
+        ops.push(thin(pts[0]! + 0.8 * IN * c, pts[1]! - 0.8 * IN * sn, pts[6]! + 0.8 * IN * c, pts[7]! - 0.8 * IN * sn)); // grille
+        hx = pts[6]!;
+        hy = pts[7]!;
+      }
+    }
+    cat = 'speaker';
+  } else if (/\bmic(rophone)?\s*stands?\b|\bboom stand\b|\bboom\b.*\bmic\b/i.test(name)) {
+    // Tripod mic stand with a boom arm and the mic clip at the end.
+    const top = 42 * IN;
+    const half = Math.min(Math.max(span, 20 * IN), 26 * IN) / 2;
+    ops.push(line(mid, 0, mid, top), line(mid, 10 * IN, mid - half, 0), line(mid, 10 * IN, mid + half, 0));
+    ops.push(rect(mid - 0.8 * IN, top - 3 * IN, mid + 0.8 * IN, top, 'sheet')); // clutch
+    const bx = facing === 'front' ? 14 * IN : 18 * IN;
+    ops.push(line(mid - bx * 0.35, top - 5 * IN, mid + bx, top + 14 * IN)); // boom with counterweight end
+    ops.push(rect(mid - bx * 0.35 - 1 * IN, top - 6.5 * IN, mid - bx * 0.35 + 1 * IN, top - 3.5 * IN, 'sheet'));
+    ops.push({ k: 'shape', fill: 'sheet', pts: [mid + bx, top + 14 * IN, mid + bx + 6 * IN, top + 11 * IN, mid + bx + 6.3 * IN, top + 12 * IN, mid + bx + 0.3 * IN, top + 15 * IN] });
+    ops.push(circle(mid + bx + 6.6 * IN, top + 11.3 * IN, 1 * IN, 'sheet'));
+    cat = 'generic';
+  } else if (/\bstage ?box\b|\brio\s*\d|\brack\b|\bshock ?mount\b|\b\d{1,2}\s*u\b/i.test(name)) {
+    // Rack case (stage box, amp rack): rotomolded shell with rack ears
+    // and units on the front, side handles, sitting on the floor.
+    const units = Number(name.match(/\b(\d{1,2})\s*u\b/i)?.[1] ?? 4);
+    const inner = units * 1.75 * IN;
+    const shell = 3 * IN;
+    const h = inner + shell * 2;
+    if (facing === 'front') {
+      const w = Math.max(span, 23 * IN);
+      const x0 = mid - w / 2;
+      ops.push({ k: 'shape', fill: 'sheet', pts: [x0 + 2 * IN, 0, x0 + w - 2 * IN, 0, x0 + w, 2 * IN, x0 + w, h - 2 * IN, x0 + w - 2 * IN, h, x0 + 2 * IN, h, x0, h - 2 * IN, x0, 2 * IN] });
+      const r0 = mid - 9.5 * IN;
+      const r1 = mid + 9.5 * IN;
+      ops.push(rect(r0, shell, r1, shell + inner));
+      for (let i = 1; i < units; i++) ops.push(thin(r0, shell + i * 1.75 * IN, r1, shell + i * 1.75 * IN));
+      for (let i = 0; i < units; i++) {
+        const y = shell + (i + 0.5) * 1.75 * IN;
+        ops.push(circle(r0 + 0.6 * IN, y, 0.2 * IN), circle(r1 - 0.6 * IN, y, 0.2 * IN));
+        for (let k = 0; k < 8; k++) ops.push(circle(r0 + 3 * IN + k * 1.4 * IN, y, 0.35 * IN));
+      }
+      ops.push(thin(x0 + 0.6 * IN, h * 0.35, x0 + 0.6 * IN, h * 0.65), thin(x0 + w - 0.6 * IN, h * 0.35, x0 + w - 0.6 * IN, h * 0.65));
+    } else {
+      const d = Math.max(span, 18 * IN);
+      const x0 = mid - d / 2;
+      ops.push({ k: 'shape', fill: 'sheet', pts: [x0 + 2 * IN, 0, x0 + d - 2 * IN, 0, x0 + d, 2 * IN, x0 + d, h - 2 * IN, x0 + d - 2 * IN, h, x0 + 2 * IN, h, x0, h - 2 * IN, x0, 2 * IN] });
+      ops.push(thin(x0 + 2.5 * IN, 1 * IN, x0 + 2.5 * IN, h - 1 * IN), thin(x0 + d - 2.5 * IN, 1 * IN, x0 + d - 2.5 * IN, h - 1 * IN)); // lid seams
+      ops.push(rect(mid - 4 * IN, h * 0.45, mid + 4 * IN, h * 0.6)); // handle
+    }
+    cat = 'generic';
+  } else if (/\b(lounge|club|arm)\s*chairs?\b|\barmchair|\bsofa\b|\bloveseat\b|\bcouch\b|\bsettee\b/i.test(name)) {
+    // Upholstered lounge chair or sofa, as set on a talk-show stage: low
+    // seat cushion, padded arms, a back cushion and short metal feet.
+    const seat = 17 * IN;
+    const arm = 25 * IN;
+    const back = 32 * IN;
+    const feet = 4 * IN;
+    if (facing === 'front') {
+      const a = Math.min(6 * IN, span * 0.18);
+      ops.push(rect(a, feet, span - a, back, 'sheet')); // back
+      ops.push(rect(a, feet, span - a, seat, 'sheet')); // seat base
+      ops.push(thin(a + 1 * IN, seat - 4 * IN, span - a - 1 * IN, seat - 4 * IN)); // cushion seam
+      const n = Math.max(1, Math.round((span - 2 * a) / (24 * IN)));
+      for (let i = 1; i < n; i++) ops.push(thin(a + ((span - 2 * a) * i) / n, seat - 4 * IN, a + ((span - 2 * a) * i) / n, back - 2 * IN));
+      ops.push(rect(0, feet, a, arm, 'sheet'), rect(span - a, feet, span, arm, 'sheet')); // arms
+      ops.push(line(2 * IN, 0, 2 * IN, feet), line(span - 2 * IN, 0, span - 2 * IN, feet));
+    } else {
+      ops.push({ k: 'shape', fill: 'sheet', pts: [span * 0.78, feet, span, feet, span, back, span * 0.82, back] }); // back
+      ops.push(rect(0, feet, span, arm, 'sheet')); // arm in profile
+      ops.push(thin(1.5 * IN, seat, span * 0.8, seat)); // seat line behind the arm
+      ops.push(line(2 * IN, 0, 2 * IN, feet), line(span - 2 * IN, 0, span - 2 * IN, feet));
+    }
+    cat = 'chair';
+  } else if (/\b(bar|counter)\s*stools?\b|\bhigh[- ]?(top )?chairs?\b|\bstools?\b/i.test(name)) {
+    // Bar stool: seat at 30in, low back, footrest ring, slender legs.
+    const seat = 30 * IN;
+    const s0 = Math.max(0, mid - 8 * IN);
+    const s1 = Math.min(span, mid + 8 * IN);
+    ops.push(rect(s0, seat - 2 * IN, s1, seat, 'sheet'));
+    ops.push(line(s0 + 1 * IN, seat - 2 * IN, s0 - 1 * IN, 0), line(s1 - 1 * IN, seat - 2 * IN, s1 + 1 * IN, 0));
+    ops.push(line(s0 - 0.2 * IN, 10 * IN, s1 + 0.2 * IN, 10 * IN)); // footrest
+    if (!/backless/i.test(name)) ops.push(rect(facing === 'front' ? s0 + 1 * IN : s1 - 2 * IN, seat, facing === 'front' ? s1 - 1 * IN : s1 - 1 * IN, seat + 12 * IN, 'sheet'));
+    cat = 'chair';
+  } else if (/\bfloor stands?\b/i.test(name)) {
     // Low wooden stand: a ledge on the floor holding a flat panel in
     // landscape, leaning back ~30° toward the presenter, braced from behind.
     // Set in a row along the stage edge as confidence monitors.
@@ -337,15 +484,52 @@ export function elevationProfile(input: ProfileInput): Profile {
     }
     case 'podium': {
       const h = 46 * IN;
+      const clear = /acrylic|clear|glass|plexi|lucite/i.test(name);
+      if (clear || /\bmodern\b/i.test(name)) {
+        // Modern clear lectern: acrylic base plate, two aluminium columns,
+        // a clear front panel between them and a sloped acrylic reading
+        // shelf with a lip, a laptop on it.
+        const plate = 1 * IN;
+        const low = 41 * IN;
+        if (facing === 'front') {
+          const col = Math.min(4.5 * IN, span * 0.16);
+          const c0 = span * 0.08;
+          const c1 = span - span * 0.08;
+          ops.push(rect(-1 * IN, 0, span + 1 * IN, plate, 'sheet'));
+          ops.push({ k: 'shape', pts: [c0 + col, plate + 2 * IN, c1 - col, plate + 2 * IN, c1 - col, low - 2 * IN, c0 + col, low - 2 * IN] }); // clear panel
+          ops.push(thin(c0 + col + 1 * IN, plate + 3 * IN, c0 + col + 1 * IN, low - 3 * IN));
+          ops.push(rect(c0, plate, c0 + col, low, 'sheet'), rect(c1 - col, plate, c1, low, 'sheet'));
+          ops.push(thin(c0 + col * 0.35, plate + 1 * IN, c0 + col * 0.35, low - 1 * IN), thin(c1 - col * 0.35, plate + 1 * IN, c1 - col * 0.35, low - 1 * IN));
+          ops.push({ k: 'shape', pts: [-2 * IN, low, span + 2 * IN, low, span + 2 * IN, h, -2 * IN, h] }); // shelf, seen edge-on and sloped
+          ops.push(rect(span * 0.25, h, span * 0.75, h + 9 * IN, 'sheet')); // laptop lid from behind
+        } else {
+          const col = Math.min(4.5 * IN, span * 0.3);
+          ops.push({ k: 'shape', pts: [0, 0, span, 0, span, plate, 0, plate] });
+          ops.push(rect(mid - col / 2, plate, mid + col / 2, low + 1 * IN, 'sheet'));
+          ops.push(thin(mid - col * 0.15, plate + 1 * IN, mid - col * 0.15, low));
+          // Sloped shelf: low at the presenter (x = 0), lip at the low edge.
+          const s0 = -2 * IN;
+          const s1 = span + 2 * IN;
+          ops.push({ k: 'shape', pts: [s0, low, s1, h, s1, h + 1 * IN, s0, low + 1 * IN] });
+          ops.push({ k: 'shape', pts: [s0, low, s0 + 0.75 * IN, low, s0 + 0.75 * IN, low + 2.5 * IN, s0, low + 2.5 * IN] });
+          // Laptop: base on the shelf, lid up.
+          const lx = mid - 2 * IN;
+          const ly = low + ((lx - s0) / (s1 - s0)) * (h - low) + 1 * IN;
+          ops.push(line(lx - 6 * IN, ly - 6 * IN * ((h - low) / (s1 - s0)), lx + 3 * IN, ly + 3 * IN * ((h - low) / (s1 - s0))));
+          ops.push(line(lx + 3 * IN, ly + 3 * IN * ((h - low) / (s1 - s0)), lx + 5 * IN, ly + 12 * IN));
+        }
+        break;
+      }
       if (facing === 'front') {
         const t = span * 0.08;
-        ops.push({ k: 'shape', fill: 'sheet', pts: [t, 0, span - t, 0, span, h - 3 * IN, 0, h - 3 * IN] });
+        ops.push({ k: 'shape', fill: clear ? undefined : 'sheet', pts: [t, 0, span - t, 0, span, h - 3 * IN, 0, h - 3 * IN] });
         ops.push(rect(-1 * IN, h - 3 * IN, span + 1 * IN, h, 'sheet'));
-        ops.push({ k: 'shape', pts: [t + 3 * IN, 4 * IN, span - t - 3 * IN, 4 * IN, span - t * 0.4 - 3 * IN, h - 8 * IN, t * 0.4 + 3 * IN, h - 8 * IN] });
+        if (clear) ops.push(circle(mid, h * 0.62, Math.min(span * 0.3, 9 * IN), 'sheet'), thin(t + 1 * IN, 2 * IN, t + 4 * IN, h * 0.45)); // logo disc, glare
+        else ops.push({ k: 'shape', pts: [t + 3 * IN, 4 * IN, span - t - 3 * IN, 4 * IN, span - t * 0.4 - 3 * IN, h - 8 * IN, t * 0.4 + 3 * IN, h - 8 * IN] });
         // Gooseneck mic.
         ops.push(thin(mid, h, mid + 2 * IN, h + 10 * IN, mid + 5 * IN, h + 14 * IN), circle(mid + 5.5 * IN, h + 14.5 * IN, 1 * IN));
       } else {
-        ops.push({ k: 'shape', fill: 'sheet', pts: [0, 0, span, 0, span, h, 0, h - 5 * IN] });
+        ops.push({ k: 'shape', fill: clear ? undefined : 'sheet', pts: [0, 0, span, 0, span, h, 0, h - 5 * IN] });
         ops.push(thin(2 * IN, 3 * IN, span - 2 * IN, 3 * IN));
         ops.push(line(-0.5 * IN, h - 5.5 * IN, 2 * IN, h - 5.2 * IN)); // pencil ledge
       }

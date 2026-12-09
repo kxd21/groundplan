@@ -29,6 +29,13 @@ const cases: [string, number, number, number, number][] = [
   ['Light Tree', 36 * IN, 36 * IN, 10 * FT, 10 * FT],
   ['Truss - 10\'', 10 * FT, 12 * IN, 16 * FT, 18 * FT],
   ['Wooden Floor Stands', 50 * IN, 20 * IN, 20 * IN, 28 * IN],
+  ['White Lounge Chair', 32 * IN, 30 * IN, 32 * IN, 32 * IN],
+  ['Bar Stool', 18 * IN, 18 * IN, 42 * IN, 42 * IN],
+  ['RCF EVOX 12 Array System', 16 * IN, 22 * IN, 80 * IN, 88 * IN],
+  ['L-Acoustics Kiva II', 20.5 * IN, 15.7 * IN, 40 * IN, 44 * IN],
+  ['Modern Acrylic Podium', 30 * IN, 16 * IN, 46 * IN, 56 * IN],
+  ['Microphone Stand with Boom', 24 * IN, 24 * IN, 55 * IN, 60 * IN],
+  ['Yamaha Rio1608-D2 Stage Box 6U', 24 * IN, 20 * IN, 16 * IN, 17 * IN],
   ['Mystery crate', 30 * IN, 30 * IN, 36 * IN, 36 * IN],
 ];
 for (const [name, span, across, lo, hi] of cases) {
