@@ -681,6 +681,13 @@ export const COMMAND_CATALOG: CommandDef[] = [
     shortcut: '?',
   },
   {
+    id: 'help.whats-new',
+    title: "What's new",
+    subtitle: 'Changelog: what each VenueDraft release added, improved and fixed',
+    section: 'Help',
+    keywords: ['changelog', 'release notes', 'version', 'update', 'new', 'improved', 'fixed', 'history'],
+  },
+  {
     id: 'guide.open',
     title: 'Guide',
     subtitle: 'Draw a diagram step by step, and learn every tool',

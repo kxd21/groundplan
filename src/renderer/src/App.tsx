@@ -1,6 +1,9 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
 import { ControlSurfaceOffer } from './ControlSurfaceOffer.js';
 import { RenameNotice } from './RenameNotice.js';
+import { UpdateOfferDialog } from './UpdateOfferDialog.js';
+import { ChangelogDialog } from './ChangelogDialog.js';
+import { WhatsNewBanner } from './WhatsNewBanner.js';
 import { fieldHasUncommittedTyping, installFieldUndoTracking } from './field-undo.js';
 import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
 import type { JoinedEnd } from './wall-joins.js';
@@ -863,6 +866,12 @@ export function App() {
   const [bulkDeleteWarning, setBulkDeleteWarning] = useState(25);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const closeChangelog = useCallback(() => setChangelogOpen(false), []);
+  const [appVersion, setAppVersion] = useState('');
+  useEffect(() => {
+    void api.appVersion?.().then(setAppVersion).catch(() => undefined);
+  }, []);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideTab, setGuideTab] = useState<GuideTab>('quick');
   const [guideSeen, setGuideSeen] = useState(() => {
@@ -6862,6 +6871,9 @@ export function App() {
         case 'help.shortcuts':
           setShortcutsOpen(true);
           return;
+        case 'help.whats-new':
+          setChangelogOpen(true);
+          return;
         case 'guide.open':
           setGuideTab('quick');
           setGuideOpen(true);
@@ -7271,9 +7283,12 @@ export function App() {
         </div>
       )}
 
-      <UpdateProgressCard subscribe={api.onUpdateProgress} />
+      <UpdateProgressCard subscribe={api.onUpdateProgress} onRestart={() => void api.restartToUpdate?.()} />
       <ControlSurfaceOffer />
       <RenameNotice />
+      <WhatsNewBanner onLearnMore={() => setChangelogOpen(true)} />
+      <ChangelogDialog open={changelogOpen} version={appVersion} onClose={closeChangelog} />
+      <UpdateOfferDialog />
       <GuidePanel
         open={guideOpen}
         tab={guideTab}

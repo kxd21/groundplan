@@ -1,0 +1,194 @@
+/**
+ * What changed in each VenueDraft release, newest first.
+ *
+ * Read by Help → What's New, by the one-time banner after an update, and by
+ * tools/app-release.ts, which copies the entry for the version being published
+ * into the signed update manifest so the update prompt can say what is coming.
+ *
+ * Add the next release's entry at the top as work lands. An entry whose version
+ * is newer than the running app is not shown in the app, so it is safe to
+ * write ahead; rename it if the release ends up with a different number.
+ */
+
+export type ChangeKind = 'new' | 'improved' | 'fixed';
+
+export interface ChangeEntry {
+  kind: ChangeKind;
+  text: string;
+}
+
+export interface ReleaseEntry {
+  version: string;
+  /** yyyy-mm-dd */
+  date: string;
+  /** One line, shown as the release's heading and in the after-update banner. */
+  title: string;
+  changes: ChangeEntry[];
+}
+
+export const CHANGELOG: ReleaseEntry[] = [
+  {
+    version: '1.4.1',
+    date: '2026-12-10',
+    title: 'Clearer updates, and a changelog',
+    changes: [
+      { kind: 'improved', text: 'A new update prompt shows the version, its release date and what changed in it.' },
+      {
+        kind: 'new',
+        text: 'Install now, restart later: the update downloads and checks itself now and goes in the next time you quit.',
+      },
+      {
+        kind: 'improved',
+        text: 'Before an update restarts VenueDraft, open plans are saved for you. Anything left unsaved is kept and offered when the app reopens.',
+      },
+      { kind: 'new', text: "Help → What's New lists every release, with New, Improved and Fixed filters." },
+      { kind: 'new', text: 'After an update, a short banner says what is new, once.' },
+      { kind: 'fixed', text: 'Updating no longer skips the save question for a plan open in a second window.' },
+      { kind: 'fixed', text: 'On Windows, Update Now reopens VenueDraft once the installer finishes.' },
+    ],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-12-09',
+    title: 'VenueDraft, a 3D view and real gear symbols',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Groundplan is now VenueDraft. New plans save as VD.<name>; Room Viewer .rv4 files still open and save as before.',
+      },
+      { kind: 'new', text: 'A 3D view with real gear models. Joined drape runs stay straight with screens cut in.' },
+      { kind: 'improved', text: 'Front and Side views draw as CAD sections, with line-art gear profiles.' },
+      { kind: 'improved', text: 'Inventory items that still had no shape now draw one.' },
+      { kind: 'improved', text: 'Loupedeck: the profile saves to Downloads with step-by-step import help.' },
+    ],
+  },
+  {
+    version: '1.3.9',
+    date: '2026-12-09',
+    title: 'Walls that move together, and undo that rewinds everything',
+    changes: [
+      { kind: 'improved', text: 'Moving a wall brings its corners along, and the Line tool moves a wall instead of drawing over it.' },
+      { kind: 'fixed', text: 'Undo now rewinds everything an edit changed, including room, links and labels.' },
+      { kind: 'improved', text: 'Calmer menus and side panels: a grouped tool rail, one View menu and a tidier menu bar.' },
+      { kind: 'improved', text: 'Refined view controls and top bar, with two-finger rotation.' },
+      { kind: 'new', text: 'Stream Deck and Loupedeck set up in one click, with a profile on each deck.' },
+      { kind: 'new', text: '12″ and 20.5″ box truss, corner blocks and circle truss that snap at their joints.' },
+      { kind: 'improved', text: 'Pipe and drape sections lock together at their uprights and stay level.' },
+      { kind: 'improved', text: 'Measure lines are red with arrowheads, and default colours live in Settings.' },
+      { kind: 'new', text: 'Connect an AI app in one click, and your own AI can do everything a person can.' },
+      { kind: 'improved', text: 'Drag to draw, hints on locked items, Export that fits the page, and better search.' },
+      { kind: 'improved', text: 'Items turn and face the way Room Viewer does.' },
+      { kind: 'improved', text: 'Required updates: very old copies are asked to update before they carry on.' },
+    ],
+  },
+  {
+    version: '1.3.8',
+    date: '2026-12-08',
+    title: 'Smart snapping, PDF import and a new icon',
+    changes: [
+      { kind: 'new', text: 'Smart snapping: dragged items catch on edges, walls and line ends, with blue guides and live distances.' },
+      { kind: 'new', text: 'Build a plan from a PDF of the venue.' },
+      { kind: 'new', text: 'Measure across several points with a running total.' },
+      { kind: 'new', text: 'Turn the plan view: 90° steps, any angle, trackpad rotate and a north-up reset.' },
+      { kind: 'new', text: 'Stream Deck and Loupedeck buttons for common commands.' },
+      { kind: 'new', text: 'Right-click menus on the plan and in Layers.' },
+      { kind: 'improved', text: 'A new app icon, a calmer Layers panel, and dialogs that follow dark mode.' },
+      { kind: 'improved', text: 'Shows on external drives stay listed and refresh when a drive is plugged in.' },
+      { kind: 'fixed', text: 'Delete works again, chair and table counts are right, and Edit stage rebuilds in place.' },
+    ],
+  },
+  {
+    version: '1.3.7',
+    date: '2026-12-08',
+    title: 'Two plans side by side, and AV calculators',
+    changes: [
+      { kind: 'new', text: 'Open a second plan beside the first, and pop the calculator out into its own window.' },
+      { kind: 'new', text: 'Projector lens and screen size calculators in Calculate.' },
+      { kind: 'improved', text: "Chairs and tables from Room Viewer's shape libraries draw the way Room Viewer drew them." },
+      { kind: 'fixed', text: 'The Layers tab lines up, and the tool rail no longer runs off small screens.' },
+    ],
+  },
+  {
+    version: '1.3.6',
+    date: '2026-12-08',
+    title: 'The new plan window',
+    changes: [
+      { kind: 'improved', text: 'The plan window matches the new design: top bar, tool row, Room panel and New Plan dialog.' },
+      { kind: 'new', text: 'Updates show their progress: percent downloaded, then Verify and Restart.' },
+      { kind: 'improved', text: 'VenueDraft remembers the files you open, so it does not ask for them again.' },
+      { kind: 'fixed', text: 'Open plan works again, and a plan can no longer get stuck on Opening.' },
+      { kind: 'fixed', text: 'Quit brings the save prompt to the front, and group moves work after Undo.' },
+    ],
+  },
+  {
+    version: '1.3.5',
+    date: '2026-12-08',
+    title: 'Room Viewer plans open as Room Viewer drew them',
+    changes: [
+      { kind: 'fixed', text: "Walls, doors and dashed lines use each line's own Room Viewer pen." },
+      { kind: 'new', text: "Room Viewer's 828 library shapes come with the app as starter equipment." },
+      { kind: 'fixed', text: 'Catalog updates download again, and starter icons no longer drop in tilted.' },
+      { kind: 'improved', text: 'Every panel is readable in the light theme, with new single-key tools L, R, E and V.' },
+    ],
+  },
+];
+
+function parts(version: string): number[] {
+  return version.split('.').map((part) => Number.parseInt(part, 10) || 0);
+}
+
+/** Negative when a is older than b. */
+export function compareReleaseVersions(a: string, b: string): number {
+  const left = parts(a);
+  const right = parts(b);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/** Releases up to and including `current`, newest first. */
+export function releasesUpTo(current: string, log: ReleaseEntry[] = CHANGELOG): ReleaseEntry[] {
+  return log
+    .filter((entry) => compareReleaseVersions(entry.version, current) <= 0)
+    .sort((a, b) => compareReleaseVersions(b.version, a.version));
+}
+
+export function releaseFor(version: string, log: ReleaseEntry[] = CHANGELOG): ReleaseEntry | undefined {
+  return log.find((entry) => compareReleaseVersions(entry.version, version) === 0);
+}
+
+/** Every kind a release carries, in New, Improved, Fixed order. */
+export function kindsIn(entry: Pick<ReleaseEntry, 'changes'>): ChangeKind[] {
+  const order: ChangeKind[] = ['new', 'improved', 'fixed'];
+  return order.filter((kind) => entry.changes.some((change) => change.kind === kind));
+}
+
+/** Releases with at least one change of `kind`, each trimmed to those changes. */
+export function filterReleases(log: ReleaseEntry[], kind: ChangeKind | 'all'): ReleaseEntry[] {
+  if (kind === 'all') return log;
+  return log
+    .map((entry) => ({ ...entry, changes: entry.changes.filter((change) => change.kind === kind) }))
+    .filter((entry) => entry.changes.length > 0);
+}
+
+/**
+ * Whether the after-update banner should show, and for which version.
+ *
+ * `seen` is the version the banner was last shown (or silently recorded) for;
+ * empty when never set. A copy that has never recorded one only gets the
+ * banner when it really did update itself to this version (`updatedTo`).
+ */
+export function whatsNewBanner(
+  current: string,
+  seen: string,
+  updatedTo: string | null,
+): { show: boolean; record: boolean } {
+  if (!seen) {
+    const show = !!updatedTo && compareReleaseVersions(updatedTo, current) === 0;
+    return { show, record: !show };
+  }
+  if (compareReleaseVersions(seen, current) < 0) return { show: true, record: false };
+  return { show: false, record: false };
+}

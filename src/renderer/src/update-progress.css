@@ -138,6 +138,34 @@
   color: var(--sh-ok, #30d158);
 }
 
+/* Install now, restart later: the update is downloaded and waiting for a quit. */
+.update-progress-card.is-ready .update-progress-bar > span {
+  background: var(--sh-ok, #30d158);
+}
+
+.update-progress-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.update-progress-card .update-progress-restart {
+  height: 28px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sh-ink, #f4f4f4);
+  color: var(--sh-panel-solid, #161616);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.update-progress-card .update-progress-restart:hover {
+  opacity: 0.88;
+}
+
 /* First-run "Stream Deck found" offer: bottom left, so it never covers the update card. */
 .control-surface-offer {
   position: fixed;
