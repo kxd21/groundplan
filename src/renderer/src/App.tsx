@@ -10184,6 +10184,12 @@ export function App() {
               {planView !== 'top' && doc ? (
                 <ElevationCanvas
                   planView={planView}
+                  paper={paper}
+                  room={
+                    doc.scene.roomExtent
+                      ? { ...doc.scene.roomExtent, ceiling: roomCeilingHeight }
+                      : null
+                  }
                   selectedIds={selectedIds}
                   units={unitSystem}
                   onSelect={setSelectedIds}
