@@ -20,6 +20,7 @@ import {
 } from '../../format/show-brief.js';
 import { describeReadiness, type ReadinessReport, type IssueTarget } from '../../format/readiness.js';
 import { IconCheck, IconEdit, IconWarning } from './icons.js';
+import { Select } from './ui/Select.js';
 
 interface BriefProps {
   brief: ShowBrief | null;
@@ -235,7 +236,7 @@ export function ShowBriefCard({
                         onCommit={(v) => set({ jobNumber: v })} />
                       <div className="brief-field">
                         <label htmlFor="brief-status">Status</label>
-                        <select
+                        <Select
                           id="brief-status"
                           value={brief?.status ?? 'planning'}
                           disabled={!editable || busy}
@@ -244,7 +245,7 @@ export function ShowBriefCard({
                           {SHOW_STATUSES.map((s) => (
                             <option key={s.id} value={s.id}>{s.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div className="brief-pair">
                         <Field id="brief-start" label="Event start" type="date" value={text('eventStart')}
@@ -290,7 +291,7 @@ export function ShowBriefCard({
                         onCommit={commitNumber('targetAttendance')} />
                       <div className="brief-field">
                         <label htmlFor="brief-layout">Layout type</label>
-                        <select
+                        <Select
                           id="brief-layout"
                           value={brief?.layoutType ?? ''}
                           disabled={!editable || busy}
@@ -302,7 +303,7 @@ export function ShowBriefCard({
                           {LAYOUT_TYPES.map((l) => (
                             <option key={l.id} value={l.id}>{l.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <Toggle id="brief-stage" label="A stage is required" value={brief?.stageRequired}
                         disabled={!editable || busy} onChange={(v) => set({ stageRequired: v })} />

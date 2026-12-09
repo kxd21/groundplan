@@ -188,6 +188,7 @@ const api = {
   closePlan: (): Promise<boolean> => ipcRenderer.invoke('file:close-plan'),
   listDirectory: (path: string): Promise<DirectoryEntry[]> => ipcRenderer.invoke('dir:list', path),
   recentFiles: (): Promise<RecentFile[]> => ipcRenderer.invoke('app:recent'),
+  recentRemove: (path: string): Promise<boolean> => ipcRenderer.invoke('app:recent-remove', path),
   planFoldersList: (): Promise<PlanFolderState> => ipcRenderer.invoke('plan-folders:list'),
   planFolderCreate: (name: string, parentId: string | null): Promise<PlanFolderReply> =>
     ipcRenderer.invoke('plan-folders:create', name, parentId),

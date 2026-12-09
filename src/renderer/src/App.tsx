@@ -219,6 +219,8 @@ import type { CustomRoomPrefs } from './custom-room.js';
 import type { GearList, GearTotals } from '../../gear/model.js';
 import type { GroundplanApi } from '../../preload/index.js';
 import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './view-rotation.js';
+import { Select } from './ui/Select.js';
+import { FileRow } from './ui/FileRow.js';
 
 declare global {
   interface Window {
@@ -2044,6 +2046,40 @@ export function App() {
       statusTimer.current = null;
     }, duration);
   }, []);
+
+  /** File-row actions shared by every list of plans (… menus). */
+  const duplicateRecent = useCallback(
+    (path: string) => {
+      void (async () => {
+        const reply = await api.duplicatePlanPath(path);
+        if (!reply.ok) {
+          notify(reply.reason ?? 'Could not duplicate that plan');
+          return;
+        }
+        if (reply.doc) {
+          adopt(reply.doc as Doc);
+          showStatus('Opened a copy: edit freely without touching the original', 4500);
+          refreshRecent();
+        }
+      })();
+    },
+    [adopt, notify, refreshRecent, showStatus],
+  );
+  const revealPath = useCallback(
+    (path: string) => {
+      api.revealInFolder(path).catch((error) => notify(error instanceof Error ? error.message : String(error)));
+    },
+    [notify],
+  );
+  const forgetRecent = useCallback(
+    (path: string) => {
+      void api.recentRemove(path).then(() => {
+        refreshRecent();
+        showStatus('Removed from recent plans. The file is untouched.');
+      });
+    },
+    [refreshRecent, showStatus],
+  );
 
   /** Says where a quarter-turn left the view. */
   const announceTurn = useCallback(
@@ -7751,6 +7787,12 @@ export function App() {
             setOpenPlanChooserOpen(false);
             void load(path);
           }}
+          onDuplicatePath={(path) => {
+            setOpenPlanChooserOpen(false);
+            duplicateRecent(path);
+          }}
+          onRevealPath={revealPath}
+          onForgetPath={forgetRecent}
         />
       )}
 
@@ -8566,7 +8608,7 @@ export function App() {
                 <IconMagnet />
                 <span>Snap</span>
               </button>
-              <select
+              <Select
                 className="toolbar-select"
                 value={SNAP_STEPS.some(([value]) => value === snapStep) ? snapStep : snapStep || 0}
                 onChange={(e) => commitSnapStep(Number(e.target.value))}
@@ -8582,7 +8624,7 @@ export function App() {
                 {!SNAP_STEPS.some(([value]) => value === snapStep) && snapStep > 0 && (
                   <option value={snapStep}>Custom</option>
                 )}
-              </select>
+              </Select>
             </div>
 
             {/* Event layout, drawing tools, and wall edit live in Setup / Draw / room.edit — not the ribbon. */}
@@ -8787,7 +8829,7 @@ export function App() {
                 />
               </label>
               <div className="object-tools-group">
-                <select
+                <Select
                   className="object-tools-arrange"
                   value=""
                   disabled={!doc?.editable}
@@ -8825,7 +8867,7 @@ export function App() {
                     <option value="distribute-horizontal" disabled={selectedIds.length < 3}>Space evenly across</option>
                     <option value="distribute-vertical" disabled={selectedIds.length < 3}>Space evenly down</option>
                   </optgroup>
-                </select>
+                </Select>
               </div>
               <div className="object-tools-group object-tools-actions">
                 <button
@@ -9829,41 +9871,54 @@ export function App() {
                         <ul className="file-list plan-folder-plan-list">
                           {visibleFolderPlans.map((plan) => (
                             <li className={`plan-folder-plan${plan.missing ? ' is-missing' : ''}`} key={plan.path}>
-                              <button
-                                className={doc?.path === plan.path ? 'active' : ''}
-                                onClick={() => load(plan.path)}
-                                disabled={plan.missing || busy}
+                              <FileRow
+                                path={plan.path}
+                                name={plan.name}
+                                extension={plan.extension}
+                                size={plan.missing ? undefined : plan.size}
+                                active={doc?.path === plan.path}
+                                unavailable={plan.missing}
+                                disabled={busy}
+                                badge={
+                                  <span className={`plan-folder-status is-${plan.status}`}>
+                                    {plan.status === 'review'
+                                      ? 'In review'
+                                      : plan.status[0].toUpperCase() + plan.status.slice(1)}
+                                  </span>
+                                }
+                                detail={plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}
                                 title={
                                   plan.missing
                                     ? `${plan.unavailableMessage ?? 'Original file not found'}:\n${plan.path}`
                                     : `${plan.path}\n${formatBytes(plan.size)}`
                                 }
-                              >
-                                {plan.missing ? <IconWarning size={14} /> : <IconFile size={14} />}
-                                <span className="recent-copy">
-                                  <span className="recent-name">{plan.name.replace(/\.[^.]+$/, '')}</span>
-                                  <span className="recent-meta">
-                                    <span>{plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}</span>
-                                    <span aria-hidden="true">·</span>
-                                    <span>{plan.extension}</span>
-                                    <span className={`plan-folder-status is-${plan.status}`}>
-                                      {plan.status === 'review'
-                                        ? 'In review'
-                                        : plan.status[0].toUpperCase() + plan.status.slice(1)}
-                                    </span>
-                                  </span>
-                                </span>
-                                {plan.starred && <span className="plan-folder-plan-star" title="Starred"><IconStar size={12} filled /></span>}
-                              </button>
-                              <button
-                                className="plan-folder-remove-plan"
-                                onClick={() => void removePlanFromSelectedFolder(plan.path)}
-                                title="Remove from this folder (does not delete the file)"
-                                aria-label={`Remove ${plan.name} from ${selectedPlanFolder.name}`}
-                                disabled={busy}
-                              >
-                                <IconTrash size={12} />
-                              </button>
+                                onOpen={() => void load(plan.path)}
+                                onReveal={plan.missing ? undefined : () => revealPath(plan.path)}
+                                actions={[
+                                  { id: 'duplicate', label: 'Start from this (open a copy)', disabled: plan.missing, onSelect: () => duplicateRecent(plan.path) },
+                                  {
+                                    id: 'remove-from-folder',
+                                    label: `Remove from ${selectedPlanFolder.name}`,
+                                    danger: true,
+                                    disabled: busy,
+                                    onSelect: () => void removePlanFromSelectedFolder(plan.path),
+                                  },
+                                ]}
+                                trailing={
+                                  <>
+                                    {plan.starred && <span className="plan-folder-plan-star" title="Starred"><IconStar size={12} filled /></span>}
+                                    <button
+                                      className="plan-folder-remove-plan"
+                                      onClick={() => void removePlanFromSelectedFolder(plan.path)}
+                                      title="Remove from this folder (does not delete the file)"
+                                      aria-label={`Remove ${plan.name} from ${selectedPlanFolder.name}`}
+                                      disabled={busy}
+                                    >
+                                      <IconTrash size={12} />
+                                    </button>
+                                  </>
+                                }
+                              />
                             </li>
                           ))}
                           {visibleFolderPlans.length === 0 && (
@@ -9906,14 +9961,16 @@ export function App() {
                   <ul className="file-list">
                     {filtered.map((entry) => (
                       <li key={entry.path}>
-                        <button
-                          className={doc?.path === entry.path ? 'active' : ''}
-                          onClick={() => load(entry.path)}
-                          title={entry.path}
-                        >
-                          <IconFile size={13} />
-                          <span className="fname">{entry.name.replace(/\.[^.]+$/, '')}</span>
-                        </button>
+                        <FileRow
+                          path={entry.path}
+                          name={entry.name}
+                          extension={entry.extension}
+                          size={entry.size}
+                          active={doc?.path === entry.path}
+                          onOpen={() => void load(entry.path)}
+                          onReveal={() => revealPath(entry.path)}
+                          actions={[{ id: 'duplicate', label: 'Start from this (open a copy)', onSelect: () => duplicateRecent(entry.path) }]}
+                        />
                       </li>
                     ))}
                     {filtered.length === 0 && (
@@ -10193,27 +10250,27 @@ export function App() {
                     <ul className="file-list recent-list">
                       {recent.map((entry) => (
                         <li key={entry.path}>
-                          <button
-                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}${entry.unavailable ? ' is-unavailable' : ''}`}
-                            onClick={() => load(entry.path)}
-                            disabled={!!entry.unavailable}
+                          <FileRow
+                            className="recent-file"
+                            path={entry.path}
+                            name={entry.name}
+                            extension={entry.extension}
+                            size={entry.unavailable ? undefined : entry.size}
+                            detail={entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}
+                            active={doc?.path === entry.path}
+                            unavailable={!!entry.unavailable}
                             title={
                               entry.unavailable
                                 ? `${entry.unavailableMessage}\n${entry.path}`
-                                : `${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
+                                : `${entry.path}\n${entry.folder} · ${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
                             }
-                          >
-                            {entry.unavailable ? <IconWarning size={14} /> : <IconFile size={14} />}
-                            <span className="recent-copy">
-                              <span className="recent-name">{entry.name.replace(/\.[^.]+$/, '')}</span>
-                              <span className="recent-meta">
-                                <span>{entry.folder}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}</span>
-                              </span>
-                            </span>
-                            <span className="recent-ext">{entry.extension}</span>
-                          </button>
+                            onOpen={() => void load(entry.path)}
+                            onReveal={() => revealPath(entry.path)}
+                            actions={[
+                              { id: 'duplicate', label: 'Start from this (open a copy)', disabled: !!entry.unavailable, onSelect: () => duplicateRecent(entry.path) },
+                              { id: 'forget', label: 'Remove from recent plans', danger: true, onSelect: () => forgetRecent(entry.path) },
+                            ]}
+                          />
                         </li>
                       ))}
                       {recent.length === 0 && (
@@ -10967,20 +11024,9 @@ export function App() {
               onOpenFolder={() => void openFolder()}
               onImportPdf={() => setPdfImportOpen(true)}
               onOpenPath={(path) => void load(path)}
-              onDuplicatePath={(path) => {
-                void (async () => {
-                  const reply = await api.duplicatePlanPath(path);
-                  if (!reply.ok) {
-                    notify(reply.reason ?? 'Could not duplicate that plan');
-                    return;
-                  }
-                  if (reply.doc) {
-                    adopt(reply.doc as Doc);
-                    showStatus('Opened a copy: edit freely without touching the original', 4500);
-                    refreshRecent();
-                  }
-                })();
-              }}
+              onDuplicatePath={duplicateRecent}
+              onRevealPath={revealPath}
+              onForgetPath={forgetRecent}
               onOpenFolderWorkspace={(folderId) => {
                 if (folderId) setSelectedPlanFolderId(folderId);
                 setPlanFolderWorkspaceOpen(true);
@@ -11141,11 +11187,11 @@ export function App() {
                       </div>
                       <div className="field">
                         <label htmlFor="p-paper">Paper size</label>
-                        <select id="p-paper" value={printPaper} onChange={(event) => setPrintPaper(event.target.value)}>
+                        <Select id="p-paper" value={printPaper} onChange={(event) => setPrintPaper(event.target.value)}>
                           {Object.entries(PRINT_PAPERS).map(([id, paper]) => (
                             <option value={id} key={id}>{paper.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div className="print-orientation" role="group" aria-label="Page orientation">
                         {([false, true] as const).map((landscape) => (
@@ -11170,11 +11216,11 @@ export function App() {
                       </div>
                       <div className="field">
                         <label htmlFor="p-scale">Scale</label>
-                        <select id="p-scale" value={printScale} onChange={(event) => setPrintScale(event.target.value)}>
+                        <Select id="p-scale" value={printScale} onChange={(event) => setPrintScale(event.target.value)}>
                           {PRINT_SCALES.map((scale) => (
                             <option value={scale.id} key={scale.id}>{scale.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     </div>
 
@@ -12353,7 +12399,7 @@ export function App() {
                       </div>
                       <div className="field">
                         <label htmlFor="table-num-order">Order</label>
-                        <select
+                        <Select
                           id="table-num-order"
                           value={tableNumberOrder}
                           disabled={!doc.editable}
@@ -12371,7 +12417,7 @@ export function App() {
                           <option value="top-bottom">Top → bottom</option>
                           <option value="right-left">Right → left</option>
                           <option value="bottom-top">Bottom → top</option>
-                        </select>
+                        </Select>
                       </div>
                       <div className="field" style={{ justifyContent: 'flex-end' }}>
                         <button
@@ -13353,7 +13399,7 @@ export function App() {
                         {(canResizeSelection || canPositionSelection) && (
                           <div className="field">
                             <label htmlFor="drawing-units">Units</label>
-                            <select
+                            <Select
                               id="drawing-units"
                               value={unitSystem}
                               onChange={(e) => setDrawingUnits(e.target.value === 'metric' ? 'metric' : 'imperial')}
@@ -13361,7 +13407,7 @@ export function App() {
                             >
                               <option value="imperial">Feet &amp; inches</option>
                               <option value="metric">Metres &amp; centimetres</option>
-                            </select>
+                            </Select>
                           </div>
                         )}
 

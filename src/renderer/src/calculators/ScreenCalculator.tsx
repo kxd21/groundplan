@@ -22,6 +22,7 @@ import {
 } from '../../../format/projection.js';
 import { Dual, LengthField, Segmented, lengthOr } from './shared.js';
 import './calculators.css';
+import { Select } from '../ui/Select.js';
 
 interface Props {
   units: UnitSystem;
@@ -125,11 +126,11 @@ export default function ScreenCalculator({ units, roomDepth, onSendToLens }: Pro
       </div>
       <label className="calc-field">
         <span>Viewing rule</span>
-        <select value={rule} onChange={(event) => setRule(event.target.value as ViewingRule)}>
+        <Select value={rule} onChange={(event) => setRule(event.target.value as ViewingRule)}>
           {VIEWING_RULES.map((r) => (
             <option key={r.id} value={r.id}>{r.label}</option>
           ))}
-        </select>
+        </Select>
         <em className="calc-field-note">{ruleDetail}</em>
       </label>
       {rule === 'discas-bdm' && (
@@ -142,12 +143,12 @@ export default function ScreenCalculator({ units, roomDepth, onSendToLens }: Pro
       {rule === 'discas-adm' && (
         <label className="calc-field">
           <span>Content vertical resolution</span>
-          <select value={resolution} onChange={(e) => setResolution(e.target.value)}>
-            <option value="720">720 lines</option>
-            <option value="1080">1080 lines (HD)</option>
-            <option value="1200">1200 lines (WUXGA)</option>
-            <option value="2160">2160 lines (4K UHD)</option>
-          </select>
+          <Select value={resolution} onChange={(e) => setResolution(e.target.value)}>
+            <option value="720" data-description="Older projectors and confidence monitors">720 lines</option>
+            <option value="1080" data-description="Most rental projectors and LED processors">1080 lines (HD)</option>
+            <option value="1200" data-description="16:10 laser projectors">1200 lines (WUXGA)</option>
+            <option value="2160" data-description="4K projectors and fine-pitch LED">2160 lines (4K UHD)</option>
+          </Select>
         </label>
       )}
 

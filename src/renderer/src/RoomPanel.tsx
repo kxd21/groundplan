@@ -39,6 +39,7 @@ import {
 } from './seating-options.js';
 import { loadSeatingSession, saveSeatingSession } from './seating-session.js';
 import type { WallEditSession } from './wall-edit.js';
+import { Select } from './ui/Select.js';
 
 const api = window.groundplan;
 
@@ -1163,7 +1164,7 @@ export default function RoomPanel({
 
         <div className="field room-shape-select">
           <label htmlFor="room-shape">Shape</label>
-          <select
+          <Select
             id="room-shape"
             value={roomShape}
             disabled={!editable}
@@ -1180,7 +1181,7 @@ export default function RoomPanel({
             <option value="l-shape">L-shaped</option>
             <option value="u-shape">U-shaped</option>
             <option value="custom">Draw custom</option>
-          </select>
+          </Select>
         </div>
 
         {roomShape === 'circle' ? (
@@ -1384,7 +1385,7 @@ export default function RoomPanel({
                 >
                   ‹
                 </button>
-                <select
+                <Select
                   id="outline-line"
                   aria-label="Wall"
                   value={editCorner}
@@ -1396,7 +1397,7 @@ export default function RoomPanel({
                       Wall {wall.index + 1} · {wall.curved && wall.radiusText ? `radius ${wall.radiusText}` : wall.lengthText}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   type="button"
                   className="room-wall-step"
@@ -1957,7 +1958,7 @@ export default function RoomPanel({
               <div className="field-row">
                 <div className="field">
                   <label htmlFor="seat-chair-name">Chair</label>
-                  <select
+                  <Select
                     id="seat-chair-name"
                     value={chair}
                     onChange={(e) => setChair(e.target.value)}
@@ -1965,7 +1966,7 @@ export default function RoomPanel({
                   >
                     <option value="">{chairShapes.length ? 'Choose a chair…' : 'No chairs in inventory'}</option>
                     {shapeOptions(chairShapes)}
-                  </select>
+                  </Select>
                 </div>
                 <div className="field">
                   <label htmlFor="seat-table-name">
@@ -1974,7 +1975,7 @@ export default function RoomPanel({
                       <span className="field-optional"> · not used</span>
                     )}
                   </label>
-                  <select
+                  <Select
                     id="seat-table-name"
                     value={table}
                     onChange={(e) => setTable(e.target.value)}
@@ -1985,7 +1986,7 @@ export default function RoomPanel({
                   >
                     <option value="">{tableShapes.length ? 'Choose a table…' : 'No tables in inventory'}</option>
                     {shapeOptions(tableShapes)}
-                  </select>
+                  </Select>
                 </div>
               </div>
               {tableShapes.length === 0 && (
@@ -2249,7 +2250,7 @@ export default function RoomPanel({
               </p>
               <div className="field">
                 <label htmlFor="layout-variant-select">Saved variant</label>
-                <select
+                <Select
                   id="layout-variant-select"
                   value={selectedLayoutVariant}
                   disabled={!editable || layoutVariantsBusy}
@@ -2260,7 +2261,7 @@ export default function RoomPanel({
                       {kit.name} · {kit.chairs.toLocaleString()} chairs
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="actions-row">
                 <button
@@ -2349,13 +2350,13 @@ export default function RoomPanel({
             {rvStyle === 'custom' && (
               <div className="field">
                 <label htmlFor="seat-style">Layout</label>
-                <select id="seat-style" value={style} onChange={(e) => setStyle(e.target.value)} disabled={!editable}>
+                <Select id="seat-style" value={style} onChange={(e) => setStyle(e.target.value)} disabled={!editable}>
                   {model.seatingStyles.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             )}
 

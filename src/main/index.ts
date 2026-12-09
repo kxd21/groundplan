@@ -9587,6 +9587,17 @@ function seedSeatingTemplate(
     [],
   );
 
+  // Forget one recent plan. The file itself is untouched.
+  handle('app:recent-remove', (_event, path: string) => {
+    if (typeof path !== 'string') return false;
+    const before = recentFiles.length;
+    recentFiles = recentFiles.filter((entry) => entry !== path);
+    recentOpenedAt.delete(path);
+    persistRecents();
+    persistRecentTimes();
+    return recentFiles.length !== before;
+  });
+
   handle('export:svg', async (_event, payload: { suggestedName: string; svg: string }) => {
     if (
       !payload ||
