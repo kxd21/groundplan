@@ -114,6 +114,11 @@ const NOT_DRAWN: Array<[RegExp, string]> = [
   [/\b(frame (top|bottom|brace|stage (left|right))|leg stage (left|right)|side panel|front panel|countertop|desktop|deck key|crank)\b/i, 'part of a package'],
   [/\b(timer|signal light|plug-?in light|cue light|di\b|direct box|windscreen|gooseneck|boom|tripod|pod\b)\b/i, 'small accessory'],
   [/^please\b|^send\b|^will use\b/i, 'a note, not an item'],
+  // Seen on real pull sheets (Dec 2026): power and speaker cable by connector
+  // name, distro, and the shop supplies and rack electronics that ride along.
+  [/\b(nl4|nl8|l21-30|l5-20|cam-?lock|2\/o|4\/0|ethercon|tie-?line|light strand|power strip|power distribution|distro)\b/i, 'cable or power distribution'],
+  [/\b(zip ?ties?|zipties|trash ?bags?|touch-?up paint|paint\b|printer paper|paper\b|vacuum|spray bottle|sandbags?|carabiner|duvetyne|apple box|dolly|sign holders?|exit sign|carpet kicker|coupling bar|flyware|stand base|add-ons)\b/i, 'shop supplies or hardware'],
+  [/\b(amp|amps|amplifier|decimator|audio interface|intercom|com package|base station|charging station|headset|belt ?pack|focus grip|zoom control|viewfinder|quick release|ki pro|perfect cue|limitimer|ballast|dimmer control|pcdi|split ?\d+|output rack|reflector|printer|stream deck xl magnetic stand)\b/i, 'rack or handheld electronics'],
 ];
 
 /**
@@ -140,12 +145,14 @@ const MODELS: Array<[RegExp, Category, string]> = [
   [/\b(source ?four|source ?4|s4\b|leko|ellipsoidal|lustr)\b/i, 'ellipsoidal', 'Source Four / Leko ellipsoidal'],
   [/\b(freedom flex|uplight|up-light|par ?can|parcan|par ?64|par ?38|slimpar|colorado|led par)\b/i, 'par-light', 'uplight / PAR'],
   [/\b(colordash|batten|strip ?light|cyc ?light|border ?light|linear wash)\b/i, 'light-batten', 'linear batten wash'],
-  [/\blight (tree|stand|tower)\b/i, 'light-tree', 'lighting tree'],
+  [/\blight(ing)? (tree|stand|tower)\b/i, 'light-tree', 'lighting tree'],
   [/\b(grand ?ma|hog\b|ion\b|eos\b|element\b|lighting (console|control|desk))\b/i, 'lighting-console', 'lighting console'],
 
   // Audio. Decided before video: a "PA/Monitor Speaker" is a speaker, and the
   // word "monitor" would otherwise claim it for the flat-panel rule.
   [/\b(sub ?woofer|subwoofer)\b/i, 'subwoofer', 'subwoofer'],
+  [/\bl-?acoustics\b.*\b(kibu|sb\d+|ks\d+)/i, 'subwoofer', 'L-Acoustics subwoofer'],
+  [/\bl-?acoustics\b.*\b(kiva|kiet|kara|k2|x8|x12|x15|a10|a15|syva|soka)\b/i, 'speaker', 'L-Acoustics loudspeaker'],
   [/\b(speaker|loudspeaker|line ?array|monitor wedge|wedge|pa\b)\b/i, 'speaker', 'speaker'],
   [/\b(mixer|mixing (console|desk)|foh console|audio console)\b/i, 'mixer', 'mixing console'],
 
@@ -153,23 +160,27 @@ const MODELS: Array<[RegExp, Category, string]> = [
   [/\bcamera\b.*\b(riser|platform)\b/i, 'riser', 'camera riser'],
   [/\b(marshall|blackmagic|sony|panasonic|canon)\b.*\bcamera\b/i, 'camera', 'camera'],
   [/\bcamera\b/i, 'camera', 'camera'],
+  [/\b(pxw-?\w+|xdcam|camcorder)\b/i, 'camera', 'camcorder'],
+  [/\bchief stand\b/i, 'flat-panel', 'display on a stand'],
   [/\b(plasma|lcd|led|oled|qled)?\s*\b(tv|television|flat ?panel|display|monitor)\b/i, 'flat-panel', 'flat panel display'],
 
   // Structure and staging.
+  [/\btruss\b.*\b(tower|tree)\b/i, 'truss', 'truss tower'],
   [/\bbox truss\b|\btruss\b.*\b\d+\s*['"]|circle truss|triangle truss|global truss/i, 'truss', 'truss'],
   [/\btruss (base|base plate)\b|\bbase plate\b/i, 'truss-base', 'truss base plate'],
   [/\b(stage deck|stage riser|riser|platform|staging)\b/i, 'riser', 'stage deck / riser'],
   [/\b(stairs?|steps?|tread)\b/i, 'stairs', 'stairs'],
-  [/\b(genie|eventer|stage lift|personnel lift|scissor lift|lift\b)\b/i, 'lift', 'lift'],
+  [/\b(genie|eventer|stage lift|personnel lift|scissor lift|lift\b|forklift)\b/i, 'lift', 'lift'],
   [/\bladder\b/i, 'ladder', 'ladder'],
   // Venue openings — not barn doors (those are optics, caught above as not-drawn).
   [/\bdoors?\b|\bopening\b/i, 'door', 'door / opening'],
 
   // Drape.
-  [/\b(velour|drape|drapery|masking|backdrop)\b/i, 'drape', 'drape'],
+  [/\b(velour|drape|drapery|masking|backdrop|banjo)\b/i, 'drape', 'drape'],
   [/\b(upright|crossbar|schedule 40 pipe|pipe\b.*\b\d+\s*'|telescoping)\b/i, 'drape-upright', 'drape upright or crossbar'],
 
   // Screens.
+  [/^\s*frame\b.*\d\s*['’]\s*x/i, 'screen', 'screen frame'],
   [/\b(projection screen|screen kit|fastfold|fast-fold|rear projection|front projection|projection surface)\b/i, 'screen', 'projection screen'],
 
   /*
@@ -348,3 +359,18 @@ export const LAYER_LABELS: Record<CategoryLayer, string> = {
 
 /** Display order, matching the Layers panel. */
 export const LAYER_ORDER: CategoryLayer[] = ['walls', 'furniture', 'region', 'annotation', 'other'];
+
+/** Reason classify gives when a name simply matches no pattern. */
+const UNRECOGNISED = 'nothing recognisable to draw';
+
+/**
+ * Gear that belongs on a pull sheet but never on a plan: cable, connectors,
+ * cases, consumables, spares. classify() says so explicitly; an unrecognised
+ * name is not the same thing (a "Salad Bowl" is unrecognised but drawable).
+ */
+export function isListOnly(item: { name: string; category?: string; categoryBy?: 'auto' | 'user' }): boolean {
+  if (item.categoryBy === 'user') return item.category === 'not-drawn';
+  const verdict = classify(item.name);
+  return verdict.category === 'not-drawn' && verdict.reason !== UNRECOGNISED;
+}
+

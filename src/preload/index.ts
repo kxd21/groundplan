@@ -928,6 +928,7 @@ const api = {
     total: number;
     placeable: number;
     missingOutline: number;
+    listOnly: number;
     deadSymbolPaths: number;
     elevations: number;
     boxLikeOutlines: number;

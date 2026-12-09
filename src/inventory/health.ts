@@ -8,7 +8,7 @@
 
 import { existsSync } from 'node:fs';
 
-import { classify } from './classify.js';
+import { classify, isListOnly } from './classify.js';
 import { insertCatalogCoverage } from './insert-catalog.js';
 import { hasPlaceableSeatingFurniture } from './seed.js';
 import type { Inventory, InventoryItem } from './model.js';
@@ -16,7 +16,10 @@ import type { Inventory, InventoryItem } from './model.js';
 export interface InventoryHealthReport {
   total: number;
   placeable: number;
+  /** Plan rows that should be drawn but have no outline. */
   missingOutline: number;
+  /** Pull-sheet-only rows (cable, cases, consumables) that are never drawn. */
+  listOnly: number;
   deadSymbolPaths: number;
   elevations: number;
   boxLikeOutlines: number;
@@ -45,6 +48,7 @@ function hasOutline(item: InventoryItem): boolean {
 export function inventoryHealth(inventory: Inventory): InventoryHealthReport {
   let placeable = 0;
   let missingOutline = 0;
+  let listOnly = 0;
   let deadSymbolPaths = 0;
   let elevations = 0;
   let boxLikeOutlines = 0;
@@ -63,8 +67,11 @@ export function inventoryHealth(inventory: Inventory): InventoryHealthReport {
     if (hasOutline(item)) {
       if (view === 'plan') placeable++;
       if (isBoxLike(item)) boxLikeOutlines++;
-    } else {
-      missingOutline++;
+    } else if (view === 'plan') {
+      // Elevations are hidden from Place, and cable or cases are never drawn,
+      // so neither is a missing outline.
+      if (isListOnly(item)) listOnly++;
+      else missingOutline++;
     }
   }
 
@@ -83,7 +90,9 @@ export function inventoryHealth(inventory: Inventory): InventoryHealthReport {
   } else {
     if (!seatingReady) issues.push('Seating needs a plan-view chair and table with outlines.');
     if (missingOutline > 0) {
-      issues.push(`${missingOutline} item${missingOutline === 1 ? '' : 's'} have no placeable outline.`);
+      issues.push(
+        `${missingOutline} item${missingOutline === 1 ? ' has' : 's have'} no shape to place yet.`,
+      );
     }
     if (deadSymbolPaths > 0) {
       issues.push(`${deadSymbolPaths} symbol file path${deadSymbolPaths === 1 ? '' : 's'} are missing.`);
@@ -103,6 +112,7 @@ export function inventoryHealth(inventory: Inventory): InventoryHealthReport {
     total: inventory.items.length,
     placeable,
     missingOutline,
+    listOnly,
     deadSymbolPaths,
     elevations,
     boxLikeOutlines,
