@@ -685,7 +685,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 id="new-plan-show-name"
                 value={showName}
                 disabled={busy}
-                placeholder="Northwind Global Kickoff"
+                placeholder="e.g. Spring Kickoff"
                 onChange={(e) => {
                   setShowName(e.target.value);
                   setBriefSkipped(false);
@@ -707,7 +707,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 id="new-plan-show-venue"
                 value={showVenue}
                 disabled={busy}
-                placeholder="Marriott Marquis"
+                placeholder="e.g. Marriott Marquis"
                 onChange={(e) => setShowVenue(e.target.value)}
               />
             </div>
@@ -805,7 +805,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 <section className="new-plan-builder-section">
                   <div className="new-plan-section-title">
                     <span>1</span>
-                    <div><strong>Choose the boundary</strong><small>For a room that is not one of the sizes above.</small></div>
+                    <div><strong>Choose the boundary</strong><small>Or go back to Show and pick a ready-made size.</small></div>
                   </div>
                   <div className="new-plan-shape-grid is-primary" role="radiogroup" aria-label="Starting room shape">
                     {PRIMARY_SHAPES.map((item) => (

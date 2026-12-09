@@ -228,7 +228,7 @@ export function ShowBriefCard({
                   {group.id === 'basic' ? (
                     <>
                       <Field id="brief-name" label="Show name" value={text('name')} disabled={!editable || busy}
-                        placeholder="Northwind Global Kickoff" onCommit={(v) => set({ name: v })} />
+                        placeholder="e.g. Spring Kickoff" onCommit={(v) => set({ name: v })} />
                       <Field id="brief-client" label="Client" value={text('client')} disabled={!editable || busy}
                         onCommit={(v) => set({ client: v })} />
                       <Field id="brief-job" label="Job number" value={text('jobNumber')} disabled={!editable || busy}
@@ -264,7 +264,7 @@ export function ShowBriefCard({
                   {group.id === 'venue' ? (
                     <>
                       <Field id="brief-venue" label="Venue" value={text('venue')} disabled={!editable || busy}
-                        placeholder="Marriott Marquis" onCommit={(v) => set({ venue: v })} />
+                        placeholder="e.g. Marriott Marquis" onCommit={(v) => set({ venue: v })} />
                       <Field id="brief-room" label="Room name" value={text('roomName')} disabled={!editable || busy}
                         placeholder="Grand Ballroom East" hint="Prints on the title block with the venue."
                         onCommit={(v) => set({ roomName: v })} />

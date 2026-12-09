@@ -8895,7 +8895,6 @@ export function App() {
                   enterMode('canvas');
                   const { refusal } = dispatchTool({ type: 'toggle', choice: powerCableChoice });
                   if (refusal) notify(refusal);
-                  else showStatus('Click bends along the power run. Enter finishes', 4500);
                 },
               },
               {
@@ -8908,7 +8907,6 @@ export function App() {
                   enterMode('canvas');
                   const { refusal } = dispatchTool({ type: 'toggle', choice: signalCableChoice });
                   if (refusal) notify(refusal);
-                  else showStatus('Click bends along the signal run. Enter finishes', 4500);
                 },
               },
               {
@@ -11265,13 +11263,14 @@ export function App() {
                   [
                     ...(
                       [
-                        ['line', 'Line', IconDrawLine],
-                        ['rect', 'Rectangle', IconDrawRect],
-                        ['ellipse', 'Ellipse', IconDrawEllipse],
+                        ['line', 'Line', 'L', IconDrawLine],
+                        ['rect', 'Rectangle', 'R', IconDrawRect],
+                        ['ellipse', 'Ellipse', 'E', IconDrawEllipse],
                       ] as const
-                    ).map(([shape, label, Icon]) => ({
+                    ).map(([shape, label, key, Icon]) => ({
                       id: shape,
                       label,
+                      shortcut: key,
                       icon: <Icon />,
                       active: isPressed(tool, drawChoice(shape)),
                       disabled: !doc.editable,
@@ -11314,7 +11313,6 @@ export function App() {
                       onClick: () => {
                         const { refusal } = dispatchTool({ type: 'toggle', choice: powerCableChoice });
                         if (refusal) notify(refusal);
-                        else showStatus('Click bends along the power run. Enter finishes', 4500);
                       },
                     },
                     {
@@ -11326,7 +11324,6 @@ export function App() {
                       onClick: () => {
                         const { refusal } = dispatchTool({ type: 'toggle', choice: signalCableChoice });
                         if (refusal) notify(refusal);
-                        else showStatus('Click bends along the signal run. Enter finishes', 4500);
                       },
                     },
                     {
