@@ -60,6 +60,9 @@ import {
   snapDegrees,
   visibleFrameBox,
   formatViewAngle,
+  settleTwist,
+  twoFingerView,
+  bearingDegrees,
 } from './view-rotation.js';
 
 const UNITS_PER_FOOT = 120;
@@ -2636,6 +2639,125 @@ export function PlanCanvas({
     }
   };
 
+  /**
+   * Two fingers on a touch screen (or a Windows touchpad that reports touch):
+   * spread to zoom, slide to pan, twist to turn the view, all at once, the
+   * way a map moves. A twist only starts turning past a few degrees, so a
+   * plain pinch never tilts the plan, and it settles on a right angle when
+   * the fingers lift near one. One finger keeps working like the mouse.
+   */
+  const touchesRef = useRef(new Map<number, { x: number; y: number }>());
+  const touchGestureRef = useRef<{
+    ids: [number, number];
+    start: { scale: number; offsetX: number; offsetY: number; rotation: number };
+    from: { a: { x: number; y: number }; b: { x: number; y: number } };
+    turning: boolean;
+    /** The bearing the twist is measured from once it starts turning. */
+    turnFrom: number;
+    turnedBy: number;
+  } | null>(null);
+  /** After a two-finger gesture, the finger left down must not start a drag. */
+  const touchQuietRef = useRef(false);
+  const TWIST_START_DEGREES = 8;
+
+  const cancelSinglePointer = () => {
+    panRef.current = null;
+    rightPressRef.current = null;
+    moveRef.current = null;
+    pointMoveRef.current = null;
+    wallDragRef.current = null;
+    transformRef.current = null;
+    dragSpanRef.current = null;
+    marqueeRef.current = null;
+    lockedPressRef.current = null;
+    setNudge(null);
+    setMarquee(null);
+    setTransformPreview(null);
+    setPointPreview(null);
+    setWallDragPreview(null);
+  };
+
+  const touchLocal = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      touchesRef.current.set(e.pointerId, touchLocal(e));
+      if (touchesRef.current.size === 2 && scene) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        cancelSinglePointer();
+        const [[idA, a], [idB, b]] = [...touchesRef.current.entries()];
+        touchGestureRef.current = {
+          ids: [idA!, idB!],
+          start: { ...viewRef.current, rotation: targetRotationRef.current },
+          from: { a: { ...a! }, b: { ...b! } },
+          turning: false,
+          turnFrom: bearingDegrees(a!, b!),
+          turnedBy: 0,
+        };
+        return;
+      }
+      if (touchesRef.current.size > 2 || touchGestureRef.current || touchQuietRef.current) return;
+    }
+    onPointerDown(e);
+  };
+
+  const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch' && touchesRef.current.has(e.pointerId)) {
+      touchesRef.current.set(e.pointerId, touchLocal(e));
+      const g = touchGestureRef.current;
+      if (g) {
+        const a = touchesRef.current.get(g.ids[0]);
+        const b = touchesRef.current.get(g.ids[1]);
+        if (!a || !b) return;
+        const bearing = bearingDegrees(a, b);
+        if (!g.turning && Math.abs(normalizeDegrees(bearing - g.turnFrom)) > TWIST_START_DEGREES) {
+          // Start turning from here, so crossing the threshold is not a jump.
+          g.turning = true;
+          g.turnFrom = bearing;
+        }
+        g.turnedBy = g.turning ? normalizeDegrees(bearing - g.turnFrom) : 0;
+        const next = twoFingerView(g.start, g.from, { a, b }, pivot, g.turnedBy);
+        scheduleView(() => ({ scale: next.scale, offsetX: next.offsetX, offsetY: next.offsetY }));
+        if (g.turning) {
+          followRotationRef.current = true;
+          onViewRotationChange?.(next.rotation);
+        }
+        return;
+      }
+      if (touchQuietRef.current) return;
+    }
+    onPointerMove(e);
+  };
+
+  const onCanvasPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      touchesRef.current.delete(e.pointerId);
+      const g = touchGestureRef.current;
+      if (g) {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+        if (touchesRef.current.size < 2) {
+          touchGestureRef.current = null;
+          touchQuietRef.current = touchesRef.current.size > 0;
+          if (g.turning) {
+            const settled = settleTwist(g.start.rotation + g.turnedBy);
+            onViewRotationChange?.(settled);
+          }
+          followRotationRef.current = false;
+        }
+        return;
+      }
+      if (touchQuietRef.current) {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+        if (touchesRef.current.size === 0) touchQuietRef.current = false;
+        return;
+      }
+    }
+    endDrag(e);
+  };
+
   const endDrag = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
 
@@ -2840,11 +2962,11 @@ export function PlanCanvas({
         }
         tabIndex={0}
         onWheel={onWheel}
-        onPointerDown={onPointerDown}
+        onPointerDown={onCanvasPointerDown}
         onDoubleClick={onDoubleClick}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        onPointerMove={onCanvasPointerMove}
+        onPointerUp={onCanvasPointerEnd}
+        onPointerCancel={onCanvasPointerEnd}
         /*
          * Only ever suppress the browser's own menu here. The decision about
          * OUR menu cannot be made in this handler: on macOS `contextmenu`
@@ -3001,7 +3123,7 @@ export function PlanCanvas({
           </ul>
         </div>
       )}
-      <div className="zoom-cluster">
+      <div className="zoom-cluster" role="toolbar" aria-label="View controls">
         <button
           className={`icon-btn${pointerMode.mode === 'pan' ? ' is-on' : ''}`}
           onClick={() => onToggleHand?.()}
@@ -3011,10 +3133,14 @@ export function PlanCanvas({
         >
           <IconHand />
         </button>
+        <span className="zoom-divider" aria-hidden />
         <button className="icon-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out" aria-label="Zoom out">
           <IconMinus />
         </button>
-        <span className="zoom-level num">{Math.round(view.scale * 1000) / 10}%</span>
+        <span className="zoom-level num" aria-label="Zoom level">
+          {formatZoomPercent(view.scale)}
+          <span className="readout-unit">%</span>
+        </span>
         <button className="icon-btn" onClick={() => zoomBy(1.3)} title="Zoom in" aria-label="Zoom in">
           <IconPlus />
         </button>
@@ -3033,8 +3159,13 @@ export function PlanCanvas({
             >
               <IconRotateViewLeft />
             </button>
+            {/*
+              One control, one fixed width: the needle points at plan north and
+              the angle sits beside it at every angle, 0° included, so turning
+              never makes the cluster grow or shift under the pointer.
+            */}
             <button
-              className={`icon-btn view-compass${rotation ? ' is-turned' : ''}`}
+              className={`view-compass${rotation ? ' is-turned' : ''}`}
               onPointerDown={onCompassPointerDown}
               onPointerMove={onCompassPointerMove}
               onPointerUp={onCompassPointerUp}
@@ -3053,12 +3184,15 @@ export function PlanCanvas({
               aria-label={rotation ? `Reset view to north up, now turned ${formatViewAngle(rotation)}` : 'View compass, north up'}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ transform: `rotate(${rotation}deg)` }}>
-                <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
-                <path className="view-compass-north" d="M8 2.2 10.1 8H5.9Z" />
-                <path d="M8 13.8 10.1 8H5.9Z" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+                <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.45" />
+                <path className="view-compass-north" d="M8 2.6 10 8H6Z" />
+                <path d="M8 13.4 10 8H6Z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
               </svg>
+              <span className="view-turn-angle num" aria-hidden>
+                {formatViewAngle(rotation).replace('°', '')}
+                <span className="readout-unit">°</span>
+              </span>
             </button>
-            {rotation !== 0 && <span className="zoom-level num view-turn-angle">{formatViewAngle(rotation)}</span>}
             <button
               className="icon-btn"
               onClick={() => onViewRotationChange(normalizeDegrees(targetRotationRef.current + 90))}
@@ -3318,6 +3452,15 @@ function drawPointSnap(ctx: CanvasRenderingContext2D, point: { x: number; y: num
   ctx.arc(x, y, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+/**
+ * The zoom readout: whole percent from 10% up, one decimal below, so the
+ * figure keeps a steady length as the wheel turns.
+ */
+function formatZoomPercent(scale: number): string {
+  const percent = scale * 100;
+  return percent >= 10 ? String(Math.round(percent)) : (Math.round(percent * 10) / 10).toFixed(1);
 }
 
 /** Alignment guides, drawn only while a snap is actually holding. */

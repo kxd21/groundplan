@@ -181,7 +181,7 @@ import {
 import type { CustomRoomPrefs } from './custom-room.js';
 import type { GearList, GearTotals } from '../../gear/model.js';
 import type { GroundplanApi } from '../../preload/index.js';
-import { formatViewAngle, normalizeDegrees, nudgeForView } from './view-rotation.js';
+import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './view-rotation.js';
 
 declare global {
   interface Window {
@@ -3689,8 +3689,16 @@ export function App() {
   const hasDoc = doc != null;
   useEffect(() => {
     if (view !== 'plan' || planView !== 'top' || !hasDoc) return;
+    let twisted = false;
     return api.onRotateGesture?.((degrees) => {
-      turnView(-degrees, 'by');
+      if (degrees) {
+        twisted = true;
+        turnView(-degrees, 'by');
+        return;
+      }
+      // The fingers lifted: settle on a right angle if the twist ended near one.
+      if (twisted) turnView(settleTwist(viewRotationRef.current));
+      twisted = false;
     });
   }, [view, planView, hasDoc, turnView]);
 

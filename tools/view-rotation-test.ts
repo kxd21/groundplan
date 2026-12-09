@@ -16,6 +16,9 @@ import {
   screenToFrame,
   snapDegrees,
   visibleFrameBox,
+  settleTwist,
+  twoFingerView,
+  bearingDegrees,
 } from '../src/renderer/src/view-rotation.js';
 
 let passed = 0;
@@ -96,6 +99,28 @@ check('no snap keeps the angle', snapDegrees(22.4, 0) === 22.4);
 }
 
 check('formats angles', formatViewAngle(-37.54) === '-37.5°' && formatViewAngle(-0.01) === '0°');
+
+// A twist that ends near a right angle settles on it; elsewhere it stays put.
+check('twist ending at 87° settles at 90°', settleTwist(87) === 90);
+check('twist ending at -176° settles at 180°', settleTwist(-176) === 180);
+check('twist ending at 30° stays', settleTwist(30) === 30);
+
+// Two fingers: what was under their midpoint stays under it.
+{
+  const start = { scale: 0.05, offsetX: 400, offsetY: 300, rotation: 0 };
+  const from = { a: { x: 300, y: 300 }, b: { x: 500, y: 300 } };
+  // Spread to twice the distance, turn 90° clockwise, and slide right 50px.
+  const to = { a: { x: 450, y: 100 }, b: { x: 450, y: 500 } };
+  const pivot = { x: 400, y: 300 };
+  const turn = bearingDegrees(to.a, to.b) - bearingDegrees(from.a, from.b);
+  check('bearing change is a quarter turn', near(turn, 90));
+  const next = twoFingerView(start, from, to, pivot, turn);
+  check('spread doubles the scale', near(next.scale, 0.1));
+  check('twist turns the view', near(next.rotation, 90));
+  // The plan point under the first midpoint (400,300) was plan (0,0).
+  const f = frameToScreen({ x: 0 * next.scale + next.offsetX, y: -0 * next.scale + next.offsetY }, pivot, next.rotation);
+  check('the point under the fingers follows them', near(f.x, 450) && near(f.y, 300), JSON.stringify(f));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

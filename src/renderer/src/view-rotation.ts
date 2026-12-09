@@ -137,3 +137,46 @@ export function formatViewAngle(deg: number): string {
   const a = Math.round(normalizeDegrees(deg) * 10) / 10;
   return `${Object.is(a, -0) ? 0 : a}°`;
 }
+
+/**
+ * Where a two-finger twist settles when the fingers lift: on the nearest
+ * quarter turn if it ended within `within` degrees of one, so getting the
+ * plan square again needs no precision; otherwise exactly where it was left.
+ */
+export function settleTwist(deg: number, within = 6): number {
+  const quarter = nearestQuarterTurn(deg);
+  return Math.abs(normalizeDegrees(deg - quarter)) <= within ? quarter : normalizeDegrees(deg);
+}
+
+/**
+ * The view for a two-finger touch gesture: the plan point that was under the
+ * fingers' midpoint when they landed stays under their midpoint now, while
+ * the spread scales and (once `turned`) the twist turns the view.
+ *
+ * Screen points are canvas-local. `start` is the view and angle when the
+ * second finger landed; the result is the new scale/offset and angle.
+ */
+export function twoFingerView(
+  start: { scale: number; offsetX: number; offsetY: number; rotation: number },
+  from: { a: Point; b: Point },
+  to: { a: Point; b: Point },
+  pivot: Point,
+  turnBy: number,
+  limits = { min: 0.0015, max: 4 },
+): { scale: number; offsetX: number; offsetY: number; rotation: number } {
+  const span = (p: { a: Point; b: Point }) => Math.max(1, Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y));
+  const mid = (p: { a: Point; b: Point }) => ({ x: (p.a.x + p.b.x) / 2, y: (p.a.y + p.b.y) / 2 });
+  const scale = Math.min(limits.max, Math.max(limits.min, (start.scale * span(to)) / span(from)));
+  const rotation = normalizeDegrees(start.rotation + turnBy);
+  // The plan point under the first midpoint (plan y up, as in PlanCanvas).
+  const f0 = screenToFrame(mid(from), pivot, start.rotation);
+  const planX = (f0.x - start.offsetX) / start.scale;
+  const planY = -(f0.y - start.offsetY) / start.scale;
+  const f = screenToFrame(mid(to), pivot, rotation);
+  return { scale, offsetX: f.x - planX * scale, offsetY: f.y + planY * scale, rotation };
+}
+
+/** The bearing from a to b in screen degrees (clockwise positive, y down). */
+export function bearingDegrees(a: Point, b: Point): number {
+  return (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+}

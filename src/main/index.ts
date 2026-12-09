@@ -3920,9 +3920,10 @@ function createWindow(): void {
   const contentsId = win.webContents.id;
 
   // A two-finger twist on a Mac trackpad turns the plan view. Only macOS
-  // reports it; elsewhere the compass and Option/Alt+[ ] do the same job.
+  // reports it here; touch screens are handled by the plan canvas itself.
   win.on('rotate-gesture', (_event, degrees) => {
-    if (!win.isDestroyed() && degrees) win.webContents.send('view:rotate-gesture', degrees);
+    // A twist ends with one report of 0; the renderer settles on it.
+    if (!win.isDestroyed()) win.webContents.send('view:rotate-gesture', degrees);
   });
   win.on('ready-to-show', () => win.show());
   win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
@@ -4106,9 +4107,10 @@ function openPlanWindowBeside(
   planContexts.set(contentsId, ctx);
 
   // A two-finger twist on a Mac trackpad turns the plan view. Only macOS
-  // reports it; elsewhere the compass and Option/Alt+[ ] do the same job.
+  // reports it here; touch screens are handled by the plan canvas itself.
   win.on('rotate-gesture', (_event, degrees) => {
-    if (!win.isDestroyed() && degrees) win.webContents.send('view:rotate-gesture', degrees);
+    // A twist ends with one report of 0; the renderer settles on it.
+    if (!win.isDestroyed()) win.webContents.send('view:rotate-gesture', degrees);
   });
   win.on('ready-to-show', () => win.show());
   win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
