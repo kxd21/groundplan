@@ -49,6 +49,7 @@ import {
   type TransformFrame,
 } from './transform-handles.js';
 import { distanceToSegment, hitTest, hitTestCandidates } from './plan-hit.js';
+import { findJoinedEnds, stretchedPoints, wallBodyUnder, type JoinedEnd, type JoinPrimitive } from './wall-joins.js';
 import {
   frameToScreen,
   normalizeDegrees,
@@ -59,6 +60,9 @@ import {
   snapDegrees,
   visibleFrameBox,
   formatViewAngle,
+  settleTwist,
+  twoFingerView,
+  bearingDegrees,
 } from './view-rotation.js';
 
 const UNITS_PER_FOOT = 120;
@@ -174,7 +178,11 @@ interface Props {
   /** Linked stack set for the current selection (parent + children). */
   stackSet?: Array<{ id: number; name: string; elevation: number; kind: string }> | null;
   /** Fired once a drag ends, with the total movement in logical units. */
-  onMoveSelection: (dx: number, dy: number) => void;
+  /**
+   * Commit a drag of the selection. `joined` lists corners of neighbouring
+   * walls that follow the drag, so walls that met at a corner stay joined.
+   */
+  onMoveSelection: (dx: number, dy: number, joined?: JoinedEnd[]) => void;
   /**
    * A selection drag was let go outside this window. The caller can hand the
    * items to whichever plan window is under that screen point.
@@ -585,7 +593,23 @@ export function PlanCanvas({
    * menu entirely than to get this right.
    */
   const rightPressRef = useRef<{ x: number; y: number; moved: number } | null>(null);
-  const moveRef = useRef<{ startX: number; startY: number } | null>(null);
+  const moveRef = useRef<{
+    startX: number;
+    startY: number;
+    /** What is being dragged; the selection prop can lag a render behind. */
+    ids?: number[];
+    /** Corners of neighbouring walls that follow, worked out on the first move. */
+    joined?: JoinedEnd[];
+    /** Snap targets without those neighbours, which are moving too. */
+    snapBounds?: Map<number, Bounds>;
+    snapFeats?: SnapFeatures;
+  } | null>(null);
+  /**
+   * A press with the Line tool on the body of an existing wall. It stays a
+   * click (the start of a new line) unless it drags, and then it moves that
+   * wall instead of drawing a second one over it.
+   */
+  const wallGrabRef = useRef<{ id: number; clientX: number; clientY: number; plan: PlanPoint; resolved: PlanPoint } | null>(null);
   const pointMoveRef = useRef<{
     pathNodeId: number;
     pointIndex: number;
@@ -707,6 +731,11 @@ export function PlanCanvas({
   const [guides, setGuides] = useState<SnapGuides>({});
   const viewRef = useRef(view);
   const queuedViewRef = useRef<View | null>(null);
+  /**
+   * The sheet size the current view was laid out for. A fit records the size
+   * it fitted to, so a resize that lands after it is not shifted twice.
+   */
+  const sheetSizeRef = useRef({ width: 0, height: 0 });
   const viewFrameRef = useRef<number | null>(null);
   const hoverFrameRef = useRef<number | null>(null);
   const hoverPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -839,6 +868,15 @@ export function PlanCanvas({
         })),
       ),
     }),
+    [prepared, visibleLayers],
+  );
+
+  /** Visible drawn geometry, for keeping wall corners joined on a drag. */
+  const joinPrimitives = useMemo<JoinPrimitive[]>(
+    () =>
+      prepared
+        .filter((item) => visibleLayers.has(item.primitive.discipline))
+        .map((item) => item.primitive),
     [prepared, visibleLayers],
   );
 
@@ -1007,9 +1045,34 @@ export function PlanCanvas({
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
+    // Opening or closing a side panel resizes the sheet. The view used to keep
+    // its top-left offset, so the plan slid sideways (half of it off screen
+    // when the gear library opened). Shift the offset by half the change so the
+    // point at the middle of the sheet stays at the middle.
+    sheetSizeRef.current = { width: el.clientWidth, height: el.clientHeight };
+    const observer = new ResizeObserver(() => {
+      const next = { width: el.clientWidth, height: el.clientHeight };
+      const last = sheetSizeRef.current;
+      const dx = (next.width - last.width) / 2;
+      const dy = (next.height - last.height) / 2;
+      const settled = last.width >= 10 && last.height >= 10 && next.width >= 10 && next.height >= 10;
+      sheetSizeRef.current = next;
+      if (settled && (dx || dy)) {
+        const moved = rotateVector({ x: dx, y: dy }, -targetRotationRef.current);
+        const shift = (v: View): View => ({ ...v, offsetX: v.offsetX + moved.x, offsetY: v.offsetY + moved.y });
+        // From React's latest state, not viewRef: a fit earlier in this same
+        // frame may not have reached the ref's sync effect yet.
+        if (queuedViewRef.current) queuedViewRef.current = shift(queuedViewRef.current);
+        setView((current) => {
+          const shifted = shift(current);
+          viewRef.current = shifted;
+          return shifted;
+        });
+      }
+      setSize(next);
+    });
     observer.observe(el);
-    setSize({ width: el.clientWidth, height: el.clientHeight });
+    setSize(sheetSizeRef.current);
     return () => observer.disconnect();
   }, []);
 
@@ -1054,6 +1117,7 @@ export function PlanCanvas({
     const width = el ? el.clientWidth : size.width;
     const height = el ? el.clientHeight : size.height;
     if (width < 10 || height < 10) return false;
+    sheetSizeRef.current = { width, height };
 
     // A turned view is fitted by the room's footprint as it shows on screen,
     // and centred on the point the view turns about. Rulers are hidden while
@@ -1261,18 +1325,31 @@ export function PlanCanvas({
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
+    // Neighbouring walls stretch live while a wall they meet is dragged.
+    const joinedNow = nudge ? moveRef.current?.joined : undefined;
+    const stretchByPrimitive = new Map<number, JoinedEnd[]>();
+    for (const end of joinedNow ?? []) {
+      const list = stretchByPrimitive.get(end.primitiveId);
+      if (list) list.push(end);
+      else stretchByPrimitive.set(end.primitiveId, [end]);
+    }
+
     for (const item of prepared) {
-      const p = item.primitive;
+      const stretch = nudge ? stretchByPrimitive.get(item.primitive.id) : undefined;
+      const p = stretch
+        ? { ...item.primitive, pts: stretchedPoints(item.primitive.pts, stretch, nudge!.dx, nudge!.dy) }
+        : item.primitive;
       if (!visibleLayers.has(p.discipline)) continue;
       const isSelected = selectionSet.has(p.selectId);
       const isIsolatedOut = focusSet != null && !focusSet.has(p.selectId);
       const ox = isSelected && nudge ? nudge.dx : 0;
       const oy = isSelected && nudge ? nudge.dy : 0;
       if (
-        item.maxX + ox < viewport.minX - viewportPad ||
-        item.minX + ox > viewport.maxX + viewportPad ||
-        item.maxY + oy < viewport.minY - viewportPad ||
-        item.minY + oy > viewport.maxY + viewportPad
+        !stretch &&
+        (item.maxX + ox < viewport.minX - viewportPad ||
+          item.minX + ox > viewport.maxX + viewportPad ||
+          item.maxY + oy < viewport.minY - viewportPad ||
+          item.minY + oy > viewport.maxY + viewportPad)
       ) {
         continue;
       }
@@ -1326,8 +1403,20 @@ export function PlanCanvas({
           ctx.font = `${style?.italic ? 'italic ' : ''}${style?.bold ? '700' : '400'} ${fontPx}px "${family}", -apple-system, "Segoe UI", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
+          // A dimension's value sits on the middle of its own line. Room
+          // Viewer breaks the line behind the number; without that the line
+          // ran straight through it and read as struck out.
+          const knockout = p.discipline === 'measurements' && !isSelected && !isHovered;
           lines.forEach((line, index) => {
             const y = (index - (lines.length - 1) / 2) * lineHeight;
+            if (knockout) {
+              const width = ctx.measureText(line).width;
+              const pad = fontPx * 0.25;
+              const ink = ctx.fillStyle;
+              ctx.fillStyle = sheet;
+              ctx.fillRect(-width / 2 - pad, y - fontPx * 0.6, width + pad * 2, fontPx * 1.2);
+              ctx.fillStyle = ink;
+            }
             ctx.fillText(line, 0, y);
             if (style?.underline || style?.strikeOut) {
               const half = ctx.measureText(line).width / 2;
@@ -2111,6 +2200,27 @@ export function PlanCanvas({
       !grabArmedSelection
     ) {
       const resolved = resolveToolPoint(e, spanFrom);
+      // Line tool, no line started, pressing the middle of a wall that is
+      // already there: hold off. A drag moves that wall; a plain click still
+      // starts a line here. Corners are left alone, because starting the next
+      // wall from the last one's corner is how a run of walls is drawn.
+      if (
+        pointerMode.mode === 'span' &&
+        pointerMode.preview === 'line' &&
+        !spanFrom &&
+        editable &&
+        !e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
+        const at = toPlan(e);
+        const wall = wallBodyUnder(joinPrimitives, at, 6 / view.scale, 12 / view.scale, lockedIds);
+        if (wall != null) {
+          wallGrabRef.current = { id: wall, clientX: e.clientX, clientY: e.clientY, plan: at, resolved };
+          dragSpanRef.current = null;
+          return;
+        }
+      }
       // Pressing with a two-click tool and no start point yet also lets the
       // user drag the shape out: the release becomes the second click.
       dragSpanRef.current =
@@ -2164,7 +2274,7 @@ export function PlanCanvas({
           `${cycle.index + 1} of ${cycle.ids.length} under cursor · ${name}`,
         );
         if (editable && next.length && pointerMode.mode !== 'direct-select' && !e.shiftKey) {
-          moveRef.current = { startX: x, startY: y };
+          moveRef.current = { startX: x, startY: y, ids: next };
           setNudge({ dx: 0, dy: 0 });
         }
         return;
@@ -2186,7 +2296,7 @@ export function PlanCanvas({
         stackCycleRef.current = null;
 
         if (editable && next.length && pointerMode.mode !== 'direct-select') {
-          moveRef.current = { startX: x, startY: y };
+          moveRef.current = { startX: x, startY: y, ids: next };
           setNudge({ dx: 0, dy: 0 });
           return;
         }
@@ -2376,6 +2486,15 @@ export function PlanCanvas({
       return;
     }
 
+    const grab = wallGrabRef.current;
+    if (grab && Math.hypot(e.clientX - grab.clientX, e.clientY - grab.clientY) > DRAG_TO_DRAW_PX) {
+      wallGrabRef.current = null;
+      measureClickRef.current = null;
+      onSelect([grab.id]);
+      moveRef.current = { startX: grab.plan.x, startY: grab.plan.y, ids: [grab.id] };
+      setNudge({ dx: 0, dy: 0 });
+    }
+
     const band = marqueeRef.current;
     if (band) {
       setMarquee({ x0: band.x0, y0: band.y0, x1: plan.x, y1: plan.y });
@@ -2385,19 +2504,32 @@ export function PlanCanvas({
     const moving = moveRef.current;
     if (moving) {
       const raw = { dx: plan.x - moving.startX, dy: plan.y - moving.startY };
+      if (!moving.joined) {
+        // Worked out once per drag: which neighbouring wall corners sit on a
+        // corner of what is moving, and so follow it. Those neighbours are
+        // moving too, so they stop being snap targets for this drag.
+        const ids = new Set(moving.ids ?? selection);
+        moving.joined = findJoinedEnds(joinPrimitives, ids, lockedIds, Math.min(3 / view.scale, 60));
+        if (moving.joined.length) {
+          const neighbours = new Set(moving.joined.map((end) => end.selectId));
+          moving.snapBounds = new Map([...objectBounds].filter(([id]) => !neighbours.has(id)));
+          moving.snapFeats = { segments: snapFeatures.segments.filter((seg) => !neighbours.has(seg.owner)) };
+        }
+      }
+      const dragIds = moving.ids ?? selection;
       // Drape locks end to end before anything else is considered: a
       // section's upright landing on the next section's upright is the whole
       // point of dragging it there. Alt and Command/Control drag past.
       const joint =
         scene && objectSnap && !e.altKey && !e.metaKey && !e.ctrlKey
-          ? snapDrapeJoints(jointItems, selection, raw, view.scale)
+          ? snapDrapeJoints(jointItems, dragIds, raw, view.scale)
           : null;
       const snapped = joint
         ? { dx: joint.dx, dy: joint.dy, guides: { points: [joint.joint], joints: [joint.joint] } as SnapGuides }
         : scene
         ? applySnap(
-            objectBounds,
-            selection,
+            moving.snapBounds ?? objectBounds,
+            dragIds,
             raw,
             snapStep,
             view.scale,
@@ -2406,7 +2538,7 @@ export function PlanCanvas({
             // Hold Command (Mac) or Control (Windows) to drag past nearby
             // things without catching on them; the grid still applies.
             { shift: e.shiftKey, alt: e.altKey, smartOff: e.metaKey || e.ctrlKey },
-            snapFeatures,
+            moving.snapFeats ?? snapFeatures,
           )
         : { ...raw, guides: {} };
       scheduleNudge({ dx: snapped.dx, dy: snapped.dy }, snapped.guides);
@@ -2507,6 +2639,125 @@ export function PlanCanvas({
     }
   };
 
+  /**
+   * Two fingers on a touch screen (or a Windows touchpad that reports touch):
+   * spread to zoom, slide to pan, twist to turn the view, all at once, the
+   * way a map moves. A twist only starts turning past a few degrees, so a
+   * plain pinch never tilts the plan, and it settles on a right angle when
+   * the fingers lift near one. One finger keeps working like the mouse.
+   */
+  const touchesRef = useRef(new Map<number, { x: number; y: number }>());
+  const touchGestureRef = useRef<{
+    ids: [number, number];
+    start: { scale: number; offsetX: number; offsetY: number; rotation: number };
+    from: { a: { x: number; y: number }; b: { x: number; y: number } };
+    turning: boolean;
+    /** The bearing the twist is measured from once it starts turning. */
+    turnFrom: number;
+    turnedBy: number;
+  } | null>(null);
+  /** After a two-finger gesture, the finger left down must not start a drag. */
+  const touchQuietRef = useRef(false);
+  const TWIST_START_DEGREES = 8;
+
+  const cancelSinglePointer = () => {
+    panRef.current = null;
+    rightPressRef.current = null;
+    moveRef.current = null;
+    pointMoveRef.current = null;
+    wallDragRef.current = null;
+    transformRef.current = null;
+    dragSpanRef.current = null;
+    marqueeRef.current = null;
+    lockedPressRef.current = null;
+    setNudge(null);
+    setMarquee(null);
+    setTransformPreview(null);
+    setPointPreview(null);
+    setWallDragPreview(null);
+  };
+
+  const touchLocal = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  };
+
+  const onCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      touchesRef.current.set(e.pointerId, touchLocal(e));
+      if (touchesRef.current.size === 2 && scene) {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        cancelSinglePointer();
+        const [[idA, a], [idB, b]] = [...touchesRef.current.entries()];
+        touchGestureRef.current = {
+          ids: [idA!, idB!],
+          start: { ...viewRef.current, rotation: targetRotationRef.current },
+          from: { a: { ...a! }, b: { ...b! } },
+          turning: false,
+          turnFrom: bearingDegrees(a!, b!),
+          turnedBy: 0,
+        };
+        return;
+      }
+      if (touchesRef.current.size > 2 || touchGestureRef.current || touchQuietRef.current) return;
+    }
+    onPointerDown(e);
+  };
+
+  const onCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch' && touchesRef.current.has(e.pointerId)) {
+      touchesRef.current.set(e.pointerId, touchLocal(e));
+      const g = touchGestureRef.current;
+      if (g) {
+        const a = touchesRef.current.get(g.ids[0]);
+        const b = touchesRef.current.get(g.ids[1]);
+        if (!a || !b) return;
+        const bearing = bearingDegrees(a, b);
+        if (!g.turning && Math.abs(normalizeDegrees(bearing - g.turnFrom)) > TWIST_START_DEGREES) {
+          // Start turning from here, so crossing the threshold is not a jump.
+          g.turning = true;
+          g.turnFrom = bearing;
+        }
+        g.turnedBy = g.turning ? normalizeDegrees(bearing - g.turnFrom) : 0;
+        const next = twoFingerView(g.start, g.from, { a, b }, pivot, g.turnedBy);
+        scheduleView(() => ({ scale: next.scale, offsetX: next.offsetX, offsetY: next.offsetY }));
+        if (g.turning) {
+          followRotationRef.current = true;
+          onViewRotationChange?.(next.rotation);
+        }
+        return;
+      }
+      if (touchQuietRef.current) return;
+    }
+    onPointerMove(e);
+  };
+
+  const onCanvasPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch') {
+      touchesRef.current.delete(e.pointerId);
+      const g = touchGestureRef.current;
+      if (g) {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+        if (touchesRef.current.size < 2) {
+          touchGestureRef.current = null;
+          touchQuietRef.current = touchesRef.current.size > 0;
+          if (g.turning) {
+            const settled = settleTwist(g.start.rotation + g.turnedBy);
+            onViewRotationChange?.(settled);
+          }
+          followRotationRef.current = false;
+        }
+        return;
+      }
+      if (touchQuietRef.current) {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+        if (touchesRef.current.size === 0) touchQuietRef.current = false;
+        return;
+      }
+    }
+    endDrag(e);
+  };
+
   const endDrag = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
 
@@ -2514,6 +2765,15 @@ export function PlanCanvas({
     // and dragged past a few pixels ends where it is let go, the same as
     // clicking the opposite corner. A press that barely moves stays a click,
     // so click-click drawing works exactly as before.
+    if (wallGrabRef.current) {
+      // Pressed on a wall with the Line tool and let go without dragging:
+      // that was an ordinary click, so it starts a line there.
+      const grab = wallGrabRef.current;
+      wallGrabRef.current = null;
+      if (pointerMode.mode === 'span' && onCanvasClick) onCanvasClick(grab.resolved);
+      return;
+    }
+
     if (dragSpanRef.current) {
       const press = dragSpanRef.current;
       dragSpanRef.current = null;
@@ -2603,6 +2863,7 @@ export function PlanCanvas({
 
     if (moveRef.current) {
       const moved = nudge;
+      const joined = moveRef.current.joined;
       moveRef.current = null;
       setNudge(null);
       setGuides({});
@@ -2614,7 +2875,7 @@ export function PlanCanvas({
         onDragOutOfWindow(e.screenX, e.screenY);
       } else if (moved && Math.hypot(moved.dx, moved.dy) * view.scale > 3) {
         // Ignore the incidental movement of an ordinary click.
-        onMoveSelection(moved.dx, moved.dy);
+        onMoveSelection(moved.dx, moved.dy, joined?.length ? joined : undefined);
       }
     }
     panRef.current = null;
@@ -2701,11 +2962,11 @@ export function PlanCanvas({
         }
         tabIndex={0}
         onWheel={onWheel}
-        onPointerDown={onPointerDown}
+        onPointerDown={onCanvasPointerDown}
         onDoubleClick={onDoubleClick}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
+        onPointerMove={onCanvasPointerMove}
+        onPointerUp={onCanvasPointerEnd}
+        onPointerCancel={onCanvasPointerEnd}
         /*
          * Only ever suppress the browser's own menu here. The decision about
          * OUR menu cannot be made in this handler: on macOS `contextmenu`
@@ -2862,7 +3123,7 @@ export function PlanCanvas({
           </ul>
         </div>
       )}
-      <div className="zoom-cluster">
+      <div className="zoom-cluster" role="toolbar" aria-label="View controls">
         <button
           className={`icon-btn${pointerMode.mode === 'pan' ? ' is-on' : ''}`}
           onClick={() => onToggleHand?.()}
@@ -2872,10 +3133,14 @@ export function PlanCanvas({
         >
           <IconHand />
         </button>
+        <span className="zoom-divider" aria-hidden />
         <button className="icon-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out" aria-label="Zoom out">
           <IconMinus />
         </button>
-        <span className="zoom-level num">{Math.round(view.scale * 1000) / 10}%</span>
+        <span className="zoom-level num" aria-label="Zoom level">
+          {formatZoomPercent(view.scale)}
+          <span className="readout-unit">%</span>
+        </span>
         <button className="icon-btn" onClick={() => zoomBy(1.3)} title="Zoom in" aria-label="Zoom in">
           <IconPlus />
         </button>
@@ -2894,8 +3159,13 @@ export function PlanCanvas({
             >
               <IconRotateViewLeft />
             </button>
+            {/*
+              One control, one fixed width: the needle points at plan north and
+              the angle sits beside it at every angle, 0° included, so turning
+              never makes the cluster grow or shift under the pointer.
+            */}
             <button
-              className={`icon-btn view-compass${rotation ? ' is-turned' : ''}`}
+              className={`view-compass${rotation ? ' is-turned' : ''}`}
               onPointerDown={onCompassPointerDown}
               onPointerMove={onCompassPointerMove}
               onPointerUp={onCompassPointerUp}
@@ -2914,12 +3184,15 @@ export function PlanCanvas({
               aria-label={rotation ? `Reset view to north up, now turned ${formatViewAngle(rotation)}` : 'View compass, north up'}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ transform: `rotate(${rotation}deg)` }}>
-                <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
-                <path className="view-compass-north" d="M8 2.2 10.1 8H5.9Z" />
-                <path d="M8 13.8 10.1 8H5.9Z" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+                <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.45" />
+                <path className="view-compass-north" d="M8 2.6 10 8H6Z" />
+                <path d="M8 13.4 10 8H6Z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
               </svg>
+              <span className="view-turn-angle num" aria-hidden>
+                {formatViewAngle(rotation).replace('°', '')}
+                <span className="readout-unit">°</span>
+              </span>
             </button>
-            {rotation !== 0 && <span className="zoom-level num view-turn-angle">{formatViewAngle(rotation)}</span>}
             <button
               className="icon-btn"
               onClick={() => onViewRotationChange(normalizeDegrees(targetRotationRef.current + 90))}
@@ -3179,6 +3452,15 @@ function drawPointSnap(ctx: CanvasRenderingContext2D, point: { x: number; y: num
   ctx.arc(x, y, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+/**
+ * The zoom readout: whole percent from 10% up, one decimal below, so the
+ * figure keeps a steady length as the wheel turns.
+ */
+function formatZoomPercent(scale: number): string {
+  const percent = scale * 100;
+  return percent >= 10 ? String(Math.round(percent)) : (Math.round(percent * 10) / 10).toFixed(1);
 }
 
 /** Alignment guides, drawn only while a snap is actually holding. */

@@ -182,11 +182,14 @@ export default function CreateDialog({
       onMouseDown={(event) => event.stopPropagation()}
     >
       {docked ? (
+        // One header, one line under it: the panel's name and what to do
+        // next. The "Setup" eyebrow above "Show Setup" said the name twice,
+        // and the headline plus a separate guidance paragraph were two
+        // captions for the same step.
         <DockTitlebar
-          eyebrow="Setup"
           title="Show Setup"
           titleId="create-dialog-title"
-          sub={headline}
+          sub={guidance}
           onClose={onClose}
           closeLabel="Close Show Setup"
         />
@@ -199,11 +202,6 @@ export default function CreateDialog({
           onClose={onClose}
           closeLabel="Close Show Setup"
         />
-      )}
-      {docked && (
-        <p className="create-dialog-guidance">
-          {guidance}
-        </p>
       )}
 
       <div className="create-dialog-body">

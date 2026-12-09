@@ -44,6 +44,8 @@ export interface PlaceMoveOverlapOptions {
   pivot?: { x: number; y: number };
   /** Duplicate only: mirror the copy and put its nearest joint on this point. */
   mirrorAt?: { x: number; y: number };
+  /** Move only: neighbouring wall corners that follow, so corners stay joined. */
+  stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
 }
 
 export interface EditReply {
@@ -109,6 +111,20 @@ export interface UpdateProgressEvent {
   received?: number;
   total?: number;
   message?: string;
+}
+
+export interface ControlSurfaceStatus {
+  streamDeckInstalled: boolean;
+  /** Groundplan's plugin is in Stream Deck's Plugins folder. */
+  pluginInstalled: boolean;
+  /** …and it is the one this Groundplan ships. */
+  pluginCurrent: boolean;
+  linksRegistered: boolean;
+  /** Loupedeck / Logi Plugin Service software is on this computer. */
+  loupedeckInstalled: boolean;
+  /** The Groundplan app profile is there for every Loupedeck CT / Live seen. */
+  loupedeckProfileInstalled: boolean;
+  platform: string;
 }
 
 const api = {
@@ -611,7 +627,7 @@ const api = {
   roomMeta: (patch: {
     name?: string;
     ceilingHeight?: number;
-  }): Promise<{ ok: boolean; reason?: string; note?: string }> => ipcRenderer.invoke('plan:room-meta', patch),
+  }): Promise<{ ok: boolean; reason?: string; note?: string; doc?: OpenResult }> => ipcRenderer.invoke('plan:room-meta', patch),
   identitySet: (
     patch: { date?: string; venue?: string; event?: string; contact?: string },
   ): Promise<EditReply & { text?: string }> => ipcRenderer.invoke('plan:identity-set', patch),
@@ -1249,15 +1265,25 @@ const api = {
   },
 
   /** Settings → Stream Deck & Loupedeck. */
-  controlSurfaceStatus: (): Promise<{
-    streamDeckInstalled: boolean;
-    linksRegistered: boolean;
-    platform: string;
-  }> => ipcRenderer.invoke('control-surface:status'),
+  controlSurfaceStatus: (): Promise<ControlSurfaceStatus> => ipcRenderer.invoke('control-surface:status'),
 
-  /** Builds the Stream Deck plugin file and hands it to the Stream Deck app. */
-  installStreamDeckButtons: (): Promise<{ ok: boolean; file?: string; reason?: string }> =>
-    ipcRenderer.invoke('control-surface:install-stream-deck'),
+  /** Copies the Groundplan plugin into Stream Deck and restarts Stream Deck. */
+  installStreamDeckButtons: (): Promise<{
+    ok: boolean;
+    restarted?: boolean;
+    file?: string;
+    reason?: string;
+    status?: ControlSurfaceStatus;
+  }> => ipcRenderer.invoke('control-surface:install-stream-deck'),
+
+  /** Writes the Groundplan profile for Loupedeck CT / Live and restarts its service. */
+  installLoupedeckProfile: (): Promise<{
+    ok: boolean;
+    restarted?: boolean;
+    devices?: string[];
+    reason?: string;
+    status?: ControlSurfaceStatus;
+  }> => ipcRenderer.invoke('control-surface:install-loupedeck'),
 
   /** Shows the Stream Deck plugin file in Finder / Explorer. */
   revealStreamDeckPlugin: (): Promise<{ ok: boolean; file?: string }> =>

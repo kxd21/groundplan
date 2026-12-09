@@ -350,7 +350,8 @@ await measure('toggle-Files', 1000, async () => {
   await sleep(150);
 });
 await measure('toggle-Properties', 1000, async () => {
-  await click({ match: '/^\\s*Properties\\s*$/', root: '.editor-workspace-actions' }, 'surface:Properties');
+  // The inspector's show/hide is the title bar's right-edge button now.
+  await click({ match: '/^(Show|Hide) inspector$/', root: '.ribbon-title-actions' }, 'surface:Properties');
   await sleep(150);
 });
 await measure('arm-Line', 1000, async () => {
@@ -431,7 +432,7 @@ console.log('\n-- E. Inspector --');
     return r.width > 40 && r.height > 40;
   })()`);
   if (!open) {
-    await click({ match: '/^\\s*Properties\\s*$/', root: '.editor-workspace-actions' }, 'surface:Properties reopen');
+    await click({ aria: 'Show inspector', root: '.ribbon-title-actions' }, 'surface:Properties reopen');
     await sleep(200);
   }
 }
@@ -447,15 +448,19 @@ for (const tab of ['Layers', 'Properties', 'Room']) {
 
 // ---------- F. View toggles ----------
 console.log('\n-- F. View toggles --');
-await measure('toggle-Grid', 800, async () => {
-  await click({ match: '/^\\s*Grid\\s*$|Hide grid|Show grid/' }, 'view:Grid');
-});
-await measure('toggle-Stack', 800, async () => {
-  await click({ match: '/^\\s*Stack\\s*$|stack markers|stack hover/i' }, 'view:Stack');
-});
-await measure('toggle-Sight', 800, async () => {
-  await click({ match: '/^\\s*Sight\\s*$|sightline/i' }, 'view:Sight');
-});
+// Grid, stack markers and sightlines live in the View menu (they were five
+// unlabelled icons on the top bar before the Dec 2026 menu pass).
+for (const [name, match] of [
+  ['Grid', '/^\\s*Grid/'],
+  ['Stack', '/Stack markers/'],
+  ['Sight', '/Sightline grades/'],
+]) {
+  await measure(`toggle-${name}`, 800, async () => {
+    await click({ match: '/^\\s*View\\s*$/', root: '.plan-view-controls' }, 'view:menu');
+    await sleep(120);
+    await click({ match, root: '.plan-context-menu' }, `view:${name}`);
+  });
+}
 
 // ---------- F2. Native dialog busy release (Phase 11/12) ----------
 // Open Folder arms a busy toast; if the picker stays open, busy must clear ~8s.

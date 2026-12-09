@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,20 @@ import {
   controlUrlFromArgv,
   parseControlUrl,
 } from '../src/shell/control-surface.js';
-import { buildStreamDeckPlugin, streamDeckVersion } from '../src/main/stream-deck.js';
+import {
+  buildStreamDeckPlugin,
+  installedStreamDeckPluginVersion,
+  installStreamDeckPluginFolder,
+  profilePageFolder,
+  streamDeckVersion,
+} from '../src/main/stream-deck.js';
+import {
+  loupedeckDevices,
+  loupedeckInstalled,
+  loupedeckProfileInstalled,
+  readLoupedeckProfile,
+  writeLoupedeckProfile,
+} from '../src/main/loupedeck.js';
 
 const root = join(__dirname, '..');
 const pluginDir = join(root, 'resources', 'stream-deck', 'com.groundplan.controls.sdPlugin');
@@ -141,6 +154,146 @@ function unzip(buffer: Buffer): Map<string, Buffer> {
   return out;
 }
 
+await test('bundled profiles: one per deck size, every key a Groundplan button', () => {
+  // Page folder names checked against profiles made by Elgato's own app.
+  assert.equal(profilePageFolder('61d1eb3b-6084-425d-8886-8cf121c1b061'), 'C78VMER0GH15R246HJOI3GDGC4Z');
+  assert.equal(profilePageFolder('44bbdee2-49c7-4fa1-9946-d47f3bd6e582'), '8ITTTOI9OT7Q36A6QHWJNLN5G8Z');
+  const manifest = JSON.parse(readFileSync(join(pluginDir, 'manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.ApplicationsToMonitor, { mac: ['com.groundplan.app'], windows: ['Groundplan.exe'] });
+  assert.deepEqual(
+    manifest.Profiles.map((profile: { DeviceType: number }) => profile.DeviceType).sort(),
+    [0, 1, 2],
+  );
+  const uuids = new Set(CONTROL_SURFACE_ACTIONS.map((action) => `com.groundplan.controls.${action.key}`));
+  for (const profile of manifest.Profiles) {
+    const entries = unzip(readFileSync(join(pluginDir, `${profile.Name}.streamDeckProfile`)));
+    const top = [...entries.keys()].find((name) => /^[^/]+\.sdProfile\/manifest\.json$/.test(name))!;
+    const topManifest = JSON.parse(entries.get(top)!.toString('utf8'));
+    assert.equal(topManifest.InstalledByPluginUUID, 'com.groundplan.controls');
+    assert.equal(topManifest.Pages.Pages.length, 1);
+    const page = [...entries.keys()].find((name) => /\/Profiles\/[^/]+\/manifest\.json$/.test(name))!;
+    // Stream Deck finds the page only under its encoded folder name.
+    assert.equal(page.split('/').at(-2), profilePageFolder(topManifest.Pages.Pages[0]), profile.Name);
+    const actions = JSON.parse(entries.get(page)!.toString('utf8')).Controllers[0].Actions;
+    const keys = Object.values(actions) as Array<{ UUID: string }>;
+    assert.ok(keys.length >= 6, profile.Name);
+    for (const key of keys) assert.ok(uuids.has(key.UUID), key.UUID);
+    // The six starter buttons are on every size.
+    for (const starter of ['new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator']) {
+      assert.ok(keys.some((key) => key.UUID.endsWith(`.${starter}`)), `${profile.Name} lacks ${starter}`);
+    }
+  }
+});
+
+await test('one-click install copies the plugin into Stream Deck and stamps the version', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-sd-home-'));
+  try {
+    assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), null);
+    const target = installStreamDeckPluginFolder(pluginDir, home, 'darwin', '1.3.9');
+    assert.equal(
+      target,
+      join(home, 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins', 'com.groundplan.controls.sdPlugin'),
+    );
+    assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), '1.3.9.0');
+    assert.deepEqual(readFileSync(join(target, 'bin', 'plugin.js')), readFileSync(join(pluginDir, 'bin', 'plugin.js')));
+    assert.ok(existsSync(join(target, 'profiles', 'Groundplan XL.streamDeckProfile')));
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(join(target, 'manifest.json')).mode & 0o777, 0o644);
+    }
+    // Again, over the top (an update): replaced, nothing left half-copied.
+    installStreamDeckPluginFolder(pluginDir, home, 'darwin', '1.4.0');
+    assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), '1.4.0.0');
+    const plugins = join(home, 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins');
+    assert.deepEqual(readdirSync(plugins), ['com.groundplan.controls.sdPlugin']);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+await test('Loupedeck: the Groundplan app profile is written for each CT / Live, every button a Groundplan link', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-ld-home-'));
+  try {
+    assert.equal(loupedeckInstalled(home, 'darwin'), false);
+    const apps = join(home, 'Library', 'Application Support', 'Logi', 'LogiPluginService', 'Applications');
+    mkdirSync(join(apps, 'Loupedeck30', '@_defaultmac'), { recursive: true });
+    assert.equal(loupedeckInstalled(home, 'darwin'), true);
+    // Only the device this computer has seen.
+    assert.deepEqual(loupedeckDevices(home, 'darwin'), ['Loupedeck30']);
+    assert.equal(loupedeckProfileInstalled(home, 'darwin'), false);
+    const written = writeLoupedeckProfile(home, 'darwin');
+    assert.deepEqual(written, [join(apps, 'Loupedeck30', 'com.groundplan.app')]);
+    assert.equal(loupedeckProfileInstalled(home, 'darwin'), true);
+    // Again (an update): replaced in place, nothing else touched.
+    writeLoupedeckProfile(home, 'darwin');
+    assert.deepEqual(readdirSync(join(apps, 'Loupedeck30')).sort(), ['@_defaultmac', 'com.groundplan.app']);
+
+    const { info, profile } = readLoupedeckProfile(written[0]) as {
+      info: Record<string, unknown>;
+      profile: Record<string, any>;
+    };
+    assert.equal(info.processOrBundleName, 'com.groundplan.app');
+    assert.equal(info.deviceType, 'Loupedeck30');
+    assert.equal(info.defaultProfileName, profile.name);
+    assert.equal(profile.deviceType, 'Loupedeck30');
+    assert.equal(profile.applicationName, 'com.groundplan.app');
+    const macros = new Map<string, string[]>(
+      profile.macroCommands.map((macro: { name: string; actions: string[] }) => [macro.name, macro.actions]),
+    );
+    const adjustments = new Map<string, { actionsLeft: string[]; actionsRight: string[] }>(
+      profile.macroAdjustments.map((adj: { name: string }) => [adj.name, adj]),
+    );
+    const linkOk = (action: string) => {
+      const m = /^\$@Generic___@ExecuteApplication___(groundplan:\/\/run\/[a-z-]+)$/.exec(action);
+      assert.ok(m, action);
+      assert.ok(parseControlUrl(m![1]), action);
+    };
+    const pressOk = (press: string | null) => {
+      if (press === null) return 0;
+      const m = /^\$@Generic___@Macro___([0-9A-F]{32})$/.exec(press);
+      assert.ok(m, press);
+      const actions = macros.get(m![1]);
+      assert.ok(actions && actions.length === 1, press);
+      linkOk(actions![0]);
+      return 1;
+    };
+    const mode = profile.layout.layoutModes[0];
+    const touch = mode.touchPages[0].controls;
+    assert.equal(touch.length, 12);
+    assert.equal(touch.map((c: { pressAction: string }) => pressOk(c.pressAction)).reduce((a: number, b: number) => a + b), 12);
+    const knobs = mode.encoderPages[0].controls;
+    assert.equal(knobs.length, 6);
+    for (const knob of knobs) {
+      pressOk(knob.pressAction);
+      if (knob.rotateAction) {
+        const m = /^\$@Generic___@MacroAdjustment___([0-9A-F]{32})$/.exec(knob.rotateAction);
+        const adj = adjustments.get(m![1])!;
+        assert.ok(adj, knob.rotateAction);
+        [...adj.actionsLeft, ...adj.actionsRight].forEach(linkOk);
+      }
+    }
+    assert.equal(profile.layout.roundPage.controls.length, 8);
+    profile.layout.roundPage.controls.forEach((c: { pressAction: string }) => pressOk(c.pressAction));
+    assert.equal(profile.layout.squarePage.controls.length, 12);
+    // Workspace points at real pages.
+    const ws = mode.workspaces[0];
+    assert.equal(mode.homeWorkspaceName, ws.name);
+    assert.deepEqual(ws.touchPageNames, [mode.touchPages[0].name]);
+    assert.deepEqual(ws.encoderPageNames, [mode.encoderPages[0].name]);
+    // The six starter buttons are on the touch keys or round buttons.
+    const linksOnKeys = [...touch, ...profile.layout.roundPage.controls].map(
+      (c: { pressAction: string }) => macros.get(c.pressAction.slice(-32))![0],
+    );
+    for (const starter of ['new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator']) {
+      assert.ok(linksOnKeys.some((l: string) => l.endsWith(`/run/${starter}`)), starter);
+    }
+    // No device folder seen yet: both CT and Live get it.
+    rmSync(join(apps, 'Loupedeck30'), { recursive: true, force: true });
+    assert.deepEqual(loupedeckDevices(home, 'darwin').sort(), ['Loupedeck20', 'Loupedeck30']);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 await test('the .streamDeckPlugin file holds the plugin folder, versioned like the app', async () => {
   const out = mkdtempSync(join(tmpdir(), 'gp-sd-'));
   try {
@@ -153,6 +306,13 @@ await test('the .streamDeckPlugin file holds the plugin folder, versioned like t
       readFileSync(join(pluginDir, 'bin', 'plugin.js')),
     );
     assert.ok([...entries.keys()].every((name) => name.startsWith('com.groundplan.controls.sdPlugin/')));
+    // Unix permissions on every entry: without them a Mac unzips files nobody can read.
+    const listing = spawnSync('unzip', ['-Z', file], { encoding: 'utf8' });
+    if (!listing.error) {
+      const lines = listing.stdout.split('\n').filter((line) => /com\.groundplan/.test(line));
+      assert.ok(lines.length > 10);
+      for (const line of lines) assert.match(line, /^(-rw-r--r--|-rwxr-xr-x|drwxr-xr-x)\s+2\.0 unx/, line);
+    }
     const unzipCheck = spawnSync('unzip', ['-tq', file], { encoding: 'utf8' });
     if (!unzipCheck.error) assert.equal(unzipCheck.status, 0, unzipCheck.stdout + unzipCheck.stderr);
   } finally {
@@ -274,9 +434,15 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
         '-registerEvent',
         'registerPlugin',
         '-info',
-        '{}',
+        JSON.stringify({
+          application: { platform: 'mac', version: '7.4.2' },
+          devices: [
+            { id: 'XL-1', type: 2, size: { columns: 8, rows: 4 } },
+            { id: 'PEDAL', type: 5, size: { columns: 3, rows: 1 } },
+          ],
+        }),
       ],
-      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'pipe'] },
+      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GROUNDPLAN_SD_FAST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     let stderr = '';
     child.stderr!.on('data', (chunk) => (stderr += chunk));
@@ -301,6 +467,38 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
       assert.deepEqual(
         deck.received.filter((m) => m.event === 'showAlert'),
         [{ event: 'showAlert', context: 'k4' }],
+      );
+
+      // Groundplan starts: the XL shows the Groundplan profile; the pedal has none.
+      const switches = () => deck.received.filter((m) => m.event === 'switchToProfile');
+      deck.send({ event: 'applicationDidLaunch', payload: { application: 'com.groundplan.app' } });
+      await waitFor(() => switches().length === 1, 'switch to the Groundplan profile');
+      assert.deepEqual(switches()[0], {
+        event: 'switchToProfile',
+        context: 'TEST-UUID',
+        device: 'XL-1',
+        payload: { profile: 'profiles/Groundplan XL' },
+      });
+      // Our button showing on the XL confirms the profile: no retry for it.
+      deck.send({ event: 'willAppear', action: 'com.groundplan.controls.hand', context: 'x1', device: 'XL-1', payload: {} });
+      // A Mini plugged in while Groundplan runs gets its profile too.
+      deck.send({ event: 'deviceDidConnect', device: 'MINI-1', deviceInfo: { type: 1 } });
+      await waitFor(() => switches().length === 2, 'switch the new Mini');
+      assert.deepEqual(switches()[1].payload, { profile: 'profiles/Groundplan Mini' });
+      // The Mini's switch was dropped (no button appeared): it is tried again, once in test timing.
+      await waitFor(() => switches().length === 3, 'retry the Mini');
+      assert.deepEqual([switches()[2].device, switches()[2].payload], ['MINI-1', { profile: 'profiles/Groundplan Mini' }]);
+      await new Promise((done) => setTimeout(done, 600));
+      assert.equal(switches().length, 3, 'the confirmed XL is not switched again');
+      // Groundplan quits: both go back to what they showed before.
+      deck.send({ event: 'applicationDidTerminate', payload: { application: 'com.groundplan.app' } });
+      await waitFor(() => switches().length === 5, 'switch back');
+      assert.deepEqual(
+        switches().slice(3).map((m) => [m.device, m.payload]).sort(),
+        [
+          ['MINI-1', {}],
+          ['XL-1', {}],
+        ],
       );
 
       // A long message (Stream Deck's didReceiveSettings can be big) still parses.

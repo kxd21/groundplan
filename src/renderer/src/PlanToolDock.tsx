@@ -200,7 +200,7 @@ export default function PlanToolDock({
     >
       {docked ? (
         <DockTitlebar
-          title="Draw tools"
+          title="All tools"
           sub={
             activeTool
               ? `${activeTool.label}${activeTool.shortcut ? ` · ${activeTool.shortcut}` : ''}`

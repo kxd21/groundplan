@@ -293,6 +293,40 @@ export default function BackgroundLayerPanel({
     onCommit(null, 'Background image removed');
   };
 
+  // A plan with no underlay needs one line here, not a card: the name of
+  // the thing and a way to add it. The full card appears once there is an
+  // image to show, hide, lock and scale.
+  if (!background && planHasContent && !expanded) {
+    return (
+      <section className="background-layer-card is-empty-row" aria-label="Background image layer">
+        <header>
+          <span className="background-layer-icon" aria-hidden><IconFile size={14} /></span>
+          <span className="background-layer-title">
+            <strong>Background image</strong>
+            <small>Site plan, venue map or CAD export</small>
+          </span>
+          <button
+            type="button"
+            className="background-add-inline"
+            onClick={() => inputRef.current?.click()}
+            disabled={busy}
+            aria-label="Add a site plan or CAD export"
+            title="Add a site plan or CAD export under the plan"
+          >
+            {busy ? 'Preparing…' : 'Add…'}
+          </button>
+        </header>
+        <input
+          ref={inputRef}
+          type="file"
+          accept={BACKGROUND_FILE_ACCEPT}
+          hidden
+          onChange={(event) => void upload(event.target.files?.[0])}
+        />
+      </section>
+    );
+  }
+
   return (
     <section
       className={`background-layer-card${expanded ? ' is-expanded' : ''}${collapsible ? ' is-collapsible' : ''}${collapsible && open ? ' is-open' : ''}`}

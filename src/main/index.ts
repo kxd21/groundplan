@@ -28,7 +28,15 @@ import {
   controlUrlFromArgv,
   parseControlUrl,
 } from '../shell/control-surface.js';
-import { buildStreamDeckPlugin, streamDeckInstalled } from './stream-deck.js';
+import {
+  buildStreamDeckPlugin,
+  installedStreamDeckPluginVersion,
+  installStreamDeckPluginFolder,
+  restartStreamDeck,
+  streamDeckInstalled,
+  streamDeckVersion,
+} from './stream-deck.js';
+import { installLoupedeckProfile, LOUPEDECK_DEVICES, loupedeckInstalled, loupedeckProfileInstalled } from './loupedeck.js';
 
 // Electron shows a modal for every main-process uncaughtException. EPIPE from a
 // closed stdout/stderr is harmless — hide that dialog if one still slips through.
@@ -172,7 +180,7 @@ import {
   worldAabb,
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
-import { Session } from './session.js';
+import { Session, type SideStateHooks } from './session.js';
 import { canonicalPath, pathIdentity, samePath } from './paths.js';
 import { printPlanToPdf, SCALES, type PrintRequest } from './print.js';
 import { scheduleToCsv, scheduleSummaryCsv, entryKey, type Schedule } from '../format/schedule.js';
@@ -317,6 +325,9 @@ import {
   roundRoomCorner,
   resetPlanModel,
   capturePlanModel,
+  captureModelForUndo,
+  restoreModelFromUndo,
+  type PlanModelUndoState,
   restorePlanModel,
   emptyPlanModel,
   type PlanModelSnapshot,
@@ -1241,6 +1252,76 @@ function scheduleObjectLinkPersist(): void {
     });
 }
 
+/**
+ * What an undo step keeps besides the drawing itself.
+ *
+ * Grouped and stacked items, dimension links, and the room / seating / stage
+ * model all live beside the `.rv4`. Undo used to rewind only the drawing, so
+ * undoing a room edit left the Room panel on the new shape (and the next room
+ * edit redrew it), and Group, Stack or an elevation could not be undone at all.
+ */
+interface UndoSideState {
+  dimensions: DimensionAssociationFile;
+  links: ObjectLinkFile;
+  tableNumberLabelIds: number[];
+  model: PlanModelUndoState;
+}
+
+/** What the last undo, redo or rollback changed beside the drawing. */
+let sideRestored: { links: boolean; model: boolean } | null = null;
+
+const undoSideState: SideStateHooks = {
+  capture: (): UndoSideState => ({
+    dimensions: cloneDimensionAssociations(),
+    links: snapshotObjectLinks(),
+    tableNumberLabelIds: [...lastTableNumberLabelIds],
+    model: captureModelForUndo(),
+  }),
+  restore: (raw) => {
+    const saved = raw as UndoSideState;
+    dimensionAssociations = structuredClone(saved.dimensions);
+    const links = JSON.stringify(snapshotObjectLinks()) !== JSON.stringify(saved.links);
+    applyObjectLinkFile(saved.links, objectLinks, objectLinkKinds);
+    lastTableNumberLabelIds = [...saved.tableNumberLabelIds];
+    const model = restoreModelFromUndo(saved.model);
+    sideRestored = {
+      links: links || !!sideRestored?.links,
+      model: model || !!sideRestored?.model,
+    };
+  },
+};
+
+/**
+ * Writes the side files an undo, redo or rollback changed.
+ *
+ * Links and dimension links are always kept on disk as they are edited, so
+ * they follow straight away. The room model is written only when the drawing
+ * is back to what is on disk: otherwise the plan is unsaved and Save writes
+ * both together, so the sidecar never describes a room the file does not have.
+ */
+function persistRestoredSide(s: Session): void {
+  const restored = sideRestored;
+  sideRestored = null;
+  if (!restored) return;
+  if (restored.links) scheduleObjectLinkPersist();
+  if (restored.model && !s.dirty) {
+    void savePlanModel(s.path, s.savedArchiveBody()).catch((error) => {
+      planSidecarPending = true;
+      if (session === s) schedulePlanRecovery(s);
+      console.error('[groundplan] could not save the room model after undo:', error);
+    });
+  }
+}
+
+/** After undo or redo: re-fit linked dimensions and write what changed. */
+function afterHistoryStep(s: Session): void {
+  const updated = updateAssociativeDimensions(s.loaded.document, s.index, dimensionAssociations);
+  if (updated > 0) s.refresh();
+  persistDimensionAssociations(s.path);
+  persistRestoredSide(s);
+  schedulePlanRecovery(s);
+}
+
 async function restoreObjectLinks(planPath: string): Promise<string | undefined> {
   const loaded = await loadObjectLinks(planPath);
   applyObjectLinkFile(loaded.file, objectLinks, objectLinkKinds);
@@ -1346,23 +1427,11 @@ let dimensionAssociations: DimensionAssociationFile = {
 };
 let dimensionAssociationWarning: string | undefined;
 let dimensionWrite = Promise.resolve();
-let dimensionUndoStack: DimensionAssociationFile[] = [];
-let dimensionRedoStack: DimensionAssociationFile[] = [];
 let planSaving = false;
 
 const cloneDimensionAssociations = (): DimensionAssociationFile =>
   structuredClone(dimensionAssociations);
 
-function resetDimensionHistory(): void {
-  dimensionUndoStack = [];
-  dimensionRedoStack = [];
-}
-
-function commitDimensionHistory(before: DimensionAssociationFile): void {
-  dimensionUndoStack.push(before);
-  if (dimensionUndoStack.length > 100) dimensionUndoStack.shift();
-  dimensionRedoStack = [];
-}
 
 function persistDimensionAssociations(planPath: string): void {
   const snapshot = structuredClone(dimensionAssociations);
@@ -1590,8 +1659,6 @@ interface PlanWindowContext {
   lastTableNumberLabelIds: number[];
   dimensionAssociations: DimensionAssociationFile;
   dimensionAssociationWarning: string | undefined;
-  dimensionUndoStack: DimensionAssociationFile[];
-  dimensionRedoStack: DimensionAssociationFile[];
   planSaving: boolean;
   activePlanRecoveryId: string | null;
   planModel: PlanModelSnapshot;
@@ -1620,8 +1687,6 @@ function freshPlanContext(window: BrowserWindow, primary: boolean): PlanWindowCo
     lastTableNumberLabelIds: [],
     dimensionAssociations: { format: 'groundplan-dimension-associations', version: 1, entries: [] },
     dimensionAssociationWarning: undefined,
-    dimensionUndoStack: [],
-    dimensionRedoStack: [],
     planSaving: false,
     activePlanRecoveryId: null,
     planModel: emptyPlanModel(),
@@ -1639,8 +1704,6 @@ function parkLiveContext(): void {
   ctx.lastTableNumberLabelIds = lastTableNumberLabelIds;
   ctx.dimensionAssociations = dimensionAssociations;
   ctx.dimensionAssociationWarning = dimensionAssociationWarning;
-  ctx.dimensionUndoStack = dimensionUndoStack;
-  ctx.dimensionRedoStack = dimensionRedoStack;
   ctx.planSaving = planSaving;
   ctx.activePlanRecoveryId = activePlanRecoveryId;
   ctx.planModel = capturePlanModel();
@@ -1662,8 +1725,6 @@ function restorePlanContext(ctx: PlanWindowContext): void {
   lastTableNumberLabelIds = ctx.lastTableNumberLabelIds;
   dimensionAssociations = ctx.dimensionAssociations;
   dimensionAssociationWarning = ctx.dimensionAssociationWarning;
-  dimensionUndoStack = ctx.dimensionUndoStack;
-  dimensionRedoStack = ctx.dimensionRedoStack;
   planSaving = ctx.planSaving;
   activePlanRecoveryId = ctx.activePlanRecoveryId;
   restorePlanModel(ctx.planModel);
@@ -1997,11 +2058,11 @@ async function openPath(path: string): Promise<OpenResult> {
   resetPlanModel();
   planSidecarPending = false;
   session = new Session(path, buf);
+  session.sideState = undoSideState;
   const associations = await loadDimensionAssociations(path);
   dimensionAssociations = associations.file;
   dimensionAssociationWarning = associations.warning;
   restoreDimensionLinks(session);
-  resetDimensionHistory();
   await openPlanModel(path, session.loaded.document, unitSystem());
   const linkWarning = await restoreObjectLinks(path);
   if (linkWarning && !dimensionAssociationWarning) {
@@ -2039,6 +2100,7 @@ function isSafeIpcValue(value: unknown, depth = 0): boolean {
 const RESULT_CHANNELS = new Set([
   'control-surface:install-stream-deck',
   'control-surface:reveal-stream-deck',
+  'control-surface:install-loupedeck',
   'recovery:dismiss',
   'plan-folders:create',
   'plan-folders:rename',
@@ -2569,6 +2631,12 @@ function applyEdit(
      * scene and schedules recovery. Create/delete/relabel keep full verify.
      */
     skipRoundTripVerify?: boolean;
+    /**
+     * The edit only changes state beside the drawing (grouping, stacking, an
+     * elevation, room name). It still takes an undo step, but leaves the plan
+     * saved when the drawing is unchanged.
+     */
+    sidecarOnly?: boolean;
   },
 ): EditRunResult & { doc?: OpenResult } {
   const s = session;
@@ -2577,15 +2645,15 @@ function applyEdit(
     return { ok: false, reason: 'this file is open read-only because it does not reproduce exactly' };
   }
 
-  const associationsBefore = cloneDimensionAssociations();
   s.checkpoint();
   let result: EditRunResult;
   try {
     result = run(s);
     if (!result.ok) {
-      // Nothing changed; drop both halves of the transaction.
+      // Nothing changed; drop both halves of the transaction. The rollback
+      // puts the side state (links, room model, dimension links) back too.
       s.rollback();
-      dimensionAssociations = associationsBefore;
+      persistRestoredSide(s);
       return result;
     }
 
@@ -2598,17 +2666,16 @@ function applyEdit(
     // Refuse edits that would write a document the parser cannot reproduce —
     // the synthesis contract. Blank plans already gate on this; live edits must
     // too, or a bad seating/label/room write reaches disk on Save.
-    if (!options?.skipRoundTripVerify) {
+    if (!options?.skipRoundTripVerify && !options?.sidecarOnly) {
       const verdict = verifyWritable(s.loaded.document);
       if (!verdict.ok) {
         s.rollback();
-        dimensionAssociations = associationsBefore;
+        persistRestoredSide(s);
         return { ok: false, reason: verdict.reason };
       }
     }
 
-    s.refresh();
-    commitDimensionHistory(associationsBefore);
+    s.refresh(options?.sidecarOnly && associatedUpdates === 0 ? { bodyChanged: false } : undefined);
     if (associatedUpdates > 0) persistDimensionAssociations(s.path);
     schedulePlanRecovery(s);
     return {
@@ -2630,7 +2697,7 @@ function applyEdit(
     // Roll back rather than undo: an edit that threw must not be offered as a
     // redo, or Redo would re-apply the half-finished change.
     s.rollback();
-    dimensionAssociations = associationsBefore;
+    persistRestoredSide(s);
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -3382,7 +3449,7 @@ async function installStagedAppUpdate(
  * saved before the restart. Uses the system dialog so the prompt still appears
  * while a plan is mid-edit.
  */
-async function runAppUpdate(interactive: boolean): Promise<void> {
+async function runAppUpdate(interactive: boolean, options: { requiredOnly?: boolean } = {}): Promise<void> {
   if (appUpdatePromptOpen) return;
   appUpdatePromptOpen = true;
   try {
@@ -3413,41 +3480,69 @@ async function runAppUpdate(interactive: boolean): Promise<void> {
     }
 
     const latestVersion = plan.latestVersion ?? 'the new version';
-    const reminder = await loadReminder(app.getPath('userData'));
-    const offer = shouldOfferUpdate(reminder, latestVersion, new Date(), interactive);
-    if (!offer.offer) {
-      // Keep an in-session timer armed for a scheduled remind time.
-      if (offer.reason === 'scheduled') await armScheduledUpdateTimer(latestVersion);
-      return;
-    }
-
     const size = plan.package ? `${(plan.package.bytes / 1024 / 1024).toFixed(1)} MB` : 'unknown size';
-    const answer = await dialog.showMessageBox({
-      type: 'info',
-      title: 'Update available',
-      message: `Groundplan ${latestVersion} is available`,
-      detail:
-        `${plan.notes ? `${plan.notes}\n\n` : ''}` +
-        `You are on ${plan.currentVersion}. Download size: ${size}.\n\n` +
-        'Choose Update Now to install and restart, Update Later to be asked again tomorrow, or Schedule… to pick a time.',
-      buttons: ['Update Now', 'Update Later', 'Schedule…'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
 
-    if (answer.response === 1) {
-      await saveReminder(app.getPath('userData'), reminderAfterLater(latestVersion));
-      clearScheduledUpdateTimer();
-      return;
-    }
-    if (answer.response === 2) {
-      await chooseUpdateSchedule(latestVersion);
-      return;
-    }
-    if (answer.response !== 0) return;
+    if (plan.required) {
+      // A required update: no Later and no Schedule. Update Now, or quit.
+      // Cancelling the save question comes back here rather than slipping past.
+      for (;;) {
+        const forced = await dialog.showMessageBox({
+          type: 'warning',
+          title: 'Update required',
+          message: `Groundplan ${latestVersion} is a required update`,
+          detail:
+            `${plan.notes ? `${plan.notes}\n\n` : ''}` +
+            `You are on ${plan.currentVersion}, which can no longer be used. Download size: ${size}.\n\n` +
+            'Choose Update Now to install and restart. You can save open work first.',
+          buttons: ['Update Now', 'Quit Groundplan'],
+          defaultId: 0,
+          cancelId: 1,
+          noLink: true,
+        });
+        if (forced.response !== 0) {
+          app.quit();
+          return;
+        }
+        if (await confirmSaveBeforeUpdate(latestVersion)) break;
+      }
+    } else {
+      // Quiet background checks that only look for required updates stop here.
+      if (options.requiredOnly) return;
+      const reminder = await loadReminder(app.getPath('userData'));
+      const offer = shouldOfferUpdate(reminder, latestVersion, new Date(), interactive);
+      if (!offer.offer) {
+        // Keep an in-session timer armed for a scheduled remind time.
+        if (offer.reason === 'scheduled') await armScheduledUpdateTimer(latestVersion);
+        return;
+      }
 
-    if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
+      const answer = await dialog.showMessageBox({
+        type: 'info',
+        title: 'Update available',
+        message: `Groundplan ${latestVersion} is available`,
+        detail:
+          `${plan.notes ? `${plan.notes}\n\n` : ''}` +
+          `You are on ${plan.currentVersion}. Download size: ${size}.\n\n` +
+          'Choose Update Now to install and restart, Update Later to be asked again tomorrow, or Schedule… to pick a time.',
+        buttons: ['Update Now', 'Update Later', 'Schedule…'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+
+      if (answer.response === 1) {
+        await saveReminder(app.getPath('userData'), reminderAfterLater(latestVersion));
+        clearScheduledUpdateTimer();
+        return;
+      }
+      if (answer.response === 2) {
+        await chooseUpdateSchedule(latestVersion);
+        return;
+      }
+      if (answer.response !== 0) return;
+
+      if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
+    }
 
     const version = latestVersion;
     sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
@@ -3888,6 +3983,37 @@ function flushPendingControlCommand(): void {
   });
 }
 
+/** What Settings and the first-run offer need to know about Stream Deck. */
+function controlSurfaceStatus() {
+  const home = app.getPath('home');
+  const installedVersion = installedStreamDeckPluginVersion(home, process.platform);
+  return {
+    streamDeckInstalled: streamDeckInstalled(home, process.platform),
+    pluginInstalled: installedVersion !== null,
+    pluginCurrent: installedVersion === streamDeckVersion(app.getVersion()),
+    linksRegistered: controlLinksRegistered,
+    loupedeckInstalled: loupedeckInstalled(home, process.platform),
+    loupedeckProfileInstalled: loupedeckProfileInstalled(home, process.platform),
+    platform: process.platform,
+  };
+}
+
+/**
+ * After a Groundplan update, refresh the Stream Deck plugin the person already
+ * installed. Files only: Stream Deck picks the new copy up the next time it
+ * starts, so nobody's deck restarts under them.
+ */
+function refreshInstalledStreamDeckPlugin(): void {
+  if (!app.isPackaged) return;
+  const status = controlSurfaceStatus();
+  if (!status.pluginInstalled || status.pluginCurrent) return;
+  try {
+    installStreamDeckPluginFolder(streamDeckPluginSource(), app.getPath('home'), process.platform, app.getVersion());
+  } catch (err) {
+    console.warn('Could not update the Stream Deck plugin:', err);
+  }
+}
+
 /** Where the Stream Deck plugin folder ships: resources/ in a package, the repo in development. */
 function streamDeckPluginSource(): string {
   const name = 'com.groundplan.controls.sdPlugin';
@@ -3920,9 +4046,10 @@ function createWindow(): void {
   const contentsId = win.webContents.id;
 
   // A two-finger twist on a Mac trackpad turns the plan view. Only macOS
-  // reports it; elsewhere the compass and Option/Alt+[ ] do the same job.
+  // reports it here; touch screens are handled by the plan canvas itself.
   win.on('rotate-gesture', (_event, degrees) => {
-    if (!win.isDestroyed() && degrees) win.webContents.send('view:rotate-gesture', degrees);
+    // A twist ends with one report of 0; the renderer settles on it.
+    if (!win.isDestroyed()) win.webContents.send('view:rotate-gesture', degrees);
   });
   win.on('ready-to-show', () => win.show());
   win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
@@ -4022,7 +4149,6 @@ function disposeLivePlan(): void {
     version: 1,
     entries: [],
   };
-  resetDimensionHistory();
   dimensionAssociationWarning = undefined;
   liveContext = null;
 }
@@ -4106,9 +4232,10 @@ function openPlanWindowBeside(
   planContexts.set(contentsId, ctx);
 
   // A two-finger twist on a Mac trackpad turns the plan view. Only macOS
-  // reports it; elsewhere the compass and Option/Alt+[ ] do the same job.
+  // reports it here; touch screens are handled by the plan canvas itself.
   win.on('rotate-gesture', (_event, degrees) => {
-    if (!win.isDestroyed() && degrees) win.webContents.send('view:rotate-gesture', degrees);
+    // A twist ends with one report of 0; the renderer settles on it.
+    if (!win.isDestroyed()) win.webContents.send('view:rotate-gesture', degrees);
   });
   win.on('ready-to-show', () => win.show());
   win.on('focus', () => void withPlanContext(ctx, () => undefined).catch(() => undefined));
@@ -4303,7 +4430,6 @@ function buildMenu(): void {
           accelerator: 'CmdOrCtrl+N',
           click: () => focusedPlanWindow()?.webContents.send('menu:new'),
         },
-        { type: 'separator' },
         {
           label: 'Open Plan…',
           accelerator: 'CmdOrCtrl+O',
@@ -4313,10 +4439,6 @@ function buildMenu(): void {
           label: 'Open Folder…',
           accelerator: 'CmdOrCtrl+Shift+O',
           click: () => focusedPlanWindow()?.webContents.send('menu:open-folder'),
-        },
-        {
-          label: 'Build Plan from PDF…',
-          click: () => focusedPlanWindow()?.webContents.send('menu:import-pdf'),
         },
         { type: 'separator' },
         {
@@ -4341,20 +4463,38 @@ function buildMenu(): void {
           click: () => focusedPlanWindow()?.webContents.send('menu:save-as'),
         },
         { type: 'separator' },
+        // Import and Export are submenus, the way Keynote and Vectorworks
+        // group them, so File reads as a short list of verbs. Every entry and
+        // every shortcut is unchanged; submenu accelerators fire as before.
         {
-          label: 'Print to PDF…',
-          accelerator: 'CmdOrCtrl+P',
-          click: () => focusedPlanWindow()?.webContents.send('menu:print'),
+          label: 'Import',
+          submenu: [
+            {
+              label: 'Build Plan from PDF…',
+              click: () => focusedPlanWindow()?.webContents.send('menu:import-pdf'),
+            },
+          ],
         },
         {
-          label: 'Export DXF for CAD…',
-          accelerator: 'CmdOrCtrl+Shift+D',
-          click: () => focusedPlanWindow()?.webContents.send('menu:export-dxf'),
-        },
-        {
-          label: 'Export SVG…',
-          accelerator: 'CmdOrCtrl+E',
-          click: () => focusedPlanWindow()?.webContents.send('menu:export-svg'),
+          label: 'Export',
+          submenu: [
+            {
+              label: 'Print to PDF…',
+              accelerator: 'CmdOrCtrl+P',
+              click: () => focusedPlanWindow()?.webContents.send('menu:print'),
+            },
+            { type: 'separator' },
+            {
+              label: 'DXF for CAD…',
+              accelerator: 'CmdOrCtrl+Shift+D',
+              click: () => focusedPlanWindow()?.webContents.send('menu:export-dxf'),
+            },
+            {
+              label: 'SVG…',
+              accelerator: 'CmdOrCtrl+E',
+              click: () => focusedPlanWindow()?.webContents.send('menu:export-svg'),
+            },
+          ],
         },
         { type: 'separator' },
         ...(isMac
@@ -4434,6 +4574,12 @@ function buildMenu(): void {
           label: 'Build a Stage…',
           click: () => focusedPlanWindow()?.webContents.send('menu:build-stage'),
         },
+        { type: 'separator' },
+        // Was in View, but it refreshes what this menu inserts.
+        {
+          label: 'Reload Gear and Shapes',
+          click: () => focusedPlanWindow()?.webContents.send('menu:reload-gear'),
+        },
       ],
     },
     {
@@ -4443,30 +4589,32 @@ function buildMenu(): void {
         // The plan window handles these keys itself (Option changes the
         // character a Mac types), so the menu only shows them.
         {
-          label: 'Turn View Left 90°',
-          accelerator: 'Alt+[',
-          registerAccelerator: false,
-          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-left'),
-        },
-        {
-          label: 'Turn View Right 90°',
-          accelerator: 'Alt+]',
-          registerAccelerator: false,
-          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-right'),
-        },
-        {
-          label: 'Reset View to North Up',
-          accelerator: 'Alt+0',
-          registerAccelerator: false,
-          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-reset'),
-        },
-        {
-          label: 'Keep Labels Level When Turned',
-          click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
-        },
-        {
-          label: 'Reload Gear and Shapes',
-          click: () => focusedPlanWindow()?.webContents.send('menu:reload-gear'),
+          label: 'Turn View',
+          submenu: [
+            {
+              label: 'Turn Left 90°',
+              accelerator: 'Alt+[',
+              registerAccelerator: false,
+              click: () => focusedPlanWindow()?.webContents.send('menu:rotate-left'),
+            },
+            {
+              label: 'Turn Right 90°',
+              accelerator: 'Alt+]',
+              registerAccelerator: false,
+              click: () => focusedPlanWindow()?.webContents.send('menu:rotate-right'),
+            },
+            {
+              label: 'North Up',
+              accelerator: 'Alt+0',
+              registerAccelerator: false,
+              click: () => focusedPlanWindow()?.webContents.send('menu:rotate-reset'),
+            },
+            { type: 'separator' },
+            {
+              label: 'Keep Labels Level When Turned',
+              click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
+            },
+          ],
         },
         { type: 'separator' },
         {
@@ -4476,7 +4624,7 @@ function buildMenu(): void {
             { label: 'Assets', click: () => focusedPlanWindow()?.webContents.send('menu:mode-place') },
             { label: 'Properties', click: () => focusedPlanWindow()?.webContents.send('menu:mode-inspect') },
             { label: 'Show Setup', click: () => focusedPlanWindow()?.webContents.send('menu:mode-setup') },
-            { label: 'All Canvas Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
+            { label: 'All Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
           ],
         },
         ...(!app.isPackaged
@@ -4511,10 +4659,16 @@ function buildMenu(): void {
           label: 'Ask AI to Draw…',
           click: () => focusedPlanWindow()?.webContents.send('menu:ai-draw'),
         },
-        { type: 'separator' },
-        { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
-        { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
-        { label: 'Go Back a Version…', click: () => void runAppRevert() },
+        // On a Mac these three live in the Groundplan menu, where macOS apps
+        // keep them; Windows has no app menu, so Help carries them there.
+        ...(isMac
+          ? []
+          : [
+              { type: 'separator' as const },
+              { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
+              { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
+              { label: 'Go Back a Version…', click: () => void runAppRevert() },
+            ]),
       ],
     },
   ];
@@ -4594,6 +4748,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
   recoveryRoot = join(app.getPath('userData'), 'recovery');
   loadSavedGrants(join(app.getPath('userData'), 'file-access.json'));
   registerControlLinks();
+  refreshInstalledStreamDeckPlugin();
   // Launched by a button press (Windows, Linux): run it once the window is up.
   const startupLink = controlUrlFromArgv(process.argv);
   if (startupLink) handleControlUrl(startupLink);
@@ -4614,10 +4769,10 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       resetPlanModel();
       planSidecarPending = false;
       session = new Session(planPath, recovered.data);
+      session.sideState = undoSideState;
       const associations = await loadDimensionAssociations(planPath);
       dimensionAssociations = associations.file;
       dimensionAssociationWarning = associations.warning;
-      resetDimensionHistory();
       session.markRecovered(recovered.entry.sourceDigest);
       // Prefer journaled sidecars over disk — they hold work that never landed
       // beside the plan (any of .rv4 / .rs4 / .se4 / .ds4 / .rsd).
@@ -4953,7 +5108,6 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       entries: [],
     };
     dimensionAssociationWarning = undefined;
-    resetDimensionHistory();
     return true;
   });
 
@@ -5095,11 +5249,18 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const members = expandLinkedIds(requested).filter((id) => s.index.byId.has(id));
     if (members.length < 2) return { ok: false, reason: 'select two or more items to group' };
     const hub = [...members].sort((a, b) => a - b)[0]!;
-    for (const id of members) {
-      if (id === hub) continue;
-      linkObjects(hub, id, 'group');
-    }
-    return { ok: true, text: `Grouped ${members.length} items` };
+    // Through applyEdit so Group takes an undo step of its own. Without one,
+    // Cmd+Z after grouping undid the edit before it and left the group.
+    return applyEdit(
+      () => {
+        for (const id of members) {
+          if (id === hub) continue;
+          linkObjects(hub, id, 'group');
+        }
+        return { ok: true, text: `Grouped ${members.length} items` };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   handle('edit:attach-stairs', (_event, stageId: number, stairsId: number) => {
@@ -5114,9 +5275,14 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     if (!s.index.byId.has(stage) || !s.index.byId.has(stairs)) {
       return { ok: false, reason: 'object no longer exists' };
     }
-    linkObjects(stage, stairs, 'stage-stairs');
-    scheduleObjectLinkPersist();
-    return { ok: true, text: 'Stairs attached to stage · move together', doc: describe(s) };
+    return applyEdit(
+      () => {
+        linkObjects(stage, stairs, 'stage-stairs');
+        scheduleObjectLinkPersist();
+        return { ok: true, text: 'Stairs attached to stage · move together' };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   handle('edit:ungroup', (_event, ids: number[]) => {
@@ -5126,15 +5292,20 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const requested = (Array.isArray(ids) ? ids : []).filter((id) => Number.isFinite(id) && s.index.byId.has(id));
     if (!requested.length) return { ok: false, reason: 'select a group to ungroup' };
     const members = expandLinkedIds(requested);
-    let removed = 0;
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) {
-        if (unlinkObjects(members[i]!, members[j]!, 'group')) removed++;
-      }
-    }
-    if (!removed) return { ok: false, reason: 'those items are not grouped' };
-    scheduleObjectLinkPersist();
-    return { ok: true, text: `Ungrouped ${removed} link${removed === 1 ? '' : 's'}` };
+    return applyEdit(
+      () => {
+        let removed = 0;
+        for (let i = 0; i < members.length; i++) {
+          for (let j = i + 1; j < members.length; j++) {
+            if (unlinkObjects(members[i]!, members[j]!, 'group')) removed++;
+          }
+        }
+        if (!removed) return { ok: false, reason: 'those items are not grouped' };
+        scheduleObjectLinkPersist();
+        return { ok: true, text: `Ungrouped ${removed} link${removed === 1 ? '' : 's'}` };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   /**
@@ -5153,20 +5324,30 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     if (!s.index.byId.has(parent) || !s.index.byId.has(child)) {
       return { ok: false, reason: 'object no longer exists' };
     }
-    linkObjects(parent, child, 'stack-on');
-    const parentElev = selectionElevation(s, parent);
-    const childElev = selectionElevation(s, child);
-    let note = 'Stacked: moves with parent';
-    if (parentElev && childElev && parentElev.elevation >= 0) {
-      const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
-      if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
+    let elevated = false;
+    const reply = applyEdit(
+      () => {
+        linkObjects(parent, child, 'stack-on');
+        const parentElev = selectionElevation(s, parent);
+        const childElev = selectionElevation(s, child);
+        let note = 'Stacked: moves with parent';
+        if (parentElev && childElev && parentElev.elevation >= 0) {
+          const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
+          if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
+          elevated = elevResult.ok;
+        }
+        scheduleObjectLinkPersist();
+        return { ok: true, text: note };
+      },
+      { sidecarOnly: true },
+    );
+    if (reply.ok && elevated) {
       void savePlanModel(s.path, s.savedArchiveBody()).catch((error) => {
         planSidecarPending = true;
         console.error('[groundplan] could not save stack elevation:', error);
       });
     }
-    scheduleObjectLinkPersist();
-    return { ok: true, text: note, doc: describe(s) };
+    return reply;
   });
 
   handle('edit:detach-stack', (_event, ids: number[]) => {
@@ -5176,15 +5357,20 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const requested = (Array.isArray(ids) ? ids : []).filter((id) => Number.isFinite(id) && s.index.byId.has(id));
     if (!requested.length) return { ok: false, reason: 'select stacked items to detach' };
     const members = expandLinkedIds(requested);
-    let removed = 0;
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) {
-        if (unlinkObjects(members[i]!, members[j]!, 'stack-on')) removed++;
-      }
-    }
-    if (!removed) return { ok: false, reason: 'those items are not stacked together' };
-    scheduleObjectLinkPersist();
-    return { ok: true, text: `Detached ${removed} stack link${removed === 1 ? '' : 's'}` };
+    return applyEdit(
+      () => {
+        let removed = 0;
+        for (let i = 0; i < members.length; i++) {
+          for (let j = i + 1; j < members.length; j++) {
+            if (unlinkObjects(members[i]!, members[j]!, 'stack-on')) removed++;
+          }
+        }
+        if (!removed) return { ok: false, reason: 'those items are not stacked together' };
+        scheduleObjectLinkPersist();
+        return { ok: true, text: `Detached ${removed} stack link${removed === 1 ? '' : 's'}` };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   /**
@@ -7120,7 +7306,13 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
   handle('plan:room-meta', async (_event, patch: { name?: string; ceilingHeight?: number }) => {
     if (!session) return { ok: false, reason: 'no plan is open' };
-    const result = updateRoomMeta(session, patch ?? {}, unitSystem());
+    const result = applyEdit(
+      (s) => {
+        const meta = updateRoomMeta(s, patch ?? {}, unitSystem());
+        return meta.ok ? { ...meta, ok: true } : meta;
+      },
+      { sidecarOnly: true },
+    );
     if (!result.ok) return result;
     // Companion-only: persist immediately so name/ceiling survive quit without a
     // plan-body edit marking the session dirty. Fingerprint the last-saved
@@ -7137,7 +7329,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         reason: err instanceof Error ? err.message : 'the room details could not be saved',
       };
     }
-    return { ok: true, note: 'Room details saved' };
+    return { ok: true, note: 'Room details saved', doc: describe(session) };
   });
 
   handle(
@@ -7708,11 +7900,19 @@ function seedSeatingTemplate(
     const s = session;
     if (!s) return { ok: false, reason: 'no plan is open' };
     if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
-    const result = setInstanceElevation(
-      s,
-      typeof key === 'string' ? key : '',
-      elevation == null ? null : Number(elevation),
-      unitSystem(),
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setInstanceElevation(
+          s,
+          typeof key === 'string' ? key : '',
+          elevation == null ? null : Number(elevation),
+          unitSystem(),
+        );
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
     );
     if (!result.ok) return result;
     try {
@@ -7723,7 +7923,7 @@ function seedSeatingTemplate(
       schedulePlanRecovery(s);
       console.error('[groundplan] could not save elevation:', error);
     }
-    return { ok: true, note: result.note, doc: describe(s) };
+    return { ok: true, note, doc: describe(s) };
   });
 
   handle('plan:selection-elevation', (_event, nodeId: number) =>
@@ -8023,7 +8223,6 @@ function seedSeatingTemplate(
       entries: [],
     };
     dimensionAssociationWarning = undefined;
-    resetDimensionHistory();
     try {
       if (existsSync(path)) await unlink(path);
     } catch (error) {
@@ -8224,6 +8423,10 @@ function seedSeatingTemplate(
             // A duplicate's first id is the copy; the rest are its outline.
             if (result.created?.length) created.push(result.created[0]!);
           } else if (result.reason && !reasons.includes(result.reason)) reasons.push(result.reason);
+        }
+
+        if (kind === 'move' && touched > 0 && options?.stretch?.length) {
+          stretchJoinedCorners(s, options.stretch, new Set(expanded), moveDx, moveDy);
         }
 
         if (kind === 'delete' && touched > 0) {
@@ -8485,45 +8688,15 @@ function seedSeatingTemplate(
 
   handle('edit:undo', () => {
     if (!session) return null;
-    const currentAssociations = cloneDimensionAssociations();
-    const previousAssociations = dimensionUndoStack.pop();
-    if (!session.undo()) {
-      if (previousAssociations) dimensionUndoStack.push(previousAssociations);
-      return null;
-    }
-    dimensionRedoStack.push(currentAssociations);
-    if (dimensionRedoStack.length > 100) dimensionRedoStack.shift();
-    if (previousAssociations) dimensionAssociations = previousAssociations;
-    updateAssociativeDimensions(
-      session.loaded.document,
-      session.index,
-      dimensionAssociations,
-    );
-    session.refresh();
-    persistDimensionAssociations(session.path);
-    schedulePlanRecovery(session);
+    if (!session.undo()) return null;
+    afterHistoryStep(session);
     return describe(session);
   });
 
   handle('edit:redo', () => {
     if (!session) return null;
-    const currentAssociations = cloneDimensionAssociations();
-    const nextAssociations = dimensionRedoStack.pop();
-    if (!session.redo()) {
-      if (nextAssociations) dimensionRedoStack.push(nextAssociations);
-      return null;
-    }
-    dimensionUndoStack.push(currentAssociations);
-    if (dimensionUndoStack.length > 100) dimensionUndoStack.shift();
-    if (nextAssociations) dimensionAssociations = nextAssociations;
-    updateAssociativeDimensions(
-      session.loaded.document,
-      session.index,
-      dimensionAssociations,
-    );
-    session.refresh();
-    persistDimensionAssociations(session.path);
-    schedulePlanRecovery(session);
+    if (!session.redo()) return null;
+    afterHistoryStep(session);
     return describe(session);
   });
 
@@ -8637,6 +8810,50 @@ function seedSeatingTemplate(
     }
     return info;
   });
+
+  /**
+   * Carries the corners of neighbouring walls along with a moved wall, so the
+   * walls stay joined. Only plain free lines and polylines are stretched, and
+   * only a corner that is still where the renderer saw it; anything else is
+   * left alone rather than bent somewhere unexpected.
+   */
+  function stretchJoinedCorners(
+    s: Session,
+    ends: NonNullable<PlaceMoveOverlapOptions['stretch']>,
+    moved: Set<number>,
+    dx: number,
+    dy: number,
+  ): void {
+    const byNode = new Map<number, typeof ends>();
+    for (const end of ends) {
+      if (![end.nodeId, end.selectId, end.pointIndex, end.x, end.y].every(Number.isFinite)) continue;
+      if (moved.has(end.selectId) || moved.has(end.nodeId)) continue;
+      const list = byNode.get(end.nodeId);
+      if (list) list.push(end);
+      else byNode.set(end.nodeId, [end]);
+    }
+    for (const [nodeId, list] of byNode) {
+      const node = s.index.byId.get(nodeId);
+      if (!node || s.index.shared.has(node)) continue;
+      if (node.cls !== 'RVSegmentLine' && node.cls !== 'RVSegmentPoly') continue;
+      const primitive = s.scene.primitives.find((p) => p.nodeId === nodeId && !p.owner);
+      if (!primitive) continue;
+      const next = node.points.map((point) => ({ ...point }));
+      let changed = false;
+      for (const end of list) {
+        const i = end.pointIndex;
+        if (!Number.isInteger(i) || i < 0 || i >= next.length || i * 2 + 1 >= primitive.pts.length) continue;
+        // The scene is in plan coordinates; the node may not be. Work in the
+        // node's own frame through the offset between the two.
+        const offsetX = primitive.pts[i * 2]! - node.points[i]!.x;
+        const offsetY = primitive.pts[i * 2 + 1]! - node.points[i]!.y;
+        if (Math.hypot(primitive.pts[i * 2]! - end.x, primitive.pts[i * 2 + 1]! - end.y) > 1) continue;
+        next[i] = { x: end.x + dx - offsetX, y: end.y + dy - offsetY };
+        changed = true;
+      }
+      if (changed) setPoints(s.loaded.document, node, next);
+    }
+  }
 
   handle(
     'edit:point-move',
@@ -9097,35 +9314,63 @@ function seedSeatingTemplate(
     flushPendingControlCommand();
   });
 
-  handle('control-surface:status', async () => ({
-    streamDeckInstalled: streamDeckInstalled(app.getPath('home'), process.platform),
-    linksRegistered: controlLinksRegistered,
-    platform: process.platform,
-  }));
+  handle('control-surface:status', async () => controlSurfaceStatus());
 
+  /**
+   * One click: copy the plugin into Stream Deck's Plugins folder and restart
+   * Stream Deck so it loads the buttons and the Groundplan profile. Without
+   * the Stream Deck app, hand the person the plugin file instead.
+   */
   handle('control-surface:install-stream-deck', async () => {
+    const home = app.getPath('home');
     try {
-      const file = await buildStreamDeckPlugin(
-        streamDeckPluginSource(),
-        join(app.getPath('userData'), 'stream-deck'),
-        app.getVersion(),
-      );
-      if (!streamDeckInstalled(app.getPath('home'), process.platform)) {
+      if (!streamDeckInstalled(home, process.platform)) {
+        const file = await buildStreamDeckPlugin(
+          streamDeckPluginSource(),
+          join(app.getPath('userData'), 'stream-deck'),
+          app.getVersion(),
+        );
         shell.showItemInFolder(file);
         return {
           ok: false,
           file,
-          reason: 'The Stream Deck app is not installed on this computer. Install it from elgato.com, then double-click this file.',
+          reason: 'The Stream Deck app is not installed on this computer. Install it from elgato.com, then click this button again.',
         };
       }
-      // The Stream Deck app owns .streamDeckPlugin files: it installs the
-      // buttons and shows them under "Groundplan" in its action list.
-      const failure = await shell.openPath(file);
-      if (failure) {
-        shell.showItemInFolder(file);
-        return { ok: false, file, reason: failure };
+      installStreamDeckPluginFolder(streamDeckPluginSource(), home, process.platform, app.getVersion());
+      const running = await restartStreamDeck(process.platform);
+      return {
+        ok: true,
+        restarted: running,
+        reason: running ? undefined : 'Open the Stream Deck app to load the buttons.',
+        status: controlSurfaceStatus(),
+      };
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  /**
+   * One click: write the Groundplan app profile for Loupedeck CT / Live. Its
+   * service switches to it whenever Groundplan is in front.
+   */
+  handle('control-surface:install-loupedeck', async () => {
+    const home = app.getPath('home');
+    try {
+      if (!loupedeckInstalled(home, process.platform)) {
+        return {
+          ok: false,
+          reason: 'The Loupedeck software (Logi Options+) was not found on this computer. Install it, then click this button again.',
+        };
       }
-      return { ok: true, file };
+      const { written, restarted } = await installLoupedeckProfile(home, process.platform);
+      return {
+        ok: written.length > 0,
+        restarted,
+        devices: written.map((path) => LOUPEDECK_DEVICES[basename(dirname(path)) as keyof typeof LOUPEDECK_DEVICES]),
+        reason: restarted ? undefined : 'Open Logi Options+ (or the Loupedeck app) to load the Groundplan profile.',
+        status: controlSurfaceStatus(),
+      };
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
@@ -9344,11 +9589,19 @@ function seedSeatingTemplate(
     void (async () => {
       settings ??= await loadSettings(app.getPath('userData'));
     setDefaultColors(settings.colors);
+      // A required update is still looked for when launch checks are off.
       if (settings.app.checkOnLaunch) await runAppUpdate(false);
-      else await armScheduledUpdateTimer();
+      else {
+        await runAppUpdate(false, { requiredOnly: true });
+        await armScheduledUpdateTimer();
+      }
       await runCatalogUpdate(false);
     })();
   }, 8000);
+  // A copy left open for days still hears about a required update.
+  if (!e2eAutomationEnabled()) {
+    setInterval(() => void runAppUpdate(false, { requiredOnly: true }), 6 * 60 * 60 * 1000);
+  }
   createWindow();
   startupWindowCreated = true;
   void syncAgentBridge();

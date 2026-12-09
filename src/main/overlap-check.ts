@@ -41,6 +41,14 @@ export interface PlaceMoveOverlapOptions {
    * of being placed square and rotated by hand afterwards.
    */
   rotate?: number;
+  /**
+   * Move only: corners of neighbouring walls that sit on a corner of what is
+   * being moved. Each is carried by the same distance, so walls that met at a
+   * corner stay joined and the neighbours stretch. `x`/`y` is where the corner
+   * is before the move, which lets the main process apply the move it
+   * actually made (after overlap nudging) rather than the one asked for.
+   */
+  stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
 }
 
 export type OverlapHit = Overlap;

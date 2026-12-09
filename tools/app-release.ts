@@ -12,6 +12,10 @@
  *     --title "Groundplan 1.3.2" dist-app/app-manifest.json dist-app/*.zip \
  *     release/Groundplan-Setup-1.3.2-win-x64.exe
  *
+ * Pass --minimum-version X.Y.Z to force every installed copy older than X.Y.Z
+ * onto this release (Update Now or Quit, no Later). --required is shorthand for
+ * --minimum-version <this version>.
+ *
  * Windows is required: the Setup .exe is what Help → Check for Updates installs.
  * Pass --allow-missing-windows only for an intentional Mac-only channel cut.
  */
@@ -123,11 +127,18 @@ if (Object.keys(packages).length === 0) {
   process.exit(1);
 }
 
+const minimumVersion = process.argv.includes('--required') ? version : arg('minimum-version', '');
+if (minimumVersion && !/^\d+\.\d+\.\d+$/.test(minimumVersion)) {
+  console.error(`--minimum-version must look like 1.3.9, got "${minimumVersion}"`);
+  process.exit(1);
+}
+
 const manifest: AppManifest = {
   schema: 1,
   version,
   released: new Date().toISOString(),
   notes: arg('notes', ''),
+  ...(minimumVersion ? { minimumVersion } : {}),
   packages,
 };
 manifest.signature = cryptoSign(null, Buffer.from(canonicalise(manifest), 'utf8'), privateKey).toString(
@@ -138,6 +149,7 @@ writeFileSync(join(outDir, 'app-manifest.json'), `${JSON.stringify(manifest, nul
 
 console.log(`\napplication ${version}`);
 console.log(`  platforms   ${Object.keys(packages).join(', ')}`);
+console.log(`  required    ${minimumVersion ? `every copy older than ${minimumVersion}` : 'no (users may choose Later)'}`);
 console.log(`  signed      ${manifest.signature.slice(0, 16)}…`);
 console.log(`  written to  ${outDir}/`);
 console.log(`\nAttach to a release with:`);

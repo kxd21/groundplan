@@ -51,6 +51,13 @@ export interface AppManifest {
   version: string;
   released: string;
   notes?: string;
+  /**
+   * Installed copies older than this version must update before they carry
+   * on: the prompt has no Later or Schedule, only Update Now or Quit. Covered
+   * by the signature like every other field, so nobody but the key holder can
+   * force an update. Builds before 1.3.9 ignore it and show the usual prompt.
+   */
+  minimumVersion?: string;
   /** Keyed `${process.platform}-${process.arch}`, e.g. `darwin-arm64`. */
   packages: Record<string, AppPackage>;
   signature?: string;
@@ -63,6 +70,15 @@ export interface AppUpdatePlan {
   package?: AppPackage;
   notes?: string;
   reason?: string;
+  /** The manifest's minimumVersion is above this copy: no Later, no Schedule. */
+  required?: boolean;
+}
+
+/** True when a signed manifest says this copy is too old to keep running. */
+export function isUpdateRequired(manifest: Pick<AppManifest, 'minimumVersion'>, currentVersion: string): boolean {
+  const minimum = manifest.minimumVersion?.trim();
+  if (!minimum) return false;
+  return compareVersions(currentVersion, minimum) < 0;
 }
 
 /** Verifies a manifest against the keys compiled into this build. */
@@ -148,6 +164,7 @@ export async function checkForAppUpdate(input: CheckInput): Promise<AppUpdatePla
     latestVersion: manifest.version,
     package: pkg,
     notes: manifest.notes,
+    required: isUpdateRequired(manifest, input.currentVersion),
   };
 }
 

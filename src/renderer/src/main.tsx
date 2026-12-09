@@ -6,6 +6,7 @@ import { CalculatorWindow } from './CalculatorWindow.js';
 import './styles.css';
 import './refresh.css';
 import './shell.css';
+import './menus-panels.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('root element missing');
