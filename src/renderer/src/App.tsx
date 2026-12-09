@@ -12713,10 +12713,15 @@ export function App() {
                         for items that can't be transformed. */}
                     {!(canResizeSelection || canPositionSelection) && (
                     <dl className="facts selected-item-facts">
-                      <div>
-                        <dt>Name</dt>
-                        <dd>{selection.name ?? itemKind(selection.cls)}</dd>
-                      </div>
+                      {/* A label's name is its text and its angle is Text
+                          rotation below; repeating them read as two places
+                          to edit the same thing, one of which could not. */}
+                      {selection.cls !== 'RVLabel' && (
+                        <div>
+                          <dt>Name</dt>
+                          <dd>{selection.name ?? itemKind(selection.cls)}</dd>
+                        </div>
+                      )}
                       <div>
                         <dt>Type</dt>
                         <dd>{itemKind(selection.cls)}</dd>
@@ -12734,7 +12739,7 @@ export function App() {
                           {formatLength(selection.x, unitSystem)}, {formatLength(selection.y, unitSystem)}
                         </dd>
                       </div>
-                      {selection.angleDegrees != null && (
+                      {selection.angleDegrees != null && selection.cls !== 'RVLabel' && (
                         <div>
                           <dt>Rotation</dt>
                           <dd className="num">{selection.angleDegrees}°</dd>
@@ -12990,20 +12995,22 @@ export function App() {
                               disabled={!doc.editable}
                               onChange={(event) => setTextRotationDraft(event.target.value)}
                               onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                  const angleDegrees = Number(textRotationDraft);
-                                  if (Number.isFinite(angleDegrees)) void applyTextStyle({ angleDegrees });
+                                if (event.key === 'Enter') event.currentTarget.blur();
+                              }}
+                              // Applies on Enter or on leaving the field, like
+                              // every other number in this panel; the Apply
+                              // button it used to need was the odd one out.
+                              onBlur={() => {
+                                const angleDegrees = Number(textRotationDraft);
+                                if (
+                                  Number.isFinite(angleDegrees) &&
+                                  angleDegrees !== (selection?.textStyle?.angleDegrees ?? 0)
+                                ) {
+                                  void applyTextStyle({ angleDegrees });
                                 }
                               }}
                             />
                             <span>°</span>
-                            <button
-                              disabled={!doc.editable}
-                              onClick={() => {
-                                const angleDegrees = Number(textRotationDraft);
-                                if (Number.isFinite(angleDegrees)) void applyTextStyle({ angleDegrees });
-                              }}
-                            >Apply</button>
                           </div>
                           <div className="text-angle-presets">
                             {[0, -45, 45, 90].map((angleDegrees) => (
