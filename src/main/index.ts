@@ -38,11 +38,19 @@ import {
   installedStreamDeckPluginVersion,
   installStreamDeckPluginFolder,
   restartStreamDeck,
+  saveStreamDeckProfiles,
+  streamDeckRunning,
   streamDeckInstalled,
   streamDeckVersion,
   writeStreamDeckContext,
 } from './stream-deck.js';
-import { LOUPEDECK_APP_NAME, loupedeckInstalled, loupedeckProfileInstalled, saveLoupedeckPackages } from './loupedeck.js';
+import {
+  LOUPEDECK_APP_NAME,
+  loupedeckInstalled,
+  loupedeckProfileInstalled,
+  refreshLoupedeckProfiles,
+  saveLoupedeckPackages,
+} from './loupedeck.js';
 
 // Electron shows a modal for every main-process uncaughtException. EPIPE from a
 // closed stdout/stderr is harmless — hide that dialog if one still slips through.
@@ -2142,6 +2150,7 @@ const RESULT_CHANNELS = new Set([
   'control-surface:install-stream-deck',
   'control-surface:reveal-stream-deck',
   'control-surface:save-loupedeck-profile',
+  'control-surface:save-deck-profiles',
   'recovery:dismiss',
   'plan-folders:create',
   'plan-folders:rename',
@@ -4521,11 +4530,45 @@ function controlSurfaceStatus() {
 function refreshInstalledStreamDeckPlugin(): void {
   if (!app.isPackaged) return;
   const status = controlSurfaceStatus();
-  if (!status.pluginInstalled || status.pluginCurrent) return;
+  if (status.pluginInstalled && !status.pluginCurrent) {
+    try {
+      installStreamDeckPluginFolder(streamDeckPluginSource(), app.getPath('home'), process.platform, app.getVersion());
+      // A running Stream Deck keeps the old plugin (and its old profiles) until
+      // it starts again, so restart it now; 1.4.1 skipped this and the new
+      // pages never showed. Left closed if it was closed.
+      void streamDeckRunning(process.platform)
+        .then((running) => (running ? restartStreamDeck(process.platform) : false))
+        .catch((err) => console.warn('Could not restart Stream Deck:', err));
+    } catch (err) {
+      console.warn('Could not update the Stream Deck plugin:', err);
+    }
+  }
+  void refreshLoupedeckAfterUpdate();
+}
+
+/**
+ * Once per VenueDraft version: rewrite the Loupedeck profiles the person
+ * already has with this version's buttons. Once only, so a button they changed
+ * by hand is not undone on every launch.
+ */
+async function refreshLoupedeckAfterUpdate(): Promise<void> {
+  const marker = join(app.getPath('userData'), 'deck-profiles.json');
+  let done: string | null = null;
   try {
-    installStreamDeckPluginFolder(streamDeckPluginSource(), app.getPath('home'), process.platform, app.getVersion());
+    done = (JSON.parse(readFileSync(marker, 'utf8')) as { loupedeckVersion?: string }).loupedeckVersion ?? null;
+  } catch {
+    done = null;
+  }
+  if (done === app.getVersion()) return;
+  try {
+    const home = app.getPath('home');
+    if (loupedeckProfileInstalled(home, process.platform)) {
+      const count = await refreshLoupedeckProfiles(home, process.platform);
+      if (count) console.log(`Updated ${count} Loupedeck profile(s) to this version's buttons.`);
+    }
+    writeFileSync(marker, JSON.stringify({ loupedeckVersion: app.getVersion() }) + '\n');
   } catch (err) {
-    console.warn('Could not update the Stream Deck plugin:', err);
+    console.warn('Could not update the Loupedeck profile:', err);
   }
 }
 
@@ -9964,6 +10007,35 @@ function seedSeatingTemplate(
       const files = saveLoupedeckPackages(app.getPath('downloads'), home, process.platform, LOUPEDECK_APP_NAME, icon);
       if (files[0]) shell.showItemInFolder(files[0]);
       return { ok: files.length > 0, files: files.map((file) => basename(file)), status: controlSurfaceStatus() };
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  /**
+   * Settings → Deck profiles: saves every deck profile (Stream Deck XL /
+   * 15-key / Mini, Loupedeck Live / CT) into Downloads/VenueDraft deck
+   * profiles, so the person can import one again by hand at any time.
+   */
+  handle('control-surface:save-deck-profiles', async () => {
+    try {
+      const outDir = join(app.getPath('downloads'), `${LOUPEDECK_APP_NAME} deck profiles`);
+      const streamDeck = saveStreamDeckProfiles(streamDeckPluginSource(), outDir);
+      let icon: Buffer | undefined;
+      try {
+        icon = readFileSync(loupedeckIconPath());
+      } catch {
+        icon = undefined;
+      }
+      // Both Loupedeck models, whatever this computer has seen.
+      const loupedeck = saveLoupedeckPackages(outDir, app.getPath('home'), process.platform, LOUPEDECK_APP_NAME, icon, true);
+      void shell.openPath(outDir);
+      return {
+        ok: true,
+        folder: outDir,
+        streamDeck: streamDeck.map((file) => basename(file)),
+        loupedeck: loupedeck.map((file) => basename(file)),
+      };
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }

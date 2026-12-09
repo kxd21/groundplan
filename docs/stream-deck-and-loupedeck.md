@@ -75,6 +75,21 @@ Loupedeck app:
   native plugin no way to change pages, so unlike Stream Deck these don't flip
   on their own.
 
+## Updates and the Deck profiles section
+
+When VenueDraft updates, it refreshes the Stream Deck plugin and restarts
+Stream Deck if it's open, so the new profiles and pages load at once (1.4.1
+copied the files but left Stream Deck running the old plugin). It also
+rewrites the VenueDraft Loupedeck profile you imported with the new buttons,
+keeping its own id, and restarts Logi Plugin Service. That happens once per
+version, so a Loupedeck button you change by hand stays changed until the
+next update.
+
+**Settings → Deck profiles → Download deck profiles** saves every profile to
+`Downloads/VenueDraft deck profiles`: the three `.streamDeckProfile` files
+(double-click one to import it) and both `.lp5` files (import from the
+Loupedeck app).
+
 ## Other panels (Logi Options+, Razer, X-keys, Companion…)
 
 Each button is a link:

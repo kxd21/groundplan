@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -34,6 +34,7 @@ import {
   installedStreamDeckPluginVersion,
   installStreamDeckPluginFolder,
   profilePageFolder,
+  saveStreamDeckProfiles,
   streamDeckVersion,
   writeStreamDeckContext,
 } from '../src/main/stream-deck.js';
@@ -41,7 +42,9 @@ import {
   loupedeckDevices,
   loupedeckInstalled,
   loupedeckProfileInstalled,
+  outdatedLoupedeckProfiles,
   readLoupedeckProfile,
+  rewriteLoupedeckProfiles,
   writeLoupedeckProfile,
   saveLoupedeckPackages,
 } from '../src/main/loupedeck.js';
@@ -355,6 +358,50 @@ await test('Loupedeck: the VenueDraft app profile is written for each CT / Live,
     assert.deepEqual(loupedeckDevices(home, 'darwin').sort(), ['Loupedeck20', 'Loupedeck30']);
   } finally {
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+await test('after an update, an imported Loupedeck profile gets the new buttons and keeps its own id', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-ld-upd-'));
+  try {
+    const apps = join(home, 'Library', 'Application Support', 'Logi', 'LogiPluginService', 'Applications');
+    mkdirSync(join(apps, 'Loupedeck20'), { recursive: true });
+    const [target] = writeLoupedeckProfile(home, 'darwin');
+    assert.deepEqual(outdatedLoupedeckProfiles(home, 'darwin'), [], 'a fresh profile is current');
+    // What 1.4.0 left: one touch page, under the folder name Loupedeck gave the import.
+    const profiles = join(target, 'Profiles');
+    const [ours] = readdirSync(profiles);
+    const imported = join(profiles, 'IMPORTED1234');
+    renameSync(join(profiles, ours), imported);
+    const file = join(imported, 'ProfileInfo.json');
+    const old = JSON.parse(readFileSync(file, 'utf8'));
+    old.name = 'IMPORTED1234';
+    old.layout.layoutModes[0].touchPages = old.layout.layoutModes[0].touchPages.slice(0, 1);
+    writeFileSync(file, '\uFEFF' + JSON.stringify(old));
+    // A folder that isn't a profile is left alone.
+    mkdirSync(join(profiles, 'junk'));
+    const outdated = outdatedLoupedeckProfiles(home, 'darwin');
+    assert.deepEqual(outdated, [{ file, device: 'Loupedeck20' }]);
+    assert.equal(rewriteLoupedeckProfiles(outdated, 'darwin'), 1);
+    const now = JSON.parse(readFileSync(file, 'utf8'));
+    assert.equal(now.name, 'IMPORTED1234');
+    assert.equal(now.layout.layoutModes[0].touchPages.length, 5);
+    assert.deepEqual(outdatedLoupedeckProfiles(home, 'darwin'), []);
+    assert.ok(!readdirSync(imported).some((name) => name.endsWith('.tmp')));
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+await test('Deck profiles: every Stream Deck profile can be saved for a manual import', () => {
+  const out = mkdtempSync(join(tmpdir(), 'gp-deck-dl-'));
+  try {
+    const files = saveStreamDeckProfiles(pluginDir, out).map((file) => file.slice(out.length + 1)).sort();
+    assert.deepEqual(files, ['VenueDraft Mini.streamDeckProfile', 'VenueDraft XL.streamDeckProfile', 'VenueDraft.streamDeckProfile']);
+    const lp5 = saveLoupedeckPackages(out, out, 'darwin', 'VenueDraft', undefined, true).map((file) => file.slice(out.length + 1)).sort();
+    assert.deepEqual(lp5, ['VenueDraft for Loupedeck CT.lp5', 'VenueDraft for Loupedeck Live.lp5']);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
   }
 });
 

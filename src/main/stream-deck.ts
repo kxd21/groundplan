@@ -12,18 +12,7 @@
 
 import * as zlib from 'node:zlib';
 import { execFile, spawn } from 'node:child_process';
-import {
-  chmodSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 
 export const STREAM_DECK_PLUGIN_FILE = 'VenueDraft.streamDeckPlugin';
@@ -177,7 +166,7 @@ function run(command: string, args: string[]): Promise<{ code: number; stdout: s
 
 const STREAM_DECK_BUNDLE_ID = 'com.elgato.StreamDeck';
 
-async function streamDeckRunning(platform: NodeJS.Platform): Promise<boolean> {
+export async function streamDeckRunning(platform: NodeJS.Platform): Promise<boolean> {
   if (platform === 'darwin') return (await run('/usr/bin/pgrep', ['-x', 'Stream Deck'])).code === 0;
   if (platform === 'win32') {
     const { stdout } = await run('tasklist', ['/FI', 'IMAGENAME eq StreamDeck.exe', '/NH']);
@@ -362,4 +351,27 @@ export function zip(entries: ZipEntry[]): Buffer {
   end.writeUInt32LE(centralSize, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...locals, ...centrals, end]);
+}
+
+/** The bundled .streamDeckProfile files (VenueDraft XL, VenueDraft, VenueDraft Mini). */
+export function bundledStreamDeckProfiles(pluginDir: string): string[] {
+  const manifest = JSON.parse(readFileSync(join(pluginDir, 'manifest.json'), 'utf8')) as {
+    Profiles?: Array<{ Name?: unknown }>;
+  };
+  return (manifest.Profiles ?? [])
+    .map((profile) => (typeof profile.Name === 'string' ? join(pluginDir, `${profile.Name}.streamDeckProfile`) : ''))
+    .filter((file) => file && existsSync(file));
+}
+
+/**
+ * Copies the Stream Deck profiles into `outDir` so the person can import one
+ * again by double-clicking it (Stream Deck opens .streamDeckProfile files).
+ */
+export function saveStreamDeckProfiles(pluginDir: string, outDir: string): string[] {
+  mkdirSync(outDir, { recursive: true });
+  return bundledStreamDeckProfiles(pluginDir).map((source) => {
+    const file = join(outDir, basename(source));
+    copyFileSync(source, file);
+    return file;
+  });
 }
