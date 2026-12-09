@@ -829,7 +829,14 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             }
             const offset = nextSectionOffset(items, id);
             if (!offset) return { ok: false, reason: `section ${id} is joined at both ends; add from the section at the end of the run` };
-            const copied = await call('edit:batch', 'duplicate', [id], offset.dx, offset.dy);
+            const copied = await call(
+              'edit:batch',
+              'duplicate',
+              [id],
+              offset.dx,
+              offset.dy,
+              offset.mirrorAt ? { mirrorAt: offset.mirrorAt } : undefined,
+            );
             if (copied.doc) ctx.showDoc(copied.doc, false);
             const fresh = copied.created?.[0];
             if (!copied.ok || fresh == null) return { ok: false, reason: copied.reason ?? 'the section could not be added' };

@@ -44,6 +44,7 @@ import { buildStreamDeckPlugin, streamDeckInstalled } from './stream-deck.js';
 }
 
 import { buildScene, type Scene } from '../format/scene.js';
+import { collectJointItems } from '../renderer/src/item-joints.js';
 import { libraryThumbnail, symbolThumbnail, type Thumbnail } from '../format/thumbnail.js';
 import { toDxf } from '../format/dxf.js';
 import { applyPatch, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -8207,6 +8208,28 @@ function seedSeatingTemplate(
 
         if (touched === 0) {
           return { ok: false, reason: reasons[0] ?? 'nothing could be changed' };
+        }
+        // The next section of a staggered drape run: mirror the copy across its
+        // long axis and put its near joint back on the joint it joins, all in
+        // this one Undo step (see nextSectionOffset).
+        const mirrorAt = options?.mirrorAt;
+        if (kind === 'duplicate' && mirrorAt && created.length === 1) {
+          const copy = s.index.byId.get(created[0]!);
+          if (copy && flipNode(s.loaded.document, copy, 'vertical').ok) {
+            const scene = buildScene(s.loaded.document);
+            const joints =
+              collectJointItems(
+                scene.primitives.map((p) => ({ type: p.type, pts: p.pts, selectId: p.selectId || p.nodeId, owner: p.owner })),
+              ).get(copy.id)?.joints ?? [];
+            const near = joints.reduce<{ x: number; y: number } | null>(
+              (best, j) =>
+                !best || Math.hypot(j.x - mirrorAt.x, j.y - mirrorAt.y) < Math.hypot(best.x - mirrorAt.x, best.y - mirrorAt.y)
+                  ? j
+                  : best,
+              null,
+            );
+            if (near) moveNode(s.loaded.document, copy, mirrorAt.x - near.x, mirrorAt.y - near.y);
+          }
         }
         return { ok: true, created: created.length ? created : undefined, text: moveText };
       }, { skipRoundTripVerify });

@@ -42,6 +42,8 @@ export interface PlaceMoveOverlapOptions {
    * A drape section joined at one end swings about that joint.
    */
   pivot?: { x: number; y: number };
+  /** Duplicate only: mirror the copy and put its nearest joint on this point. */
+  mirrorAt?: { x: number; y: number };
 }
 
 export interface EditReply {

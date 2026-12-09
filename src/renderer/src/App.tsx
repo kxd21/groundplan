@@ -6286,7 +6286,7 @@ export function App() {
           disabled: !editable,
           onSelect: () => {
             void (async () => {
-              const reply = (await api.batch('duplicate', [only], offset.dx, offset.dy)) as {
+              const reply = (await api.batch('duplicate', [only], offset.dx, offset.dy, offset.mirrorAt ? { mirrorAt: offset.mirrorAt } : undefined)) as {
                 ok: boolean;
                 reason?: string;
                 doc?: Doc;
