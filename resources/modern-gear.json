@@ -3593,5 +3593,259 @@
       "circle-truss",
       "box-truss"
     ]
+  },
+  {
+    "id": "gp:par-light:astera-fp5-nyx-bulb",
+    "manufacturer": "Astera",
+    "model": "FP5 NYX Bulb",
+    "name": "Astera FP5-NYX Bulbs",
+    "category": "par-light",
+    "dimensions": {
+      "width": 27.6,
+      "depth": 27.6,
+      "height": 51.2
+    },
+    "weightLb": 0.53,
+    "specifications": {
+      "Type": "Wireless battery LED bulb, E26/E27",
+      "Dimensions source": "https://astera-led.com/products/nyx-bulb/specs"
+    },
+    "department": "Lighting"
+  },
+  {
+    "id": "gp:switcher:atem-2me-constellation-hd",
+    "manufacturer": "Blackmagic Design",
+    "model": "ATEM 2 M/E Constellation HD",
+    "name": "Blackmagic ATEM 2 M/E Constellation HD Switcher",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 71.6,
+      "height": 17.4
+    },
+    "weightLb": 6.57,
+    "specifications": {
+      "Type": "1RU live production switcher",
+      "Dimensions source": "https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:switcher:atem-2me-constellation-hd-kit",
+    "manufacturer": "Blackmagic Design",
+    "model": "ATEM 2 M/E Constellation HD",
+    "name": "Blackmagic ATEM 2 M/E Constellation HD Switcher Kit",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 71.6,
+      "height": 17.4
+    },
+    "weightLb": 6.57,
+    "specifications": {
+      "Type": "1RU live production switcher",
+      "Dimensions source": "https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:switcher:atem-2me-constellation-hd-rack-package",
+    "manufacturer": "Blackmagic Design",
+    "model": "ATEM 2 M/E Constellation HD",
+    "name": "ATEM 2 M/E Constellation HD Switcher Rack Package",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 71.6,
+      "height": 17.4
+    },
+    "weightLb": 6.57,
+    "specifications": {
+      "Type": "1RU live production switcher",
+      "Dimensions source": "https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:switcher:atem-2me-constellation-package",
+    "manufacturer": "Blackmagic Design",
+    "model": "ATEM 2 M/E Constellation HD",
+    "name": "ATEM 2 M/E Constellation Switcher Package",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 71.6,
+      "height": 17.4
+    },
+    "weightLb": 6.57,
+    "specifications": {
+      "Type": "1RU live production switcher",
+      "Dimensions source": "https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:switcher:smart-videohub-40x40",
+    "manufacturer": "Blackmagic Design",
+    "model": "Smart Videohub 12G 40x40",
+    "name": "Blackmagic Smart Video Hub 40x40",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 63,
+      "height": 34.6
+    },
+    "specifications": {
+      "Type": "2RU 12G-SDI router",
+      "Dimensions source": "https://www.fullcompass.com/prod/282659-blackmagic-design-smart-videohub-12g-40x40-12g-sdi-routing-switcher"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:switcher:pixelhue-p20-ds",
+    "manufacturer": "PixelHue",
+    "model": "P20-DS",
+    "name": "PixelHue P20-DS",
+    "category": "video-switcher",
+    "dimensions": {
+      "width": 190,
+      "depth": 197.2,
+      "height": 54.7
+    },
+    "weightLb": 23.6,
+    "specifications": {
+      "Type": "4K presentation switcher, rack mount",
+      "Dimensions source": "https://www.rentex.com/wp-content/uploads/2026/04/P20-P20-DS-Seamless-Switchers-Specifications-V1.7.1.pdf"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:control:stream-deck-xl-package",
+    "manufacturer": "Elgato",
+    "model": "Stream Deck XL",
+    "name": "Elgato Stream Deck XL Package",
+    "category": "desktop-device",
+    "dimensions": {
+      "width": 71.7,
+      "depth": 44.1,
+      "height": 13.4
+    },
+    "specifications": {
+      "Dimensions source": "https://help.elgato.com/hc/en-us/articles/18170516758157-Elgato-Stream-Deck-XL-Technical-Specifications"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:stagebox:yamaha-rio1608-d2-package",
+    "manufacturer": "Yamaha",
+    "model": "Rio1608-D2",
+    "name": "Yamaha Rio1608-D2 Stage Box Package",
+    "category": "stagebox",
+    "dimensions": {
+      "width": 189.0,
+      "depth": 144.9,
+      "height": 52.0
+    },
+    "weightLb": 21.2,
+    "specifications": {
+      "Type": "Dante I/O rack, 16 in / 8 out",
+      "Dimensions source": "https://broadcaststoreeurope.com/upload_dir/shop/Rio1608-D2_data_sheet.pdf"
+    },
+    "department": "Audio"
+  },
+  {
+    "id": "gp:laptop:macbook-pro-16",
+    "manufacturer": "Apple",
+    "model": "MacBook Pro 16-inch",
+    "name": "Macbook Pro Package",
+    "category": "laptop",
+    "dimensions": {
+      "width": 140.1,
+      "depth": 97.7,
+      "height": 6.6
+    },
+    "weightLb": 4.7,
+    "specifications": {
+      "Dimensions source": "https://support.apple.com/en-gb/121554"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:carpet:gray-bound-12x42",
+    "manufacturer": "Generic",
+    "model": "Bound carpet 12' x 42'",
+    "name": "Gray Bound Carpet (12' X 42')",
+    "category": "carpet",
+    "dimensions": {
+      "width": 1440,
+      "depth": 5040
+    },
+    "specifications": {
+      "Dimensions source": "Size from the item description"
+    },
+    "department": "Stage & Scenic"
+  },
+  {
+    "id": "gp:carpet:gray-bound-8x42",
+    "manufacturer": "Generic",
+    "model": "Bound carpet 8' x 42'",
+    "name": "Gray Bound Carpet (8' X 42')",
+    "category": "carpet",
+    "dimensions": {
+      "width": 960,
+      "depth": 5040
+    },
+    "specifications": {
+      "Dimensions source": "Size from the item description"
+    },
+    "department": "Stage & Scenic"
+  },
+  {
+    "id": "gp:drape-upright:cross-base",
+    "manufacturer": "Generic",
+    "model": "Cross base",
+    "name": "Cross Base - Black",
+    "category": "cross-base",
+    "dimensions": {
+      "width": 240,
+      "depth": 240
+    },
+    "specifications": {
+      "Plan footprint": "typical 24in four-leg cross base",
+      "Dimensions source": "Nominal size; no published size for this item"
+    },
+    "department": "Drape"
+  },
+  {
+    "id": "gp:power:distro-400a",
+    "manufacturer": "Generic",
+    "model": "400A distro",
+    "name": "400A Power Distribution",
+    "category": "power",
+    "dimensions": {
+      "width": 300,
+      "depth": 240
+    },
+    "specifications": {
+      "Service": "400A, 3 phase",
+      "Plan footprint": "typical rolling road-case distro",
+      "Dimensions source": "Nominal size; no published size for this item"
+    },
+    "department": "Power"
+  },
+  {
+    "id": "gp:sign:exit-white",
+    "manufacturer": "Generic",
+    "model": "Exit sign, white",
+    "name": "Exit Sign - White",
+    "category": "sign",
+    "dimensions": {
+      "width": 140,
+      "depth": 40
+    },
+    "specifications": {
+      "Dimensions source": "Nominal size from the item description"
+    },
+    "department": "Venue"
   }
 ]

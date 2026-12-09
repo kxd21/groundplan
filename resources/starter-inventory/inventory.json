@@ -27300,6 +27300,56 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_mr1fru",
+      "name": "400A Power Distribution",
+      "department": "Power",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 300,
+      "height": 240,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic 400A distro. Service: 400A, 3 phase Plan footprint: typical rolling road-case distro Dimensions: Nominal size; no published size for this item",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -150,
+              -120,
+              150,
+              -120,
+              150,
+              120,
+              -150,
+              120
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              22.5,
+              -84,
+              -37.5,
+              6,
+              30,
+              -6,
+              -22.5,
+              84
+            ],
+            "closed": false
+          }
+        ],
+        "width": 300,
+        "height": 240
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_gear_yjf7pj",
       "name": "55\" Display on Floor Stand",
       "department": "Video",
@@ -27755,6 +27805,117 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_va3mwk",
+      "name": "Astera FP5-NYX Bulbs",
+      "department": "Lighting",
+      "category": "par-light",
+      "view": "plan",
+      "width": 27.6,
+      "height": 27.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Astera FP5 NYX Bulb. Type: Wireless battery LED bulb, E26/E27 Weight: 0.53 lb Dimensions: https://astera-led.com/products/nyx-bulb/specs",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              13.8,
+              0,
+              13.5,
+              2.7,
+              12.7,
+              5.3,
+              11.5,
+              7.7,
+              9.8,
+              9.8,
+              7.7,
+              11.5,
+              5.3,
+              12.7,
+              2.7,
+              13.5,
+              0,
+              13.8,
+              -2.7,
+              13.5,
+              -5.3,
+              12.7,
+              -7.7,
+              11.5,
+              -9.8,
+              9.8,
+              -11.5,
+              7.7,
+              -12.7,
+              5.3,
+              -13.5,
+              2.7,
+              -13.8,
+              0,
+              -13.5,
+              -2.7,
+              -12.7,
+              -5.3,
+              -11.5,
+              -7.7,
+              -9.8,
+              -9.8,
+              -7.7,
+              -11.5,
+              -5.3,
+              -12.7,
+              -2.7,
+              -13.5,
+              0,
+              -13.8,
+              2.7,
+              -13.5,
+              5.3,
+              -12.7,
+              7.7,
+              -11.5,
+              9.8,
+              -9.8,
+              11.5,
+              -7.7,
+              12.7,
+              -5.3,
+              13.5,
+              -2.7
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -13.8,
+              -6.9,
+              -13.8,
+              6.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              13.8,
+              -6.9,
+              13.8,
+              6.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 27.6,
+        "height": 27.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_gear_yy40qz",
       "name": "ATEM 2 M/E Constellation 4K",
       "department": "Video",
@@ -27795,6 +27956,98 @@
         ],
         "width": 190,
         "height": 92.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_dbhwv3",
+      "name": "ATEM 2 M/E Constellation HD Switcher Rack Package",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 71.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Blackmagic Design ATEM 2 M/E Constellation HD. Type: 1RU live production switcher Weight: 6.57 lb Dimensions: https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -35.8,
+              95,
+              -35.8,
+              95,
+              35.8,
+              -95,
+              35.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              26.9,
+              95,
+              26.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 71.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_w5gofe",
+      "name": "ATEM 2 M/E Constellation Switcher Package",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 71.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Blackmagic Design ATEM 2 M/E Constellation HD. Type: 1RU live production switcher Weight: 6.57 lb Dimensions: https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -35.8,
+              95,
+              -35.8,
+              95,
+              35.8,
+              -95,
+              35.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              26.9,
+              95,
+              26.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 71.6
       },
       "mappedBy": "user",
       "mapReason": "Groundplan modern gear",
@@ -29484,6 +29737,144 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library AV.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_gczlcu",
+      "name": "Blackmagic ATEM 2 M/E Constellation HD Switcher",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 71.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Blackmagic Design ATEM 2 M/E Constellation HD. Type: 1RU live production switcher Weight: 6.57 lb Dimensions: https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -35.8,
+              95,
+              -35.8,
+              95,
+              35.8,
+              -95,
+              35.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              26.9,
+              95,
+              26.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 71.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1c7lwdn",
+      "name": "Blackmagic ATEM 2 M/E Constellation HD Switcher Kit",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 71.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Blackmagic Design ATEM 2 M/E Constellation HD. Type: 1RU live production switcher Weight: 6.57 lb Dimensions: https://fullcompass.com/prod/610130-blackmagic-design-atem-2-m-e-constellation-hd-live-production-switcher",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -35.8,
+              95,
+              -35.8,
+              95,
+              35.8,
+              -95,
+              35.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              26.9,
+              95,
+              26.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 71.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1nokfk0",
+      "name": "Blackmagic Smart Video Hub 40x40",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 63,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Blackmagic Design Smart Videohub 12G 40x40. Type: 2RU 12G-SDI router Dimensions: https://www.fullcompass.com/prod/282659-blackmagic-design-smart-videohub-12g-40x40-12g-sdi-routing-switcher",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -31.5,
+              95,
+              -31.5,
+              95,
+              31.5,
+              -95,
+              31.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              23.6,
+              95,
+              23.6
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 63
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -35591,6 +35982,201 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1wqji5m",
+      "name": "Cross Base - Black",
+      "department": "Drape",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 240,
+      "height": 240,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Cross base. Plan footprint: typical 24in four-leg cross base Dimensions: Nominal size; no published size for this item",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -120,
+              -120,
+              120,
+              120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -120,
+              120,
+              120,
+              -120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              14.4,
+              0,
+              13.3,
+              5.5,
+              10.2,
+              10.2,
+              5.5,
+              13.3,
+              0,
+              14.4,
+              -5.5,
+              13.3,
+              -10.2,
+              10.2,
+              -13.3,
+              5.5,
+              -14.4,
+              0,
+              -13.3,
+              -5.5,
+              -10.2,
+              -10.2,
+              -5.5,
+              -13.3,
+              0,
+              -14.4,
+              5.5,
+              -13.3,
+              10.2,
+              -10.2,
+              13.3,
+              -5.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -102,
+              -110.4,
+              -103.1,
+              -106.2,
+              -106.2,
+              -103.1,
+              -110.4,
+              -102,
+              -114.6,
+              -103.1,
+              -117.7,
+              -106.2,
+              -118.8,
+              -110.4,
+              -117.7,
+              -114.6,
+              -114.6,
+              -117.7,
+              -110.4,
+              -118.8,
+              -106.2,
+              -117.7,
+              -103.1,
+              -114.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              118.8,
+              -110.4,
+              117.7,
+              -106.2,
+              114.6,
+              -103.1,
+              110.4,
+              -102,
+              106.2,
+              -103.1,
+              103.1,
+              -106.2,
+              102,
+              -110.4,
+              103.1,
+              -114.6,
+              106.2,
+              -117.7,
+              110.4,
+              -118.8,
+              114.6,
+              -117.7,
+              117.7,
+              -114.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              118.8,
+              110.4,
+              117.7,
+              114.6,
+              114.6,
+              117.7,
+              110.4,
+              118.8,
+              106.2,
+              117.7,
+              103.1,
+              114.6,
+              102,
+              110.4,
+              103.1,
+              106.2,
+              106.2,
+              103.1,
+              110.4,
+              102,
+              114.6,
+              103.1,
+              117.7,
+              106.2
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -102,
+              110.4,
+              -103.1,
+              114.6,
+              -106.2,
+              117.7,
+              -110.4,
+              118.8,
+              -114.6,
+              117.7,
+              -117.7,
+              114.6,
+              -118.8,
+              110.4,
+              -117.7,
+              106.2,
+              -114.6,
+              103.1,
+              -110.4,
+              102,
+              -106.2,
+              103.1,
+              -103.1,
+              106.2
+            ],
+            "closed": true
+          }
+        ],
+        "width": 240,
+        "height": 240
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_354649035f20",
       "name": "Cutting Board",
       "department": "Other Catering",
@@ -36560,6 +37146,43 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1otzwn9",
+      "name": "Elgato Stream Deck XL Package",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 71.7,
+      "height": 44.1,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Elgato Stream Deck XL. Dimensions: https://help.elgato.com/hc/en-us/articles/18170516758157-Elgato-Stream-Deck-XL-Technical-Specifications",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -35.8,
+              -22,
+              35.9,
+              -22,
+              35.9,
+              22.1,
+              -35.8,
+              22.1
+            ],
+            "closed": true
+          }
+        ],
+        "width": 71.7,
+        "height": 44.1
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_dabdb63aa9f1",
       "name": "Eliminator",
       "department": "Games",
@@ -36724,6 +37347,63 @@
       "provenanceIds": [],
       "peakQuantity": 0,
       "notes": "Generic Exit sign. Dimensions: Nominal size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -70,
+              -20,
+              70,
+              -20,
+              70,
+              20,
+              -70,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -42,
+              0,
+              42,
+              0
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              21,
+              -12,
+              42,
+              0,
+              21,
+              12
+            ],
+            "closed": false
+          }
+        ],
+        "width": 140,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_qz74t5",
+      "name": "Exit Sign - White",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 140,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Exit sign, white. Dimensions: Nominal size from the item description",
       "tracedIcon": {
         "paths": [
           {
@@ -40773,6 +41453,106 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_tph6f3",
+      "name": "Gray Bound Carpet (12' X 42')",
+      "department": "Stage & Scenic",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 1440,
+      "height": 5040,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Bound carpet 12' x 42'. Dimensions: Size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -720,
+              -2520,
+              720,
+              -2520,
+              720,
+              2520,
+              -720,
+              2520
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -700,
+              -2500,
+              700,
+              -2500,
+              700,
+              2500,
+              -700,
+              2500
+            ],
+            "closed": true
+          }
+        ],
+        "width": 1440,
+        "height": 5040
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1safsk2",
+      "name": "Gray Bound Carpet (8' X 42')",
+      "department": "Stage & Scenic",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 960,
+      "height": 5040,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Bound carpet 8' x 42'. Dimensions: Size from the item description",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -480,
+              -2520,
+              480,
+              -2520,
+              480,
+              2520,
+              -480,
+              2520
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -460,
+              -2500,
+              460,
+              -2500,
+              460,
+              2500,
+              -460,
+              2500
+            ],
+            "closed": true
+          }
+        ],
+        "width": 960,
+        "height": 5040
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_d0717847d061",
       "name": "Griddle",
       "department": "Other Catering",
@@ -43048,6 +43828,78 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_tj0w2",
+      "name": "Macbook Pro Package",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 140.1,
+      "height": 97.7,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Apple MacBook Pro 16-inch. Weight: 4.7 lb Dimensions: https://support.apple.com/en-gb/121554",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -70,
+              -48.8,
+              70.1,
+              -48.8,
+              70.1,
+              48.9,
+              -70,
+              48.9
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -70,
+              -40.1,
+              70.1,
+              -40.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -60.2,
+              -30.3,
+              60.2,
+              -30.3,
+              60.2,
+              5.9,
+              -60.2,
+              5.9
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -21,
+              14.7,
+              21,
+              14.7,
+              21,
+              42,
+              -21,
+              42
+            ],
+            "closed": true
+          }
+        ],
+        "width": 140.1,
+        "height": 97.7
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_3b58d1f3371d",
       "name": "Malpractice",
       "department": "Games",
@@ -45271,6 +46123,52 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Catering.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1l204sg",
+      "name": "PixelHue P20-DS",
+      "department": "Video",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 190,
+      "height": 197.2,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "PixelHue P20-DS. Type: 4K presentation switcher, rack mount Weight: 23.6 lb Dimensions: https://www.rentex.com/wp-content/uploads/2026/04/P20-P20-DS-Seamless-Switchers-Specifications-V1.7.1.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -95,
+              -98.6,
+              95,
+              -98.6,
+              95,
+              98.6,
+              -95,
+              98.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -95,
+              73.9,
+              95,
+              73.9
+            ],
+            "closed": false
+          }
+        ],
+        "width": 190,
+        "height": 197.2
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
@@ -52898,6 +53796,52 @@
     {
       "id": "li_gear_oobkfp",
       "name": "Yamaha Rio1608-D2 Stage Box",
+      "department": "Audio",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 189,
+      "height": 144.9,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Yamaha Rio1608-D2. Type: Dante I/O rack, 16 in / 8 out Weight: 21.2 lb Dimensions: https://broadcaststoreeurope.com/upload_dir/shop/Rio1608-D2_data_sheet.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -94.5,
+              -72.4,
+              94.5,
+              -72.4,
+              94.5,
+              72.5,
+              -94.5,
+              72.5
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -94.5,
+              54.3,
+              94.5,
+              54.3
+            ],
+            "closed": false
+          }
+        ],
+        "width": 189,
+        "height": 144.9
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1tm1p2w",
+      "name": "Yamaha Rio1608-D2 Stage Box Package",
       "department": "Audio",
       "category": "not-drawn",
       "view": "plan",

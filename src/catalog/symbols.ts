@@ -79,6 +79,9 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   'video-switcher': [19, 9],
   case: [48, 24],
   sign: [14, 4],
+  laptop: [14, 10],
+  carpet: [96, 144],
+  'cross-base': [24, 24],
 };
 
 const MM = INCH / 25.4;
@@ -412,6 +415,40 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       // Rack unit: front panel along the bottom edge.
       paths.push(rect(-hw, -hd, hw, hd));
       paths.push(line(-hw, hd * 0.75, hw, hd * 0.75));
+      break;
+    }
+
+    case 'laptop': {
+      // Open lid seen from above: the keyboard deck, the hinge line at the
+      // back, and the trackpad.
+      paths.push(rect(-hw, -hd, hw, hd));
+      paths.push(line(-hw, -hd * 0.82, hw, -hd * 0.82));
+      paths.push(rect(-hw * 0.86, -hd * 0.62, hw * 0.86, hd * 0.12));
+      paths.push(rect(-hw * 0.3, hd * 0.3, hw * 0.3, hd * 0.86));
+      break;
+    }
+
+    case 'carpet': {
+      // Bound edge: an inset border at about 2in, the binding tape.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const bind = Math.min(2 * INCH, hw * 0.2, hd * 0.2);
+      paths.push(rect(-hw + bind, -hd + bind, hw - bind, hd - bind));
+      break;
+    }
+
+    case 'cross-base': {
+      // Four legs in an X with the upright socket at the centre.
+      paths.push(line(-hw, -hd, hw, hd));
+      paths.push(line(-hw, hd, hw, -hd));
+      paths.push(circle(0, 0, Math.min(hw, hd) * 0.12, 16));
+      for (const [x, y] of [
+        [-hw, -hd],
+        [hw, -hd],
+        [hw, hd],
+        [-hw, hd],
+      ] as const) {
+        paths.push(circle(x * 0.92, y * 0.92, Math.min(hw, hd) * 0.07, 12));
+      }
       break;
     }
 
