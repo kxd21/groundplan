@@ -119,6 +119,7 @@ import {
 import type { Scene } from '../../format/scene.js';
 import type { PlanBackground } from '../../format/companion.js';
 import RoomPanel from './RoomPanel.js';
+import { fittingPrintSetup } from './print-fit.js';
 import { countFurniture } from './furniture-counts.js';
 import ObjectPalette from './ObjectPalette.js';
 import PlanToolDock, { type PlanToolDockSide } from './PlanToolDock.js';
@@ -5645,6 +5646,31 @@ export function App() {
       alternateOrientation: printLandscape ? 'Portrait' : 'Landscape',
     };
   }, [doc, printLandscape, printPaper, printScale, printableLayers]);
+  // Opening Export: keep the saved scale if the plan fits, otherwise turn the
+  // sheet or step down to the largest measurable scale that shows all of it,
+  // so the dialog never opens on a cropped drawing. Runs once per opening;
+  // what the user picks after that is theirs.
+  const printFittedRef = useRef(false);
+  useEffect(() => {
+    if (!printOpen) {
+      printFittedRef.current = false;
+      return;
+    }
+    if (printFittedRef.current || !printPreview) return;
+    printFittedRef.current = true;
+    const paper = PRINT_PAPERS[printPaper] ?? PRINT_PAPERS.Tabloid;
+    const next = fittingPrintSetup({
+      drawingWidth: printPreview.drawingWidth,
+      drawingHeight: printPreview.drawingHeight,
+      paper,
+      scales: PRINT_SCALES,
+      scaleId: printScale,
+      landscape: printLandscape,
+    });
+    if (next.scaleId !== printScale) setPrintScale(next.scaleId);
+    if (next.landscape !== printLandscape) setPrintLandscape(next.landscape);
+  }, [printOpen, printPreview, printPaper, printScale, printLandscape]);
+
   /** Placed items no loaded shape library draws (dashed stand-ins on the plan). */
   const missingLibraryItems = useMemo(
     () => (doc?.scene.unresolved ?? []).reduce((n, item) => n + item.count, 0),
@@ -10695,11 +10721,39 @@ export function App() {
                 </div>
 
                 <footer className="print-dialog-footer">
-                  <span>
-                    {visible.size === 0
-                      ? 'Show at least one layer before printing.'
-                      : 'Creates a sharp, single-page vector PDF.'}
-                  </span>
+                  {/* The Export button promised DXF and SVG; they lived only in
+                      the … menu. The other formats sit here, beside the PDF. */}
+                  <div className="print-dialog-formats" role="group" aria-label="Other formats">
+                    {visible.size === 0 ? (
+                      <span>Show at least one layer before printing.</span>
+                    ) : (
+                      <>
+                        <span>Or save as</span>
+                        <button
+                          type="button"
+                          disabled={printBusy}
+                          data-tooltip="CAD drawing for Vectorworks, AutoCAD or Spotlight"
+                          onClick={() => {
+                            setPrintOpen(false);
+                            void exportDxf();
+                          }}
+                        >
+                          DXF…
+                        </button>
+                        <button
+                          type="button"
+                          disabled={printBusy}
+                          data-tooltip="Vector image for a website, Keynote or Illustrator"
+                          onClick={() => {
+                            setPrintOpen(false);
+                            void exportSvg();
+                          }}
+                        >
+                          SVG…
+                        </button>
+                      </>
+                    )}
+                  </div>
                   <div>
                     <button type="button" onClick={() => setPrintOpen(false)} disabled={printBusy}>Cancel</button>
                     <button

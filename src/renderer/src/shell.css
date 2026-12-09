@@ -4469,3 +4469,25 @@
   box-shadow: none !important;
   text-align: right;
 }
+
+/* ── Export dialog footer ─────────────────────────────────────────────── */
+/* DXF and SVG sit at the left as quiet secondary buttons; Save PDF is the
+   one filled, accent button, the same as every other dialog's main action. */
+.app[data-theme] .print-dialog-footer > .print-dialog-formats {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--sh-ink-2);
+  font-size: 12px;
+}
+.app[data-theme] .print-dialog-footer > .print-dialog-formats button {
+  min-width: 0;
+  padding: 0 10px;
+}
+.app[data-theme] .print-dialog-footer button.btn-primary,
+.app[data-theme] .print-dialog-footer button.btn-primary:hover:not(:disabled) {
+  background: var(--sh-accent-fill, #0071e3);
+  border-color: transparent;
+  color: var(--sh-accent-ink, #fff);
+}
