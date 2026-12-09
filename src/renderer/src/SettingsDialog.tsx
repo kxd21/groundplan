@@ -249,8 +249,6 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
   const drawing = settings.drawing;
   const colors: DefaultColors = { ...COLOR_DEFAULTS, ...(settings.colors ?? {}) };
   const snapLabel = SNAP_STEPS.find(([value]) => value === drawing.snapStep)?.[1] ?? 'Custom';
-  const openPanelCount = [appPreferences.railOpen, appPreferences.inspectorOpen, appPreferences.toolDockOpen]
-    .filter(Boolean).length;
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
@@ -591,7 +589,6 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                 <div className="settings-health-strip" aria-label="Current application settings summary">
                   <span><small>Theme</small><strong>{appPreferences.appearance === 'system' ? 'System' : appPreferences.appearance === 'dark' ? 'Dark' : 'Light'}</strong></span>
                   <span><small>Density</small><strong>{appPreferences.density === 'compact' ? 'Compact' : 'Comfortable'}</strong></span>
-                  <span><small>Panels open</small><strong>{openPanelCount}/3</strong></span>
                 </div>
 
                 <section className="settings-card">
@@ -604,24 +601,24 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                 </section>
 
                 <section className="settings-card">
-                  <div className="settings-card-title"><strong>Workspace panels</strong><span>Choose the surfaces that stay visible while planning.</span></div>
+                  <div className="settings-card-title"><strong>Side panels</strong><span>The panels open beside the plan. The side rail opens and closes them too.</span></div>
                   <div className="settings-check-grid three">
-                    <label className="setting-check"><input type="checkbox" checked={appPreferences.railOpen} onChange={(event) => patchApp({ railOpen: event.target.checked })} /><span><strong>Browse / Place rail</strong><small>Recent plans and equipment stamping.</small></span></label>
-                    <label className="setting-check"><input type="checkbox" checked={appPreferences.inspectorOpen} onChange={(event) => patchApp({ inspectorOpen: event.target.checked })} /><span><strong>Inspect panel</strong><small>Layers, properties, and room tools.</small></span></label>
-                    <label className="setting-check"><input type="checkbox" checked={appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockOpen: event.target.checked })} /><span><strong>Draw tools dock</strong><small>Movable drawing-tool shelf.</small></span></label>
+                    <label className="setting-check"><input type="checkbox" checked={appPreferences.railOpen} onChange={(event) => patchApp({ railOpen: event.target.checked })} /><span><strong>Assets</strong><small>Gear library, lists and pull sheet.</small></span></label>
+                    <label className="setting-check"><input type="checkbox" checked={appPreferences.inspectorOpen} onChange={(event) => patchApp({ inspectorOpen: event.target.checked })} /><span><strong>Properties</strong><small>Properties, Layers and Room tabs.</small></span></label>
+                    <label className="setting-check"><input type="checkbox" checked={appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockOpen: event.target.checked })} /><span><strong>Draw</strong><small>Every drawing tool with its shortcut key.</small></span></label>
                   </div>
                 </section>
 
                 <section className="settings-card">
-                  <div className="settings-card-title"><strong>Side toolbar</strong><span>Default position and footprint of the movable tool palette.</span></div>
+                  <div className="settings-card-title"><strong>Draw panel</strong><span>Where the Draw panel sits and how large it is.</span></div>
                   <div className="settings-grid two">
                     <div className="setting"><label htmlFor="s-dock-side">Dock position</label><select id="s-dock-side" value={appPreferences.toolDockSide} disabled={!appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockSide: event.target.value as SettingsAppPreferences['toolDockSide'] })}><option value="left">Left</option><option value="right">Right</option><option value="floating">Floating</option></select></div>
                     <div className="setting"><label htmlFor="s-dock-size">Toolbar size</label><select id="s-dock-size" value={appPreferences.toolDockCompact ? 'compact' : 'standard'} disabled={!appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockCompact: event.target.value === 'compact' })}><option value="standard">Standard</option><option value="compact">Compact</option></select></div>
                   </div>
                   <p className={`settings-note${appPreferences.toolDockOpen ? '' : ' is-dependency-warning'}`}>
                     {appPreferences.toolDockOpen
-                      ? 'Tool order and hidden tools stay on the gear button on the Draw dock.'
-                      : 'Turn on Draw tools dock under Workspace panels to change its position or size.'}
+                      ? 'Tool order and hidden tools are on the gear button in the Draw panel.'
+                      : 'Turn on Draw under Side panels to change its position or size.'}
                   </p>
                 </section>
 

@@ -728,6 +728,11 @@ export function PlanCanvas({
   const [guides, setGuides] = useState<SnapGuides>({});
   const viewRef = useRef(view);
   const queuedViewRef = useRef<View | null>(null);
+  /**
+   * The sheet size the current view was laid out for. A fit records the size
+   * it fitted to, so a resize that lands after it is not shifted twice.
+   */
+  const sheetSizeRef = useRef({ width: 0, height: 0 });
   const viewFrameRef = useRef<number | null>(null);
   const hoverFrameRef = useRef<number | null>(null);
   const hoverPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -1037,9 +1042,34 @@ export function PlanCanvas({
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const observer = new ResizeObserver(() => setSize({ width: el.clientWidth, height: el.clientHeight }));
+    // Opening or closing a side panel resizes the sheet. The view used to keep
+    // its top-left offset, so the plan slid sideways (half of it off screen
+    // when the gear library opened). Shift the offset by half the change so the
+    // point at the middle of the sheet stays at the middle.
+    sheetSizeRef.current = { width: el.clientWidth, height: el.clientHeight };
+    const observer = new ResizeObserver(() => {
+      const next = { width: el.clientWidth, height: el.clientHeight };
+      const last = sheetSizeRef.current;
+      const dx = (next.width - last.width) / 2;
+      const dy = (next.height - last.height) / 2;
+      const settled = last.width >= 10 && last.height >= 10 && next.width >= 10 && next.height >= 10;
+      sheetSizeRef.current = next;
+      if (settled && (dx || dy)) {
+        const moved = rotateVector({ x: dx, y: dy }, -targetRotationRef.current);
+        const shift = (v: View): View => ({ ...v, offsetX: v.offsetX + moved.x, offsetY: v.offsetY + moved.y });
+        // From React's latest state, not viewRef: a fit earlier in this same
+        // frame may not have reached the ref's sync effect yet.
+        if (queuedViewRef.current) queuedViewRef.current = shift(queuedViewRef.current);
+        setView((current) => {
+          const shifted = shift(current);
+          viewRef.current = shifted;
+          return shifted;
+        });
+      }
+      setSize(next);
+    });
     observer.observe(el);
-    setSize({ width: el.clientWidth, height: el.clientHeight });
+    setSize(sheetSizeRef.current);
     return () => observer.disconnect();
   }, []);
 
@@ -1084,6 +1114,7 @@ export function PlanCanvas({
     const width = el ? el.clientWidth : size.width;
     const height = el ? el.clientHeight : size.height;
     if (width < 10 || height < 10) return false;
+    sheetSizeRef.current = { width, height };
 
     // A turned view is fitted by the room's footprint as it shows on screen,
     // and centred on the point the view turns about. Rulers are hidden while
@@ -1369,8 +1400,20 @@ export function PlanCanvas({
           ctx.font = `${style?.italic ? 'italic ' : ''}${style?.bold ? '700' : '400'} ${fontPx}px "${family}", -apple-system, "Segoe UI", sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
+          // A dimension's value sits on the middle of its own line. Room
+          // Viewer breaks the line behind the number; without that the line
+          // ran straight through it and read as struck out.
+          const knockout = p.discipline === 'measurements' && !isSelected && !isHovered;
           lines.forEach((line, index) => {
             const y = (index - (lines.length - 1) / 2) * lineHeight;
+            if (knockout) {
+              const width = ctx.measureText(line).width;
+              const pad = fontPx * 0.25;
+              const ink = ctx.fillStyle;
+              ctx.fillStyle = sheet;
+              ctx.fillRect(-width / 2 - pad, y - fontPx * 0.6, width + pad * 2, fontPx * 1.2);
+              ctx.fillStyle = ink;
+            }
             ctx.fillText(line, 0, y);
             if (style?.underline || style?.strikeOut) {
               const half = ctx.measureText(line).width / 2;

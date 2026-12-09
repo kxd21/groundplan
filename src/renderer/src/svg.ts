@@ -243,6 +243,10 @@ export function toSvg(
           `font-family="${family}, Arial, sans-serif" font-weight="${typography?.bold ? 700 : 400}" ` +
           `font-style="${typography?.italic ? 'italic' : 'normal'}"${decorations ? ` text-decoration="${decorations}"` : ''} ` +
           `fill="${stroke}" text-anchor="middle" dominant-baseline="middle" ` +
+          // A dimension's value breaks its own line, as Room Viewer prints it.
+          (p.discipline === 'measurements'
+            ? `stroke="#ffffff" stroke-width="${n(size * 0.45)}" stroke-linejoin="round" paint-order="stroke" `
+            : '') +
           `transform="rotate(${n(typography?.angleDegrees ?? 0)} ${n(p.pts[0])} ${n(p.pts[1])})">${content}</text>`,
       );
       continue;
