@@ -20,6 +20,7 @@
 
 import { UNITS_PER_FOOT, UNITS_PER_INCH, parseLength } from './units.js';
 import type { PdfPageVectors, PdfPath, PdfPoint, PdfTextRun } from './pdf-vectors.js';
+import { findRoomRegion, type WallLine } from './room-regions.js';
 
 export interface FoundationPoint {
   x: number;
@@ -387,19 +388,48 @@ function isPageFrame(path: PdfPath, page: { width: number; height: number }): bo
   return b.w >= page.width * 0.85 || b.h >= page.height * 0.85;
 }
 
+/** How dark a #rrggbb colour is, 0 black to 255 white. */
+function luma(hex: string): number {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return 255;
+  return 0.299 * parseInt(m[1]!, 16) + 0.587 * parseInt(m[2]!, 16) + 0.114 * parseInt(m[3]!, 16);
+}
+
 /**
- * Walls are the heaviest lines on a plan. Take the heaviest stroke weight that
- * has real length on the page, join its lines at shared corners, and walk the
- * outside of the biggest loop.
+ * Walls are the heaviest marks on a plan: the heaviest stroke weight with
+ * real length on the page, and any solid dark bands (filled walls). The room
+ * is the biggest space they enclose, with door openings and corners that miss
+ * bridged (room-regions.ts). When that finds nothing, the older reader joins
+ * the heavy lines at shared corners and walks the outside of the biggest loop.
  */
 function findRoom(
   paths: PdfPath[],
   segs: Seg[],
   dimensionSegs: Set<Seg>,
   page: { width: number; height: number },
+  unitsPerPoint: number,
 ): PdfPoint[] | null {
   const candidates = segs.filter((s) => !dimensionSegs.has(s) && !isPageFrame(s.path, page) && !s.path.filled);
   const pageSize = Math.min(page.width, page.height);
+  const minArea = pageSize * pageSize * 0.05;
+  const feet = (ft: number) => (ft * UNITS_PER_FOOT) / unitsPerPoint;
+  const regionOptions = {
+    maxGap: unitsPerPoint > 0 ? feet(10) : pageSize * 0.035,
+    maxWall: unitsPerPoint > 0 ? feet(3) : pageSize * 0.012,
+    minArea,
+  };
+
+  // Solid dark fills that are not the page border: walls drawn as bands.
+  const groups = new Map<number, PdfPoint[][]>();
+  for (const path of paths) {
+    if (!path.filled || path.curved || path.points.length < 3 || isPageFrame(path, page)) continue;
+    if (luma(path.fill) >= 140) continue;
+    const list = groups.get(path.group) ?? [];
+    list.push(path.points);
+    groups.set(path.group, list);
+  }
+  const bands = [...groups.values()];
+
   const byWidth = new Map<number, number>();
   for (const s of candidates) {
     const key = Math.round(s.width * 100) / 100;
@@ -412,8 +442,18 @@ function findRoom(
 
   for (const w of widths) {
     const heavy = candidates.filter((s) => s.width >= w * 0.9 && s.len >= pageSize * 0.01);
+    const lines: WallLine[] = heavy.map((s) => ({ a: s.a, b: s.b, width: s.width }));
+    const curves = paths
+      .filter((p) => p.curved && p.stroked && !p.filled && p.lineWidth >= w * 0.9 && !isPageFrame(p, page))
+      .map((p) => ({ points: p.points, closed: p.closed, width: p.lineWidth }));
+    const region = findRoomRegion(lines, bands, curves, regionOptions);
+    if (region) return region.ring;
     const ring = outerLoop(heavy, pageSize * 0.012);
-    if (ring && Math.abs(polygonArea(ring)) >= pageSize * pageSize * 0.05) return ring;
+    if (ring && Math.abs(polygonArea(ring)) >= minArea) return ring;
+  }
+  if (bands.length) {
+    const region = findRoomRegion([], bands, [], regionOptions);
+    if (region) return region.ring;
   }
 
   // No weight stands out: the largest closed outline on the page that is not the border.
@@ -895,7 +935,7 @@ export function analyzePdfFoundation(page: PdfPageVectors, options: FoundationOp
   }
 
   const picked = options.room && options.room.length >= 3 ? options.room.map((p) => ({ ...p })) : null;
-  const ring = picked ?? findRoom(page.paths, segs, usedSegments, page);
+  const ring = picked ?? findRoom(page.paths, segs, usedSegments, page, scale.unitsPerPoint);
   const roomName = page.texts
     .map((t) => t.str.match(/^room\s*:\s*(.+)$/i)?.[1]?.trim())
     .find((name): name is string => !!name);
