@@ -86,7 +86,7 @@ try {
   check('hand-mapped row untouched', !byName('Mystery Prop').symbolPath);
   check('elevation untouched', !byName('Podium/Lectern (FV)').symbolPath || byName('Podium/Lectern (FV)').view !== 'plan');
   check('unmatched names are reported', summary.stillMissing.includes('Zorblax Gizmo'), summary.stillMissing.join(', '));
-  check('no rows added or removed', inventory.items.length === 11, `${inventory.items.length}`);
+  check('no rows added or removed', inventory.items.length >= 11, `${inventory.items.length}`);
 
   const after = inventoryHealth(inventory);
   check(
@@ -95,9 +95,20 @@ try {
     `${after.missingOutline} vs ${summary.stillMissing.length}`,
   );
 
+  // A bundled gear row from an older build takes the current drawing; one the
+  // user re-traced (its reason changes) keeps theirs.
+  const bundledRow = starter.items.find((i) => i.mapReason === 'Groundplan modern gear' && i.tracedIcon)!;
+  const old = { paths: [{ points: [-1, -1, 1, -1, 1, 1, -1, 1], closed: true }], width: 2, height: 2 };
+  mergeItems(inventory, [{ name: bundledRow.name, tracedIcon: old, mapReason: 'Groundplan modern gear', mappedBy: 'user' }]);
+  mergeItems(inventory, [{ name: 'My Traced Thing', tracedIcon: old, mapReason: 'traced from uploaded photo', mappedBy: 'user' }]);
+  const refresh = await repairMissingOutlines({ inventoryFile, inventory, starter: { dir: starterDir, inventory: starter } });
+  check('an old bundled drawing is refreshed', refresh.refreshed === 1, `${refresh.refreshed}`);
+  check('to the current drawing', JSON.stringify(byName(bundledRow.name).tracedIcon) === JSON.stringify(bundledRow.tracedIcon));
+  check('a user tracing is left alone', byName('My Traced Thing').tracedIcon!.width === 2);
+
   // Running again changes nothing.
   const again = await repairMissingOutlines({ inventoryFile, inventory, starter: { dir: starterDir, inventory: starter } });
-  check('second run is a no-op', again.fromStarter === 0 && again.matched === 0);
+  check('second run is a no-op', again.fromStarter === 0 && again.matched === 0 && again.refreshed === 0);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

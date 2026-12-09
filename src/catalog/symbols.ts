@@ -131,6 +131,67 @@ function line(x0: number, y0: number, x1: number, y1: number): SymbolPath {
   return { points: [x0, y0, x1, y1], closed: false };
 }
 
+function roundRect(x0: number, y0: number, x1: number, y1: number, r: number, steps = 4): SymbolPath {
+  const rr = Math.max(0, Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2));
+  if (rr <= 0) return rect(x0, y0, x1, y1);
+  const points: number[] = [];
+  const corner = (cx: number, cy: number, from: number) => {
+    for (let i = 0; i <= steps; i++) {
+      const a = ((from + (90 * i) / steps) * Math.PI) / 180;
+      points.push(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    }
+  };
+  corner(x1 - rr, y0 + rr, 270);
+  corner(x1 - rr, y1 - rr, 0);
+  corner(x0 + rr, y1 - rr, 90);
+  corner(x0 + rr, y0 + rr, 180);
+  return { points, closed: true };
+}
+
+/** A row of evenly spaced items across [x0, x1], centred in each cell. */
+function spread(count: number, x0: number, x1: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) out.push(x0 + ((x1 - x0) * (i + 0.5)) / count);
+  return out;
+}
+
+/** A grid of small key/pad squares filling a box, with a gap between them. */
+function keyGrid(x0: number, y0: number, x1: number, y1: number, cols: number, rows: number, gap = 0.18): SymbolPath[] {
+  const out: SymbolPath[] = [];
+  const cw = (x1 - x0) / cols;
+  const ch = (y1 - y0) / rows;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const gx = cw * gap * 0.5;
+      const gy = ch * gap * 0.5;
+      out.push(rect(x0 + c * cw + gx, y0 + r * ch + gy, x0 + (c + 1) * cw - gx, y0 + (r + 1) * ch - gy));
+    }
+  }
+  return out;
+}
+
+/** Rack chassis seen from above: ears, body, front connector row, top vents. */
+function rackChassis(hw: number, hd: number, opts: { connectors: number; vents?: boolean; screen?: boolean }): SymbolPath[] {
+  const out: SymbolPath[] = [];
+  const ear = hw * 0.045;
+  // Rack ears stand out at the front edge only, like a real 19in unit.
+  out.push(rect(-hw + ear, -hd, hw - ear, hd));
+  out.push(rect(-hw, hd - hd * 0.16, -hw + ear, hd));
+  out.push(rect(hw - ear, hd - hd * 0.16, hw, hd));
+  // Front panel.
+  const panel = hd - Math.min(hd * 0.22, hw * 0.08);
+  out.push(line(-hw + ear, panel, hw - ear, panel));
+  const r = Math.min((hd - panel) * 0.32, (hw * 1.6) / opts.connectors / 2.6);
+  for (const x of spread(opts.connectors, -hw * 0.78, hw * (opts.screen ? 0.35 : 0.78))) {
+    out.push(circle(x, (panel + hd) / 2, r, 10));
+  }
+  if (opts.screen) out.push(rect(hw * 0.45, panel + (hd - panel) * 0.2, hw * 0.8, hd - (hd - panel) * 0.2));
+  if (opts.vents !== false) {
+    for (const y of spread(5, -hd * 0.8, -hd * 0.2)) out.push(line(-hw * 0.5, y, hw * 0.5, y));
+  }
+  return out;
+}
+
 /**
  * Draws a product's plan symbol.
  *
@@ -157,48 +218,85 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
 
   switch (category) {
     case 'projector': {
-      // Chassis, lens barrel standing proud of the front face, rear vent
-      // grille, and a throw arrow. Which way a projector faces is the single
-      // most useful thing a plan can say about it; the barrel says where the
-      // image leaves from, which is what throw distance is measured to.
-      paths.push(rect(-hw, -hd, hw, hd));
+      // Chassis with rounded corners, lens barrel with its focus rings
+      // standing proud of the front face, side intake slots, the rear
+      // control panel, levelling feet, and a throw arrow. Which way a
+      // projector faces is the single most useful thing a plan says about it.
+      const corner = Math.min(hw, hd) * 0.12;
+      paths.push(roundRect(-hw, -hd, hw, hd, corner));
       const barrelR = Math.min(hw * 0.22, hd * 0.18);
       const barrelLength = depth * 0.12;
-      paths.push(rect(-barrelR, hd, barrelR, hd + barrelLength));
-      paths.push(circle(0, hd - barrelR * 1.3, barrelR * 1.15, 24));
-      for (let i = 1; i <= 4; i++) {
-        const y = -hd + (depth * 0.18 * i) / 5;
-        paths.push(line(-hw * 0.6, y, hw * 0.6, y));
+      const lensX = -hw * 0.25;
+      paths.push(rect(lensX - barrelR, hd, lensX + barrelR, hd + barrelLength));
+      paths.push(line(lensX - barrelR, hd + barrelLength * 0.4, lensX + barrelR, hd + barrelLength * 0.4));
+      paths.push(line(lensX - barrelR, hd + barrelLength * 0.7, lensX + barrelR, hd + barrelLength * 0.7));
+      paths.push(circle(lensX, hd - barrelR * 1.3, barrelR * 1.15, 24));
+      // Intake slots down both sides.
+      for (const y of spread(6, -hd * 0.7, hd * 0.5)) {
+        paths.push(line(-hw * 0.94, y, -hw * 0.78, y));
+        paths.push(line(hw * 0.78, y, hw * 0.94, y));
+      }
+      // Rear control panel and exhaust grille.
+      paths.push(rect(hw * 0.2, -hd * 0.92, hw * 0.65, -hd * 0.72));
+      for (const x of spread(5, -hw * 0.65, hw * 0.05)) paths.push(line(x, -hd * 0.92, x, -hd * 0.6));
+      // Levelling feet.
+      const foot = Math.min(hw, hd) * 0.06;
+      for (const [x, y] of [[-hw * 0.82, -hd * 0.82], [hw * 0.82, -hd * 0.82], [-hw * 0.82, hd * 0.82], [hw * 0.82, hd * 0.82]]) {
+        paths.push(circle(x, y, foot, 10));
       }
       const tip = hd + barrelLength + depth * 0.35;
-      paths.push(line(0, hd + barrelLength, 0, tip));
-      paths.push(line(-barrelR, tip - barrelR * 1.4, 0, tip));
-      paths.push(line(barrelR, tip - barrelR * 1.4, 0, tip));
+      paths.push(line(lensX, hd + barrelLength, lensX, tip));
+      paths.push(line(lensX - barrelR, tip - barrelR * 1.4, lensX, tip));
+      paths.push(line(lensX + barrelR, tip - barrelR * 1.4, lensX, tip));
       break;
     }
 
     case 'screen': {
-      // A screen in plan is its face plus the frame depth behind it.
+      // Viewing surface along the front, frame depth behind it, and the
+      // legs and rear braces a fast-fold stands on.
       paths.push(rect(-hw, -hd, hw, hd));
-      paths.push(line(-hw, -hd, hw, -hd));
+      paths.push(line(-hw, hd * 0.6, hw, hd * 0.6));
+      const leg = Math.min(hd * 0.9, hw * 0.06);
+      for (const x of [-hw + leg, hw - leg]) {
+        paths.push(circle(x, 0, leg * 0.5, 10));
+        paths.push(line(x, 0, x, -hd));
+      }
+      if (width > 6 * FOOT) paths.push(line(0, hd * 0.6, 0, -hd));
       break;
     }
 
     case 'flat-panel': {
-      paths.push(rect(-hw, -hd, hw, hd));
-      // Stand foot, so it is not confused with a flown panel.
-      paths.push(line(-hw * 0.3, hd, hw * 0.3, hd));
+      // Thin panel, the VESA mount behind it, and the stand's foot.
+      const panel = Math.min(hd * 0.45, 3 * INCH);
+      paths.push(roundRect(-hw, hd - panel * 2, hw, hd, panel * 0.4));
+      paths.push(rect(-hw * 0.18, hd - panel * 2 - panel, hw * 0.18, hd - panel * 2));
+      paths.push(rect(-hw * 0.35, -hd, hw * 0.35, -hd + Math.min(hd * 0.5, 6 * INCH)));
+      paths.push(line(0, -hd + Math.min(hd * 0.5, 6 * INCH), 0, hd - panel * 3));
       break;
     }
 
     case 'speaker':
     case 'subwoofer': {
-      // Splayed towards coverage — the standard plan convention for a box.
-      const front = hw * (category === 'speaker' ? 0.62 : 0.85);
-      paths.push({
-        points: [-hw, -hd, hw, -hd, front, hd, -front, hd],
-        closed: true,
-      });
+      if (category === 'subwoofer') {
+        // Square box, inner cabinet wall, front ports and the pole socket.
+        paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
+        const wall = Math.min(hw, hd) * 0.1;
+        paths.push(rect(-hw + wall, -hd + wall, hw - wall, hd - wall));
+        for (const x of [-hw * 0.6, hw * 0.6]) paths.push(rect(x - hw * 0.15, hd - wall * 2.2, x + hw * 0.15, hd - wall));
+        paths.push(circle(0, 0, Math.min(hw, hd) * 0.12, 16));
+        break;
+      }
+      // Splayed towards coverage, the standard plan convention for a box,
+      // with the inner wall, grille line and side handles.
+      const front = hw * 0.62;
+      paths.push({ points: [-hw, -hd, hw, -hd, front, hd, -front, hd], closed: true });
+      const k = 0.86;
+      paths.push({ points: [-hw * k, -hd * k, hw * k, -hd * k, front * k, hd * 0.8, -front * k, hd * 0.8], closed: true });
+      paths.push(line(-front * 0.95, hd * 0.9, front * 0.95, hd * 0.9));
+      const hx = (hw + front) / 2;
+      paths.push(rect(-hx - hw * 0.02, -hd * 0.15, -hx + hw * 0.1, hd * 0.15));
+      paths.push(rect(hx - hw * 0.1, -hd * 0.15, hx + hw * 0.02, hd * 0.15));
+      paths.push(circle(0, -hd * 0.2, Math.min(hw, hd) * 0.1, 12));
       break;
     }
 
@@ -215,17 +313,33 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'par-light': {
-      paths.push(circle(0, 0, Math.min(hw, hd)));
-      // Yoke arms, which is how a fixture is told from a plain circle.
-      paths.push(line(-hw, -hd * 0.5, -hw, hd * 0.5));
-      paths.push(line(hw, -hd * 0.5, hw, hd * 0.5));
+      const r = Math.min(hw, hd);
+      paths.push(circle(0, 0, r * 0.88));
+      paths.push(circle(0, 0, r * 0.7));
+      // LED array.
+      paths.push(circle(0, 0, r * 0.1, 10));
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        paths.push(circle(Math.cos(a) * r * 0.42, Math.sin(a) * r * 0.42, r * 0.1, 10));
+      }
+      // Yoke arms and their knobs, which is how a fixture is told from a circle.
+      paths.push(rect(-hw, -hd * 0.12, -hw * 0.88, hd * 0.12));
+      paths.push(rect(hw * 0.88, -hd * 0.12, hw, hd * 0.12));
       break;
     }
 
     case 'ellipsoidal': {
-      // Barrel plus lens tube: longer than it is wide, pointing forward.
-      paths.push(rect(-hw, -hd, hw, hd * 0.2));
-      paths.push(rect(-hw * 0.55, hd * 0.2, hw * 0.55, hd));
+      // Lamp cap, reflector body, shutter assembly with its four handles,
+      // gel frame slot, then the lens tube pointing forward.
+      paths.push(roundRect(-hw * 0.7, -hd, hw * 0.7, -hd * 0.55, hw * 0.2));
+      paths.push(rect(-hw * 0.85, -hd * 0.55, hw * 0.85, hd * 0.1));
+      paths.push(rect(-hw, -hd * 0.25, -hw * 0.85, -hd * 0.12));
+      paths.push(rect(hw * 0.85, -hd * 0.25, hw, -hd * 0.12));
+      paths.push(rect(-hw, -hd * 0.05, -hw * 0.85, hd * 0.06));
+      paths.push(rect(hw * 0.85, -hd * 0.05, hw, hd * 0.06));
+      paths.push(rect(-hw * 0.55, hd * 0.1, hw * 0.55, hd));
+      paths.push(line(-hw * 0.7, hd * 0.82, hw * 0.7, hd * 0.82));
+      paths.push(line(-hw * 0.55, hd * 0.45, hw * 0.55, hd * 0.45));
       break;
     }
 
@@ -254,12 +368,20 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
 
     case 'riser': {
       paths.push(rect(-hw, -hd, hw, hd));
-      // Corner ticks read as a deck rather than a plain rectangle.
-      const t = Math.min(width, depth) * 0.12;
-      paths.push(line(-hw, -hd + t, -hw + t, -hd));
-      paths.push(line(hw - t, -hd, hw, -hd + t));
-      paths.push(line(-hw, hd - t, -hw + t, hd));
-      paths.push(line(hw - t, hd, hw, hd - t));
+      // Frame rail inside the deck and the leg sockets at each corner, which
+      // is how a stage deck reads on a plan.
+      const rail = Math.min(width, depth) * 0.04;
+      paths.push(rect(-hw + rail, -hd + rail, hw - rail, hd - rail));
+      const leg = Math.min(width, depth) * 0.05;
+      const inset = rail + leg;
+      for (const [x, y] of [[-hw + inset, -hd + inset], [hw - inset, -hd + inset], [-hw + inset, hd - inset], [hw - inset, hd - inset]]) {
+        paths.push(rect(x - leg / 2, y - leg / 2, x + leg / 2, y + leg / 2));
+      }
+      if (Math.max(width, depth) >= 6 * FOOT) {
+        // Centre support on long decks.
+        if (width >= depth) paths.push(line(0, -hd + rail, 0, hd - rail));
+        else paths.push(line(-hw + rail, 0, hw - rail, 0));
+      }
       break;
     }
 
@@ -279,17 +401,23 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'chair': {
-      paths.push(rect(-hw, -hd, hw, hd * 0.55));
-      // Back rail.
-      paths.push(line(-hw, hd * 0.55, hw, hd * 0.55));
-      paths.push(rect(-hw, hd * 0.55, hw, hd));
+      // Seat with rounded front edge, back rest, and the legs.
+      paths.push(roundRect(-hw * 0.9, -hd, hw * 0.9, hd * 0.6, Math.min(hw, hd) * 0.25));
+      paths.push(roundRect(-hw, hd * 0.6, hw, hd, Math.min(hw, hd) * 0.12));
+      const leg = Math.min(hw, hd) * 0.07;
+      for (const [x, y] of [[-hw * 0.75, -hd * 0.85], [hw * 0.75, -hd * 0.85], [-hw * 0.75, hd * 0.5], [hw * 0.75, hd * 0.5]]) {
+        paths.push(circle(x, y, leg, 8));
+      }
       break;
     }
 
     case 'podium': {
-      paths.push(rect(-hw, -hd, hw, hd));
-      // Angled reading surface.
-      paths.push(line(-hw, hd * 0.35, hw, hd * 0.35));
+      // Cabinet, angled reading surface with its lip, and the mic gooseneck.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
+      paths.push(rect(-hw * 0.88, -hd * 0.4, hw * 0.88, hd * 0.75));
+      paths.push(line(-hw * 0.88, hd * 0.6, hw * 0.88, hd * 0.6));
+      paths.push(circle(hw * 0.6, -hd * 0.7, Math.min(hw, hd) * 0.06, 10));
+      paths.push(line(hw * 0.6, -hd * 0.7, hw * 0.3, -hd * 0.55));
       break;
     }
 
@@ -319,23 +447,60 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
         basis = 'camera (miniature box camera)';
         break;
       }
-      paths.push(rect(-hw, -hd, hw, hd * 0.4));
-      paths.push(circle(0, hd * 0.65, Math.min(hw, hd) * 0.35));
+      // Body, viewfinder on the operator side, top handle, and the lens with
+      // its zoom and focus rings and the hood.
+      paths.push(roundRect(-hw * 0.55, -hd, hw * 0.55, hd * 0.25, hw * 0.12));
+      paths.push(rect(-hw, -hd * 0.65, -hw * 0.55, -hd * 0.2));
+      paths.push(rect(-hw * 0.2, -hd * 0.8, hw * 0.2, -hd * 0.05));
+      const lensR = Math.min(hw * 0.38, hd * 0.2);
+      paths.push(rect(-lensR, hd * 0.25, lensR, hd * 0.8));
+      paths.push(line(-lensR, hd * 0.45, lensR, hd * 0.45));
+      paths.push(line(-lensR, hd * 0.62, lensR, hd * 0.62));
+      paths.push({ points: [-lensR, hd * 0.8, lensR, hd * 0.8, lensR * 1.35, hd, -lensR * 1.35, hd], closed: true });
       break;
     }
 
     case 'mixer':
     case 'lighting-console': {
-      paths.push(rect(-hw, -hd, hw, hd));
-      // Fader bank along the operator edge.
-      paths.push(line(-hw * 0.85, hd * 0.45, hw * 0.85, hd * 0.45));
+      // Chassis, meter bridge or screens at the back, a knob section, and a
+      // bank of fader strips along the operator edge.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
+      const bridge = -hd + depth * 0.22;
+      paths.push(line(-hw, bridge, hw, bridge));
+      const screens = category === 'lighting-console' ? 2 : 1;
+      const sw = (width * 0.5) / screens;
+      for (const x of spread(screens, -hw * 0.5, hw * 0.5)) {
+        paths.push(rect(x - sw * 0.45, -hd + depth * 0.04, x + sw * 0.45, bridge - depth * 0.03));
+      }
+      const strips = Math.max(4, Math.min(24, Math.round(width / (1.6 * INCH))));
+      const knobRows = 3;
+      const faderTop = hd - depth * 0.4;
+      const xs = spread(strips, -hw * 0.92, hw * 0.92);
+      const pitch = (width * 0.92 * 2) / 2 / strips;
+      const knobR = Math.min(pitch * 0.3, depth * 0.035);
+      for (const x of xs) {
+        for (const y of spread(knobRows, bridge + depth * 0.02, faderTop - depth * 0.04)) paths.push(circle(x, y, knobR, 8));
+        paths.push(line(x, faderTop, x, hd - depth * 0.06));
+        const capY = faderTop + (hd - depth * 0.06 - faderTop) * (0.35 + 0.3 * Math.sin(x));
+        paths.push(rect(x - pitch * 0.3, capY - depth * 0.02, x + pitch * 0.3, capY + depth * 0.02));
+      }
       break;
     }
 
     case 'lift': {
-      paths.push(rect(-hw * 0.6, -hd * 0.6, hw * 0.6, hd * 0.6));
-      // Outriggers, which is the footprint that actually matters on a plan.
+      // Chassis with wheels, the platform and its guard rail, and the
+      // outriggers, which is the footprint that matters on a plan.
       paths.push(rect(-hw, -hd, hw, hd));
+      paths.push(rect(-hw * 0.6, -hd * 0.6, hw * 0.6, hd * 0.6));
+      paths.push(rect(-hw * 0.52, -hd * 0.52, hw * 0.52, hd * 0.52));
+      const wheel = Math.min(hw, hd) * 0.08;
+      for (const [x, y] of [[-hw * 0.6, -hd * 0.6], [hw * 0.6, -hd * 0.6], [-hw * 0.6, hd * 0.6], [hw * 0.6, hd * 0.6]]) {
+        paths.push(rect(x - wheel, y - wheel * 0.5, x + wheel, y + wheel * 0.5));
+      }
+      for (const [x0, y0, x1, y1] of [[-hw * 0.6, -hd * 0.6, -hw, -hd], [hw * 0.6, -hd * 0.6, hw, -hd], [-hw * 0.6, hd * 0.6, -hw, hd], [hw * 0.6, hd * 0.6, hw, hd]]) {
+        paths.push(line(x0, y0, x1, y1));
+        paths.push(circle(x1 * 0.94, y1 * 0.94, wheel * 0.6, 8));
+      }
       break;
     }
 
@@ -401,10 +566,19 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'power': {
-      // Box with a lightning stroke, the usual power-drop mark.
-      paths.push(rect(-hw, -hd, hw, hd));
+      // Road-case distro: handles at the ends, the cam-lock input row, a
+      // breaker panel, output receptacles, and the power mark.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
+      const handle = Math.min(hw * 0.08, 3 * INCH);
+      paths.push(rect(-hw + handle * 0.3, -hd * 0.3, -hw + handle, hd * 0.3));
+      paths.push(rect(hw - handle, -hd * 0.3, hw - handle * 0.3, hd * 0.3));
+      const inner = hw - handle * 1.4;
+      const camR = Math.min(hd * 0.08, (inner * 2) / 5 / 2.6);
+      for (const x of spread(5, -inner, inner * 0.2)) paths.push(circle(x, -hd * 0.7, camR, 12));
+      paths.push(...keyGrid(-inner, -hd * 0.45, inner * 0.2, hd * 0.05, 6, 2, 0.3));
+      for (const x of spread(4, -inner, inner * 0.2)) paths.push(roundRect(x - camR, hd * 0.35, x + camR, hd * 0.75, camR * 0.4));
       paths.push({
-        points: [hw * 0.15, -hd * 0.7, -hw * 0.25, hd * 0.05, hw * 0.2, -hd * 0.05, -hw * 0.15, hd * 0.7],
+        points: [inner * 0.62, -hd * 0.6, inner * 0.42, hd * 0.02, inner * 0.62, -hd * 0.02, inner * 0.48, hd * 0.6],
         closed: false,
       });
       break;
@@ -412,19 +586,30 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
 
     case 'stagebox':
     case 'video-switcher': {
-      // Rack unit: front panel along the bottom edge.
-      paths.push(rect(-hw, -hd, hw, hd));
-      paths.push(line(-hw, hd * 0.75, hw, hd * 0.75));
+      // A 19in rack unit seen from above.
+      const label = `${product.name ?? ''} ${product.model ?? ''}`;
+      const screen = /constellation|switcher|p20|pixelhue|atem/i.test(label);
+      const connectors = category === 'stagebox' ? 12 : /videohub|router/i.test(label) ? 16 : 8;
+      paths.push(...rackChassis(hw, hd, { connectors, screen }));
+      break;
+    }
+
+    case 'desktop-device': {
+      // A key pad: housing and its grid of keys (Stream Deck XL is 8 x 4).
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.1));
+      const cols = width > depth * 1.4 ? 8 : 5;
+      const rows = width > depth * 1.4 ? 4 : 3;
+      paths.push(...keyGrid(-hw * 0.88, -hd * 0.8, hw * 0.88, hd * 0.8, cols, rows, 0.25));
       break;
     }
 
     case 'laptop': {
-      // Open lid seen from above: the keyboard deck, the hinge line at the
-      // back, and the trackpad.
-      paths.push(rect(-hw, -hd, hw, hd));
+      // Open lid seen from above: hinge and screen edge at the back, the
+      // keyboard and the trackpad.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
       paths.push(line(-hw, -hd * 0.82, hw, -hd * 0.82));
-      paths.push(rect(-hw * 0.86, -hd * 0.62, hw * 0.86, hd * 0.12));
-      paths.push(rect(-hw * 0.3, hd * 0.3, hw * 0.3, hd * 0.86));
+      paths.push(...keyGrid(-hw * 0.86, -hd * 0.66, hw * 0.86, hd * 0.12, 14, 6, 0.22));
+      paths.push(roundRect(-hw * 0.3, hd * 0.28, hw * 0.3, hd * 0.86, hw * 0.03));
       break;
     }
 
@@ -453,9 +638,19 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'case': {
-      paths.push(rect(-hw, -hd, hw, hd));
-      paths.push(line(-hw, -hd, hw, hd));
-      paths.push(line(-hw, hd, hw, -hd));
+      // Road case: rounded corners, lid line, latches, handles, casters.
+      const corner = Math.min(hw, hd) * 0.08;
+      paths.push(roundRect(-hw, -hd, hw, hd, corner));
+      paths.push(rect(-hw + corner, -hd + corner, hw - corner, hd - corner));
+      for (const x of spread(2, -hw * 0.6, hw * 0.6)) {
+        paths.push(rect(x - hw * 0.06, hd - corner, x + hw * 0.06, hd));
+        paths.push(rect(x - hw * 0.06, -hd, x + hw * 0.06, -hd + corner));
+      }
+      paths.push(rect(-hw, -hd * 0.15, -hw + corner, hd * 0.15));
+      paths.push(rect(hw - corner, -hd * 0.15, hw, hd * 0.15));
+      for (const [x, y] of [[-hw + corner * 2, -hd + corner * 2], [hw - corner * 2, -hd + corner * 2], [-hw + corner * 2, hd - corner * 2], [hw - corner * 2, hd - corner * 2]]) {
+        paths.push(circle(x, y, corner * 0.8, 10));
+      }
       break;
     }
 
