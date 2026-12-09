@@ -124,6 +124,8 @@ export interface ControlSurfaceStatus {
   loupedeckInstalled: boolean;
   /** The VenueDraft app profile is there for every Loupedeck CT / Live seen. */
   loupedeckProfileInstalled: boolean;
+  /** The app's own name, for button and file names. */
+  appName: string;
   platform: string;
 }
 
@@ -1278,14 +1280,13 @@ const api = {
     status?: ControlSurfaceStatus;
   }> => ipcRenderer.invoke('control-surface:install-stream-deck'),
 
-  /** Writes the VenueDraft profile for Loupedeck CT / Live and restarts its service. */
-  installLoupedeckProfile: (): Promise<{
+  /** Saves the Loupedeck profile (.lp5) into Downloads and shows it. */
+  saveLoupedeckProfile: (): Promise<{
     ok: boolean;
-    restarted?: boolean;
-    devices?: string[];
+    files?: string[];
     reason?: string;
     status?: ControlSurfaceStatus;
-  }> => ipcRenderer.invoke('control-surface:install-loupedeck'),
+  }> => ipcRenderer.invoke('control-surface:save-loupedeck-profile'),
 
   /** Shows the Stream Deck plugin file in Finder / Explorer. */
   revealStreamDeckPlugin: (): Promise<{ ok: boolean; file?: string }> =>

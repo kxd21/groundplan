@@ -39,6 +39,7 @@ import {
   loupedeckProfileInstalled,
   readLoupedeckProfile,
   writeLoupedeckProfile,
+  saveLoupedeckPackages,
 } from '../src/main/loupedeck.js';
 
 const root = join(__dirname, '..');
@@ -220,11 +221,13 @@ await test('Loupedeck: the VenueDraft app profile is written for each CT / Live,
     // Only the device this computer has seen.
     assert.deepEqual(loupedeckDevices(home, 'darwin'), ['Loupedeck30']);
     assert.equal(loupedeckProfileInstalled(home, 'darwin'), false);
-    const written = writeLoupedeckProfile(home, 'darwin');
+    const written = writeLoupedeckProfile(home, 'darwin', Buffer.from('png'));
+    // Loupedeck reads the app's icon from beside ApplicationInfo.json.
+    assert.ok(existsSync(join(written[0], 'ApplicationIcon.png')));
     assert.deepEqual(written, [join(apps, 'Loupedeck30', 'com.groundplan.app')]);
     assert.equal(loupedeckProfileInstalled(home, 'darwin'), true);
     // Again (an update): replaced in place, nothing else touched.
-    writeLoupedeckProfile(home, 'darwin');
+    writeLoupedeckProfile(home, 'darwin', Buffer.from('png'));
     assert.deepEqual(readdirSync(join(apps, 'Loupedeck30')).sort(), ['@_defaultmac', 'com.groundplan.app']);
 
     const { info, profile } = readLoupedeckProfile(written[0]) as {
@@ -289,6 +292,51 @@ await test('Loupedeck: the VenueDraft app profile is written for each CT / Live,
     // No device folder seen yet: both CT and Live get it.
     rmSync(join(apps, 'Loupedeck30'), { recursive: true, force: true });
     assert.deepEqual(loupedeckDevices(home, 'darwin').sort(), ['Loupedeck20', 'Loupedeck30']);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+await test('Loupedeck: Set up saves an importable .lp5 to Downloads, laid out like a real export', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-lp5-home-'));
+  try {
+    const downloads = join(home, 'Downloads');
+    const apps = join(home, 'Library', 'Application Support', 'Logi', 'LogiPluginService', 'Applications');
+    // Nothing seen yet: one file per model.
+    let files = saveLoupedeckPackages(downloads, home, 'darwin', 'VenueDraft', Buffer.from('png'));
+    assert.deepEqual(
+      files.map((f) => f.slice(downloads.length + 1)).sort(),
+      ['VenueDraft for Loupedeck CT.lp5', 'VenueDraft for Loupedeck Live.lp5'],
+    );
+    // A Live seen (Loupedeck20): just that one.
+    rmSync(downloads, { recursive: true, force: true });
+    mkdirSync(join(apps, 'Loupedeck20', '@_defaultmac'), { recursive: true });
+    files = saveLoupedeckPackages(downloads, home, 'darwin', 'VenueDraft', Buffer.from('png'));
+    assert.deepEqual(files, [join(downloads, 'VenueDraft for Loupedeck Live.lp5')]);
+    const entries = unzip(readFileSync(files[0]));
+    // Everything at the zip root, as Loupedeck's own Export writes it.
+    assert.deepEqual(
+      [...entries.keys()].filter((n) => !n.endsWith('/')).sort(),
+      ['ApplicationIcon.png', 'ApplicationInfo.json', 'ProfileInfo.json', 'metadata/LoupedeckPackage.yaml'],
+    );
+    const info = JSON.parse(entries.get('ApplicationInfo.json')!.toString('utf8'));
+    const profile = JSON.parse(entries.get('ProfileInfo.json')!.toString('utf8'));
+    const yaml = entries.get('metadata/LoupedeckPackage.yaml')!.toString('utf8');
+    assert.equal(info.deviceType, 'Loupedeck20');
+    assert.equal(profile.deviceType, 'Loupedeck20');
+    assert.equal(info.processOrBundleName, 'com.groundplan.app');
+    assert.equal(info.displayName, 'VenueDraft');
+    assert.equal(profile.displayName, 'VenueDraft');
+    assert.match(yaml, /^displayName: VenueDraft$/m);
+    assert.equal(info.defaultProfileName, profile.name);
+    assert.match(yaml, /^type: Profile5$/m);
+    assert.ok(yaml.includes(`\nname: ${profile.name}\n`), 'yaml name is the profile name');
+    assert.match(yaml, /^minimumLoupedeckVersion: $/m);
+    assert.equal('packageName' in profile, false);
+    assert.equal(profile.layout.layoutModes[0].touchPages[0].controls.length, 12);
+    // unzip itself accepts it.
+    const check = spawnSync('unzip', ['-tq', files[0]], { encoding: 'utf8' });
+    if (!check.error) assert.equal(check.status, 0, check.stdout + check.stderr);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

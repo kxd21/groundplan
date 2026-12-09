@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { LoupedeckSteps } from './LoupedeckSteps.js';
+
 const api = window.groundplan;
 
 type Status = Awaited<ReturnType<typeof api.controlSurfaceStatus>>;
@@ -22,6 +24,8 @@ export function ControlSurfaceOffer() {
   const [need, setNeed] = useState<{ streamDeck: boolean; loupedeck: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [loupedeckFiles, setLoupedeckFiles] = useState<string[] | null>(null);
+  const [appName, setAppName] = useState('VenueDraft');
 
   useEffect(() => {
     let live = true;
@@ -32,6 +36,7 @@ export function ControlSurfaceOffer() {
           const dismissed = (settings as { controlSurfaces?: { offerDismissed?: boolean } })?.controlSurfaces
             ?.offerDismissed;
           const missing = needsSetup(status);
+          if (status.appName) setAppName(status.appName);
           if (live && status.linksRegistered && !dismissed && (missing.streamDeck || missing.loupedeck)) {
             setNeed(missing);
           }
@@ -62,21 +67,27 @@ export function ControlSurfaceOffer() {
         lines.push(
           reply.ok
             ? reply.restarted
-              ? 'Stream Deck: the VenueDraft profile comes up whenever VenueDraft is open.'
+              ? `Stream Deck: the ${appName} profile comes up whenever ${appName} is open.`
               : 'Stream Deck: installed. Open the Stream Deck app to load the buttons.'
             : `Stream Deck: ${reply.reason ?? 'could not be set up.'}`,
         );
       }
+      let files: string[] | null = null;
       if (need.loupedeck) {
-        const reply = await api.installLoupedeckProfile();
-        lines.push(
-          reply.ok
-            ? `Loupedeck: the VenueDraft profile comes up whenever VenueDraft is in front.${reply.restarted ? '' : ` ${reply.reason ?? ''}`}`
-            : `Loupedeck: ${reply.reason ?? 'could not be set up.'}`,
-        );
+        const reply = await api.saveLoupedeckProfile();
+        if (reply.ok && reply.files) {
+          files = reply.files;
+          lines.push('Loupedeck: the profile is saved to Downloads. Now, in the Loupedeck app:');
+        } else {
+          lines.push(`Loupedeck: ${reply.reason ?? 'the profile could not be saved.'}`);
+        }
       }
+      setLoupedeckFiles(files);
       setDone(lines.join('\n'));
-      window.setTimeout(() => setNeed(null), 9000);
+      // Set up once; Settings → App keeps the same buttons.
+      void api.settingsPatch({ controlSurfaces: { offerDismissed: true } });
+      // The Loupedeck steps stay until the person closes the card.
+      if (!files) window.setTimeout(() => setNeed(null), 9000);
     } finally {
       setBusy(false);
     }
@@ -86,14 +97,24 @@ export function ControlSurfaceOffer() {
     <aside className="control-surface-offer" role="dialog" aria-labelledby="control-surface-offer-title">
       <strong id="control-surface-offer-title">Set up your {names}</strong>
       {done ? (
-        <p role="status" style={{ whiteSpace: 'pre-line' }}>
-          {done}
-        </p>
+        <div role="status">
+          <p style={{ whiteSpace: 'pre-line' }}>{done}</p>
+          {loupedeckFiles && (
+            <>
+              <LoupedeckSteps appName={appName} files={loupedeckFiles} />
+              <div className="control-surface-offer-actions">
+                <button type="button" className="btn-primary" onClick={() => setNeed(null)}>
+                  Done
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       ) : (
         <>
           <p>
-            Add VenueDraft buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick calculator and more. A
-            VenueDraft profile comes up on your {names} whenever VenueDraft is open.
+            Add {appName} buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick calculator and more. A{' '}
+            {appName} profile comes up on your {names} whenever {appName} is open.
             {need.streamDeck ? ' Stream Deck restarts once.' : ''}
           </p>
           <div className="control-surface-offer-actions">
