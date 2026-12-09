@@ -25,6 +25,25 @@ VenueDraft quits, each deck goes back to what it showed before. The buttons
 are also in the **VenueDraft** group of the action list.
 
 The first time, Stream Deck may ask **Install Profile(s)?**. Click Install.
+(1.4.1 renamed the profiles "VenueDraft XL", "VenueDraft" and "VenueDraft
+Mini"; you can delete the old "Groundplan" ones.)
+
+### Pages that follow what you're doing
+
+Each profile has five pages, and the deck flips to the one that fits:
+
+- **Main**: nothing selected. New plan, Hand, Rotate, Export and the rest.
+- **Item**: something selected. Rotate 90° and 15° both ways, Duplicate,
+  Flip, Bring to front / Send to back, Group / Ungroup, nudge arrows (Option
+  for a big nudge on the XL), and Done to deselect.
+- **Wall**: editing a room wall. Previous / Next wall, Push out / Pull in,
+  Push, Length, Curve, Edit room, Undo / Redo, Done.
+- **View**: Hand (pan) tool on. Zoom in / out, Fit, rotate the view left /
+  right, North up, 3D, Top, Grid, Snap.
+- **Numbers**: the calculator is open. 0–9, point, + − × ÷, feet ('),
+  inches ("), Delete, Tab and Enter. They type into the field that has focus.
+
+Numbers wins over Wall, Wall over Item, Item over View.
 
 To install on another computer by hand, use **Show plugin file** and
 double-click `VenueDraft.streamDeckPlugin` there. The plugin is plain Node with
@@ -48,6 +67,13 @@ Loupedeck app:
 - Knobs: 1 turns through Undo / Redo and pressing it zooms to fit; 2 rotates
   and pressing it opens search; 3 and 4 presses are New asset and Export DXF.
 - Round buttons: the starter set. The CT's square buttons are left free.
+- Swipe the touch screen left or right for four more pages: **Item** (rotate
+  15°, front/back, duplicate, flip, nudge arrows, Done), **Wall** (previous /
+  next wall, push out / pull in, push, length, curve, edit room), **View**
+  (zoom, fit, hand, rotate view, north, 3D, top, grid, snap) and **Numbers**
+  (0–9, point, delete; press knob 5 for Enter). Loupedeck gives apps without a
+  native plugin no way to change pages, so unlike Stream Deck these don't flip
+  on their own.
 
 ## Other panels (Logi Options+, Razer, X-keys, Companion…)
 
@@ -96,6 +122,14 @@ a Copy button.
   retries each deck until one of its buttons appears there (`willAppear`):
   right after start-up, and while the one-time "Install Profile(s)" prompt is
   open, Stream Deck drops switches.
+- Context pages: the renderer reports `pickControlContext(...)` over
+  `control-surface:context`; main keeps the focused window's value and writes
+  `context.json` (`{context}`) into the installed plugin folder
+  (`writeStreamDeckContext`, atomic rename, skipped when the plugin isn't
+  installed). `plugin.js` watches it and sends `switchToProfile` with
+  `page` = index in `CONTROL_CONTEXTS` to decks already showing the profile.
+  Number-pad and nudge buttons are keystroke actions: main types them into the
+  focused VenueDraft window with `sendInputEvent`.
 - `src/main/loupedeck.ts` builds the `.lp5` (a zip with ApplicationIcon.png,
   ApplicationInfo.json, ProfileInfo.json and metadata/LoupedeckPackage.yaml at
   its root, the yaml `name` equal to the profile name; read from a real export).

@@ -61,6 +61,8 @@ export function CalculatorWindow({ initialQuery }: { initialQuery: string }) {
 
   useEffect(() => {
     document.title = 'Calculator — VenueDraft';
+    // While this window is in front, a Stream Deck shows its number pad.
+    window.groundplan.reportControlContext('numbers');
   }, []);
 
   return (

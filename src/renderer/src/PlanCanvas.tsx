@@ -132,6 +132,8 @@ interface Props {
   /** Seat dots tinted by A/V sightline verdict (clear / blocked / …). */
   sightlineMarkers?: Array<{ x: number; y: number; verdict: string }>;
   fitToken: number;
+  /** Zoom by `factor` each time `n` changes (deck Zoom In / Zoom Out buttons). */
+  zoomRequest?: { factor: number; n: number };
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
   /**
@@ -444,6 +446,7 @@ export function PlanCanvas({
   background = null,
   sightlineMarkers = [],
   fitToken,
+  zoomRequest,
   selection,
   focusIds = null,
   onSelect,
@@ -1221,6 +1224,15 @@ export function PlanCanvas({
       return { scale, offsetX: cx - (cx - v.offsetX) * k, offsetY: cy - (cy - v.offsetY) * k };
     });
   };
+
+  const zoomByRef = useRef(zoomBy);
+  zoomByRef.current = zoomBy;
+  const zoomSeen = useRef(zoomRequest?.n ?? 0);
+  useEffect(() => {
+    if (!zoomRequest || zoomRequest.n === zoomSeen.current) return;
+    zoomSeen.current = zoomRequest.n;
+    zoomByRef.current(zoomRequest.factor);
+  }, [zoomRequest]);
 
   // Resize the backing store only when the CSS size or DPR changes — reallocating
   // on every hover/nudge paint was a major stutter with dense seating.

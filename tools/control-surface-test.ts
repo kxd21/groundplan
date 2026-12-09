@@ -21,10 +21,13 @@ import { inflateRawSync } from 'node:zlib';
 import { isCommandId } from '../src/shell/command-ids.js';
 import { COMMAND_CATALOG } from '../src/renderer/src/commands.js';
 import {
+  CONTROL_CONTEXTS,
   CONTROL_SURFACE_ACTIONS,
+  controlContextPage,
   controlUrl,
   controlUrlFromArgv,
   parseControlUrl,
+  pickControlContext,
 } from '../src/shell/control-surface.js';
 import {
   buildStreamDeckPlugin,
@@ -32,6 +35,7 @@ import {
   installStreamDeckPluginFolder,
   profilePageFolder,
   streamDeckVersion,
+  writeStreamDeckContext,
 } from '../src/main/stream-deck.js';
 import {
   loupedeckDevices,
@@ -84,7 +88,11 @@ await test('anything else is refused', () => {
   }
   // Nothing on the button list deletes or reaches the AI bridge.
   for (const action of CONTROL_SURFACE_ACTIONS) {
-    assert.ok(!/delete|ai\.|settings|window\./.test(action.command), action.command);
+    if (action.command) assert.ok(!/delete|ai\.|settings|window\./.test(action.command), action.command);
+    // Keystroke buttons only type, move or close: never Delete, Backspace aside (it only edits typed text).
+    if (action.keystroke) {
+      assert.ok(!/^(Delete|Command|Control|Meta)/i.test(action.keystroke.keyCode), action.keystroke.keyCode);
+    }
   }
 });
 
@@ -103,9 +111,13 @@ await test('every button runs a real command the app handles', () => {
     assert.ok(!keys.has(action.key), `duplicate key ${action.key}`);
     keys.add(action.key);
     assert.match(action.key, /^[a-z0-9-]+$/);
-    assert.ok(isCommandId(action.command), action.command);
-    assert.ok(COMMAND_CATALOG.some((def) => def.id === action.command), `${action.command} missing from ⌘K`);
-    assert.ok(app.includes(`case '${action.command}'`), `App.tsx has no case for ${action.command}`);
+    // Each button runs a command or types a key, never both.
+    assert.ok(Boolean(action.command) !== Boolean(action.keystroke), action.key);
+    if (action.command) {
+      assert.ok(isCommandId(action.command), action.command);
+      assert.ok(COMMAND_CATALOG.some((def) => def.id === action.command), `${action.command} missing from ⌘K`);
+      assert.ok(app.includes(`case '${action.command}'`), `App.tsx has no case for ${action.command}`);
+    }
     assert.equal(parseControlUrl(controlUrl(action.key)), action);
   }
   const starter = CONTROL_SURFACE_ACTIONS.filter((action) => action.starter).map((action) => action.key);
@@ -171,18 +183,63 @@ await test('bundled profiles: one per deck size, every key a VenueDraft button',
     const top = [...entries.keys()].find((name) => /^[^/]+\.sdProfile\/manifest\.json$/.test(name))!;
     const topManifest = JSON.parse(entries.get(top)!.toString('utf8'));
     assert.equal(topManifest.InstalledByPluginUUID, 'com.groundplan.controls');
-    assert.equal(topManifest.Pages.Pages.length, 1);
-    const page = [...entries.keys()].find((name) => /\/Profiles\/[^/]+\/manifest\.json$/.test(name))!;
-    // Stream Deck finds the page only under its encoded folder name.
-    assert.equal(page.split('/').at(-2), profilePageFolder(topManifest.Pages.Pages[0]), profile.Name);
-    const actions = JSON.parse(entries.get(page)!.toString('utf8')).Controllers[0].Actions;
-    const keys = Object.values(actions) as Array<{ UUID: string }>;
-    assert.ok(keys.length >= 6, profile.Name);
-    for (const key of keys) assert.ok(uuids.has(key.UUID), key.UUID);
-    // The six starter buttons are on every size.
-    for (const starter of ['new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator']) {
-      assert.ok(keys.some((key) => key.UUID.endsWith(`.${starter}`)), `${profile.Name} lacks ${starter}`);
+    // One page per app context, in CONTROL_CONTEXTS order (the plugin switches by index).
+    assert.equal(topManifest.Pages.Pages.length, CONTROL_CONTEXTS.length, profile.Name);
+    const pageActions = (pageId: string): Array<{ UUID: string }> => {
+      const folder = profilePageFolder(pageId);
+      const name = [...entries.keys()].find((entry) => entry.endsWith(`/Profiles/${folder}/manifest.json`));
+      // Stream Deck finds a page only under its encoded folder name.
+      assert.ok(name, `${profile.Name}: page ${pageId} missing`);
+      const pageManifest = JSON.parse(entries.get(name)!.toString('utf8'));
+      return Object.values(pageManifest.Controllers[0].Actions) as Array<{ UUID: string }>;
+    };
+    const pages = Object.fromEntries(
+      CONTROL_CONTEXTS.map((context, index) => [context, pageActions(topManifest.Pages.Pages[index])]),
+    ) as Record<string, Array<{ UUID: string }>>;
+    const has = (context: string, key: string) => pages[context].some((entry) => entry.UUID.endsWith(`.${key}`));
+    for (const keys of Object.values(pages)) {
+      assert.ok(keys.length >= 6, profile.Name);
+      for (const key of keys) assert.ok(uuids.has(key.UUID), key.UUID);
     }
+    // The six starter buttons are on every size's main page.
+    for (const starter of ['new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator']) {
+      assert.ok(has('main', starter), `${profile.Name} lacks ${starter}`);
+    }
+    // Every page but Numbers has a way home; each context gets its own tools.
+    for (const context of ['item', 'wall', 'view']) assert.ok(has(context, 'deselect') || has(context, 'hand'), `${profile.Name} ${context}`);
+    for (const key of ['rotate', 'duplicate']) assert.ok(has('item', key), `${profile.Name} item lacks ${key}`);
+    // The 6-key Mini has no room for nudge arrows; the bigger decks do.
+    if (profile.DeviceType !== 1) assert.ok(has('item', 'nudge-up'), `${profile.Name} item lacks nudge-up`);
+    for (const key of ['wall-out', 'wall-in']) assert.ok(has('wall', key), `${profile.Name} wall lacks ${key}`);
+    for (const key of ['zoom-in', 'zoom-out', 'view-left', 'view-right']) assert.ok(has('view', key), `${profile.Name} view lacks ${key}`);
+    for (const key of ['num-1', 'num-0', 'num-enter']) assert.ok(has('numbers', key), `${profile.Name} numbers lacks ${key}`);
+  }
+});
+
+await test('the app picks the deck page from what the person is doing', () => {
+  const base = { calculator: false, wallEditing: false, selection: 0, panning: false };
+  assert.equal(pickControlContext(base), 'main');
+  assert.equal(pickControlContext({ ...base, panning: true }), 'view');
+  assert.equal(pickControlContext({ ...base, selection: 2, panning: true }), 'item');
+  assert.equal(pickControlContext({ ...base, selection: 1, wallEditing: true }), 'wall');
+  assert.equal(pickControlContext({ ...base, wallEditing: true, calculator: true }), 'numbers');
+  assert.deepEqual(CONTROL_CONTEXTS.map(controlContextPage), [0, 1, 2, 3, 4]);
+});
+
+await test('the app tells an installed Stream Deck plugin which page to show', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-sd-ctx-'));
+  try {
+    // No plugin installed: nothing is written.
+    assert.equal(writeStreamDeckContext(home, 'darwin', 'item'), false);
+    const target = installStreamDeckPluginFolder(pluginDir, home, 'darwin', '1.4.1');
+    assert.equal(writeStreamDeckContext(home, 'darwin', 'wall'), true);
+    assert.equal(JSON.parse(readFileSync(join(target, 'context.json'), 'utf8')).context, 'wall');
+    assert.ok(!readdirSync(target).some((name) => name.endsWith('.tmp')));
+    // An update keeps the plugin folder clean: the old context is not copied over.
+    installStreamDeckPluginFolder(pluginDir, home, 'darwin', '1.4.2');
+    assert.ok(!existsSync(join(target, 'context.json')) || JSON.parse(readFileSync(join(target, 'context.json'), 'utf8')).context);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });
 
@@ -197,7 +254,7 @@ await test('one-click install copies the plugin into Stream Deck and stamps the 
     );
     assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), '1.3.9.0');
     assert.deepEqual(readFileSync(join(target, 'bin', 'plugin.js')), readFileSync(join(pluginDir, 'bin', 'plugin.js')));
-    assert.ok(existsSync(join(target, 'profiles', 'Groundplan XL.streamDeckProfile')));
+    assert.ok(existsSync(join(target, 'profiles', 'VenueDraft XL.streamDeckProfile')));
     if (process.platform !== 'win32') {
       assert.equal(statSync(join(target, 'manifest.json')).mode & 0o777, 0o644);
     }
@@ -246,7 +303,7 @@ await test('Loupedeck: the VenueDraft app profile is written for each CT / Live,
       profile.macroAdjustments.map((adj: { name: string }) => [adj.name, adj]),
     );
     const linkOk = (action: string) => {
-      const m = /^\$@Generic___@ExecuteApplication___(groundplan:\/\/run\/[a-z-]+)$/.exec(action);
+      const m = /^\$@Generic___@ExecuteApplication___(groundplan:\/\/run\/[a-z0-9-]+)$/.exec(action);
       assert.ok(m, action);
       assert.ok(parseControlUrl(m![1]), action);
     };
@@ -261,8 +318,12 @@ await test('Loupedeck: the VenueDraft app profile is written for each CT / Live,
     };
     const mode = profile.layout.layoutModes[0];
     const touch = mode.touchPages[0].controls;
-    assert.equal(touch.length, 12);
-    assert.equal(touch.map((c: { pressAction: string }) => pressOk(c.pressAction)).reduce((a: number, b: number) => a + b), 12);
+    // Main, Item, Wall, View, Numbers: swipe between them on the Live's screen.
+    assert.deepEqual(mode.touchPages.map((p: { displayName: string }) => p.displayName), ['VenueDraft', 'Item', 'Wall', 'View', 'Numbers']);
+    for (const touchPage of mode.touchPages) {
+      assert.equal(touchPage.controls.length, 12);
+      assert.equal(touchPage.controls.map((c: { pressAction: string }) => pressOk(c.pressAction)).reduce((a: number, b: number) => a + b), 12);
+    }
     const knobs = mode.encoderPages[0].controls;
     assert.equal(knobs.length, 6);
     for (const knob of knobs) {
@@ -280,7 +341,7 @@ await test('Loupedeck: the VenueDraft app profile is written for each CT / Live,
     // Workspace points at real pages.
     const ws = mode.workspaces[0];
     assert.equal(mode.homeWorkspaceName, ws.name);
-    assert.deepEqual(ws.touchPageNames, [mode.touchPages[0].name]);
+    assert.deepEqual(ws.touchPageNames, mode.touchPages.map((p: { name: string }) => p.name));
     assert.deepEqual(ws.encoderPageNames, [mode.encoderPages[0].name]);
     // The six starter buttons are on the touch keys or round buttons.
     const linksOnKeys = [...touch, ...profile.layout.roundPage.controls].map(
@@ -463,6 +524,7 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
     const bin = mkdtempSync(join(tmpdir(), 'gp-sd-bin-'));
     const log = join(bin, 'opened.txt');
     writeFileSync(log, '');
+    const contextFile = join(bin, 'context.json');
     for (const name of ['open', 'xdg-open']) {
       const script = join(bin, name);
       // Records the link; "refuses" links for an unknown button so the alert path runs.
@@ -490,7 +552,7 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
           ],
         }),
       ],
-      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GROUNDPLAN_SD_FAST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
+      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GROUNDPLAN_SD_FAST: '1', GROUNDPLAN_SD_CONTEXT_FILE: contextFile }, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     let stderr = '';
     child.stderr!.on('data', (chunk) => (stderr += chunk));
@@ -525,24 +587,32 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
         event: 'switchToProfile',
         context: 'TEST-UUID',
         device: 'XL-1',
-        payload: { profile: 'profiles/Groundplan XL' },
+        payload: { profile: 'profiles/VenueDraft XL', page: 0 },
       });
       // Our button showing on the XL confirms the profile: no retry for it.
       deck.send({ event: 'willAppear', action: 'com.groundplan.controls.hand', context: 'x1', device: 'XL-1', payload: {} });
       // A Mini plugged in while VenueDraft runs gets its profile too.
       deck.send({ event: 'deviceDidConnect', device: 'MINI-1', deviceInfo: { type: 1 } });
       await waitFor(() => switches().length === 2, 'switch the new Mini');
-      assert.deepEqual(switches()[1].payload, { profile: 'profiles/Groundplan Mini' });
+      assert.deepEqual(switches()[1].payload, { profile: 'profiles/VenueDraft Mini', page: 0 });
       // The Mini's switch was dropped (no button appeared): it is tried again, once in test timing.
       await waitFor(() => switches().length === 3, 'retry the Mini');
-      assert.deepEqual([switches()[2].device, switches()[2].payload], ['MINI-1', { profile: 'profiles/Groundplan Mini' }]);
+      assert.deepEqual([switches()[2].device, switches()[2].payload], ['MINI-1', { profile: 'profiles/VenueDraft Mini', page: 0 }]);
       await new Promise((done) => setTimeout(done, 600));
       assert.equal(switches().length, 3, 'the confirmed XL is not switched again');
+      // Selecting an item in VenueDraft: the confirmed XL flips to the Item page at once.
+      writeFileSync(contextFile, JSON.stringify({ context: 'item' }));
+      await waitFor(() => switches().length === 4, 'switch to the Item page');
+      assert.deepEqual([switches()[3].device, switches()[3].payload], ['XL-1', { profile: 'profiles/VenueDraft XL', page: 1 }]);
+      // Back to nothing selected: the Main page.
+      writeFileSync(contextFile, JSON.stringify({ context: 'main' }));
+      await waitFor(() => switches().length === 5, 'switch back to the Main page');
+      assert.deepEqual(switches()[4].payload, { profile: 'profiles/VenueDraft XL', page: 0 });
       // VenueDraft quits: both go back to what they showed before.
       deck.send({ event: 'applicationDidTerminate', payload: { application: 'com.groundplan.app' } });
-      await waitFor(() => switches().length === 5, 'switch back');
+      await waitFor(() => switches().length === 7, 'switch back');
       assert.deepEqual(
-        switches().slice(3).map((m) => [m.device, m.payload]).sort(),
+        switches().slice(5).map((m) => [m.device, m.payload]).sort(),
         [
           ['MINI-1', {}],
           ['XL-1', {}],

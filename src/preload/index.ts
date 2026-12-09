@@ -447,6 +447,9 @@ const api = {
     ipcRenderer.on('plan:drop-objects', listener);
     return () => ipcRenderer.removeListener('plan:drop-objects', listener);
   },
+  /** Tells a Stream Deck what the person is doing, so it can show the matching buttons. */
+  reportControlContext: (context: 'main' | 'item' | 'wall' | 'view' | 'numbers'): void =>
+    ipcRenderer.send('control-surface:context', context),
   /** Moves the calculator into its own window; `query` carries units and room size. */
   popOutCalculator: (query: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('window:calculator', query),
   /** The calculator window was asked to show a different room. */
