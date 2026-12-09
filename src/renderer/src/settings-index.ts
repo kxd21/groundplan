@@ -139,7 +139,11 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'ai-assistants', page: 'ai', label: 'Set up your AI assistant', hint: 'Connect Claude, ChatGPT or another assistant so it can draw in VenueDraft.', terms: 'ai claude chatgpt codex cursor mcp assistant agent' },
 
   // App → Stream Deck and Loupedeck
-  { id: 'control-surfaces', page: 'controls', label: 'Stream Deck and Loupedeck buttons', hint: 'Install the Stream Deck plugin and profiles, save the Loupedeck profile, or copy a button link.', terms: 'stream deck loupedeck elgato buttons profile plugin hardware shortcuts' },
+  { id: 'control-surfaces', page: 'controls', label: 'Hardware button panels', hint: 'Stream Deck, Loupedeck and other button panels that run VenueDraft commands.', terms: 'stream deck loupedeck elgato buttons profile plugin hardware shortcuts' },
+  { id: 'stream-deck', page: 'controls', label: 'Elgato Stream Deck', hint: 'Install the VenueDraft plugin and profiles into the Stream Deck app, or show the plugin file.', terms: 'stream deck elgato plugin install buttons xl mini' },
+  { id: 'loupedeck', page: 'controls', label: 'Loupedeck Live and CT', hint: 'Save the VenueDraft profile to Downloads and import it in the Loupedeck app.', terms: 'loupedeck live ct logi profile import' },
+  { id: 'deck-profiles', page: 'controls', label: 'Download deck profiles', hint: 'VenueDraft keeps your deck profiles up to date. If a deck loses its profile, download them all here and import the one for your deck again.', terms: 'download reimport re-import reinstall restore profiles stream deck loupedeck backup' },
+  { id: 'button-links', page: 'controls', label: 'Other button panels', hint: 'Copy a groundplan:// link for any other button panel (Logi Options+, Razer, X-keys, Companion).', terms: 'link url companion xkeys razer logi options copy buttons hardware shortcuts' },
 
   // App → Updates
   { id: 'catalog-policy', page: 'catalog-updates', label: 'Catalog updates', hint: 'Whether new gear in the equipment catalog installs by itself, asks first, or waits for you.', terms: 'catalog gear library download update' },

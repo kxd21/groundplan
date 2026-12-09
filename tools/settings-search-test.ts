@@ -11,7 +11,9 @@ const check = (name: string, ok: boolean, detail = '') => {
   console.log(`${ok ? 'ok ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 };
 
-const page = readFileSync(new URL('../src/renderer/src/SettingsDialog.tsx', import.meta.url), 'utf8');
+const read = (file: string) => readFileSync(new URL(`../src/renderer/src/${file}`, import.meta.url), 'utf8');
+// Sections that render another component count that component's markup too.
+const page = read('SettingsDialog.tsx') + read('ControlSurfaceSettings.tsx');
 
 const ids = new Set<string>();
 for (const entry of SETTINGS_ENTRIES) {
@@ -50,8 +52,11 @@ expect('dark mode', 'theme');
 expect('theme', 'theme');
 expect('scroll', 'wheel-primary');
 expect('invert', 'wheel-invert');
-expect('stream deck', 'control-surfaces');
-expect('loupedeck', 'control-surfaces');
+expect('stream deck', 'stream-deck');
+expect('loupedeck', 'loupedeck');
+expect('download profiles', 'deck-profiles');
+expect('reimport', 'deck-profiles');
+expect('companion', 'button-links');
 expect('paper', 'print-paper');
 expect('dxf', 'dxf-schedule');
 expect('measurement colour', 'color-measurements');
