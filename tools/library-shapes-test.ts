@@ -147,6 +147,28 @@ const reread = parseArchive(serializeArchive(doc), doc.archiveStart);
 const rereadChair = [...walk(reread)].find((n) => n.cls === 'RVShape' && n.id === upright.id);
 check('the new angle is saved', !!rereadChair && Math.abs((rereadChair.angle ?? 0) + turnBy) < 1e-9);
 
+{
+  // An item that carries its own outline keeps the angle the same way round.
+  // Room Viewer saves a Technician turned a quarter clockwise as 270, and the
+  // bridge reads facings back from that field, so adding here turned copies
+  // of a Room Viewer plan the wrong way.
+  const body = [...walk(doc)].find((n) => n.children.includes(upright))!;
+  const made = createShape(doc, {
+    name: 'Outline Box',
+    x: 0,
+    y: 0,
+    angle: 0,
+    outline: [{ rect: [{ x: -95, y: -10 }, { x: 95, y: -10 }, { x: 95, y: 10 }, { x: -95, y: 10 }] }],
+  });
+  if (!made.ok || !made.node) throw new Error(`fixture: ${made.reason}`);
+  appendChild(doc, body, made.node);
+  const box = made.node;
+  const turned = rotateNode(doc, box, turnBy);
+  check('an outline item can be rotated', turned.ok);
+  check('its stored angle takes the turn off, as Room Viewer stores it', Math.abs((box.angle ?? 0) + turnBy) < 1e-9, `${box.angle}`);
+  check('and its facing reads as the turn applied', Math.abs((shapeFacing(box) ?? 0) - turnBy) < 1e-9);
+}
+
 console.log('\nlibrary outlines');
 const stock = loadBuffer(readFileSync(chairDefinition.source), chairDefinition.source).document;
 const entry = readLibrary(stock).find((e) => e.name === CHAIR)!;

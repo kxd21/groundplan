@@ -207,7 +207,8 @@ export function toDxf(doc: RVDocument, scene: Scene, options: DxfOptions = {}): 
     const name = shapeName(node);
     const at = node.points[0];
     if (!name || !at || !byShape.has(node.id)) continue;
-    placements.push({ node, name, x: at.x, y: at.y, angle: node.angle ?? 0 });
+    // The outline is turned by the opposite of Room Viewer's stored angle.
+    placements.push({ node, name, x: at.x, y: at.y, angle: -(node.angle ?? 0) });
   }
 
   // One definition per distinct name, taken from the instance closest to
