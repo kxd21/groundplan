@@ -611,7 +611,7 @@ const api = {
   roomMeta: (patch: {
     name?: string;
     ceilingHeight?: number;
-  }): Promise<{ ok: boolean; reason?: string; note?: string }> => ipcRenderer.invoke('plan:room-meta', patch),
+  }): Promise<{ ok: boolean; reason?: string; note?: string; doc?: OpenResult }> => ipcRenderer.invoke('plan:room-meta', patch),
   identitySet: (
     patch: { date?: string; venue?: string; event?: string; contact?: string },
   ): Promise<EditReply & { text?: string }> => ipcRenderer.invoke('plan:identity-set', patch),

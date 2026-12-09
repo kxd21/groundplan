@@ -163,7 +163,7 @@ import {
   worldAabb,
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
-import { Session } from './session.js';
+import { Session, type SideStateHooks } from './session.js';
 import { canonicalPath, pathIdentity, samePath } from './paths.js';
 import { printPlanToPdf, SCALES, type PrintRequest } from './print.js';
 import { scheduleToCsv, scheduleSummaryCsv, entryKey, type Schedule } from '../format/schedule.js';
@@ -302,6 +302,9 @@ import {
   roundRoomCorner,
   resetPlanModel,
   capturePlanModel,
+  captureModelForUndo,
+  restoreModelFromUndo,
+  type PlanModelUndoState,
   restorePlanModel,
   emptyPlanModel,
   type PlanModelSnapshot,
@@ -1226,6 +1229,76 @@ function scheduleObjectLinkPersist(): void {
     });
 }
 
+/**
+ * What an undo step keeps besides the drawing itself.
+ *
+ * Grouped and stacked items, dimension links, and the room / seating / stage
+ * model all live beside the `.rv4`. Undo used to rewind only the drawing, so
+ * undoing a room edit left the Room panel on the new shape (and the next room
+ * edit redrew it), and Group, Stack or an elevation could not be undone at all.
+ */
+interface UndoSideState {
+  dimensions: DimensionAssociationFile;
+  links: ObjectLinkFile;
+  tableNumberLabelIds: number[];
+  model: PlanModelUndoState;
+}
+
+/** What the last undo, redo or rollback changed beside the drawing. */
+let sideRestored: { links: boolean; model: boolean } | null = null;
+
+const undoSideState: SideStateHooks = {
+  capture: (): UndoSideState => ({
+    dimensions: cloneDimensionAssociations(),
+    links: snapshotObjectLinks(),
+    tableNumberLabelIds: [...lastTableNumberLabelIds],
+    model: captureModelForUndo(),
+  }),
+  restore: (raw) => {
+    const saved = raw as UndoSideState;
+    dimensionAssociations = structuredClone(saved.dimensions);
+    const links = JSON.stringify(snapshotObjectLinks()) !== JSON.stringify(saved.links);
+    applyObjectLinkFile(saved.links, objectLinks, objectLinkKinds);
+    lastTableNumberLabelIds = [...saved.tableNumberLabelIds];
+    const model = restoreModelFromUndo(saved.model);
+    sideRestored = {
+      links: links || !!sideRestored?.links,
+      model: model || !!sideRestored?.model,
+    };
+  },
+};
+
+/**
+ * Writes the side files an undo, redo or rollback changed.
+ *
+ * Links and dimension links are always kept on disk as they are edited, so
+ * they follow straight away. The room model is written only when the drawing
+ * is back to what is on disk: otherwise the plan is unsaved and Save writes
+ * both together, so the sidecar never describes a room the file does not have.
+ */
+function persistRestoredSide(s: Session): void {
+  const restored = sideRestored;
+  sideRestored = null;
+  if (!restored) return;
+  if (restored.links) scheduleObjectLinkPersist();
+  if (restored.model && !s.dirty) {
+    void savePlanModel(s.path, s.savedArchiveBody()).catch((error) => {
+      planSidecarPending = true;
+      if (session === s) schedulePlanRecovery(s);
+      console.error('[groundplan] could not save the room model after undo:', error);
+    });
+  }
+}
+
+/** After undo or redo: re-fit linked dimensions and write what changed. */
+function afterHistoryStep(s: Session): void {
+  const updated = updateAssociativeDimensions(s.loaded.document, s.index, dimensionAssociations);
+  if (updated > 0) s.refresh();
+  persistDimensionAssociations(s.path);
+  persistRestoredSide(s);
+  schedulePlanRecovery(s);
+}
+
 async function restoreObjectLinks(planPath: string): Promise<string | undefined> {
   const loaded = await loadObjectLinks(planPath);
   applyObjectLinkFile(loaded.file, objectLinks, objectLinkKinds);
@@ -1331,23 +1404,11 @@ let dimensionAssociations: DimensionAssociationFile = {
 };
 let dimensionAssociationWarning: string | undefined;
 let dimensionWrite = Promise.resolve();
-let dimensionUndoStack: DimensionAssociationFile[] = [];
-let dimensionRedoStack: DimensionAssociationFile[] = [];
 let planSaving = false;
 
 const cloneDimensionAssociations = (): DimensionAssociationFile =>
   structuredClone(dimensionAssociations);
 
-function resetDimensionHistory(): void {
-  dimensionUndoStack = [];
-  dimensionRedoStack = [];
-}
-
-function commitDimensionHistory(before: DimensionAssociationFile): void {
-  dimensionUndoStack.push(before);
-  if (dimensionUndoStack.length > 100) dimensionUndoStack.shift();
-  dimensionRedoStack = [];
-}
 
 function persistDimensionAssociations(planPath: string): void {
   const snapshot = structuredClone(dimensionAssociations);
@@ -1558,8 +1619,6 @@ interface PlanWindowContext {
   lastTableNumberLabelIds: number[];
   dimensionAssociations: DimensionAssociationFile;
   dimensionAssociationWarning: string | undefined;
-  dimensionUndoStack: DimensionAssociationFile[];
-  dimensionRedoStack: DimensionAssociationFile[];
   planSaving: boolean;
   activePlanRecoveryId: string | null;
   planModel: PlanModelSnapshot;
@@ -1588,8 +1647,6 @@ function freshPlanContext(window: BrowserWindow, primary: boolean): PlanWindowCo
     lastTableNumberLabelIds: [],
     dimensionAssociations: { format: 'groundplan-dimension-associations', version: 1, entries: [] },
     dimensionAssociationWarning: undefined,
-    dimensionUndoStack: [],
-    dimensionRedoStack: [],
     planSaving: false,
     activePlanRecoveryId: null,
     planModel: emptyPlanModel(),
@@ -1607,8 +1664,6 @@ function parkLiveContext(): void {
   ctx.lastTableNumberLabelIds = lastTableNumberLabelIds;
   ctx.dimensionAssociations = dimensionAssociations;
   ctx.dimensionAssociationWarning = dimensionAssociationWarning;
-  ctx.dimensionUndoStack = dimensionUndoStack;
-  ctx.dimensionRedoStack = dimensionRedoStack;
   ctx.planSaving = planSaving;
   ctx.activePlanRecoveryId = activePlanRecoveryId;
   ctx.planModel = capturePlanModel();
@@ -1630,8 +1685,6 @@ function restorePlanContext(ctx: PlanWindowContext): void {
   lastTableNumberLabelIds = ctx.lastTableNumberLabelIds;
   dimensionAssociations = ctx.dimensionAssociations;
   dimensionAssociationWarning = ctx.dimensionAssociationWarning;
-  dimensionUndoStack = ctx.dimensionUndoStack;
-  dimensionRedoStack = ctx.dimensionRedoStack;
   planSaving = ctx.planSaving;
   activePlanRecoveryId = ctx.activePlanRecoveryId;
   restorePlanModel(ctx.planModel);
@@ -1965,11 +2018,11 @@ async function openPath(path: string): Promise<OpenResult> {
   resetPlanModel();
   planSidecarPending = false;
   session = new Session(path, buf);
+  session.sideState = undoSideState;
   const associations = await loadDimensionAssociations(path);
   dimensionAssociations = associations.file;
   dimensionAssociationWarning = associations.warning;
   restoreDimensionLinks(session);
-  resetDimensionHistory();
   await openPlanModel(path, session.loaded.document, unitSystem());
   const linkWarning = await restoreObjectLinks(path);
   if (linkWarning && !dimensionAssociationWarning) {
@@ -2537,6 +2590,12 @@ function applyEdit(
      * scene and schedules recovery. Create/delete/relabel keep full verify.
      */
     skipRoundTripVerify?: boolean;
+    /**
+     * The edit only changes state beside the drawing (grouping, stacking, an
+     * elevation, room name). It still takes an undo step, but leaves the plan
+     * saved when the drawing is unchanged.
+     */
+    sidecarOnly?: boolean;
   },
 ): EditRunResult & { doc?: OpenResult } {
   const s = session;
@@ -2545,15 +2604,15 @@ function applyEdit(
     return { ok: false, reason: 'this file is open read-only because it does not reproduce exactly' };
   }
 
-  const associationsBefore = cloneDimensionAssociations();
   s.checkpoint();
   let result: EditRunResult;
   try {
     result = run(s);
     if (!result.ok) {
-      // Nothing changed; drop both halves of the transaction.
+      // Nothing changed; drop both halves of the transaction. The rollback
+      // puts the side state (links, room model, dimension links) back too.
       s.rollback();
-      dimensionAssociations = associationsBefore;
+      persistRestoredSide(s);
       return result;
     }
 
@@ -2566,17 +2625,16 @@ function applyEdit(
     // Refuse edits that would write a document the parser cannot reproduce —
     // the synthesis contract. Blank plans already gate on this; live edits must
     // too, or a bad seating/label/room write reaches disk on Save.
-    if (!options?.skipRoundTripVerify) {
+    if (!options?.skipRoundTripVerify && !options?.sidecarOnly) {
       const verdict = verifyWritable(s.loaded.document);
       if (!verdict.ok) {
         s.rollback();
-        dimensionAssociations = associationsBefore;
+        persistRestoredSide(s);
         return { ok: false, reason: verdict.reason };
       }
     }
 
-    s.refresh();
-    commitDimensionHistory(associationsBefore);
+    s.refresh(options?.sidecarOnly && associatedUpdates === 0 ? { bodyChanged: false } : undefined);
     if (associatedUpdates > 0) persistDimensionAssociations(s.path);
     schedulePlanRecovery(s);
     return {
@@ -2598,7 +2656,7 @@ function applyEdit(
     // Roll back rather than undo: an edit that threw must not be offered as a
     // redo, or Redo would re-apply the half-finished change.
     s.rollback();
-    dimensionAssociations = associationsBefore;
+    persistRestoredSide(s);
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -3990,7 +4048,6 @@ function disposeLivePlan(): void {
     version: 1,
     entries: [],
   };
-  resetDimensionHistory();
   dimensionAssociationWarning = undefined;
   liveContext = null;
 }
@@ -4582,10 +4639,10 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       resetPlanModel();
       planSidecarPending = false;
       session = new Session(planPath, recovered.data);
+      session.sideState = undoSideState;
       const associations = await loadDimensionAssociations(planPath);
       dimensionAssociations = associations.file;
       dimensionAssociationWarning = associations.warning;
-      resetDimensionHistory();
       session.markRecovered(recovered.entry.sourceDigest);
       // Prefer journaled sidecars over disk — they hold work that never landed
       // beside the plan (any of .rv4 / .rs4 / .se4 / .ds4 / .rsd).
@@ -4921,7 +4978,6 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       entries: [],
     };
     dimensionAssociationWarning = undefined;
-    resetDimensionHistory();
     return true;
   });
 
@@ -5063,11 +5119,18 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const members = expandLinkedIds(requested).filter((id) => s.index.byId.has(id));
     if (members.length < 2) return { ok: false, reason: 'select two or more items to group' };
     const hub = [...members].sort((a, b) => a - b)[0]!;
-    for (const id of members) {
-      if (id === hub) continue;
-      linkObjects(hub, id, 'group');
-    }
-    return { ok: true, text: `Grouped ${members.length} items` };
+    // Through applyEdit so Group takes an undo step of its own. Without one,
+    // Cmd+Z after grouping undid the edit before it and left the group.
+    return applyEdit(
+      () => {
+        for (const id of members) {
+          if (id === hub) continue;
+          linkObjects(hub, id, 'group');
+        }
+        return { ok: true, text: `Grouped ${members.length} items` };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   handle('edit:attach-stairs', (_event, stageId: number, stairsId: number) => {
@@ -5082,9 +5145,14 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     if (!s.index.byId.has(stage) || !s.index.byId.has(stairs)) {
       return { ok: false, reason: 'object no longer exists' };
     }
-    linkObjects(stage, stairs, 'stage-stairs');
-    scheduleObjectLinkPersist();
-    return { ok: true, text: 'Stairs attached to stage · move together', doc: describe(s) };
+    return applyEdit(
+      () => {
+        linkObjects(stage, stairs, 'stage-stairs');
+        scheduleObjectLinkPersist();
+        return { ok: true, text: 'Stairs attached to stage · move together' };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   handle('edit:ungroup', (_event, ids: number[]) => {
@@ -5094,15 +5162,20 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const requested = (Array.isArray(ids) ? ids : []).filter((id) => Number.isFinite(id) && s.index.byId.has(id));
     if (!requested.length) return { ok: false, reason: 'select a group to ungroup' };
     const members = expandLinkedIds(requested);
-    let removed = 0;
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) {
-        if (unlinkObjects(members[i]!, members[j]!, 'group')) removed++;
-      }
-    }
-    if (!removed) return { ok: false, reason: 'those items are not grouped' };
-    scheduleObjectLinkPersist();
-    return { ok: true, text: `Ungrouped ${removed} link${removed === 1 ? '' : 's'}` };
+    return applyEdit(
+      () => {
+        let removed = 0;
+        for (let i = 0; i < members.length; i++) {
+          for (let j = i + 1; j < members.length; j++) {
+            if (unlinkObjects(members[i]!, members[j]!, 'group')) removed++;
+          }
+        }
+        if (!removed) return { ok: false, reason: 'those items are not grouped' };
+        scheduleObjectLinkPersist();
+        return { ok: true, text: `Ungrouped ${removed} link${removed === 1 ? '' : 's'}` };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   /**
@@ -5121,20 +5194,30 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     if (!s.index.byId.has(parent) || !s.index.byId.has(child)) {
       return { ok: false, reason: 'object no longer exists' };
     }
-    linkObjects(parent, child, 'stack-on');
-    const parentElev = selectionElevation(s, parent);
-    const childElev = selectionElevation(s, child);
-    let note = 'Stacked: moves with parent';
-    if (parentElev && childElev && parentElev.elevation >= 0) {
-      const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
-      if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
+    let elevated = false;
+    const reply = applyEdit(
+      () => {
+        linkObjects(parent, child, 'stack-on');
+        const parentElev = selectionElevation(s, parent);
+        const childElev = selectionElevation(s, child);
+        let note = 'Stacked: moves with parent';
+        if (parentElev && childElev && parentElev.elevation >= 0) {
+          const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
+          if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
+          elevated = elevResult.ok;
+        }
+        scheduleObjectLinkPersist();
+        return { ok: true, text: note };
+      },
+      { sidecarOnly: true },
+    );
+    if (reply.ok && elevated) {
       void savePlanModel(s.path, s.savedArchiveBody()).catch((error) => {
         planSidecarPending = true;
         console.error('[groundplan] could not save stack elevation:', error);
       });
     }
-    scheduleObjectLinkPersist();
-    return { ok: true, text: note, doc: describe(s) };
+    return reply;
   });
 
   handle('edit:detach-stack', (_event, ids: number[]) => {
@@ -5144,15 +5227,20 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const requested = (Array.isArray(ids) ? ids : []).filter((id) => Number.isFinite(id) && s.index.byId.has(id));
     if (!requested.length) return { ok: false, reason: 'select stacked items to detach' };
     const members = expandLinkedIds(requested);
-    let removed = 0;
-    for (let i = 0; i < members.length; i++) {
-      for (let j = i + 1; j < members.length; j++) {
-        if (unlinkObjects(members[i]!, members[j]!, 'stack-on')) removed++;
-      }
-    }
-    if (!removed) return { ok: false, reason: 'those items are not stacked together' };
-    scheduleObjectLinkPersist();
-    return { ok: true, text: `Detached ${removed} stack link${removed === 1 ? '' : 's'}` };
+    return applyEdit(
+      () => {
+        let removed = 0;
+        for (let i = 0; i < members.length; i++) {
+          for (let j = i + 1; j < members.length; j++) {
+            if (unlinkObjects(members[i]!, members[j]!, 'stack-on')) removed++;
+          }
+        }
+        if (!removed) return { ok: false, reason: 'those items are not stacked together' };
+        scheduleObjectLinkPersist();
+        return { ok: true, text: `Detached ${removed} stack link${removed === 1 ? '' : 's'}` };
+      },
+      { sidecarOnly: true },
+    );
   });
 
   /**
@@ -7087,7 +7175,13 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
   handle('plan:room-meta', async (_event, patch: { name?: string; ceilingHeight?: number }) => {
     if (!session) return { ok: false, reason: 'no plan is open' };
-    const result = updateRoomMeta(session, patch ?? {}, unitSystem());
+    const result = applyEdit(
+      (s) => {
+        const meta = updateRoomMeta(s, patch ?? {}, unitSystem());
+        return meta.ok ? { ...meta, ok: true } : meta;
+      },
+      { sidecarOnly: true },
+    );
     if (!result.ok) return result;
     // Companion-only: persist immediately so name/ceiling survive quit without a
     // plan-body edit marking the session dirty. Fingerprint the last-saved
@@ -7104,7 +7198,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         reason: err instanceof Error ? err.message : 'the room details could not be saved',
       };
     }
-    return { ok: true, note: 'Room details saved' };
+    return { ok: true, note: 'Room details saved', doc: describe(session) };
   });
 
   handle(
@@ -7675,11 +7769,19 @@ function seedSeatingTemplate(
     const s = session;
     if (!s) return { ok: false, reason: 'no plan is open' };
     if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
-    const result = setInstanceElevation(
-      s,
-      typeof key === 'string' ? key : '',
-      elevation == null ? null : Number(elevation),
-      unitSystem(),
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setInstanceElevation(
+          s,
+          typeof key === 'string' ? key : '',
+          elevation == null ? null : Number(elevation),
+          unitSystem(),
+        );
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
     );
     if (!result.ok) return result;
     try {
@@ -7690,7 +7792,7 @@ function seedSeatingTemplate(
       schedulePlanRecovery(s);
       console.error('[groundplan] could not save elevation:', error);
     }
-    return { ok: true, note: result.note, doc: describe(s) };
+    return { ok: true, note, doc: describe(s) };
   });
 
   handle('plan:selection-elevation', (_event, nodeId: number) =>
@@ -7990,7 +8092,6 @@ function seedSeatingTemplate(
       entries: [],
     };
     dimensionAssociationWarning = undefined;
-    resetDimensionHistory();
     try {
       if (existsSync(path)) await unlink(path);
     } catch (error) {
@@ -8452,45 +8553,15 @@ function seedSeatingTemplate(
 
   handle('edit:undo', () => {
     if (!session) return null;
-    const currentAssociations = cloneDimensionAssociations();
-    const previousAssociations = dimensionUndoStack.pop();
-    if (!session.undo()) {
-      if (previousAssociations) dimensionUndoStack.push(previousAssociations);
-      return null;
-    }
-    dimensionRedoStack.push(currentAssociations);
-    if (dimensionRedoStack.length > 100) dimensionRedoStack.shift();
-    if (previousAssociations) dimensionAssociations = previousAssociations;
-    updateAssociativeDimensions(
-      session.loaded.document,
-      session.index,
-      dimensionAssociations,
-    );
-    session.refresh();
-    persistDimensionAssociations(session.path);
-    schedulePlanRecovery(session);
+    if (!session.undo()) return null;
+    afterHistoryStep(session);
     return describe(session);
   });
 
   handle('edit:redo', () => {
     if (!session) return null;
-    const currentAssociations = cloneDimensionAssociations();
-    const nextAssociations = dimensionRedoStack.pop();
-    if (!session.redo()) {
-      if (nextAssociations) dimensionRedoStack.push(nextAssociations);
-      return null;
-    }
-    dimensionUndoStack.push(currentAssociations);
-    if (dimensionUndoStack.length > 100) dimensionUndoStack.shift();
-    if (nextAssociations) dimensionAssociations = nextAssociations;
-    updateAssociativeDimensions(
-      session.loaded.document,
-      session.index,
-      dimensionAssociations,
-    );
-    session.refresh();
-    persistDimensionAssociations(session.path);
-    schedulePlanRecovery(session);
+    if (!session.redo()) return null;
+    afterHistoryStep(session);
     return describe(session);
   });
 
