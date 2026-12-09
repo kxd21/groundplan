@@ -39,6 +39,8 @@ export const LOUPEDECK_DEVICES = {
 export type LoupedeckDevice = keyof typeof LOUPEDECK_DEVICES;
 
 export const LOUPEDECK_MAC_APP_ID = 'com.groundplan.app';
+/** The name Loupedeck shows for the app and its profile (the bundle id keeps the old one). */
+export const LOUPEDECK_APP_NAME = 'VenueDraft';
 export const LOUPEDECK_WINDOWS_APP_ID = 'groundplan';
 
 /** Fixed ids, so installing again replaces the same profile. */
@@ -167,7 +169,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
     name: '0A47524F554E44504C414E0000000000',
     displayName: '___GROUP___',
     description: '',
-    groupName: 'Groundplan',
+    groupName: LOUPEDECK_APP_NAME,
     superGroupName: '@macro',
     supportedOs: 'All',
     supportedModes: ['main'],
@@ -196,7 +198,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
             name: adjustmentName(knob.turn[0]),
             displayName: KNOB_TITLES[knob.turn[0]] ?? knob.turn[0],
             description: '',
-            groupName: 'Groundplan',
+            groupName: LOUPEDECK_APP_NAME,
             superGroupName: '@Macro',
             supportedOs: 'All',
             supportedModes: ['main'],
@@ -233,12 +235,12 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
         actions: null,
         dynamicButtonPages: null,
         dynamicEncoderPages: null,
-        touchPages: [page(PAGE_IDS.touch, 'Groundplan', LOUPEDECK_TOUCH_KEYS.map(button))],
+        touchPages: [page(PAGE_IDS.touch, LOUPEDECK_APP_NAME, LOUPEDECK_TOUCH_KEYS.map(button))],
         encoderPages: [
           {
             $type: 'Loupedeck.Service.ProfileLayoutEncoderPage, LoupedeckService',
             name: PAGE_IDS.encoder,
-            displayName: 'Groundplan',
+            displayName: LOUPEDECK_APP_NAME,
             description: null,
             controls: LOUPEDECK_KNOBS.map((knob) => ({
               $type: 'Loupedeck.Service.ProfileLayoutEncoder, LoupedeckService',
@@ -270,7 +272,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
           {
             $type: 'Loupedeck.Service.ProfileLayoutWorkspace20, LoupedeckService',
             name: PAGE_IDS.workspace,
-            displayName: 'Groundplan',
+            displayName: LOUPEDECK_APP_NAME,
             description: '',
             touchPageNames: [PAGE_IDS.touch],
             encoderPageNames: [PAGE_IDS.encoder],
@@ -289,7 +291,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
     $type: 'Loupedeck.Service.ApplicationProfile, LoupedeckService',
     name: PROFILE_ID,
     profileFlags: 'None',
-    displayName: 'Groundplan',
+    displayName: LOUPEDECK_APP_NAME,
     description: null,
     deviceType: device,
     applicationName: appId(platform),
@@ -319,12 +321,12 @@ export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: Node
   return {
     $type: 'Loupedeck.Service.SupportedApplicationInfo, LoupedeckService',
     name: id,
-    displayName: 'Groundplan',
+    displayName: LOUPEDECK_APP_NAME,
     description: null,
     deviceType: device,
     nativePluginName: null,
     hasNativePlugin: false,
-    processOrBundleName: platform === 'win32' ? 'Groundplan' : LOUPEDECK_MAC_APP_ID,
+    processOrBundleName: platform === 'win32' ? 'VenueDraft' : LOUPEDECK_MAC_APP_ID,
     modes: [
       { $type: 'Loupedeck.Service.ApplicationMode, LoupedeckService', name: 'main', parentModeName: null, displayName: 'Main' },
     ],
@@ -335,10 +337,10 @@ export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: Node
 
 const PACKAGE_YAML = `type: Profile5
 name: ${PACKAGE_ID}
-displayName: Groundplan
+displayName: ${LOUPEDECK_APP_NAME}
 version: 1.0.0.0
 description: ''
-author: Groundplan
+author: ${LOUPEDECK_APP_NAME}
 copyright: ''
 license: ''
 licenseUrl: ''
@@ -355,7 +357,7 @@ icon256x256: ''
  * Writes the Groundplan app profile for each Loupedeck CT / Live. Call with
  * Logi Plugin Service stopped. Returns the app folders written.
  */
-export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform): string[] {
+export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform, icon?: Buffer): string[] {
   const dir = logiPluginServiceDir(home, platform);
   if (!dir) return [];
   const written: string[] = [];
@@ -369,6 +371,7 @@ export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform): 
     writeFileSync(join(staging, 'ApplicationInfo.json'), JSON.stringify(loupedeckApplicationInfo(device, platform)));
     writeFileSync(join(profile, 'ProfileInfo.json'), JSON.stringify(loupedeckProfileInfo(device, platform)));
     writeFileSync(join(profile, 'metadata', 'LoupedeckPackage.yaml'), PACKAGE_YAML);
+    if (icon) writeFileSync(join(staging, 'ApplicationIcon.png'), icon);
     rmSync(target, { recursive: true, force: true });
     renameSync(staging, target);
     written.push(target);

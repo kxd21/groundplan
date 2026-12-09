@@ -24,6 +24,9 @@ extraResources:
   # Settings → Stream Deck & Loupedeck zips this into a .streamDeckPlugin.
   - from: resources/stream-deck
     to: stream-deck
+  # The app icon inside the Loupedeck profile (.lp5).
+  - from: resources/loupedeck
+    to: loupedeck
 
 # The legacy Windows editor owned these extensions. Groundplan can open all of
 # them directly, so the desktop packages advertise the same complete set.

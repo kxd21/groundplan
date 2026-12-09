@@ -36,7 +36,7 @@ import {
   streamDeckInstalled,
   streamDeckVersion,
 } from './stream-deck.js';
-import { loupedeckInstalled, loupedeckProfileInstalled, saveLoupedeckPackages } from './loupedeck.js';
+import { LOUPEDECK_APP_NAME, loupedeckInstalled, loupedeckProfileInstalled, saveLoupedeckPackages } from './loupedeck.js';
 
 // Electron shows a modal for every main-process uncaughtException. EPIPE from a
 // closed stdout/stderr is harmless — hide that dialog if one still slips through.
@@ -3994,7 +3994,7 @@ function controlSurfaceStatus() {
     linksRegistered: controlLinksRegistered,
     loupedeckInstalled: loupedeckInstalled(home, process.platform),
     loupedeckProfileInstalled: loupedeckProfileInstalled(home, process.platform),
-    appName: app.getName(),
+    appName: LOUPEDECK_APP_NAME,
     platform: process.platform,
   };
 }
@@ -4013,6 +4013,13 @@ function refreshInstalledStreamDeckPlugin(): void {
   } catch (err) {
     console.warn('Could not update the Stream Deck plugin:', err);
   }
+}
+
+/** The app icon Loupedeck shows beside the profile. */
+function loupedeckIconPath(): string {
+  const packaged = join(process.resourcesPath, 'loupedeck', 'ApplicationIcon.png');
+  if (app.isPackaged && existsSync(packaged)) return packaged;
+  return join(app.getAppPath(), 'resources', 'loupedeck', 'ApplicationIcon.png');
 }
 
 /** Where the Stream Deck plugin folder ships: resources/ in a package, the repo in development. */
@@ -9361,11 +9368,11 @@ function seedSeatingTemplate(
     try {
       let icon: Buffer | undefined;
       try {
-        icon = readFileSync(join(streamDeckPluginSource(), 'imgs', 'plugin', 'icon.png'));
+        icon = readFileSync(loupedeckIconPath());
       } catch {
         icon = undefined;
       }
-      const files = saveLoupedeckPackages(app.getPath('downloads'), home, process.platform, app.getName(), icon);
+      const files = saveLoupedeckPackages(app.getPath('downloads'), home, process.platform, LOUPEDECK_APP_NAME, icon);
       if (files[0]) shell.showItemInFolder(files[0]);
       return { ok: files.length > 0, files: files.map((file) => basename(file)), status: controlSurfaceStatus() };
     } catch (err) {

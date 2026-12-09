@@ -221,11 +221,13 @@ await test('Loupedeck: the Groundplan app profile is written for each CT / Live,
     // Only the device this computer has seen.
     assert.deepEqual(loupedeckDevices(home, 'darwin'), ['Loupedeck30']);
     assert.equal(loupedeckProfileInstalled(home, 'darwin'), false);
-    const written = writeLoupedeckProfile(home, 'darwin');
+    const written = writeLoupedeckProfile(home, 'darwin', Buffer.from('png'));
+    // Loupedeck reads the app's icon from beside ApplicationInfo.json.
+    assert.ok(existsSync(join(written[0], 'ApplicationIcon.png')));
     assert.deepEqual(written, [join(apps, 'Loupedeck30', 'com.groundplan.app')]);
     assert.equal(loupedeckProfileInstalled(home, 'darwin'), true);
     // Again (an update): replaced in place, nothing else touched.
-    writeLoupedeckProfile(home, 'darwin');
+    writeLoupedeckProfile(home, 'darwin', Buffer.from('png'));
     assert.deepEqual(readdirSync(join(apps, 'Loupedeck30')).sort(), ['@_defaultmac', 'com.groundplan.app']);
 
     const { info, profile } = readLoupedeckProfile(written[0]) as {
@@ -309,8 +311,8 @@ await test('Loupedeck: Set up saves an importable .lp5 to Downloads, laid out li
     // A Live seen (Loupedeck20): just that one.
     rmSync(downloads, { recursive: true, force: true });
     mkdirSync(join(apps, 'Loupedeck20', '@_defaultmac'), { recursive: true });
-    files = saveLoupedeckPackages(downloads, home, 'darwin', 'Groundplan', Buffer.from('png'));
-    assert.deepEqual(files, [join(downloads, 'Groundplan for Loupedeck Live.lp5')]);
+    files = saveLoupedeckPackages(downloads, home, 'darwin', 'VenueDraft', Buffer.from('png'));
+    assert.deepEqual(files, [join(downloads, 'VenueDraft for Loupedeck Live.lp5')]);
     const entries = unzip(readFileSync(files[0]));
     // Everything at the zip root, as Loupedeck's own Export writes it.
     assert.deepEqual(
@@ -323,6 +325,9 @@ await test('Loupedeck: Set up saves an importable .lp5 to Downloads, laid out li
     assert.equal(info.deviceType, 'Loupedeck20');
     assert.equal(profile.deviceType, 'Loupedeck20');
     assert.equal(info.processOrBundleName, 'com.groundplan.app');
+    assert.equal(info.displayName, 'VenueDraft');
+    assert.equal(profile.displayName, 'VenueDraft');
+    assert.match(yaml, /^displayName: VenueDraft$/m);
     assert.equal(info.defaultProfileName, profile.name);
     assert.match(yaml, /^type: Profile5$/m);
     assert.ok(yaml.includes(`\nname: ${profile.name}\n`), 'yaml name is the profile name');

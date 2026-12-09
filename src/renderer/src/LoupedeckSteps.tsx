@@ -4,10 +4,15 @@
  * the top, Import profile at its foot, a file picker that opens in Downloads.
  */
 export function LoupedeckSteps({ appName, files }: { appName: string; files: string[] }) {
-  const file = files.length === 1 ? `“${files[0]}”` : `the file for your Loupedeck (${files.map((f) => `“${f}”`).join(' or ')})`;
+  const file =
+    files.length === 1
+      ? `“${files[0]}”`
+      : `the file whose name matches that Device (${files.map((f) => `“${f}”`).join(' or ')})`;
   return (
     <ol className="loupedeck-steps">
-      <li>Open the Loupedeck app.</li>
+      <li>
+        Open the Loupedeck app. At the top left, <b>Device</b> shows which Loupedeck is selected (Live or CT).
+      </li>
       <li>
         At the top, click <b>Main Profile</b>.
       </li>
