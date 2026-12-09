@@ -1182,6 +1182,9 @@ const api = {
 
   /** Settings → AI assistants: whether the local bridge is on, and the MCP config to copy. */
   agentStatus: (): Promise<unknown> => ipcRenderer.invoke('agent:status'),
+  agentPairing: (): Promise<unknown> => ipcRenderer.invoke('agent:pairing'),
+  agentConnectApp: (id: string): Promise<unknown> => ipcRenderer.invoke('agent:connect-app', id),
+  agentDisconnectApp: (id: string): Promise<unknown> => ipcRenderer.invoke('agent:disconnect-app', id),
   /** A user's own AI assistant changed the plan; show what it returned. */
   /** The user's assistant asked to read or build from a PDF; the window does the work. */
   onPdfAgentRequest: (

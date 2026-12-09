@@ -40,10 +40,19 @@ export interface AgentBridgeStatus {
   listening: boolean;
   port?: number;
   file?: string;
+  /** Tool calls an assistant has made since the app started. */
+  calls: number;
+  /** When the last one came in (ms since epoch), so Settings can show it working. */
+  lastCallAt?: number;
 }
 
+let calls = 0;
+let lastCallAt: number | undefined;
+
 export function agentBridgeStatus(): AgentBridgeStatus {
-  return info ? { listening: true, port: info.port, file: filePath } : { listening: false };
+  return info
+    ? { listening: true, port: info.port, file: filePath, calls, lastCallAt }
+    : { listening: false, calls, lastCallAt };
 }
 
 function tokenMatches(header: string | undefined, token: string): boolean {
@@ -106,6 +115,8 @@ export async function startAgentBridge(
           return;
         }
         const args = call.args && typeof call.args === 'object' && !Array.isArray(call.args) ? call.args : {};
+        calls++;
+        lastCallAt = Date.now();
         const run = queue.then(() => dispatch(tool, args));
         queue = run.catch(() => undefined);
         const reply = await run;
