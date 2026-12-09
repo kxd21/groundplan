@@ -3319,10 +3319,24 @@ export function App() {
       return;
     }
     if (!doc) return;
+    // Layers are production layers (p.discipline), not the file's geometry
+    // buckets (p.layer): filtering on p.layer matched only 'annotation', so
+    // Select All picked up the notes and nothing else. Locked and hidden
+    // things stay out, the same as a rubber band.
     setSelectedIds([
-      ...new Set(doc.scene.primitives.filter((p) => visible.has(p.layer)).map((p) => p.selectId)),
+      ...new Set(
+        doc.scene.primitives
+          .filter(
+            (p) =>
+              visible.has(p.discipline) &&
+              !lockedLayers.has(p.discipline) &&
+              !lockedObjectIds.has(p.selectId) &&
+              !hiddenObjectIds.has(p.selectId),
+          )
+          .map((p) => p.selectId),
+      ),
     ]);
-  }, [doc, printableLayers]);
+  }, [doc, visible, lockedLayers, lockedObjectIds, hiddenObjectIds]);
 
   const printPdf = useCallback(async () => {
     if (!doc || printBusy || visible.size === 0) return;
@@ -5611,7 +5625,8 @@ export function App() {
     let maxY = Number.NEGATIVE_INFINITY;
     const visibleIds = new Set<number>();
     for (const primitive of doc.scene.primitives) {
-      if (!visible.has(primitive.layer)) continue;
+      // Production layers, as printed (toSvg takes printableLayers).
+      if (!printableLayers.has(primitive.discipline)) continue;
       visibleIds.add(primitive.selectId);
       for (let index = 0; index + 1 < primitive.pts.length; index += 2) {
         const x = primitive.pts[index];
