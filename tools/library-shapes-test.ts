@@ -3,7 +3,7 @@
  *
  * Room Viewer writes a quarter of all placed shapes in the production corpus
  * with a null geometry pointer, chairs and round tables most of all, and draws
- * them from its shape libraries by name. Ground Plan used to lose their names
+ * them from its shape libraries by name. VenueDraft used to lose their names
  * to a fallback string harvest and draw nothing for them, so a banquet room
  * opened with its tables and seats missing.
  *

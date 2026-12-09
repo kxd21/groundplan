@@ -26,7 +26,7 @@
  *
  * `RVRegion` is included because it has a job, not to make a count match. It is
  * where the format keeps the plan's name and the seating tools' default chair
- * and table, and it is the reason a plan Groundplan created had no name at all:
+ * and table, and it is the reason a plan VenueDraft created had no name at all:
  * the name went into the companion JSON sidecar and nothing in the `.rv4`
  * carried it. It is *not* a drawing layer — `scene.ts`'s `RVRegion -> 'region'`
  * branch produced zero primitives across 250 plans.

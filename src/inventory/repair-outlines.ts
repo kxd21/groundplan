@@ -27,6 +27,7 @@ export { isListOnly };
 import { chooseSymbol } from './match.js';
 import { normaliseName, type Inventory, type InventoryItem } from './model.js';
 import { INVENTORY_ASSET_DIRECTORY, manageInventorySymbols } from './store.js';
+import { MODERN_GEAR_MAP_REASON } from './library-pack.js';
 
 /** True when the row carries geometry placement can use. */
 export function hasLiveOutline(item: InventoryItem): boolean {
@@ -49,6 +50,8 @@ export interface OutlineRepairSummary {
   fromStarter: number;
   /** Borrowed a drawn shape of the same kind (automatic match). */
   matched: number;
+  /** Bundled gear drawings brought up to the current build's drawing. */
+  refreshed: number;
   /** Sizes filled in from the shape now used. */
   sized: number;
   /** Plan rows still without an outline, cable etc. excluded. */
@@ -73,10 +76,32 @@ export async function repairMissingOutlines(options: {
   starter: { dir: string; inventory: Inventory } | null;
 }): Promise<OutlineRepairSummary> {
   const { inventory, starter } = options;
-  const summary: OutlineRepairSummary = { fromStarter: 0, matched: 0, sized: 0, stillMissing: [], listOnly: 0 };
+  const summary: OutlineRepairSummary = { fromStarter: 0, matched: 0, refreshed: 0, sized: 0, stillMissing: [], listOnly: 0 };
 
   const needs = (item: InventoryItem): boolean =>
     (item.view ?? classify(item.name).view) === 'plan' && !hasLiveOutline(item);
+
+  // 0. Bundled gear drawings improve between builds. A row still marked as
+  // bundled gear was never re-traced by the user (tracing changes the reason),
+  // so it takes the current drawing.
+  if (starter) {
+    const bundled = new Map<string, InventoryItem>();
+    for (const item of starter.inventory.items) {
+      if (item.mapReason === MODERN_GEAR_MAP_REASON && item.tracedIcon?.paths?.length) bundled.set(looseName(item.name), item);
+    }
+    for (const item of inventory.items) {
+      if (item.mapReason !== MODERN_GEAR_MAP_REASON || !item.tracedIcon) continue;
+      const source = bundled.get(looseName(item.name));
+      if (!source?.tracedIcon) continue;
+      if (JSON.stringify(source.tracedIcon) === JSON.stringify(item.tracedIcon)) continue;
+      item.tracedIcon = structuredClone(source.tracedIcon);
+      if (item.sizeSource !== 'user' && source.width && source.height) {
+        item.width = source.width;
+        item.height = source.height;
+      }
+      summary.refreshed++;
+    }
+  }
 
   // 1. Same name in the starter pack.
   if (starter) {

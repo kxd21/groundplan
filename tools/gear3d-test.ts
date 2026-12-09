@@ -1,0 +1,220 @@
+/**
+ * 3D view: gear recipes build for every kind, footprints and facing read
+ * from plan outlines, joined drape becomes one straight run, and screens are
+ * cut into it.
+ */
+
+import assert from 'node:assert/strict';
+
+import type { Scene, ScenePrimitive } from '../src/format/scene.js';
+import { Kit } from '../src/renderer/src/gear3d/kit.js';
+import { chainDrape, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
+import { buildGear, drapeSection, drapeScreen, gearKind } from '../src/renderer/src/gear3d/recipes.js';
+
+const IN = 10;
+const FT = 12 * IN;
+
+// Every kind builds something sensible and stands within reason.
+const names = [
+  'Standard 18"x18"',
+  'Chiavari chair',
+  'Round 60"',
+  'Cocktail round 30"',
+  '6\' x 30"',
+  'Desk',
+  'Stage 24\' x 12\' x 24"',
+  'Stairs · Stage 24\' x 12\' x 24"',
+  'Podium/Lectern',
+  'Fast-Fold Screen 9x16',
+  'LCD Monitor 65"',
+  'JBL Speaker',
+  'Subwoofer 18"',
+  'Barco LC w/1.2 Lens',
+  'Audio Mixer',
+  'Lighting Console',
+  'Camera',
+  'Moving Head Light',
+  'Par Can',
+  'Ellipsoidal',
+  'Light Tree',
+  'Truss - 10\'',
+  'Pipe and Drape - 12 \'',
+  'Genie Lift',
+  'Ladder 8\'',
+  'Technician',
+  'Mystery Crate 30" x 30" x 48"',
+];
+for (const name of names) {
+  const k = new Kit();
+  const ok = buildGear(k, { name, w: 0.8, d: 0.6, trim: 16 * 0.3048, outline: [[-0.4, -0.3], [0.4, -0.3], [0.4, 0.3], [-0.4, 0.3]] });
+  assert.ok(ok, `${name} builds`);
+  const model = k.build();
+  assert.ok(model.pieces.length > 0, `${name} has parts`);
+  assert.ok(model.box.max.y > 0.05 && model.box.max.y < 7, `${name} height ${model.box.max.y.toFixed(2)} m`);
+  assert.ok(model.box.min.y > -0.05, `${name} stands on the floor`);
+}
+// To scale: gear that stands on its plan footprint fills that footprint
+// (within the cloth's fall and a skirt's pleats), and stands as tall as the
+// Front/Side views draw it.
+{
+  const m = (inches: number) => inches * 0.0254;
+  const cases: Array<[string, number, number, number]> = [
+    // name, plan width and depth (inches), expected height (inches)
+    ['Standard 18"x18"', 18, 18, 33],
+    ['Round 60"', 60, 60, 30],
+    ['6\' x 30"', 72, 30, 30],
+    ['Stage 24\' x 12\' x 24"', 288, 144, 24],
+    ['Barco LC w/1.2 Lens', 25, 51, 36],
+    ['Podium/Lectern', 24, 20, 46],
+    ['Subwoofer 18"', 24, 30, 20.4],
+  ];
+  for (const [name, w, d, h] of cases) {
+    const k = new Kit();
+    buildGear(k, { name, w: m(w), d: m(d) });
+    const b = k.build().box;
+    const bw = b.max.x - b.min.x;
+    const bd = b.max.z - b.min.z;
+    assert.ok(Math.abs(bw - m(w)) < 0.09 && Math.abs(bd - m(d)) < 0.09, `${name}: ${(bw / 0.0254).toFixed(1)}x${(bd / 0.0254).toFixed(1)} in, plan ${w}x${d}`);
+    assert.ok(b.max.y >= m(h) - 0.02, `${name}: ${(b.max.y / 0.0254).toFixed(1)} in tall, expected at least ${h}`);
+  }
+  // The stage deck is exactly the height its name gives.
+  const k = new Kit();
+  buildGear(k, { name: 'Stage 24\' x 12\' x 32"', w: m(288), d: m(144) });
+  assert.ok(Math.abs(k.build().box.max.y - m(32)) < 0.005, 'deck height from the name');
+}
+assert.equal(gearKind('Standard 18"x18"'), 'chair');
+assert.equal(gearKind('Door - Double (In)'), 'door');
+assert.equal(buildGear(new Kit(), { name: 'Door - Double (In)', w: 1, d: 0.2 }), false, 'doors open walls, not models');
+
+// A 1.2 lens reads as 1.2; no lens gives the common 1.5.
+assert.equal(throwRatio('Barco LC w/1.2 Lens'), 1.2);
+assert.equal(throwRatio('Epson 1.8:1 throw'), 1.8);
+assert.equal(throwRatio('Projector'), 1.5);
+
+// Smallest rectangle of a turned box finds the turn and the size.
+{
+  const a = (30 * Math.PI) / 180;
+  const pts: Array<[number, number]> = [
+    [-50, -20],
+    [50, -20],
+    [50, 20],
+    [-50, 20],
+  ].map(([x, y]) => [100 + x * Math.cos(a) - y * Math.sin(a), 200 + x * Math.sin(a) + y * Math.cos(a)]);
+  const r = minAreaRect(pts);
+  assert.ok(Math.abs(r.cx - 100) < 1e-6 && Math.abs(r.cy - 200) < 1e-6, 'centre');
+  assert.ok(Math.abs(Math.max(r.len, r.wid) - 100) < 1e-6 && Math.abs(Math.min(r.len, r.wid) - 40) < 1e-6, 'size');
+}
+
+// Five drape sections joined end to end, wobbling an inch off line, become
+// one straight run; a corner splits it in two.
+{
+  const sections = [0, 1, 2, 3, 4].map((i) => ({
+    id: 10 + i,
+    name: 'Pipe and Drape - 10\'',
+    ends: [
+      [i * 10 * FT, i % 2 ? IN : 0],
+      [(i + 1) * 10 * FT, i % 2 ? 0 : IN],
+    ] as [[number, number], [number, number]],
+  }));
+  // Shuffle and flip one so chaining has to work for it.
+  const shuffled = [sections[3]!, sections[0]!, { ...sections[2]!, ends: [sections[2]!.ends[1], sections[2]!.ends[0]] as typeof sections[0]['ends'] }, sections[4]!, sections[1]!];
+  const runs = chainDrape(shuffled);
+  assert.equal(runs.length, 1, 'one run');
+  assert.equal(runs[0]!.joints.length, 6);
+  const [a, b] = [runs[0]!.joints[0]!, runs[0]!.joints[5]!];
+  for (const p of runs[0]!.joints) {
+    const cross = (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    assert.ok(Math.abs(cross) < 1e-6, 'every joint on the line');
+  }
+  const corner = chainDrape([
+    { id: 1, name: 'd', ends: [[0, 0], [10 * FT, 0]] },
+    { id: 2, name: 'd', ends: [[10 * FT, 0], [10 * FT, 10 * FT]] },
+  ]);
+  assert.equal(corner.length, 2, 'a right angle is two legs');
+}
+
+// A room: drape across the back, a projector behind it aimed at the room,
+// chairs facing a round table. The projector implies a screen cut in the drape.
+{
+  let id = 1;
+  const prim = (owner: string, type: ScenePrimitive['type'], pts: number[]): ScenePrimitive => ({
+    id: id,
+    nodeId: id,
+    selectId: id,
+    type,
+    pts,
+    color: 0,
+    cls: 'RVShape',
+    layer: 'furniture',
+    discipline: 'Staging',
+    owner,
+  });
+  const prims: ScenePrimitive[] = [];
+  const rect = (owner: string, cx: number, cy: number, w: number, d: number) => {
+    prims.push(prim(owner, 'polygon', [cx - w / 2, cy - d / 2, cx + w / 2, cy - d / 2, cx + w / 2, cy + d / 2, cx - w / 2, cy + d / 2]));
+    id++;
+  };
+  // Walls.
+  for (const [x0, y0, x1, y1] of [
+    [0, 0, 600 * IN, 0],
+    [600 * IN, 0, 600 * IN, 600 * IN],
+    [600 * IN, 600 * IN, 0, 600 * IN],
+    [0, 600 * IN, 0, 0],
+  ]) {
+    prims.push({ ...prim('', 'line', [x0!, y0!, x1!, y1!]), owner: undefined, layer: 'walls', penWidth: 40 });
+    id++;
+  }
+  // Drape: three 10' sections along y = 60', uprights drawn as half circles.
+  for (let i = 0; i < 3; i++) {
+    const x0 = 150 * IN + i * 10 * FT;
+    const x1 = x0 + 10 * FT;
+    const y = 60 * FT;
+    prims.push(prim('Pipe and Drape - 10\'', 'line', [x0, y - 20, x1, y + 20]));
+    for (const x of [x0, x1]) {
+      prims.push(prim('Pipe and Drape - 10\'', 'bezier', [x - 20, y, x - 20, y + 26, x + 20, y + 26, x + 20, y]));
+      prims.push(prim('Pipe and Drape - 10\'', 'bezier', [x - 20, y, x - 20, y - 26, x + 20, y - 26, x + 20, y]));
+    }
+    id++;
+  }
+  // Projector 20' behind the drape, aimed back at the room; chairs and table in front.
+  rect('Barco LC w/1.2 Lens', 330 * IN, 80 * FT, 25 * IN, 51 * IN);
+  rect('Round 60"', 300 * IN, 20 * FT, 60 * IN, 60 * IN);
+  rect('Standard 18"x18"', 300 * IN, 20 * FT - 45 * IN, 18 * IN, 18 * IN);
+  rect('Standard 18"x18"', 300 * IN + 45 * IN, 20 * FT, 18 * IN, 18 * IN);
+  rect('Stage 24\' x 12\' x 24"', 300 * IN, 52 * FT, 24 * FT, 12 * FT);
+
+  const scene: Scene = {
+    primitives: prims,
+    extent: { minX: 0, minY: 0, maxX: 600 * IN, maxY: 600 * IN },
+    roomExtent: { minX: 0, minY: 0, maxX: 600 * IN, maxY: 600 * IN },
+    counts: {},
+    inventory: [],
+  };
+  const room = readRoom(scene);
+  assert.equal(room.walls.length, 4);
+  assert.equal(room.drapes.length, 1, 'the drape is one run');
+  assert.equal(room.drapes[0]!.sectionIds.length, 3);
+  assert.ok(!room.items.some((it) => it.kind === 'drape'), 'drape sections are drawn by the run');
+  const open = room.drapes[0]!.openings;
+  assert.equal(open.length, 1, 'the projector implies one screen');
+  assert.ok(open[0]!.implied);
+  // 20′ throw at 1.2 is a 16.7′ image, narrowed to leave a foot of drape each side of a 30′ run.
+  assert.ok(open[0]!.width > 10 * FT && open[0]!.width <= 28 * FT, `screen width ${open[0]!.width / FT} ft`);
+  assert.ok(Math.abs(open[0]!.at - 15 * FT) < 2 * IN, 'screen centred where the beam lands');
+
+  const projector = room.items.find((it) => it.kind === 'projector')!;
+  assert.ok(Math.abs(Math.sin(projector.facing) + 1) < 1e-6, 'projector faces the stage (up the plan)');
+  const chairs = room.items.filter((it) => it.kind === 'chair');
+  for (const c of chairs) {
+    const want = Math.atan2(20 * FT - c.y, 300 * IN - c.x);
+    assert.ok(Math.abs(Math.atan2(Math.sin(c.facing - want), Math.cos(c.facing - want))) < 1e-6, 'chair faces its table');
+  }
+
+  // The run and its screen build.
+  const k = new Kit();
+  drapeSection(k, 3, 4, [{ x0: 0.5, x1: 2.5, bottom: 1.5, top: 3 }], { start: true, end: true });
+  drapeScreen(k, 2, 1.5, 3);
+  assert.ok(k.build().pieces.length > 2);
+}
+
+console.log('gear3d tests passed');

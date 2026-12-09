@@ -1,4 +1,4 @@
-# Groundplan workhorse refinement
+# VenueDraft workhorse refinement
 
 **Completed:** 2026-07-29  
 **Release:** 1.0.1  
@@ -50,7 +50,7 @@
   and DXF persistence.
 - Added responsive/narrow-window and keyboard/accessibility refinements.
 - Added all eight legacy file associations and clarified that Electron is
-  Groundplan's development runtime, not a second product.
+  VenueDraft's development runtime, not a second product.
 
 ## Verification
 
@@ -65,7 +65,7 @@
 
 ## Distribution boundary
 
-Groundplan is a local professional desktop editor. The broad brief's proposed
+VenueDraft is a local professional desktop editor. The broad brief's proposed
 Sales, Finance, Crew, Client, authentication, tenant, and cloud database system
 does not exist in this codebase and was not represented as completed. The
 delivered local Show manifest is the safe operational spine for the current

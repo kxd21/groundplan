@@ -1,10 +1,13 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
 import { ControlSurfaceOffer } from './ControlSurfaceOffer.js';
+import { RenameNotice } from './RenameNotice.js';
 import { fieldHasUncommittedTyping, installFieldUndoTracking } from './field-undo.js';
 import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
 import type { JoinedEnd } from './wall-joins.js';
 import './update-progress.css';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useReducer,
   useEffect,
@@ -26,6 +29,8 @@ import { GearPalette } from './GearPalette.js';
 import { InventoryView, type InventoryState } from './InventoryView.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
+// The 3D view brings three.js with it; load it only when someone opens 3D.
+const Plan3DView = lazy(() => import('./Plan3DView.js').then((m) => ({ default: m.Plan3DView })));
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
 import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
@@ -1453,8 +1458,8 @@ export function App() {
         ? { path: doc.path, name: doc.name, dirty: doc.dirty || textEditDirty }
           : view === 'inventory'
             ? { name: 'Equipment inventory', dirty: false }
-            : { name: 'Groundplan', dirty: false };
-    document.title = active.name === 'Groundplan' ? active.name : `${active.name} — Groundplan`;
+            : { name: 'VenueDraft', dirty: false };
+    document.title = active.name === 'VenueDraft' ? active.name : `${active.name} — VenueDraft`;
     void api.setDocumentState(active);
   }, [doc, gear, gearIndex, textEditDirty, view]);
 
@@ -2221,7 +2226,7 @@ export function App() {
     if (!target) return;
     const accepted = await api.confirm({
       title: 'Remove plan folder?',
-      message: `Remove “${target.name}” from Groundplan?`,
+      message: `Remove “${target.name}” from VenueDraft?`,
       detail:
         'Its subfolders will also be removed from this panel. Original plan files, Show links, dimensions, and other companion files will not be deleted or moved.',
       confirmLabel: 'Remove Folder',
@@ -4276,7 +4281,7 @@ export function App() {
       } else if (reply.conflict) {
         setError(null);
         setSaveConflict(
-          reply.reason ?? 'The plan changed outside Groundplan. Your version was not overwritten.',
+          reply.reason ?? 'The plan changed outside VenueDraft. Your version was not overwritten.',
         );
       } else if (reply.reason) {
         notify(reply.reason);
@@ -6250,7 +6255,7 @@ export function App() {
           ] as PlanMenuEntry[])
         : []),
       { id: 'sep-app', separator: true },
-      { id: 'app-heading', heading: 'Groundplan' },
+      { id: 'app-heading', heading: 'VenueDraft' },
       { id: 'appearance', label: 'Dark interface', checked: darkMode, shortcut: hint('view.appearance'), onSelect: () => setAppearance(darkMode ? 'light' : 'dark') },
       { id: 'settings', label: 'Settings…', shortcut: hint('settings.open'), onSelect: () => setSettingsOpen(true) },
       { id: 'shortcuts', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => void runCommand('help.shortcuts') },
@@ -6747,6 +6752,10 @@ export function App() {
         case 'view.side':
           setPlanView('side');
           showStatus('Side elevation', 2200);
+          return;
+        case 'view.3d':
+          setPlanView('3d');
+          showStatus('3D view · drag to orbit, double-click to fit', 2600);
           return;
         case 'view.panels':
           setChrome((current) => (current === 'normal' ? 'hidden' : 'normal'));
@@ -7264,6 +7273,7 @@ export function App() {
 
       <UpdateProgressCard subscribe={api.onUpdateProgress} />
       <ControlSurfaceOffer />
+      <RenameNotice />
       <GuidePanel
         open={guideOpen}
         tab={guideTab}
@@ -7761,7 +7771,7 @@ export function App() {
                 <IconSidebarLeft size={16} />
               </button>
               <div className="doc-title">
-                <strong>{doc.name.replace(/\.(rv4|rs4|se4)$/i, '')}</strong>
+                <strong>{doc.name.replace(/\.(vd|rv4|rs4|se4)$/i, '')}</strong>
                 {!doc.editable ? (
                   <span className="doc-state is-readonly" title="This file does not reproduce byte for byte, so it cannot be saved">
                     <IconLock size={10} />
@@ -7798,7 +7808,7 @@ export function App() {
           ) : (
             <div className="brand">
               <Mark />
-              <span>Groundplan</span>
+              <span>VenueDraft</span>
             </div>
           )}
 
@@ -8140,8 +8150,8 @@ export function App() {
             </div>
 
             <div className="seg ribbon-group plan-view-controls" aria-label="Plan view controls">
-              <div className="seg tabs plan-view-mode" role="radiogroup" aria-label="Top, front, or side view">
-                {(['top', 'front', 'side'] as const).map((view) => (
+              <div className="seg tabs plan-view-mode" role="radiogroup" aria-label="Top, front, side, or 3D view">
+                {(['top', 'front', 'side', '3d'] as const).map((view) => (
                   <button
                     key={view}
                     type="button"
@@ -9606,7 +9616,7 @@ export function App() {
                     <AddPanel
                       items={addPanelItems}
                       recentNames={recentInventory.map((row) => row.name)}
-                      planView={planView}
+                      planView={planView === '3d' ? 'top' : planView}
                       query={paletteQuery}
                       onQuery={setPaletteQuery}
                       category={addCategory}
@@ -10120,9 +10130,25 @@ export function App() {
                   </button>
                 </div>
               )}
-              {planView !== 'top' && doc ? (
+              {planView === '3d' && doc ? (
+                <Suspense fallback={<div className="plan-3d" aria-busy="true" />}>
+                  <Plan3DView
+                    scene={doc.scene}
+                    ceiling={roomCeilingHeight}
+                    paper={paper}
+                    selectedIds={selectedIds}
+                    onSelect={setSelectedIds}
+                  />
+                </Suspense>
+              ) : planView !== 'top' && doc ? (
                 <ElevationCanvas
-                  planView={planView}
+                  planView={planView as 'front' | 'side'}
+                  paper={paper}
+                  room={
+                    doc.scene.roomExtent
+                      ? { ...doc.scene.roomExtent, ceiling: roomCeilingHeight }
+                      : null
+                  }
                   selectedIds={selectedIds}
                   units={unitSystem}
                   onSelect={setSelectedIds}
@@ -11536,7 +11562,7 @@ export function App() {
                 <button
                   className="btn-outline"
                   style={{ width: '100%', justifyContent: 'center', marginTop: 8 }}
-                  title="Write a folder you can put on a USB stick or shared drive for other Groundplan installs"
+                  title="Write a folder you can put on a USB stick or shared drive for other VenueDraft installs"
                   onClick={async () => {
                     const reply = await api.inventoryExportPack();
                     if (reply.cancelled) return;

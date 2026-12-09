@@ -151,7 +151,7 @@ function detach(node: RVNode, source: RVDocument, nextId: () => number, created:
  * Copies one concrete object from another plan into this plan.
  *
  * Unlike `importSymbol`, this does not look the item up by catalogue name. It
- * receives the exact node captured by Groundplan's internal clipboard, so two
+ * receives the exact node captured by VenueDraft's internal clipboard, so two
  * visually different objects with the same label remain different when they
  * are pasted between shows. Source bytes are detached at copy time and every
  * object receives destination-local IDs.

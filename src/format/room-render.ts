@@ -7,7 +7,7 @@
  * applying a room twice must leave one room, not two.
  *
  * That is harder than it sounds, because the format has nowhere to write "this
- * wall belongs to Groundplan". So the previous model is used as the record:
+ * wall belongs to VenueDraft". So the previous model is used as the record:
  * given the room as it was last drawn, each of its walls is found in the plan
  * by its exact coordinates, and then moved. Walls that cannot be found are left
  * alone rather than guessed at — a plan edited in Room Viewer since keeps

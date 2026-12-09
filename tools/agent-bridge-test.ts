@@ -5,7 +5,7 @@
  *
  * 1. The tool catalog an assistant sees is well formed.
  * 2. The stdio MCP server finds the app through the bridge file, relays calls
- *    with the token, and says plainly when Groundplan is not listening.
+ *    with the token, and says plainly when VenueDraft is not listening.
  * 3. The bridge refuses browsers, wrong tokens and unknown tools.
  * 4. The dispatcher turns feet-from-the-room-corner into the logical units the
  *    window's handlers take, and reads a real plan back in feet.
@@ -91,7 +91,7 @@ async function main() {
   const init = (await handleMcpMessage({ jsonrpc: '2.0', id: 0, method: 'initialize' })) as {
     result: { serverInfo: { name: string } };
   };
-  check('initialize names the server', init.result.serverInfo.name === 'groundplan');
+  check('initialize names the server', init.result.serverInfo.name === 'venuedraft');
   const listed = (await handleMcpMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' })) as {
     result: { tools: unknown[] };
   };
@@ -327,7 +327,7 @@ async function main() {
   check('with nothing given it lists the projectors', ((projectorList.result as { projectors?: unknown[] }).projectors ?? []).length > 0);
 
   const help = await dispatch('help', {});
-  check('help returns the guide', /# Driving Groundplan/.test(String((help.result as { guide: string }).guide)));
+  check('help returns the guide', /# Driving VenueDraft/.test(String((help.result as { guide: string }).guide)));
   const { aiQuickStart } = await import('./build-ai-quick-start.js');
   check(
     'docs/ai-quick-start.md is up to date (npx tsx tools/build-ai-quick-start.ts)',

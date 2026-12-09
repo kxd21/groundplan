@@ -1,5 +1,5 @@
 /**
- * Stress coverage for Spotlight inventory XML → Groundplan merge.
+ * Stress coverage for Spotlight inventory XML → VenueDraft merge.
  *
  * Large catalogues, repeated re-imports, alternate tag shapes, noisy XML,
  * quantityOwned raise/no-duplicate, and v3 save/reload.

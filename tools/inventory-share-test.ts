@@ -64,7 +64,7 @@ inventoryA.items.push({
 async function main(): Promise<void> {
   await saveInventory(fileA, inventoryA);
 
-  const packDir = join(packParent, 'Groundplan-inventory-pack');
+  const packDir = join(packParent, 'VenueDraft-inventory-pack');
   const exported = await exportInventoryPack(fileA, inventoryA, packDir, 'Shop A');
   check('export writes a pack', exported.ok, exported.ok ? '' : exported.reason);
   check('manifest is present', existsSync(join(packDir, PACK_MANIFEST)));

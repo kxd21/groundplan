@@ -3,7 +3,7 @@
  *
  * Imported lists are kept as JSON next to the job rather than written back to
  * PDF: the PDF is a printout from the rental system and is not the source of
- * truth. Groundplan owns the working copy — the prep ticks, quantity changes
+ * truth. VenueDraft owns the working copy — the prep ticks, quantity changes
  * and additions made while the show is being built.
  */
 
@@ -179,18 +179,18 @@ export function migrateGearLists(
 function parseGearText(raw: string): { lists: GearList[]; report: GearMigrationReport } {
   const parsed = JSON.parse(raw) as unknown;
   const payload = record(parsed);
-  if (!payload) throw new Error('not a Groundplan gear file');
+  if (!payload) throw new Error('not a VenueDraft gear file');
 
   if (payload.format === 'groundplan-gear') {
     if (payload.version !== 1 && payload.version !== 2) {
-      throw new Error(`unsupported Groundplan gear version ${String(payload.version)}`);
+      throw new Error(`unsupported VenueDraft gear version ${String(payload.version)}`);
     }
     return migrateGearLists(payload.lists, payload.version);
   }
 
   // Tolerate a bare list, which is what an early export produced.
   if (Array.isArray(payload.departments)) return migrateGearLists([payload], 0);
-  throw new Error('not a Groundplan gear file');
+  throw new Error('not a VenueDraft gear file');
 }
 
 function backupPath(path: string): string {

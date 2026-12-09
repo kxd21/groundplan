@@ -195,7 +195,7 @@ export async function stageAppUpdate(
   }
 
   await mkdir(directory, { recursive: true });
-  const archivePath = join(directory, `Groundplan-${plan.latestVersion}${archiveSuffix()}`);
+  const archivePath = join(directory, `VenueDraft-${plan.latestVersion}${archiveSuffix()}`);
 
   const download = await downloadPackage({
     url: plan.package.url,

@@ -1,6 +1,6 @@
 # Show kits + AI agents
 
-Groundplan uses one **layout recipe** JSON format (`groundplan-layout-recipe` / version `1`) so humans and AI agents build the same whole show — from a ~20-person boardroom to a full concert / arena floor.
+VenueDraft uses one **layout recipe** JSON format (`groundplan-layout-recipe` / version `1`) so humans and AI agents build the same whole show — from a ~20-person boardroom to a full concert / arena floor.
 
 ## Scale coverage
 
@@ -74,7 +74,7 @@ Example Cursor MCP config entry:
     "groundplan": {
       "command": "npx",
       "args": ["tsx", "tools/groundplan-mcp.ts"],
-      "cwd": "/absolute/path/to/Groundplan"
+      "cwd": "/absolute/path/to/VenueDraft"
     }
   }
 }
@@ -95,6 +95,6 @@ Optional: set `GROUNDPLAN_USER_DATA` to the same kits folder the app uses if you
 
 1. Ask the model to emit a valid `groundplan-layout-recipe` v1 JSON (use a scale-matched fixture as a template).
 2. Save the file.
-3. In Groundplan: **Import recipe…** then **Apply kit**, or run the CLI apply tool.
+3. In VenueDraft: **Import recipe…** then **Apply kit**, or run the CLI apply tool.
 
 Agents should prefer **exact catalogue names** from inventory — recipes never fuzzy-match gear.

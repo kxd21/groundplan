@@ -1,7 +1,7 @@
 /**
  * LED walls, by the panels they are actually built from.
  *
- * Nothing in Groundplan knew what a pixel pitch was. A wall could be drawn as
+ * Nothing in VenueDraft knew what a pixel pitch was. A wall could be drawn as
  * a rectangle of about the right size, which answers none of the questions a
  * video engineer has to answer before a truck is loaded: how many panels, what
  * resolution does the processor have to drive, does the real aspect match the

@@ -25,7 +25,7 @@
  *     re-read as plausible doubles when shifted. A room a round number of feet
  *     across does — a 20ft x 10ft room put the wall at -1200, and -1200 read
  *     six bytes late is -2.0000000000218856, which is a perfectly plausible
- *     coordinate. So a plan Groundplan created could not be read back, and the
+ *     coordinate. So a plan VenueDraft created could not be read back, and the
  *     save gate correctly refused every one of them.
  *
  *   - The same missing boundary is why `doc.trailerStrings` was empty for every

@@ -52,7 +52,7 @@ export const GEAR_FILE_TYPES: GearFileType[] = [
   },
   {
     label: "Room Viewer plan or shape",
-    extensions: ["rv4", "rs4", "se4"],
+    extensions: ["vd", "rv4", "rs4", "se4"],
     detail: "Adds the gear placed in the plan.",
   },
 ];
@@ -123,7 +123,7 @@ export default function AddGearPanel({
         <div className="add-gear-route">
           <h3>Take symbols from your plans</h3>
           <p>
-            Pick a folder of Room Viewer plans (.rv4, .rs4, .se4). The shapes
+            Pick a folder of plans (.vd, .rv4, .rs4, .se4). The shapes
             drawn in them are added as plan symbols.
           </p>
           <button className="btn-outline" onClick={onHarvest} disabled={busy}>
@@ -135,7 +135,7 @@ export default function AddGearPanel({
         <div className="add-gear-route">
           <h3>Import a pack from another computer</h3>
           <p>
-            A folder made with Export pack on another Groundplan install, from a
+            A folder made with Export pack on another VenueDraft install, from a
             USB drive or shared folder.
           </p>
           <button

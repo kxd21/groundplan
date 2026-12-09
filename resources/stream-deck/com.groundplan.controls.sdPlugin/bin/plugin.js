@@ -1,14 +1,14 @@
 /**
- * Groundplan buttons for Elgato Stream Deck.
+ * VenueDraft buttons for Elgato Stream Deck.
  *
- * Each key opens a `groundplan://run/<key>` link. Groundplan registers that
- * link type, so the press brings Groundplan forward (starting it if it is not
+ * Each key opens a `groundplan://run/<key>` link. VenueDraft registers that
+ * link type, so the press brings VenueDraft forward (starting it if it is not
  * running) and runs the same command as its menu. No network, no account, no
  * settings: the plugin never talks to anything but the Stream Deck app and
  * the operating system's "open this link" call.
  *
  * Plain Node with no dependencies, so it runs on the Node 20 the Stream Deck
- * app ships, without a build step. Source: kxd21/groundplan,
+ * app ships, without a build step. Source: kxd21/venuedraft,
  * resources/stream-deck/.
  */
 
@@ -45,7 +45,7 @@ function parseArgs(argv) {
   return out;
 }
 
-/** The Groundplan link for a Stream Deck action UUID, or null. */
+/** The VenueDraft link for a Stream Deck action UUID, or null. */
 function linkForAction(action) {
   if (typeof action !== 'string' || !action.startsWith(ACTION_PREFIX)) return null;
   const key = action.slice(ACTION_PREFIX.length);
@@ -216,7 +216,7 @@ function rawSocket(port, handlers) {
 /* ------------------------------------------------------------------------ */
 
 /**
- * Bundled Groundplan profiles by Stream Deck device type (manifest "Profiles").
+ * Bundled VenueDraft profiles by Stream Deck device type (manifest "Profiles").
  * Read from our own manifest so the two never disagree.
  */
 function profilesByDeviceType() {
@@ -231,10 +231,10 @@ function profilesByDeviceType() {
 }
 
 /**
- * Brings up the Groundplan profile on every deck that has one while
- * Groundplan runs, and puts each deck back on its previous profile when
- * Groundplan quits. Stream Deck reports the launch and quit because the
- * manifest lists Groundplan under ApplicationsToMonitor.
+ * Brings up the VenueDraft profile on every deck that has one while
+ * VenueDraft runs, and puts each deck back on its previous profile when
+ * VenueDraft quits. Stream Deck reports the launch and quit because the
+ * manifest lists VenueDraft under ApplicationsToMonitor.
  */
 function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
   /** device id → device type */
@@ -322,12 +322,12 @@ function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
           }
           return false;
         case 'applicationDidLaunch':
-          log('Groundplan started');
+          log('VenueDraft started');
           groundplanRunning = true;
           for (const device of devices.keys()) show(device);
           return true;
         case 'applicationDidTerminate':
-          log('Groundplan quit');
+          log('VenueDraft quit');
           groundplanRunning = false;
           for (const device of retries.keys()) cancelRetry(device);
           confirmed.clear();
@@ -348,7 +348,7 @@ function main(argv) {
   const args = parseArgs(argv);
   const port = Number(args.port);
   if (!port || !args.pluginUUID || !args.registerEvent) {
-    console.error('Groundplan buttons: started without Stream Deck arguments.');
+    console.error('VenueDraft buttons: started without Stream Deck arguments.');
     process.exit(1);
   }
 
@@ -386,7 +386,7 @@ function main(argv) {
       openLink(url, (ok) => {
         log(`${message.event} ${url} ${ok ? 'opened' : 'FAILED'}`);
         if (ok) return;
-        // Groundplan missing, or this copy never registered its links: say so
+        // VenueDraft missing, or this copy never registered its links: say so
         // on the key, and let the Stream Deck app try the link itself.
         socket.send(JSON.stringify({ event: 'showAlert', context: message.context }));
         socket.send(JSON.stringify({ event: 'openUrl', payload: { url } }));

@@ -105,7 +105,7 @@ export interface Settings {
 
   /**
    * The colour new things are drawn in, by kind. `#rrggbb`, or `auto` to keep
-   * what Groundplan did before: text copies the plan's own labels, gear keeps
+   * what VenueDraft did before: text copies the plan's own labels, gear keeps
    * its symbol's colours. Only new items use these; what is already in a plan
    * keeps the colour it was saved with.
    */
@@ -115,7 +115,7 @@ export interface Settings {
     /**
      * Let an AI assistant the user runs on this computer draw in the open plan.
      *
-     * Groundplan has no model of its own and never holds an API key: this only
+     * VenueDraft has no model of its own and never holds an API key: this only
      * opens a local, token-protected doorway (agent-bridge.ts) that the user's
      * own assistant connects to over MCP. Off by default.
      */
@@ -123,8 +123,13 @@ export interface Settings {
   };
 
   controlSurfaces: {
-    /** The person said "Not now" to adding Groundplan buttons to their Stream Deck / Loupedeck. */
+    /** The person said "Not now" to adding VenueDraft buttons to their Stream Deck / Loupedeck. */
     offerDismissed: boolean;
+  };
+
+  notices: {
+    /** Continue was pressed on the one-time "Groundplan is now VenueDraft" screen. */
+    renameSeen: boolean;
   };
 }
 
@@ -176,6 +181,7 @@ export const DEFAULT_SETTINGS: Settings = {
   colors: { ...DEFAULT_COLORS },
   assistants: { allowLocalAgents: false },
   controlSurfaces: { offerDismissed: false },
+  notices: { renameSeen: false },
 };
 
 function settingsPath(userDataDir: string): string {

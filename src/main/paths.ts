@@ -1,7 +1,7 @@
 /**
  * Path identity for capability checks and deduplication.
  *
- * `resolve` alone is not enough on the filesystems Groundplan targets: NTFS and
+ * `resolve` alone is not enough on the filesystems VenueDraft targets: NTFS and
  * default APFS are case-insensitive, and macOS callers often disagree about
  * Unicode composition. Comparing raw strings then treats one file as two.
  */

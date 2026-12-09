@@ -372,7 +372,7 @@ export default function PlanFolderWorkspace({
                 <p>
                   {scope === 'missing'
                     ? 'These entries point at plans that moved or were renamed on disk. Removing a link only clears the membership. It never deletes a file.'
-                    : 'Folders are Groundplan memberships, not disk directories. Edit details here, or select plans for batch filing. Original .rv4 files stay where they are.'}
+                    : 'Folders are VenueDraft memberships, not disk directories. Edit details here, or select plans for batch filing. Original .rv4 files stay where they are.'}
                 </p>
                 {scope === 'missing' && (
                   <button

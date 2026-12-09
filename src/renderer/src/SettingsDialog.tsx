@@ -261,7 +261,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
       >
         <header className="settings-header">
           <span>
-            <small>Groundplan preferences</small>
+            <small>VenueDraft preferences</small>
             <strong id="settings-title">Settings</strong>
           </span>
           <span
@@ -680,7 +680,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                     />
                   </div>
                   <div className="settings-actions-row">
-                    <label className="setting-check"><input type="checkbox" checked={settings.app.checkOnLaunch} onChange={(event) => void patch({ app: { checkOnLaunch: event.target.checked } })} /><span><strong>Check at launch</strong><small>Look for a new Groundplan build shortly after startup.</small></span></label>
+                    <label className="setting-check"><input type="checkbox" checked={settings.app.checkOnLaunch} onChange={(event) => void patch({ app: { checkOnLaunch: event.target.checked } })} /><span><strong>Check at launch</strong><small>Look for a new VenueDraft build shortly after startup.</small></span></label>
                     <button type="button" onClick={() => void api.checkAppUpdate()}>Check now</button>
                   </div>
                   {revert?.available ? (

@@ -116,8 +116,8 @@ const NOT_DRAWN: Array<[RegExp, string]> = [
   [/^please\b|^send\b|^will use\b/i, 'a note, not an item'],
   // Seen on real pull sheets (Dec 2026): power and speaker cable by connector
   // name, distro, and the shop supplies and rack electronics that ride along.
-  [/\b(nl4|nl8|l21-30|l5-20|cam-?lock|2\/o|4\/0|ethercon|tie-?line|light strand|power strip|power distribution|distro)\b/i, 'cable or power distribution'],
-  [/\b(zip ?ties?|zipties|trash ?bags?|touch-?up paint|paint\b|printer paper|paper\b|vacuum|spray bottle|sandbags?|carabiner|duvetyne|apple box|dolly|sign holders?|exit sign|carpet kicker|coupling bar|flyware|stand base|add-ons)\b/i, 'shop supplies or hardware'],
+  [/\b(nl4|nl8|l21-30|l5-20|cam-?lock|2\/o|4\/0|ethercon|tie-?line|light strand|power strip)\b/i, 'cable or power strip'],
+  [/\b(zip ?ties?|zipties|trash ?bags?|touch-?up paint|paint\b|printer paper|paper\b|vacuum|spray bottle|sandbags?|carabiner|duvetyne|apple box|dolly|sign holders?|carpet kicker|cranks?|poly premier fabric|attached to|coupling bar|flyware|stand base|add-ons)\b/i, 'shop supplies or hardware'],
   [/\b(amp|amps|amplifier|decimator|audio interface|intercom|com package|base station|charging station|headset|belt ?pack|focus grip|zoom control|viewfinder|quick release|ki pro|perfect cue|limitimer|ballast|dimmer control|pcdi|split ?\d+|output rack|reflector|printer|stream deck xl magnetic stand)\b/i, 'rack or handheld electronics'],
 ];
 

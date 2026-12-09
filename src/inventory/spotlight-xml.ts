@@ -1,5 +1,5 @@
 /**
- * Vectorworks Spotlight inventory XML → Groundplan inventory rows.
+ * Vectorworks Spotlight inventory XML → VenueDraft inventory rows.
  *
  * Spotlight saves company inventories as `.xml` under
  * `[User|Workgroup]/Libraries/Defaults/Inventories` (Inventory and Equipment

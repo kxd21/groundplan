@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../../shell/control-surface.js';
+import { LoupedeckSteps } from './LoupedeckSteps.js';
 
 const api = window.groundplan;
 
@@ -10,7 +11,7 @@ type Status = Awaited<ReturnType<typeof api.controlSurfaceStatus>>;
  * Settings → Stream Deck & Loupedeck.
  *
  * Stream Deck: one click hands the bundled plugin to the Stream Deck app,
- * which installs a "Groundplan" group of buttons. Loupedeck (and Logi
+ * which installs a "VenueDraft" group of buttons. Loupedeck (and Logi
  * Options+, Razer, X-keys, Companion…): each button is a `groundplan://` link
  * pasted into that app's "Run" / "Open URL" action.
  */
@@ -40,7 +41,7 @@ export function ControlSurfaceSettings() {
       setMessage(
         reply.ok
           ? reply.restarted
-            ? 'Done. Stream Deck restarted with the Groundplan buttons, and the Groundplan profile comes up whenever Groundplan is open.'
+            ? 'Done. Stream Deck restarted with the VenueDraft buttons, and the VenueDraft profile comes up whenever VenueDraft is open.'
             : `The buttons are installed. ${reply.reason ?? ''}`
           : (reply.reason ?? 'Stream Deck could not be set up.'),
       );
@@ -49,23 +50,22 @@ export function ControlSurfaceSettings() {
     }
   };
 
-  const [loupedeckMessage, setLoupedeckMessage] = useState<string | null>(null);
+  const [loupedeckFiles, setLoupedeckFiles] = useState<string[] | null>(null);
+  const [loupedeckError, setLoupedeckError] = useState<string | null>(null);
   const [loupedeckBusy, setLoupedeckBusy] = useState(false);
-  const installLoupedeck = async () => {
+  const saveLoupedeck = async () => {
     setLoupedeckBusy(true);
-    setLoupedeckMessage(null);
+    setLoupedeckError(null);
     try {
-      const reply = await api.installLoupedeckProfile();
+      const reply = await api.saveLoupedeckProfile();
       if (reply.status) setStatus(reply.status);
-      setLoupedeckMessage(
-        reply.ok
-          ? `Done. The Groundplan profile comes up on your Loupedeck whenever Groundplan is in front.${reply.reason ? ` ${reply.reason}` : ''}`
-          : (reply.reason ?? 'Loupedeck could not be set up.'),
-      );
+      if (reply.ok && reply.files) setLoupedeckFiles(reply.files);
+      else setLoupedeckError(reply.reason ?? 'The Loupedeck profile could not be saved.');
     } finally {
       setLoupedeckBusy(false);
     }
   };
+  const appName = status?.appName ?? 'VenueDraft';
 
   const copy = async (key: string) => {
     try {
@@ -94,14 +94,14 @@ export function ControlSurfaceSettings() {
       <div className="settings-card-title">
         <strong id="control-surface-title">Stream Deck &amp; Loupedeck</strong>
         <span>
-          Put Groundplan shortcuts on hardware buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick
-          calculator and more. A press brings Groundplan forward and runs the command.
+          Put VenueDraft shortcuts on hardware buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick
+          calculator and more. A press brings VenueDraft forward and runs the command.
         </span>
       </div>
 
       {status && !status.linksRegistered && (
         <p className="settings-note is-dependency-warning" role="status">
-          This is a development copy, so it does not receive button presses. The installed Groundplan does.
+          This is a development copy, so it does not receive button presses. The installed VenueDraft does.
         </p>
       )}
 
@@ -111,8 +111,8 @@ export function ControlSurfaceSettings() {
           {status?.streamDeckInstalled === false
             ? 'The Stream Deck app was not found on this computer. Install it from elgato.com first, or save the plugin file for later.'
             : status?.pluginInstalled
-              ? 'Installed. A Groundplan profile comes up on your Stream Deck whenever Groundplan is open, and the buttons are under “Groundplan” in the Stream Deck action list.'
-              : 'One click installs the buttons and a Groundplan profile that comes up whenever Groundplan is open. Stream Deck restarts once to load them.'}
+              ? 'Installed. A VenueDraft profile comes up on your Stream Deck whenever VenueDraft is open, and the buttons are under “VenueDraft” in the Stream Deck action list.'
+              : 'One click installs the buttons and a VenueDraft profile that comes up whenever VenueDraft is open. Stream Deck restarts once to load them.'}
         </p>
         <div className="control-surface-actions">
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void installStreamDeck()}>
@@ -134,32 +134,27 @@ export function ControlSurfaceSettings() {
       </div>
 
       <div className="control-surface-block">
-        <strong>Loupedeck CT and Loupedeck Live</strong>
+        <strong>Loupedeck Live and Loupedeck CT</strong>
         <p className="settings-note">
-          {status?.loupedeckInstalled === false
-            ? 'The Loupedeck software (Logi Options+) was not found on this computer.'
-            : status?.loupedeckProfileInstalled
-              ? 'Installed. The Groundplan profile comes up on your Loupedeck whenever Groundplan is in front.'
-              : 'One click adds a Groundplan profile that comes up whenever Groundplan is in front: plan tools on the touch keys, Undo / Redo and rotate on the knobs.'}
+          {status?.loupedeckProfileInstalled
+            ? `Installed. The ${appName} profile comes up on your Loupedeck whenever ${appName} is in front.`
+            : `Save the ${appName} profile to Downloads, then import it in the Loupedeck app: plan tools on the touch keys, Undo / Redo and rotate on the knobs, and it comes up whenever ${appName} is in front.`}
         </p>
         <div className="control-surface-actions">
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={loupedeckBusy || status?.loupedeckInstalled === false}
-            onClick={() => void installLoupedeck()}
-          >
-            {loupedeckBusy
-              ? 'Setting up Loupedeck…'
-              : status?.loupedeckProfileInstalled
-                ? 'Reinstall Loupedeck profile'
-                : 'Add Groundplan profile to Loupedeck'}
+          <button type="button" className="btn-primary" disabled={loupedeckBusy} onClick={() => void saveLoupedeck()}>
+            {loupedeckBusy ? 'Saving…' : 'Set up Loupedeck'}
           </button>
         </div>
-        {loupedeckMessage && (
+        {loupedeckError && (
           <p className="settings-note" role="status">
-            {loupedeckMessage}
+            {loupedeckError}
           </p>
+        )}
+        {loupedeckFiles && (
+          <div role="status">
+            <p className="settings-note">Saved to Downloads. Now, in the Loupedeck app:</p>
+            <LoupedeckSteps appName={appName} files={loupedeckFiles} />
+          </div>
         )}
       </div>
 

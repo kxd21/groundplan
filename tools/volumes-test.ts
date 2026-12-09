@@ -29,7 +29,7 @@ const enoent = Object.assign(new Error('ENOENT'), { code: 'ENOENT' });
 const eperm = Object.assign(new Error('EPERM'), { code: 'EPERM' });
 const unplugged =
   process.platform === 'darwin'
-    ? '/Volumes/Groundplan-test-not-plugged-in/Gala.rv4'
+    ? '/Volumes/VenueDraft-test-not-plugged-in/Gala.rv4'
     : process.platform === 'win32'
       ? '\\\\groundplan-test-nowhere\\share\\Gala.rv4'
       : '/mnt/groundplan-test-not-plugged-in/Gala.rv4';

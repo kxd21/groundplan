@@ -9,7 +9,7 @@
  * rewrites those icons with `straightenIcon` and, where the stored size was
  * taken from the tilted icon, corrects the size to match.
  *
- * Accepts a Groundplan inventory file (`items[].tracedIcon`, `width`/`height`)
+ * Accepts a VenueDraft inventory file (`items[].tracedIcon`, `width`/`height`)
  * or a catalog products array (`[].icon`, `dimensions.width`/`depth`). Dry run
  * unless `--write` is given.
  */

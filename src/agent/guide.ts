@@ -2,13 +2,13 @@
  * What an assistant reads before a big job: the `help` tool returns this, and
  * docs/ai-quick-start.md carries the same text for people setting one up.
  *
- * Written for a model that has never seen Groundplan. Every rule in here was
+ * Written for a model that has never seen VenueDraft. Every rule in here was
  * checked against the running app by rebuilding a real show through the
  * bridge alone; keep it that way when tools change.
  */
-export const AGENT_GUIDE = `# Driving Groundplan
+export const AGENT_GUIDE = `# Driving VenueDraft
 
-Groundplan draws floor plans for live events: the room, staging, seating, AV, rigging, drape and the paperwork that goes with them. Your tools act on the plan open in the user's window, through the same code as a click, so everything you do shows up live and is on the app's Undo.
+VenueDraft draws floor plans for live events: the room, staging, seating, AV, rigging, drape and the paperwork that goes with them. Your tools act on the plan open in the user's window, through the same code as a click, so everything you do shows up live and is on the app's Undo.
 
 ## Coordinates
 - Every length is in FEET. Positions are measured from the top-left corner of the room as it looks on screen: x to the right, y DOWN.

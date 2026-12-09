@@ -1,7 +1,7 @@
 # Deploy the download landing page to GitHub Pages.
 #
 # Enable Pages in the repo settings: Source = GitHub Actions.
-# The live URL is https://<owner>.github.io/groundplan/download/
+# The live URL is https://<owner>.github.io/venuedraft/download/
 
 name: Pages
 
@@ -36,14 +36,14 @@ jobs:
           mkdir -p _site/download
           cp -R docs/download/. _site/download/
           cp docs/installation.md _site/installation.md
-          # Root redirects to the download page so /groundplan/ is useful.
+          # Root redirects to the download page so /venuedraft/ is useful.
           cat > _site/index.html <<'EOF'
           <!doctype html>
           <meta charset="utf-8" />
-          <title>Groundplan</title>
+          <title>VenueDraft</title>
           <meta http-equiv="refresh" content="0; url=download/" />
           <link rel="canonical" href="download/" />
-          <p><a href="download/">Download Groundplan</a></p>
+          <p><a href="download/">Download VenueDraft</a></p>
           EOF
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

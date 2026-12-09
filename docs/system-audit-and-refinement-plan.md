@@ -1,7 +1,7 @@
-# Groundplan system audit and refinement plan
+# VenueDraft system audit and refinement plan
 
 **Audit date:** 2026-07-29
-**Scope:** Groundplan 1.0.0 in `/Users/princedavidthompson/Groundplan`
+**Scope:** VenueDraft 1.0.0 in `/Users/princedavidthompson/VenueDraft`
 **Platforms:** macOS and Windows desktop
 **Status:** Audit complete and verified local-desktop findings implemented. See
 `docs/workhorse-refinement-changelog.md` for the delivered changes and release
@@ -9,7 +9,7 @@ validation.
 
 ## Executive decision
 
-Groundplan is a capable local desktop plan editor with unusually strong legacy-file safety, not the multi-department web platform described in the broad product brief.
+VenueDraft is a capable local desktop plan editor with unusually strong legacy-file safety, not the multi-department web platform described in the broad product brief.
 
 The correct next move is therefore:
 
@@ -32,7 +32,7 @@ Building Sales, Crew, Logistics, Finance, Client, and Freelancer portals before 
 - Read the Electron main, preload, renderer, format, gear, inventory, test, build, and packaging code.
 - Searched the entire source tree for network clients, API routes, database schemas, authentication, authorization, tenant, migration, and RLS code.
 - Inspected Plan, Gear, Inventory, empty states, canvas, selection tools, toolbar, left rail, and inspector in an isolated Electron development profile.
-- Kept the installed Groundplan application and its unsaved document untouched.
+- Kept the installed VenueDraft application and its unsaved document untouched.
 - Ran `npm run typecheck`, `npm test`, and `npm run build`; all completed successfully.
 - Ran `npm audit --omit=dev`: no production-package findings.
 - Ran the full `npm audit`: 32 dependency-tree findings as of the audit date, including direct high-severity findings against the packaged Electron runtime and the Electron build chain. Electron is declared as a development dependency but its runtime is distributed with the desktop app, so it cannot be dismissed as test-only.
@@ -183,8 +183,8 @@ The broad requested lifecycle is therefore:
 
 - **Category:** Workflow, backend, reliability
 - **Severity:** P0
-- **Evidence:** A file is read once on open (`src/main/index.ts:349-353`) and later overwritten without comparing the current disk version (`src/main/index.ts:1410-1460`). The single-instance lock covers only Groundplan processes.
-- **User impact:** A colleague on a network share, legacy Room Viewer, sync tool, or other editor can change the plan after it opens; Groundplan can silently replace that newer work.
+- **Evidence:** A file is read once on open (`src/main/index.ts:349-353`) and later overwritten without comparing the current disk version (`src/main/index.ts:1410-1460`). The single-instance lock covers only VenueDraft processes.
+- **User impact:** A colleague on a network share, legacy Room Viewer, sync tool, or other editor can change the plan after it opens; VenueDraft can silently replace that newer work.
 - **Technical cause:** The session retains the opening bytes but has no save precondition.
 - **Affected files/services:** `src/main/session.ts`, `src/main/index.ts`; legacy plan file.
 - **Recommended solution:** Store size, mtime, and SHA-256 at open. Before overwrite, compare the current file and offer Reload, Save As, or explicitly reviewed Overwrite.
@@ -553,7 +553,7 @@ Role dashboards should be saved queries over the same Show, not separate copies 
 | Export / Print | Designer; produce trusted output | Export/print | Unify PDF/SVG/DXF/CSV under a focused popover/dialog; show included layers and crop warnings | Recommended presets first, technical options advanced | Writing, canceled, crop, permission/full disk, success with Reveal | Focus-managed dialog; typed export results and worker jobs |
 | Settings & Diagnostics | Admin/operator; configure and recover desktop app | Apply safe preference / inspect issue | Add units, theme, backup/recovery, data locations, shortcuts, logs, version | Everyday preferences separate from data migrations | Unsupported path, unwritable folder, update/signing warning | Native-friendly settings; versioned preferences repository |
 
-Mobile is not a current Groundplan target. The desktop app should support small laptops and Windows touch where practical. If mobile is later required, start with a read-only Show companion and approval/task flows rather than squeezing the drafting canvas into phone navigation.
+Mobile is not a current VenueDraft target. The desktop app should support small laptops and Windows touch where practical. If mobile is later required, start with a read-only Show companion and approval/task flows rather than squeezing the drafting canvas into phone navigation.
 
 ---
 

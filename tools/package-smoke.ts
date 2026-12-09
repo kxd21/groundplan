@@ -3,7 +3,7 @@
  *
  * The default mode is non-invasive: it inspects electron-builder's unpacked
  * application, verifies the executable and required ASAR entries, and never
- * launches Groundplan. CI adds `--launch`, starts the native executable with an
+ * launches VenueDraft. CI adds `--launch`, starts the native executable with an
  * isolated user-data directory, verifies that it stays alive long enough to
  * create its window, then terminates it.
  *
@@ -35,7 +35,7 @@ function packagedAppAt(path: string): PackagedApp | null {
       info: join(path, 'Contents', 'Info.plist'),
     };
   }
-  if (basename(path).toLowerCase() === 'groundplan.exe') {
+  if (basename(path).toLowerCase() === 'venuedraft.exe') {
     return {
       root: dirname(path),
       executable: path,
@@ -43,7 +43,7 @@ function packagedAppAt(path: string): PackagedApp | null {
     };
   }
   // electron-builder linux-unpacked puts the binary next to resources/app.asar.
-  if (basename(path) === 'Groundplan') {
+  if (basename(path) === 'VenueDraft') {
     const archive = join(dirname(path), 'resources', 'app.asar');
     if (existsSync(archive)) {
       return { root: dirname(path), executable: path, archive };
@@ -69,7 +69,7 @@ function findPackagedApps(root: string): PackagedApp[] {
         visit(child, depth + 1);
         continue;
       }
-      if (name.toLowerCase().endsWith('.exe') || name === 'Groundplan') {
+      if (name.toLowerCase().endsWith('.exe') || name === 'VenueDraft') {
         visit(child, depth + 1);
       }
     }
@@ -100,15 +100,16 @@ function inspectMacMetadata(app: PackagedApp): void {
     }>;
   };
   if (
-    plist.CFBundleDisplayName !== 'Groundplan' ||
-    plist.CFBundleName !== 'Groundplan' ||
-    plist.CFBundleExecutable !== 'Groundplan' ||
+    plist.CFBundleDisplayName !== 'VenueDraft' ||
+    plist.CFBundleName !== 'VenueDraft' ||
+    plist.CFBundleExecutable !== 'VenueDraft' ||
     plist.CFBundleIdentifier !== 'com.groundplan.app'
   ) {
     throw new Error(`packaged macOS identity is invalid: ${JSON.stringify(plist)}`);
   }
 
   const expected = new Map([
+    ['vd', 'Editor'],
     ['rv4', 'Editor'],
     ['rs4', 'Editor'],
     ['se4', 'Editor'],
@@ -157,7 +158,7 @@ function inspect(app: PackagedApp): void {
 
   inspectMacMetadata(app);
   console.log(`  pass  ${app.root}`);
-  console.log(`        Groundplan ${manifest.version}; ${entries.size.toLocaleString()} ASAR entries`);
+  console.log(`        VenueDraft ${manifest.version}; ${entries.size.toLocaleString()} ASAR entries`);
 }
 
 async function launch(app: PackagedApp): Promise<void> {
@@ -262,7 +263,7 @@ async function main(): Promise<void> {
       .map((name) => join(directory, name))
       .filter((path) => existsSync(path));
     if (images.length === 0) {
-      throw new Error(`no unpacked Groundplan application found under ${directory}`);
+      throw new Error(`no unpacked VenueDraft application found under ${directory}`);
     }
     console.log(`Inspecting ${images.length} AppImage${images.length === 1 ? '' : 's'}:`);
     for (const image of images) {

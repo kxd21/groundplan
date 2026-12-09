@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #
-# Build this checkout and make it THE installed Groundplan on this Mac.
+# Build this checkout and make it THE installed VenueDraft on this Mac.
 #
 #   npm run mac:reinstall                      # build, install, launch
 #   npm run mac:reinstall -- path/to/plan.rv4  # ...and open that plan
 #   npm run mac:reinstall -- --no-build        # reinstall the last build
 #
 # Made for repeat test installs, by a person or an assistant, with no clicks:
-#   - quits the running copy with SIGUSR2. Groundplan then skips the "Save
+#   - quits the running copy with SIGUSR2. VenueDraft then skips the "Save
 #     changes?" prompt, keeps unsaved work in recovery (offered on next launch)
 #     and exits. Only if it is still running 20 s later is it killed;
-#   - leaves exactly one copy: /Applications/Groundplan.app. Other installed
+#   - leaves exactly one copy: /Applications/VenueDraft.app. Other installed
 #     copies are removed, and build-folder copies are unregistered so Launchpad
 #     and "Open With" stop listing them;
 #   - builds only the native architecture (no Intel copy on Apple silicon) and
@@ -19,7 +19,7 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-TARGET=/Applications/Groundplan.app
+TARGET=/Applications/VenueDraft.app
 BUNDLE_ID=com.groundplan.app
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
@@ -35,27 +35,30 @@ done
 
 # Apple silicon even when this shell runs under Rosetta.
 if [ "$(sysctl -in hw.optional.arm64 2>/dev/null || echo 0)" = "1" ]; then arch=arm64; else arch=x64; fi
-built="release/mac-$arch/Groundplan.app"
-[ "$arch" = x64 ] && [ ! -d "$built" ] && built="release/mac/Groundplan.app"
+built="release/mac-$arch/VenueDraft.app"
+[ "$arch" = x64 ] && [ ! -d "$built" ] && built="release/mac/VenueDraft.app"
 
 step() { printf '\n== %s\n' "$*"; }
 
 if [ "$build" = 1 ]; then
-  step "Building Groundplan $(node -p "require('./package.json').version") ($(git rev-parse --short HEAD), $arch)"
+  step "Building VenueDraft $(node -p "require('./package.json').version") ($(git rev-parse --short HEAD), $arch)"
   if [ ! -d node_modules ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then npm ci; fi
   npm run build:starter-inventory
   npm run build
   npx electron-builder --mac dir "--$arch" --publish never
-  [ "$arch" = x64 ] && [ -d release/mac/Groundplan.app ] && built="release/mac/Groundplan.app"
+  [ "$arch" = x64 ] && [ -d release/mac/VenueDraft.app ] && built="release/mac/VenueDraft.app"
 fi
 [ -d "$built" ] || { echo "No build at $built. Run without --no-build." >&2; exit 1; }
 
 step "Quitting the running copy"
-if pgrep -x Groundplan >/dev/null; then
+# Before the rename (1.3.x) the process was called Groundplan.
+if pgrep -x VenueDraft >/dev/null || pgrep -x Groundplan >/dev/null; then
+  pkill -USR2 -x VenueDraft || true
   pkill -USR2 -x Groundplan || true
-  for _ in $(seq 1 40); do pgrep -x Groundplan >/dev/null || break; sleep 0.5; done
-  if pgrep -x Groundplan >/dev/null; then
+  for _ in $(seq 1 40); do { pgrep -x VenueDraft || pgrep -x Groundplan; } >/dev/null || break; sleep 0.5; done
+  if { pgrep -x VenueDraft || pgrep -x Groundplan; } >/dev/null; then
     echo "Still running after 20 s; killing it."
+    pkill -KILL -x VenueDraft || true
     pkill -KILL -x Groundplan || true
     sleep 1
   fi
@@ -63,8 +66,8 @@ fi
 echo "not running"
 
 step "Removing other copies"
-for vol in /Volumes/Groundplan*; do [ -d "$vol" ] && hdiutil detach -quiet "$vol" || true; done
-for copy in /Applications/Groundplan*.app "$HOME"/Applications/Groundplan*.app; do
+for vol in /Volumes/VenueDraft* /Volumes/Groundplan*; do [ -d "$vol" ] && hdiutil detach -quiet "$vol" || true; done
+for copy in /Applications/VenueDraft*.app "$HOME"/Applications/VenueDraft*.app /Applications/Groundplan*.app "$HOME"/Applications/Groundplan*.app; do
   [ -d "$copy" ] || continue
   [ "$copy" = "$TARGET" ] && continue
   echo "removing $copy"

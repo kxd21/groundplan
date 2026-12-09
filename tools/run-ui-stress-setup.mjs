@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Launch Groundplan and run the fresh room-setup UI stress harness.
+ * Launch VenueDraft and run the fresh room-setup UI stress harness.
  *
  *   npm run test:ui-stress-setup
  */
@@ -14,7 +14,7 @@ import { DEFAULT_CDP, sleep, waitForCdpPage } from './ui-cdp.mjs';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAVE =
   process.env.GROUNDPLAN_E2E_SAVE_PATH ||
-  path.join(process.env.HOME || '', 'Downloads', 'Groundplan-setup-stress.rv4');
+  path.join(process.env.HOME || '', 'Downloads', 'VenueDraft-setup-stress.rv4');
 const CDP = process.env.GROUNDPLAN_CDP || DEFAULT_CDP;
 const PORT = Number(new URL(CDP).port || 9222);
 const SAVE_DIR = path.dirname(SAVE);
@@ -46,7 +46,7 @@ async function main() {
   if (await cdpUp()) {
     console.log('Stopping existing CDP session for a clean launch…');
     spawn('pkill', ['-f', 'electron-vite'], { stdio: 'ignore' });
-    spawn('pkill', ['-f', 'Groundplan/node_modules/electron/dist/Electron'], { stdio: 'ignore' });
+    spawn('pkill', ['-f', 'VenueDraft/node_modules/electron/dist/Electron'], { stdio: 'ignore' });
     spawn('pkill', ['-f', 'remote-debugging-port=9222'], { stdio: 'ignore' });
     for (let i = 0; i < 25; i++) {
       await sleep(400);
@@ -54,7 +54,7 @@ async function main() {
     }
   }
 
-  console.log('Starting Groundplan with CDP + E2E save path…');
+  console.log('Starting VenueDraft with CDP + E2E save path…');
   console.log('  SAVE', SAVE);
   console.log('  CDP ', CDP);
   child = spawn('npm', ['run', 'dev', '--', '--', `--remote-debugging-port=${PORT}`], {

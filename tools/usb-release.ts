@@ -4,10 +4,10 @@
  * `app-release.ts` prepares a release to be *hosted* — its manifest points at
  * download URLs. This prepares one to be *carried*: the same signed manifest,
  * with the packages sitting next to it, plus the installers for machines that
- * have never had Groundplan on them at all.
+ * have never had VenueDraft on them at all.
  *
  * Both audiences are covered because they are different problems. Somebody who
- * already runs Groundplan wants Help → Install Update from USB, which verifies
+ * already runs VenueDraft wants Help → Install Update from USB, which verifies
  * the signature and swaps the application. Somebody with a bare laptop wants an
  * installer to double-click. One folder holds both.
  *
@@ -131,7 +131,7 @@ const has = (pattern: RegExp): boolean => copied.some((name) => pattern.test(nam
 const firstRunSections: string[] = [];
 if (has(/\.dmg$/)) {
   firstRunSections.push(
-    `Mac      Open the .dmg and drag Groundplan to Applications.
+    `Mac      Open the .dmg and drag VenueDraft to Applications.
          The first launch needs a right-click (or Control-click) on the app,
          then Open, then Open again. macOS asks this once for an app that did
          not come from the App Store.`,
@@ -170,7 +170,7 @@ a ${missing.length === 1 ? 'copy' : 'machine'} on ${
 
 writeFileSync(
   join(outDir, 'README.txt'),
-  `Groundplan ${version}
+  `VenueDraft ${version}
 ${'='.repeat(20 + version.length)}
 
 No internet needed. Everything required is in this folder.
@@ -193,7 +193,7 @@ ${copied.map((name) => `  ${name}`).join('\n')}
   app-manifest.json   signed release description — do not edit
   README.txt          this file
 
-Editing or replacing any file here will cause Groundplan to refuse the update.
+Editing or replacing any file here will cause VenueDraft to refuse the update.
 That is deliberate: it is what makes a stick safe to accept from someone else.
 `,
 );

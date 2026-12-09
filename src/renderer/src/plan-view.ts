@@ -1,11 +1,12 @@
 /**
  * Top / Front / Side editor view modes.
  *
- * Top is the familiar plan canvas. Front and Side are elevation viewports:
+ * Top is the familiar plan canvas. 3D stands the room and its gear up
+ * (Plan3DView.tsx). Front and Side are elevation viewports:
  * horizontal axis follows plan X or plan Y; vertical axis is elevation.
  */
 
-export type PlanViewMode = 'top' | 'front' | 'side';
+export type PlanViewMode = 'top' | 'front' | 'side' | '3d';
 
 export function planViewLabel(v: PlanViewMode): string {
   switch (v) {
@@ -15,6 +16,8 @@ export function planViewLabel(v: PlanViewMode): string {
       return 'Front';
     case 'side':
       return 'Side';
+    case '3d':
+      return '3D';
   }
 }
 

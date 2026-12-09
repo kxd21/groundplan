@@ -1,5 +1,5 @@
 /**
- * The Groundplan profile for Loupedeck CT and Loupedeck Live.
+ * The VenueDraft profile for Loupedeck CT and Loupedeck Live.
  *
  * Loupedeck's software (now Logi Plugin Service, part of Logi Options+) keeps
  * one folder per app it has a profile for:
@@ -10,8 +10,8 @@
  *         Profiles/<32 hex>/metadata/LoupedeckPackage.yaml
  *
  * It switches to an app's profile by itself whenever that app is in front,
- * so writing this folder is all it takes for the Groundplan layout to come up
- * with Groundplan. Each button is a macro that opens a `groundplan://run/…`
+ * so writing this folder is all it takes for the VenueDraft layout to come up
+ * with VenueDraft. Each button is a macro that opens a `groundplan://run/…`
  * link, the same as the Stream Deck keys; nothing to build or sign.
  *
  * The format was read from profiles the Loupedeck app itself wrote (6.x).
@@ -25,6 +25,7 @@ import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../shell/control-surface.js';
+import { zip, type ZipEntry } from './stream-deck.js';
 
 /**
  * Loupedeck's own device folder names. Loupedeck20 is the Live (seen on a real
@@ -38,6 +39,8 @@ export const LOUPEDECK_DEVICES = {
 export type LoupedeckDevice = keyof typeof LOUPEDECK_DEVICES;
 
 export const LOUPEDECK_MAC_APP_ID = 'com.groundplan.app';
+/** The name Loupedeck shows for the app and its profile (the bundle id keeps the old one). */
+export const LOUPEDECK_APP_NAME = 'VenueDraft';
 export const LOUPEDECK_WINDOWS_APP_ID = 'groundplan';
 
 /** Fixed ids, so installing again replaces the same profile. */
@@ -90,16 +93,23 @@ function appId(platform: NodeJS.Platform): string {
   return platform === 'win32' ? LOUPEDECK_WINDOWS_APP_ID : LOUPEDECK_MAC_APP_ID;
 }
 
-/** Whether every Loupedeck CT / Live seen here has the Groundplan profile. */
+/** Whether every Loupedeck CT / Live seen here has a VenueDraft profile. */
 export function loupedeckProfileInstalled(home: string, platform: NodeJS.Platform): boolean {
   const dir = logiPluginServiceDir(home, platform);
   if (!dir) return false;
   const devices = loupedeckDevices(home, platform);
   return (
     devices.length > 0 &&
-    devices.every((device) =>
-      existsSync(join(dir, 'Applications', device, appId(platform), 'Profiles', PROFILE_ID, 'ProfileInfo.json')),
-    )
+    devices.every((device) => {
+      // An imported profile may get a new folder name; any profile counts.
+      try {
+        return readdirSync(join(dir, 'Applications', device, appId(platform), 'Profiles')).some((name) =>
+          existsSync(join(dir, 'Applications', device, appId(platform), 'Profiles', name, 'ProfileInfo.json')),
+        );
+      } catch {
+        return false;
+      }
+    })
   );
 }
 
@@ -159,7 +169,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
     name: '0A47524F554E44504C414E0000000000',
     displayName: '___GROUP___',
     description: '',
-    groupName: 'Groundplan',
+    groupName: LOUPEDECK_APP_NAME,
     superGroupName: '@macro',
     supportedOs: 'All',
     supportedModes: ['main'],
@@ -188,7 +198,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
             name: adjustmentName(knob.turn[0]),
             displayName: KNOB_TITLES[knob.turn[0]] ?? knob.turn[0],
             description: '',
-            groupName: 'Groundplan',
+            groupName: LOUPEDECK_APP_NAME,
             superGroupName: '@Macro',
             supportedOs: 'All',
             supportedModes: ['main'],
@@ -225,12 +235,12 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
         actions: null,
         dynamicButtonPages: null,
         dynamicEncoderPages: null,
-        touchPages: [page(PAGE_IDS.touch, 'Groundplan', LOUPEDECK_TOUCH_KEYS.map(button))],
+        touchPages: [page(PAGE_IDS.touch, LOUPEDECK_APP_NAME, LOUPEDECK_TOUCH_KEYS.map(button))],
         encoderPages: [
           {
             $type: 'Loupedeck.Service.ProfileLayoutEncoderPage, LoupedeckService',
             name: PAGE_IDS.encoder,
-            displayName: 'Groundplan',
+            displayName: LOUPEDECK_APP_NAME,
             description: null,
             controls: LOUPEDECK_KNOBS.map((knob) => ({
               $type: 'Loupedeck.Service.ProfileLayoutEncoder, LoupedeckService',
@@ -262,7 +272,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
           {
             $type: 'Loupedeck.Service.ProfileLayoutWorkspace20, LoupedeckService',
             name: PAGE_IDS.workspace,
-            displayName: 'Groundplan',
+            displayName: LOUPEDECK_APP_NAME,
             description: '',
             touchPageNames: [PAGE_IDS.touch],
             encoderPageNames: [PAGE_IDS.encoder],
@@ -281,7 +291,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
     $type: 'Loupedeck.Service.ApplicationProfile, LoupedeckService',
     name: PROFILE_ID,
     profileFlags: 'None',
-    displayName: 'Groundplan',
+    displayName: LOUPEDECK_APP_NAME,
     description: null,
     deviceType: device,
     applicationName: appId(platform),
@@ -311,12 +321,12 @@ export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: Node
   return {
     $type: 'Loupedeck.Service.SupportedApplicationInfo, LoupedeckService',
     name: id,
-    displayName: 'Groundplan',
+    displayName: LOUPEDECK_APP_NAME,
     description: null,
     deviceType: device,
     nativePluginName: null,
     hasNativePlugin: false,
-    processOrBundleName: platform === 'win32' ? 'Groundplan' : LOUPEDECK_MAC_APP_ID,
+    processOrBundleName: platform === 'win32' ? 'VenueDraft' : LOUPEDECK_MAC_APP_ID,
     modes: [
       { $type: 'Loupedeck.Service.ApplicationMode, LoupedeckService', name: 'main', parentModeName: null, displayName: 'Main' },
     ],
@@ -327,10 +337,10 @@ export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: Node
 
 const PACKAGE_YAML = `type: Profile5
 name: ${PACKAGE_ID}
-displayName: Groundplan
+displayName: ${LOUPEDECK_APP_NAME}
 version: 1.0.0.0
 description: ''
-author: Groundplan
+author: ${LOUPEDECK_APP_NAME}
 copyright: ''
 license: ''
 licenseUrl: ''
@@ -344,10 +354,10 @@ icon256x256: ''
 `;
 
 /**
- * Writes the Groundplan app profile for each Loupedeck CT / Live. Call with
+ * Writes the VenueDraft app profile for each Loupedeck CT / Live. Call with
  * Logi Plugin Service stopped. Returns the app folders written.
  */
-export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform): string[] {
+export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform, icon?: Buffer): string[] {
   const dir = logiPluginServiceDir(home, platform);
   if (!dir) return [];
   const written: string[] = [];
@@ -361,6 +371,7 @@ export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform): 
     writeFileSync(join(staging, 'ApplicationInfo.json'), JSON.stringify(loupedeckApplicationInfo(device, platform)));
     writeFileSync(join(profile, 'ProfileInfo.json'), JSON.stringify(loupedeckProfileInfo(device, platform)));
     writeFileSync(join(profile, 'metadata', 'LoupedeckPackage.yaml'), PACKAGE_YAML);
+    if (icon) writeFileSync(join(staging, 'ApplicationIcon.png'), icon);
     rmSync(target, { recursive: true, force: true });
     renameSync(staging, target);
     written.push(target);
@@ -403,7 +414,7 @@ function serviceApp(platform: NodeJS.Platform): string | null {
 }
 
 /**
- * Stops Logi Plugin Service, writes the Groundplan profile, starts the service
+ * Stops Logi Plugin Service, writes the VenueDraft profile, starts the service
  * again. Returns the folders written and whether the service is back up.
  */
 export async function installLoupedeckProfile(
@@ -438,6 +449,63 @@ export async function installLoupedeckProfile(
     await wait(250);
   }
   return { written, restarted: restarted || !wasRunning };
+}
+
+/**
+ * A Loupedeck profile package (`.lp5`): what the Loupedeck app's own
+ * Export profile writes and its Import profile reads. A zip with these at its
+ * root (format read from a real export, Loupedeck 6.1):
+ *
+ *     ApplicationIcon.png  ApplicationInfo.json  ProfileInfo.json
+ *     metadata/LoupedeckPackage.yaml      (name = the profile's name)
+ *
+ * Nothing opens `.lp5` files on a double-click; the person imports it from
+ * Main Profile → Import profile in the Loupedeck app.
+ */
+export function buildLoupedeckPackage(
+  device: LoupedeckDevice,
+  platform: NodeJS.Platform,
+  icon?: Buffer,
+): Buffer {
+  const profile = loupedeckProfileInfo(device, platform);
+  // The service adds these itself when it saves; an export has neither.
+  delete profile.packageName;
+  delete profile.packageVersion;
+  const yaml = PACKAGE_YAML.replace(`name: ${PACKAGE_ID}`, `name: ${PROFILE_ID}`) + 'minimumLoupedeckVersion: \nfilePath: \n';
+  const entries: ZipEntry[] = [];
+  if (icon) entries.push({ name: 'ApplicationIcon.png', data: icon });
+  entries.push(
+    { name: 'ApplicationInfo.json', data: Buffer.from(JSON.stringify(loupedeckApplicationInfo(device, platform), null, 2)) },
+    { name: 'ProfileInfo.json', data: Buffer.from(JSON.stringify(profile, null, 2)) },
+    { name: 'metadata/', data: Buffer.alloc(0) },
+    { name: 'metadata/LoupedeckPackage.yaml', data: Buffer.from(yaml) },
+  );
+  return zip(entries);
+}
+
+/** "VenueDraft for Loupedeck Live.lp5" */
+export function loupedeckPackageName(appName: string, device: LoupedeckDevice): string {
+  return `${appName} for ${LOUPEDECK_DEVICES[device]}.lp5`;
+}
+
+/**
+ * Saves one `.lp5` per Loupedeck model this computer has seen (both when it
+ * has seen none) into `outDir`, replacing older copies. Returns the files.
+ */
+export function saveLoupedeckPackages(
+  outDir: string,
+  home: string,
+  platform: NodeJS.Platform,
+  appName: string,
+  icon?: Buffer,
+): string[] {
+  mkdirSync(outDir, { recursive: true });
+  const devices = loupedeckDevices(home, platform);
+  return (devices.length ? devices : (Object.keys(LOUPEDECK_DEVICES) as LoupedeckDevice[])).map((device) => {
+    const file = join(outDir, loupedeckPackageName(appName, device));
+    writeFileSync(file, buildLoupedeckPackage(device, platform, icon));
+    return file;
+  });
 }
 
 /** For tests: read back what was written. */

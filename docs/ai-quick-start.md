@@ -2,9 +2,9 @@
 
 To connect an assistant (Claude Desktop, ChatGPT desktop, Cursor, anything that speaks MCP), see [Connect your AI](connect-your-ai.md).
 
-# Driving Groundplan
+# Driving VenueDraft
 
-Groundplan draws floor plans for live events: the room, staging, seating, AV, rigging, drape and the paperwork that goes with them. Your tools act on the plan open in the user's window, through the same code as a click, so everything you do shows up live and is on the app's Undo.
+VenueDraft draws floor plans for live events: the room, staging, seating, AV, rigging, drape and the paperwork that goes with them. Your tools act on the plan open in the user's window, through the same code as a click, so everything you do shows up live and is on the app's Undo.
 
 ## Coordinates
 - Every length is in FEET. Positions are measured from the top-left corner of the room as it looks on screen: x to the right, y DOWN.
@@ -54,11 +54,11 @@ Groundplan draws floor plans for live events: the room, staging, seating, AV, ri
 
 | Tool | | What it does |
 | --- | --- | --- |
-| `get_plan` | reads | Read the plan open in Groundplan: file, room size, what is on it, and object ids. All positions are FEET from the top-left corner of the room as seen on screen (x right, y down). The front of the room (stage end, where seating faces) is the BOTTOM wall, y = room depth. Call this first. Every edit already reports what it changed, so call it again only to look around. |
+| `get_plan` | reads | Read the plan open in VenueDraft: file, room size, what is on it, and object ids. All positions are FEET from the top-left corner of the room as seen on screen (x right, y down). The front of the room (stage end, where seating faces) is the BOTTOM wall, y = room depth. Call this first. Every edit already reports what it changed, so call it again only to look around. |
 | `get_plan_image` | reads | A PNG picture of the plan, to check your work by eye. By default it is the drawing alone, framed on the room, with every visible layer. Give a region (feet) to zoom into part of the room, labelIds to print object ids on the picture (so you can match what you see to get_plan), or what: "window" for a screenshot of the whole app as the user sees it, panels and all. |
-| `new_plan` | edits | Start a new plan with a room already drawn, saved under Documents/Groundplan. If the open plan has unsaved changes the user is asked first. |
-| `open_plan` | edits | Open an existing .rv4 plan file by its full path. |
-| `open_plan_beside` | edits | Open a second plan in its own window beside the current one (the screen splits left/right), so two plans can be worked on side by side. Give a full .rv4 path, or leave it out for an empty window. Your later calls go to the new window until you call use_window. |
+| `new_plan` | edits | Start a new plan with a room already drawn, saved under Documents/VenueDraft. If the open plan has unsaved changes the user is asked first. |
+| `open_plan` | edits | Open an existing plan file (.vd, or a Room Viewer .rv4) by its full path. |
+| `open_plan_beside` | edits | Open a second plan in its own window beside the current one (the screen splits left/right), so two plans can be worked on side by side. Give a full .vd or .rv4 path, or leave it out for an empty window. Your later calls go to the new window until you call use_window. |
 | `list_windows` | reads | List the open plan windows: windowId, which plan each shows, unsaved changes, and which one your calls go to. |
 | `use_window` | edits | Send your later calls to another plan window (from list_windows). Copy items in one window with the app, then use_window and paste to move work between plans. |
 | `set_room` | edits | Redraw the room outline on the open plan as a standard shape (rectangle, rounded, circle, stadium, L or U). |
@@ -77,10 +77,10 @@ Groundplan draws floor plans for live events: the room, staging, seating, AV, ri
 | `rotate_objects` | edits | Rotate each object about its own centre, clockwise, in degrees. |
 | `duplicate_objects` | edits | Copy objects, offset by a distance in feet. Returns the new ids. |
 | `array_grid` | edits | Repeat one object in a grid of columns × rows (including the original). Gaps are the space between copies in feet; omit for a tight grid. |
-| `copy_objects` | edits | Copy objects (ids from get_plan) to the clipboard that every Groundplan window shares, ready to paste into this plan or another one (see use_window). |
+| `copy_objects` | edits | Copy objects (ids from get_plan) to the clipboard that every VenueDraft window shares, ready to paste into this plan or another one (see use_window). |
 | `paste_objects` | edits | Paste what copy_objects (or the user) copied into the plan your calls go to. Give xFt/yFt to centre the pasted items on that spot, in feet from the room's top-left; leave them out to paste just offset from the copy. |
 | `delete_objects` | edits | Remove objects from the plan (ids from get_plan). The user can undo this. |
-| `undo` | edits | Undo the last change in Groundplan, exactly like pressing Undo. Pass steps to undo several. |
+| `undo` | edits | Undo the last change in VenueDraft, exactly like pressing Undo. Pass steps to undo several. |
 | `redo` | edits | Redo the last change that undo took back, exactly like pressing Redo. |
 | `read_pdf_plan` | reads | Read a venue floor plan PDF without changing anything: page count, whether the page is drawn lines or only a picture, and, for drawn plans, the room size, scale (from its dimension labels), airwalls, round tables with seat counts, stages and screens, in feet. A picture page needs roomPoints (where the room is) and roomWidthFt (one real length) to be read. |
 | `build_from_pdf` | edits | Build a plan from a venue floor plan PDF, the same as File → Build Plan from PDF: walls from the room outline at true size, the PDF locked underneath, airwall lines, and the tables, chairs and stage drawn on it. Opens a new plan unless intoOpenPlan is true. Call read_pdf_plan first to check what will be built. |
@@ -113,5 +113,5 @@ Groundplan draws floor plans for live events: the room, staging, seating, AV, ri
 | `list_recent_plans` | reads | Plans the user opened recently, newest first, with full paths for open_plan. |
 | `run_command` | edits | Run any app command by id, exactly as the menu, ⌘K palette or a Stream Deck key does: switch panels (mode.place, mode.inspect, mode.setup, mode.draw, mode.none), arm a drawing tool (tool.line, tool.text…), toggle grid or snap (view.grid, view.snap), open the seating planner (seating.planner) and so on. Commands that open a dialog wait for the user. Prefer the dedicated tools for editing; use this to set up the window for the user. |
 | `run_steps` | edits | Run several tool calls in one go, in order, e.g. place 12 items, label them and dimension the room. Each step is {tool, args}. Stops at the first failure unless keepGoing is true. Returns each step's result. Use it to save round trips; every step is still its own Undo. |
-| `help` | reads | How to drive Groundplan well: the coordinate system, which tool to use for which job, and a worked example of building a show. Read this once before a big job. |
+| `help` | reads | How to drive VenueDraft well: the coordinate system, which tool to use for which job, and a worked example of building a show. Read this once before a big job. |
 | `save_plan` | edits | Save the open plan to its file on disk. Give path to save a copy somewhere else (Save As), and the window then edits that copy. Ask the user before saving over a plan they opened. |

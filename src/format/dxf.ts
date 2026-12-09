@@ -31,7 +31,7 @@ const UNITS_PER_INCH = 10;
  * Production layers to DXF layer names, with an AutoCAD colour index each.
  *
  * These used to be the five GEOMETRY layers — GP-WALLS, GP-EQUIPMENT and so on
- * — which told a CAD user how Groundplan stores a shape and nothing about what
+ * — which told a CAD user how VenueDraft stores a shape and nothing about what
  * the shape is for. A drawing opened in Vectorworks now arrives on the layers
  * the production actually works in, so the video department can switch off
  * everything that is not theirs.

@@ -1,7 +1,7 @@
 /**
  * Sharing a company inventory between installs.
  *
- * Groundplan has no cloud account: each machine owns its own inventory.json.
+ * VenueDraft has no cloud account: each machine owns its own inventory.json.
  * Shops move stock data the same way they move app updates — put a pack on a
  * USB stick (or shared folder), then import it on the other computers. Import
  * merges by name, so two people editing different items do not wipe each other.
@@ -144,7 +144,7 @@ export async function importInventoryPack(
     try {
       const raw = JSON.parse(await readFile(manifestPath, 'utf8')) as Partial<InventoryPackManifest>;
       if (raw.format && raw.format !== PACK_FORMAT) {
-        return reason('that folder is not a Groundplan inventory pack');
+        return reason('that folder is not a VenueDraft inventory pack');
       }
     } catch {
       return reason('the inventory pack manifest could not be read');

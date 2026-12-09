@@ -30,7 +30,7 @@ function idFor(kind: RecoveryKind, key: string): string {
 function safeExtension(kind: RecoveryKind, sourcePath?: string): string {
   if (kind === 'gear') return '.gear.json';
   const extension = sourcePath ? extname(sourcePath).toLowerCase() : '';
-  return /^\.[a-z0-9]{2,8}$/.test(extension) ? extension : '.rv4';
+  return /^\.[a-z0-9]{2,8}$/.test(extension) ? extension : '.vd';
 }
 
 export async function writeRecovery(

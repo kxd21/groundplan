@@ -1,7 +1,7 @@
 /**
- * A stdio MCP server that forwards to a running Groundplan.
+ * A stdio MCP server that forwards to a running VenueDraft.
  *
- * An assistant launches this (`Groundplan --mcp`, or `npm run mcp:live` from a
+ * An assistant launches this (`VenueDraft --mcp`, or `npm run mcp:live` from a
  * checkout); it answers `tools/list` itself and relays each `tools/call` to the
  * open app over the local bridge. The app does the drawing, so what the
  * assistant changes appears in the window and lands on the app's own Undo.
@@ -68,14 +68,14 @@ export function callBridge(
           try {
             resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')) as BridgeCallReply);
           } catch {
-            resolve({ ok: false, reason: `Groundplan answered with HTTP ${res.statusCode}` });
+            resolve({ ok: false, reason: `VenueDraft answered with HTTP ${res.statusCode}` });
           }
         });
       },
     );
     req.on('timeout', () => {
       req.destroy();
-      resolve({ ok: false, reason: 'Groundplan did not answer in time. It may be waiting on a dialog the user has to close.' });
+      resolve({ ok: false, reason: 'VenueDraft did not answer in time. It may be waiting on a dialog the user has to close.' });
     });
     req.on('error', () => resolve({ ok: false, reason: NOT_LISTENING }));
     req.end(body);
@@ -92,9 +92,9 @@ export async function handleMcpMessage(msg: JsonRpc, options: McpServerOptions =
       result: {
         protocolVersion: '2024-11-05',
         capabilities: { tools: {} },
-        serverInfo: { name: 'groundplan', version: options.version ?? '1' },
+        serverInfo: { name: 'venuedraft', version: options.version ?? '1' },
         instructions:
-          'Groundplan is a floor-plan editor for live events. These tools draw live in the window the user has open, ' +
+          'VenueDraft is a floor-plan editor for live events. These tools draw live in the window the user has open, ' +
           "through the same code as a click, and every change is on the app's Undo. " +
           'Lengths are in feet from the top-left corner of the room as seen on screen, x right and y down. ' +
           'The bottom wall is the default front: stages go there and seating faces it. ' +

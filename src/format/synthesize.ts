@@ -119,7 +119,7 @@ const REQUIRED_POINTS: Record<SynthesizableSegment, number | null> = {
 export const DEFAULT_COLOR = 0x00000000;
 
 /**
- * Red, the colour Groundplan draws new dimensions and saved measurements in.
+ * Red, the colour VenueDraft draws new dimensions and saved measurements in.
  *
  * A COLORREF (0x00BBGGRR), so pure red is 0xff in the low byte. It is stored in
  * the line's own pen, so Room Viewer shows the same red and the user can
@@ -309,7 +309,7 @@ function ownSpan(headerBytes: number): RVSpan {
  *
  * The fallback matters when a plan is created from nothing. MFC stores one
  * schema per class for the whole archive, so a document cannot hold two — and
- * writing geometry at schema 1, as this used to, meant a plan Groundplan
+ * writing geometry at schema 1, as this used to, meant a plan VenueDraft
  * created could never accept a symbol imported from a real one: the archive
  * ended up describing `RVSegmentLine` as schema 1 while the imported objects
  * were schema 2, and the save gate refused the file.

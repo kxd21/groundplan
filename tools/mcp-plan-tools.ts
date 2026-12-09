@@ -1,5 +1,5 @@
 /**
- * Plan-editing tools for the Groundplan MCP server.
+ * Plan-editing tools for the VenueDraft MCP server.
  *
  * The server used to expose four whole-file operations: validate a recipe,
  * list kits, apply a recipe, count what came out. An agent could therefore
@@ -355,7 +355,7 @@ export const PLAN_TOOLS = [
   {
     name: 'list_commands',
     description:
-      'Every stable command id the Groundplan UI exposes, with titles and shortcuts. Use when driving a running app rather than a file.',
+      'Every stable command id the VenueDraft UI exposes, with titles and shortcuts. Use when driving a running app rather than a file.',
     inputSchema: {
       type: 'object',
       properties: { section: { type: 'string', description: 'Filter to one section' } },

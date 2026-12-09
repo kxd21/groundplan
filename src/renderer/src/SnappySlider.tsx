@@ -1,6 +1,6 @@
 /**
  * SnappySlider — marked range control with snap points, typed value, and
- * double-click reset. Styled for Groundplan panels (no Tailwind).
+ * double-click reset. Styled for VenueDraft panels (no Tailwind).
  *
  * While dragging, the thumb tracks local state immediately so the UI stays
  * live even when the parent `value` updates asynchronously.

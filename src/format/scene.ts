@@ -477,7 +477,7 @@ export { UNITS_PER_FOOT };
 
 /**
  * How far a dimension's value may sit from the middle of its line and still be
- * that dimension's value: six inches. Room Viewer and Groundplan both put the
+ * that dimension's value: six inches. Room Viewer and VenueDraft both put the
  * label exactly on the midpoint (measured across every dimension in the sample
  * plans), so this only allows for rounding and a small nudge.
  */

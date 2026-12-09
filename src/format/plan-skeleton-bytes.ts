@@ -33,7 +33,7 @@ export const OLE_PREAMBLE = Buffer.from('000000000200000000000000', 'hex');
 
 /**
  * A container's list header, at body +20: list version, a flag, a reserved
- * word. Groundplan used to write `1, 0, 0` here; every one of the
+ * word. VenueDraft used to write `1, 0, 0` here; every one of the
  * 92,230 containers measured writes `0, 1, 0`. The parser reads
  * neither word, which is why nothing caught it.
  */

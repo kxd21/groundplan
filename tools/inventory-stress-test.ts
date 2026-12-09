@@ -107,7 +107,7 @@ async function main(): Promise<void> {
   // --- pack export does not rewrite live symbolPath ------------------------
   await saveInventory(file, inventory);
   const beforeExport = inventory.items.map((i) => i.symbolPath);
-  const packDir = join(packParent, 'Groundplan-inventory-pack');
+  const packDir = join(packParent, 'VenueDraft-inventory-pack');
   const exported = await exportInventoryPack(file, inventory, packDir, 'stress');
   check('export succeeds', exported.ok, exported.ok ? '' : exported.reason);
   check(

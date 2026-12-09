@@ -39,14 +39,14 @@ And the correction to the brief's framing:
 
 ---
 
-## 1. Side-by-side: Room Viewer vs. Groundplan
+## 1. Side-by-side: Room Viewer vs. VenueDraft
 
 Rendered from the *same file*, so differences are ours, not the data's.
 
-Current Groundplan export: [`card-party-current.svg`](card-party-current.svg)
+Current VenueDraft export: [`card-party-current.svg`](card-party-current.svg)
 (rasterised alongside it as `.png`).
 
-| Aspect | Room Viewer | Groundplan today | Status |
+| Aspect | Room Viewer | VenueDraft today | Status |
 |---|---|---|---|
 | Catalogue shapes (`Riser 6'x8'`) | Drawn, filled, labelled | **Not drawn** — 7 objects, 0 primitives | VERIFIED |
 | Deck / platform fill | Solid darker fill | `fill="none"` on every polygon | VERIFIED |

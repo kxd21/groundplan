@@ -77,10 +77,10 @@ extend them rather than replace them.
 ## 2. Current catalog source of truth
 
 **Verified:** the user's own machine. Specifically
-`~/Library/Application Support/Groundplan/inventory.json`, built from gear-list
+`~/Library/Application Support/VenueDraft/inventory.json`, built from gear-list
 PDFs and symbols harvested out of their own plans.
 
-There is no authority above that. Two installs of Groundplan today share
+There is no authority above that. Two installs of VenueDraft today share
 nothing.
 
 ---
@@ -427,7 +427,7 @@ are drawn to trade convention and verified by rendering, not only by assertion.
 ## Scope reality — read this before scheduling
 
 **Verified:** roughly 60% of this brief is server-side work against
-infrastructure that does not exist. Groundplan has never made a network request.
+infrastructure that does not exist. VenueDraft has never made a network request.
 There is no backend, no hosting, no accounts, no moderation tooling, no signing
 keys.
 

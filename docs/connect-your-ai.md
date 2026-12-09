@@ -1,6 +1,6 @@
-# Let your own AI draw in Groundplan
+# Let your own AI draw in VenueDraft
 
-Groundplan has no AI built in and never asks for an API key. If you already
+VenueDraft has no AI built in and never asks for an API key. If you already
 use an AI assistant that can connect to tools over MCP (Claude Desktop,
 ChatGPT desktop, Cursor, and others), you can let it draw in the plan you have
 open. Whatever it costs runs on your own assistant account.
@@ -10,30 +10,30 @@ with every tool listed, is in [AI quick start](ai-quick-start.md).
 
 ## Connect in one click
 
-1. Open Groundplan and go to **Settings → App → AI assistants**.
+1. Open VenueDraft and go to **Settings → App → AI assistants**.
 2. Press **Connect** next to your AI app: **Claude Desktop**, **ChatGPT
-   desktop / Codex**, **Cursor** or **Windsurf**. Groundplan turns the
+   desktop / Codex**, **Cursor** or **Windsurf**. VenueDraft turns the
    assistant switch on and adds itself to that app's tool settings. Nothing
    else in that file changes, and the file as it was is kept beside it as
    `…before-groundplan`.
-3. Restart the AI app (Groundplan tells you how for each one).
-4. Ask it: *"Use the Groundplan tools. Call help first, then get_plan, and
+3. Restart the AI app (VenueDraft tells you how for each one).
+4. Ask it: *"Use the VenueDraft tools. Call help first, then get_plan, and
    tell me what is in the plan I have open."*
 
-**Disconnect** takes Groundplan out of that app again. If you move or
-reinstall Groundplan, the row says so: press **Connect** once more.
+**Disconnect** takes VenueDraft out of that app again. If you move or
+reinstall VenueDraft, the row says so: press **Connect** once more.
 
 ## Any other assistant: let it set itself up
 
 Press **Copy instructions for my AI** and paste them into your assistant.
-They contain the exact command for your copy of Groundplan, where each app
+They contain the exact command for your copy of VenueDraft, where each app
 keeps its settings, and what to do first once connected. An assistant that
 can edit files or run commands (Claude Code, Codex, Cursor's agent) does the
 setup itself; any other walks you through it.
 
 - **Claude Code:** press **Copy Claude Code command** and run it in a
   terminal. It looks like
-  `claude mcp add --scope user groundplan -- /Applications/Groundplan.app/Contents/MacOS/Groundplan --mcp`.
+  `claude mcp add --scope user groundplan -- /Applications/VenueDraft.app/Contents/MacOS/VenueDraft --mcp`.
 - **By hand:** **Copy configuration** gives the JSON block for apps that keep
   an `mcpServers` list:
 
@@ -41,7 +41,7 @@ setup itself; any other walks you through it.
 {
   "mcpServers": {
     "groundplan": {
-      "command": "/Applications/Groundplan.app/Contents/MacOS/Groundplan",
+      "command": "/Applications/VenueDraft.app/Contents/MacOS/VenueDraft",
       "args": ["--mcp"]
     }
   }
@@ -52,11 +52,11 @@ ChatGPT desktop and Codex use `~/.codex/config.toml` instead:
 
 ```toml
 [mcp_servers.groundplan]
-command = "/Applications/Groundplan.app/Contents/MacOS/Groundplan"
+command = "/Applications/VenueDraft.app/Contents/MacOS/VenueDraft"
 args = ["--mcp"]
 ```
 
-On Windows the command is the path of `Groundplan.exe`. Use the copy from
+On Windows the command is the path of `VenueDraft.exe`. Use the copy from
 Settings rather than typing it, because it has the exact path of the copy you
 are running.
 
@@ -72,8 +72,8 @@ desktop app.
 
 ## What to ask
 
-Keep Groundplan open while you talk to the assistant. Everything it does shows
-up in the window as it happens, and every change is on Groundplan's own Undo.
+Keep VenueDraft open while you talk to the assistant. Everything it does shows
+up in the window as it happens, and every change is on VenueDraft's own Undo.
 
 - "Start a new plan called Grand Ballroom, 132 by 69 feet."
 - "Put double doors on the back wall at 40 and 92 feet, and one on the left wall."
@@ -90,7 +90,7 @@ up in the window as it happens, and every change is on Groundplan's own Undo.
 - The **front of the room is the bottom wall**. That is where stages are built
   and the way seating faces, the same as the Room and Seating panels.
 - Items are looked up in your equipment library by name (`search_library`).
-  A name Groundplan does not know is drawn as a labelled box.
+  A name VenueDraft does not know is drawn as a labelled box.
 
 ## Tools the assistant gets
 
@@ -102,8 +102,8 @@ does, is in [AI quick start](ai-quick-start.md).
 ## Privacy and safety
 
 - It is **off by default** and only runs while the switch is on.
-- Groundplan listens on this computer only (`127.0.0.1`), with a random key
-  that changes every launch. The key is kept in Groundplan's settings folder,
+- VenueDraft listens on this computer only (`127.0.0.1`), with a random key
+  that changes every launch. The key is kept in VenueDraft's settings folder,
   readable by your user account only. Web pages cannot connect.
 - **Connect** writes one `groundplan` entry into that app's settings file and
   nothing else; it never sends anything anywhere.

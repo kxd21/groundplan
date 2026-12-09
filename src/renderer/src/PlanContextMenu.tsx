@@ -10,7 +10,7 @@
  *
  * It is a page element rather than a native OS menu on purpose. Its contents
  * change with what was clicked (layer names, stacked item names), it follows
- * the app's light and dark themes, and an assistant driving Ground Plan can
+ * the app's light and dark themes, and an assistant driving VenueDraft can
  * read and click it like any other control, which a native menu does not
  * allow.
  *

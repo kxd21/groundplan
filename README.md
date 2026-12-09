@@ -1,4 +1,4 @@
-# Groundplan
+# VenueDraft
 
 A cross-platform rebuild of the discontinued Windows-only event-diagramming tool
 (last built 2013) that reads **and edits** the original plan files directly. It
@@ -14,23 +14,23 @@ overhead drawing of a venue — which is exactly what these files hold.*
 ## Download
 
 **First-time install:** open the
-[download page](https://kxd21.github.io/groundplan/download/) — it picks the
+[download page](https://kxd21.github.io/venuedraft/download/) — it picks the
 installer for your Mac, Windows, or Linux machine — or grab a file from
-[Releases](https://github.com/kxd21/groundplan/releases/latest).
+[Releases](https://github.com/kxd21/venuedraft/releases/latest).
 
 | Your machine | File |
 | --- | --- |
-| Mac, Apple silicon | `Groundplan-<version>-mac-arm64.dmg` |
-| Mac, Intel | `Groundplan-<version>-mac-x64.dmg` |
-| Windows 10 or 11 | `Groundplan-Setup-<version>-win-x64.exe` |
-| Windows, no admin | `Groundplan-Portable-<version>-win-x64.exe` |
-| Linux (x64) | `Groundplan-<version>-linux-x64.AppImage` |
+| Mac, Apple silicon | `VenueDraft-<version>-mac-arm64.dmg` |
+| Mac, Intel | `VenueDraft-<version>-mac-x64.dmg` |
+| Windows 10 or 11 | `VenueDraft-Setup-<version>-win-x64.exe` |
+| Windows, no admin | `VenueDraft-Portable-<version>-win-x64.exe` |
+| Linux (x64) | `VenueDraft-<version>-linux-x64.AppImage` |
 
 **macOS and Windows will both block the first open.** The builds are not
 Apple-notarised or Authenticode-signed, so this happens to every copy. You
 approve it once.
 
-**Why:** Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away. The app is
+**Why:** VenueDraft is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away. The app is
 the same either way; only Apple's check is missing.
 
 - **macOS 15 Sequoia / 26 Tahoe and later** — double-click, click *Done*, then
@@ -58,7 +58,7 @@ Already installed? **Help → Check for Updates…**, or
 | `.add` `.stk` `.lib` | Shape libraries and catalogues | Counted MFC archive |
 | `rvtss.mdb` | Stock-shape catalogue (categories, libraries) | Jet / Access, read-only |
 | Gear list `.pdf` | Printed equipment list from the rental system | Text positions |
-| `.gear.json` | Groundplan's working copy of a gear list | JSON |
+| `.gear.json` | VenueDraft's working copy of a gear list | JSON |
 
 Verified against the full 1,955-file corpus on the production drive: **0 files
 fail to open**, every file yields geometry, 2.49 million objects decode, and
@@ -125,7 +125,7 @@ deliberately left unsized rather than becoming room-sized boxes.
 
 ## Everyday controls
 
-Groundplan follows the native modifier key on each platform: `Cmd` on macOS and
+VenueDraft follows the native modifier key on each platform: `Cmd` on macOS and
 `Ctrl` on Windows.
 
 | Action | Shortcut or gesture |
@@ -150,7 +150,7 @@ These are irreplaceable event plans, and the file format has fields this
 project never identified. Three rules protect them:
 
 1. **Only archive streams that reproduce themselves exactly can be saved.** On
-   open, Groundplan re-serializes the legacy `Contents` stream and compares
+   open, VenueDraft re-serializes the legacy `Contents` stream and compares
    it byte for byte with what it read. A stream that does not match is opened
    read-only and says so.
    **1,954 of the 1,955 files pass**; the only one that does not has physically
@@ -182,12 +182,12 @@ To open a plan straight from a terminal:
 npx electron . "/path/to/plan.rv4"
 ```
 
-### Groundplan and Electron
+### VenueDraft and Electron
 
-Groundplan is one application. Electron is the cross-platform runtime it is
+VenueDraft is one application. Electron is the cross-platform runtime it is
 built with, not a second edition of the product. A development run may be named
 **Electron** in the Dock or Task Manager; packaged installers and their
-executables are named **Groundplan**.
+executables are named **VenueDraft**.
 
 ## Building installers
 
@@ -205,21 +205,21 @@ Output lands in `release/`:
 
 | Artifact | Platform |
 | --- | --- |
-| `Groundplan-1.0.1-mac-arm64.dmg` | macOS, Apple Silicon |
-| `Groundplan-1.0.1-mac-x64.dmg` | macOS, Intel |
-| `Groundplan-Setup-1.0.1-win-x64.exe` | Windows installer, x64 |
-| `Groundplan-Portable-1.0.1-win-x64.exe` | Windows portable, x64 |
+| `VenueDraft-1.0.1-mac-arm64.dmg` | macOS, Apple Silicon |
+| `VenueDraft-1.0.1-mac-x64.dmg` | macOS, Intel |
+| `VenueDraft-Setup-1.0.1-win-x64.exe` | Windows installer, x64 |
+| `VenueDraft-Portable-1.0.1-win-x64.exe` | Windows portable, x64 |
 
 ### Test installs on a Mac
 
 `npm run mac:reinstall` builds this checkout for the Mac's own architecture and
 makes it the only installed copy, with no clicks: it quits the running app
 (unsaved work goes to recovery, offered on next launch), removes or unregisters
-every other copy, installs `/Applications/Groundplan.app` and opens it. Pass a
+every other copy, installs `/Applications/VenueDraft.app` and opens it. Pass a
 plan path to open it too, or `--no-build` to reinstall the last build.
 
-To quit Groundplan from a script without the "Save changes?" prompt, send
-`pkill -USR2 -x Groundplan`. Builds keep one app identity across rebuilds, so
+To quit VenueDraft from a script without the "Save changes?" prompt, send
+`pkill -USR2 -x VenueDraft`. Builds keep one app identity across rebuilds, so
 macOS remembers folder permissions instead of asking after each install.
 
 The workflow runs the corpus-independent test gate on Ubuntu, macOS, and
@@ -246,7 +246,7 @@ moment a Developer ID certificate is available, and
 `npm run verify:mac-signature` reports whether a build will open without the
 prompt.
 
-Only one production copy of Groundplan runs at a time, so opening a second plan
+Only one production copy of VenueDraft runs at a time, so opening a second plan
 hands it to the existing window instead of starting a competing writer.
 
 ## How the file formats work
@@ -386,7 +386,7 @@ stable, compatible zero-finding release at the time of this update.
   the item's name otherwise.
 - **Some legacy objects refuse transforms.** Rotation, mirroring, recolouring,
   and resizing work when the source object exposes a safely writable outline;
-  Groundplan declines the operation when it cannot preserve the object.
+  VenueDraft declines the operation when it cannot preserve the object.
 - One physically damaged corpus file opens read-only.
 - Text is drawn unrotated, and label font sizing is approximated rather than
   taken from the stored `LOGFONT` height.

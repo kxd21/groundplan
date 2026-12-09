@@ -1,10 +1,10 @@
 /**
  * The pen, brush and rectangle-angle fields every Room Viewer segment carries.
  *
- * Groundplan read a segment's colour from +54, which is the *brush* colour —
+ * VenueDraft read a segment's colour from +54, which is the *brush* colour —
  * white on nearly every object — so every line arrived "white", wall thickness
  * was never read, and the door openings Room Viewer cuts with a white-pen
- * rectangle drew as dark boxes over the wall. Rectangles written by Groundplan
+ * rectangle drew as dark boxes over the wall. Rectangles written by VenueDraft
  * put their points at +62, where Room Viewer keeps an angle. The byte layouts
  * used below are copied from a real Room Viewer plan (see `rv.ts`); no
  * production file is read.

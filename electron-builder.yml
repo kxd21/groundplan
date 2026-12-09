@@ -1,5 +1,9 @@
+# The app was called Groundplan until 1.4. The appId stays com.groundplan.app on
+# purpose: Windows finds the installed copy to replace by it (a new id would
+# leave two installs side by side), and Stream Deck / Loupedeck profiles and
+# macOS permissions are keyed to it.
 appId: com.groundplan.app
-productName: Groundplan
+productName: VenueDraft
 copyright: Copyright © 2026
 
 directories:
@@ -24,10 +28,19 @@ extraResources:
   # Settings → Stream Deck & Loupedeck zips this into a .streamDeckPlugin.
   - from: resources/stream-deck
     to: stream-deck
+  # The app icon inside the Loupedeck profile (.lp5).
+  - from: resources/loupedeck
+    to: loupedeck
 
-# The legacy Windows editor owned these extensions. Groundplan can open all of
-# them directly, so the desktop packages advertise the same complete set.
+# .vd is VenueDraft's own plan file. The legacy Windows editor owned the rest;
+# VenueDraft can open all of them directly, so the desktop packages advertise
+# the same complete set.
 fileAssociations:
+  - ext: vd
+    name: VenueDraft Document
+    description: VenueDraft Document
+    role: Editor
+    rank: Owner
   - ext: rv4
     name: Event Floor Plan
     role: Editor
@@ -58,9 +71,10 @@ fileAssociations:
 # Linux from the .desktop file; on Windows the app registers itself at launch
 # (app.setAsDefaultProtocolClient), since the NSIS installer does not.
 protocols:
-  - name: Groundplan buttons
+  - name: VenueDraft buttons
     schemes:
       - groundplan
+      - venuedraft
 
 afterPack: build/afterPack.cjs
 
@@ -80,8 +94,8 @@ mac:
   # share. Without these strings the prompt gives no reason, and a click on
   # "Don't Allow" silently hid show files on those drives.
   extendInfo:
-    NSRemovableVolumesUsageDescription: Groundplan opens and saves plans on USB sticks and external drives.
-    NSNetworkVolumesUsageDescription: Groundplan opens and saves plans on network drives.
+    NSRemovableVolumesUsageDescription: VenueDraft opens and saves plans on USB sticks and external drives.
+    NSNetworkVolumesUsageDescription: VenueDraft opens and saves plans on network drives.
 
 # The first thing somebody sees when they mount the image is the window below.
 # Gatekeeper is going to stop them a minute later, so the instructions for

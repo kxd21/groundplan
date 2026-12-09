@@ -65,7 +65,7 @@ const planPath = join(dir, 'Wiring test.rv4');
 /** A fresh plan and session, with the model opened against it. */
 async function open(): Promise<Session> {
   resetPlanModel();
-  // The sidecar too: every block starts from a plan Groundplan has never seen.
+  // The sidecar too: every block starts from a plan VenueDraft has never seen.
   rmSync(companionPathFor(planPath), { force: true });
   writeFileSync(planPath, fixturePlanBuffer({ walls: false }));
   const session = new Session(planPath, readFileSync(planPath));
@@ -85,7 +85,7 @@ function commit(session: Session, run: () => { ok: boolean; reason?: string }): 
 async function main(): Promise<void> {
  try {
   // -------------------------------------------------------------------------
-  console.log('opening a plan that has never seen Groundplan\n');
+  console.log('opening a plan that has never seen VenueDraft\n');
 
   {
     const session = await open();
@@ -566,7 +566,7 @@ async function main(): Promise<void> {
     check('with the room it saved', view.room?.areaText === '1,200 sq ft', view.room?.areaText);
     check('from the companion, not re-derived', view.room?.source === 'companion', view.room?.source);
 
-    // Now edit the plan behind Groundplan's back and reopen again.
+    // Now edit the plan behind VenueDraft's back and reopen again.
     const edited = new Session(planPath, readFileSync(planPath));
     edited.checkpoint();
     createRectangularRoom(edited, 55 * F, 35 * F, 'imperial');
@@ -729,7 +729,7 @@ async function main(): Promise<void> {
     session.markSaved(bytes, session.body());
     await savePlanModel(planPath, session.body());
 
-    // Edit the plan behind Groundplan's back so the sidecar goes stale.
+    // Edit the plan behind VenueDraft's back so the sidecar goes stale.
     const edited = new Session(planPath, readFileSync(planPath));
     edited.checkpoint();
     createRectangularRoom(edited, 55 * F, 35 * F, 'imperial');

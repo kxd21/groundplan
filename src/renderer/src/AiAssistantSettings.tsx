@@ -116,7 +116,7 @@ interface Step {
 /**
  * Settings → AI assistants, as a setup checklist.
  *
- * Groundplan has no AI of its own and never asks for an API key. Four steps
+ * VenueDraft has no AI of its own and never asks for an API key. Four steps
  * take someone from nothing to their own assistant drawing: turn the bridge
  * on, connect their app in one click, restart it, ask it something. Steps
  * tick themselves off from what the app can see (the switch, the app's
@@ -183,7 +183,7 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
     try {
       const reply = (await (connect ? api.agentConnectApp(app.id) : api.agentDisconnectApp(app.id))) as PairingReply;
       if (reply.ok) {
-        setNotice(connect ? null : { text: `Groundplan was removed from ${app.label}. ${reply.finish}` });
+        setNotice(connect ? null : { text: `VenueDraft was removed from ${app.label}. ${reply.finish}` });
         if (connect) {
           setChoosing(false);
           markRestarted(false);
@@ -245,7 +245,7 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
       title: 'Turn on AI assistants',
       icon: 'power',
       done: on,
-      description: 'Groundplan listens on this computer only, with a key that changes every launch. Web pages can’t connect.',
+      description: 'VenueDraft listens on this computer only, with a key that changes every launch. Web pages can’t connect.',
       body: (
         <button type="button" className="ai-step-action" onClick={() => onChange(true)}>
           <Icon name="power" />
@@ -266,7 +266,7 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
       description:
         connected.length > 0
           ? `Connected to ${names}.`
-          : 'One click adds Groundplan to your app’s tool settings and leaves everything else there alone.',
+          : 'One click adds VenueDraft to your app’s tool settings and leaves everything else there alone.',
       body: appTiles,
       doneBody: choosing ? (
         appTiles
@@ -295,7 +295,7 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
       icon: 'spark',
       done: heard,
       description: heard ? (
-        `Your assistant is working in Groundplan. Last heard from ${ago(status?.lastCallAt, now)}.`
+        `Your assistant is working in VenueDraft. Last heard from ${ago(status?.lastCallAt, now)}.`
       ) : (
         <>
           Send it this first, then ask for anything: a room, seating for 200, a stage, a PDF of the plan.
@@ -379,7 +379,7 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
       <div className="ai-other">
         <span className="ai-other-text">
           <strong>Using another assistant?</strong>
-          <small>Paste these instructions into it. They have the exact setup for this copy of Groundplan.</small>
+          <small>Paste these instructions into it. They have the exact setup for this copy of VenueDraft.</small>
         </span>
         <div className="ai-other-actions">
           <button

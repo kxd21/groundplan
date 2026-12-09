@@ -31,7 +31,7 @@ export function downloadPercent(progress: Pick<UpdateProgressEvent, 'received' |
 }
 
 export function updateHeadline(progress: UpdateProgressEvent): string {
-  const what = progress.kind === 'app' ? 'Groundplan' : 'Equipment catalog';
+  const what = progress.kind === 'app' ? 'VenueDraft' : 'Equipment catalog';
   const version = progress.version && /\d/.test(progress.version) ? ` ${progress.version}` : '';
   switch (progress.phase) {
     case 'downloading':
@@ -58,7 +58,7 @@ function detail(progress: UpdateProgressEvent): string {
     case 'verifying':
       return 'Making sure the download is the one we signed';
     case 'installing':
-      return progress.kind === 'app' ? 'Groundplan will close and reopen by itself' : 'Adding the new gear';
+      return progress.kind === 'app' ? 'VenueDraft will close and reopen by itself' : 'Adding the new gear';
     case 'done':
       return 'New gear is in the library';
     case 'failed':
