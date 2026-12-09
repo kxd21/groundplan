@@ -61,6 +61,8 @@ export interface AgentToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  /** MCP hints: whether the tool only reads, and whether it can remove work. */
+  annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; idempotentHint?: boolean; title?: string };
 }
 
 const num = (description: string) => ({ type: 'number', description });
@@ -121,8 +123,27 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'get_plan_image',
     description:
-      'A PNG screenshot of the Groundplan window as the user sees it. Use it to check your drawing looks right.',
-    inputSchema: { type: 'object', properties: {} },
+      'A PNG picture of the plan, to check your work by eye. By default it is the drawing alone, framed on the room, ' +
+      'with every visible layer. Give a region (feet) to zoom into part of the room, labelIds to print object ids on ' +
+      'the picture (so you can match what you see to get_plan), or what: "window" for a screenshot of the whole app ' +
+      'as the user sees it, panels and all.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        what: { type: 'string', enum: ['plan', 'window'], description: 'Default plan' },
+        region: {
+          type: 'object',
+          description: 'Only this part of the room, in feet from its top-left corner',
+          properties: { x1Ft: { type: 'number' }, y1Ft: { type: 'number' }, x2Ft: { type: 'number' }, y2Ft: { type: 'number' } },
+          required: ['x1Ft', 'y1Ft', 'x2Ft', 'y2Ft'],
+        },
+        labelIds: {
+          description: 'true to tag every object with its id, or a list of ids to tag only those',
+          anyOf: [{ type: 'boolean' }, { type: 'array', items: { type: 'number' } }],
+        },
+        widthPx: num('Picture width in pixels, 400 to 2400 (default 1600)'),
+      },
+    },
   },
   {
     name: 'new_plan',
@@ -208,6 +229,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Place one or more library items by name at positions in feet (the centre of each item). ' +
       'Doors and windows snap to the nearest wall and turn to face it. Unknown names are drawn as a labelled box at the size given. ' +
+      'An item that would overlap something is refused with what it hit; move it, or set allowOverlap for things that sit on ' +
+      'others (a podium on a stage, a laptop on a table). ' +
       'Each item is one Undo step in the app.',
     inputSchema: {
       type: 'object',
@@ -222,10 +245,12 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
               xFt: { type: 'number' },
               yFt: { type: 'number' },
               rotationDeg: num('Clockwise; optional'),
+              allowOverlap: { type: 'boolean', description: 'Place even where it overlaps something (e.g. a podium on a stage)' },
             },
             required: ['name', 'xFt', 'yFt'],
           },
         },
+        allowOverlap: { type: 'boolean', description: 'Let every item overlap what is already there' },
       },
       required: ['items'],
     },
@@ -235,14 +260,16 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Lay out a whole seating plan in the room the way the Room panel does: theatre rows, banquet rounds, classroom, ' +
       'cabaret and so on, kept clear of walls and the front. Choose chair (and table, for table styles) from search_library. ' +
-      'Use maxSeats or a table count via seatsPerTable to hit a target, e.g. 20 rounds of 10 = maxSeats 200, seatsPerTable 10.',
+      'Use maxSeats or a table count via seatsPerTable to hit a target, e.g. 20 rounds of 10 = maxSeats 200, seatsPerTable 10. ' +
+      'The audience faces the bottom wall unless you set front (or a point with faceXFt/faceYFt); leave room for a stage ' +
+      'with frontClearanceFt. For seats in one area only, place them with place_items and array_grid instead.',
     inputSchema: {
       type: 'object',
       properties: {
         style: { type: 'string', enum: SEATING_STYLES },
         chair: str('Chair name from search_library'),
         table: str('Table name, for banquet, cabaret, crescent, schoolroom, conference, u-shape, hollow-square, reception'),
-        seatsPerTable: num('Chairs at each table'),
+        seatsPerTable: num('Chairs at each table (for crescent and cabaret: the chairs actually set, e.g. 6 for "crescent rounds of 6")'),
         maxSeats: num('Stop once this many seats are placed'),
         frontClearanceFt: num('Gap between the front wall/stage and the first row'),
         sideClearanceFt: num('Gap along the side walls'),
@@ -250,6 +277,15 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         aisleFt: num('Aisle width between blocks'),
         centreAisleFt: num('Centre aisle width (0 for none)'),
         add: { type: 'boolean', description: 'Add as another section instead of replacing existing managed seating' },
+        front: {
+          type: 'string',
+          enum: ['bottom', 'top', 'left', 'right'],
+          description: 'Which wall the audience faces (default bottom). frontClearanceFt is measured from that wall',
+        },
+        faceXFt: num('With faceYFt: a point everyone faces instead of a wall, e.g. the centre of a stage'),
+        faceYFt: num('With faceXFt'),
+        stagger: { type: 'boolean', description: 'Offset alternate rows of tables (banquet/crescent)' },
+        tablesAcross: num('Tables per row across the room'),
       },
       required: ['style', 'chair'],
     },
@@ -257,20 +293,22 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'add_stage',
     description:
-      'Build a stage from stock decks with stairs. x is the centre of the stage; y is the edge that sits against the front wall, ' +
-      'and the stage extends up the screen from there. To put it against the front (bottom) wall use yFt = room depth.',
+      'Build a stage from stock decks, with stairs, centred on xFt/yFt. facing is the side the audience is on: top ' +
+      '(the default, for a stage against the bottom wall) or bottom (a stage near the top wall with seats below it). ' +
+      'Stairs "front" go on the audience side. Returns the deck and leg build list.',
     inputSchema: {
       type: 'object',
       properties: {
-        xFt: num('Centre, left to right'),
-        yFt: num('Edge against the front wall; room depth = flush with the bottom wall'),
-        widthFt: { type: 'number' },
-        depthFt: { type: 'number' },
+        xFt: num('Centre of the stage, feet from the left wall'),
+        yFt: num('Centre of the stage, feet down from the top wall'),
+        widthFt: num('Across the room'),
+        depthFt: num('Front to back'),
         heightIn: num('Deck height in inches (default 24)'),
+        facing: { type: 'string', enum: ['top', 'bottom'], description: 'Where the audience is (default top)' },
         stairs: {
           type: 'array',
           items: { type: 'string', enum: ['front', 'back', 'left', 'right'] },
-          description: 'Default front',
+          description: 'Default front (the audience side)',
         },
       },
       required: ['xFt', 'yFt', 'widthFt', 'depthFt'],
@@ -500,12 +538,439 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       required: ['path'],
     },
   },
+
   {
-    name: 'save_plan',
-    description: 'Save the open plan to its file on disk. Ask the user before saving over a plan they opened.',
+    name: 'get_object',
+    description:
+      'Everything about one or more objects: name, kind, layer, centre, size, facing, colour, text and font for labels, ' +
+      'what it is grouped or linked with, and for drape and truss the joints at its ends and the run it belongs to.',
+    inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
+  },
+  {
+    name: 'get_selection',
+    description:
+      'What the user has selected in the window right now, described like get_object. Use it when the user says ' +
+      '"this", "these" or "the selected ones".',
     inputSchema: { type: 'object', properties: {} },
   },
+  {
+    name: 'select_objects',
+    description:
+      'Select objects in the window so the user sees which ones you mean (an empty list clears the selection). ' +
+      'zoom: true also frames them on screen.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids: { ...ids, description: 'Object ids; [] clears' }, zoom: { type: 'boolean' } },
+      required: ['ids'],
+    },
+  },
+  {
+    name: 'get_report',
+    description:
+      'Plan reports, read from the drawing: counts (equipment and furniture by name, the pull sheet), seating ' +
+      '(chairs, tables, seats per table), load (weight and power by layer), cables (every run with its length), ' +
+      'av (screens, projectors and sight lines) or brief (the show brief: client, venue, dates, attendance).',
+    inputSchema: {
+      type: 'object',
+      properties: { kind: { type: 'string', enum: ['counts', 'seating', 'load', 'cables', 'av', 'brief'] } },
+      required: ['kind'],
+    },
+  },
+  {
+    name: 'set_show_info',
+    description:
+      'Fill in the show brief that prints in the title block and drives the reports: show name, client, job number, ' +
+      'venue, room, dates, contacts and target attendance. Give only the fields to change.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: str('Show name'),
+        client: { type: 'string' },
+        jobNumber: { type: 'string' },
+        venue: { type: 'string' },
+        roomName: { type: 'string' },
+        address: { type: 'string' },
+        eventStart: str('YYYY-MM-DD'),
+        eventEnd: str('YYYY-MM-DD'),
+        loadIn: str('YYYY-MM-DD or a full date and time'),
+        loadOut: str('YYYY-MM-DD or a full date and time'),
+        venueContact: { type: 'string' },
+        productionContact: { type: 'string' },
+        targetAttendance: num('People expected'),
+        notes: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'list_layers',
+    description:
+      'The production layers (Architecture, Staging, Seating, Video, Lighting, Rigging, Audio, Power & data, Drape, ' +
+      'Catering, Annotation) with how many objects each holds and whether each is shown, locked and printed. ' +
+      'Objects land on a layer by what they are: a projector is Video, a chair is Seating.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'set_layer',
+    description:
+      'Show, hide, lock, unlock, or leave off printed sheets one layer (id from list_layers), like the eye, lock and ' +
+      'printer buttons in the Layers panel. only: true shows that layer alone; layer "all" with visible: true shows every layer again. ' +
+      'Locked layers stay drawn but cannot be clicked by the user; your tools can still edit them.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        layer: str('Layer id from list_layers, or "all"'),
+        visible: { type: 'boolean' },
+        locked: { type: 'boolean' },
+        printed: { type: 'boolean' },
+        only: { type: 'boolean', description: 'Hide every other layer' },
+      },
+      required: ['layer'],
+    },
+  },
+  {
+    name: 'set_object_state',
+    description:
+      'Hide or lock single objects, like the eye and lock on an item in the Layers panel. Hidden objects are not drawn; ' +
+      'locked ones cannot be clicked by the user. This is a view setting for this window, not an edit to the file.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, hidden: { type: 'boolean' }, locked: { type: 'boolean' } },
+      required: ['ids'],
+    },
+  },
+  {
+    name: 'set_view',
+    description:
+      'Change how the plan is shown: fit the whole room on screen, or turn the view (0, 90, 180 or 270 degrees, the ' +
+      'drawing itself does not change, and your coordinates stay the same).',
+    inputSchema: {
+      type: 'object',
+      properties: { fit: { type: 'boolean' }, rotationDeg: num('View turn, clockwise: 0, 90, 180 or 270') },
+    },
+  },
+  {
+    name: 'group_objects',
+    description: 'Group objects so they move, turn and copy together (like ⌘G). Returns the group in changes.',
+    inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
+  },
+  {
+    name: 'ungroup_objects',
+    description: 'Break groups apart into their pieces (like ⇧⌘G). Give the group ids.',
+    inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
+  },
+  {
+    name: 'align_objects',
+    description:
+      'Line up or evenly space objects, as the Align buttons do. left/center/right align across, top/middle/bottom ' +
+      'align up and down the screen; distribute-horizontal/vertical spaces three or more evenly between the outer two.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids,
+        mode: {
+          type: 'string',
+          enum: [
+            'left',
+            'center',
+            'right',
+            'top',
+            'middle',
+            'bottom',
+            'distribute-horizontal',
+            'distribute-vertical',
+          ],
+        },
+      },
+      required: ['ids', 'mode'],
+    },
+  },
+  {
+    name: 'flip_objects',
+    description: 'Mirror objects left-to-right (horizontal) or top-to-bottom (vertical), each about its own centre.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, axis: { type: 'string', enum: ['horizontal', 'vertical'] } },
+      required: ['ids', 'axis'],
+    },
+  },
+  {
+    name: 'set_stacking',
+    description: 'Draw objects on top of everything else (front) or underneath (back).',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, order: { type: 'string', enum: ['front', 'back'] } },
+      required: ['ids', 'order'],
+    },
+  },
+  {
+    name: 'set_color',
+    description: 'Change the line colour of objects, e.g. "#d00000" for red. Use for colour-coding zones or departments.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, color: str('#rrggbb') },
+      required: ['ids', 'color'],
+    },
+  },
+  {
+    name: 'set_wall_distance',
+    description:
+      'Move objects so each sits a set distance off the nearest wall (like Setback from wall), optionally turning ' +
+      'each to face away from that wall. mode "group" moves them together and keeps their arrangement.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids,
+        distanceFt: num('Gap between the object and the wall, in feet'),
+        faceWall: { type: 'boolean', description: 'Turn each to face into the room' },
+        mode: { type: 'string', enum: ['each', 'group'], description: 'Default each' },
+      },
+      required: ['ids', 'distanceFt'],
+    },
+  },
+  {
+    name: 'add_section',
+    description:
+      'Add the next section to a run of pipe and drape or truss, locked onto the free joint at the end of the section ' +
+      'you name, like right-click → Add next drape section. turnDeg swings the new section about that joint ' +
+      '(e.g. 90 for a corner). Repeat on the returned id to build a long run.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: num('A drape or truss section id (get_object shows its joints)'),
+        count: num('How many sections to add in a straight line (default 1, at most 40)'),
+        turnDeg: num('Swing the first new section about the joint, clockwise degrees'),
+      },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'draw_arc',
+    description:
+      'Draw a curved line from one point to another through a third point (all in feet), e.g. a curved stage front ' +
+      'or a rounded wall.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        x1Ft: { type: 'number' },
+        y1Ft: { type: 'number' },
+        x2Ft: { type: 'number' },
+        y2Ft: { type: 'number' },
+        throughXFt: { type: 'number' },
+        throughYFt: { type: 'number' },
+      },
+      required: ['x1Ft', 'y1Ft', 'x2Ft', 'y2Ft', 'throughXFt', 'throughYFt'],
+    },
+  },
+  {
+    name: 'add_columns',
+    description:
+      'Add building columns: one at xFt/yFt, or a grid of columns × rows starting there with spacing between centres.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        xFt: num('Centre of the (first) column'),
+        yFt: num('Centre of the (first) column'),
+        shape: { type: 'string', enum: ['round', 'rectangle', 'polygon'], description: 'Default rectangle' },
+        widthFt: num('Width, or diameter for round (default 2)'),
+        depthFt: num('Rectangle depth (default = width)'),
+        columns: num('Grid: columns across (default 1)'),
+        rows: num('Grid: rows down (default 1)'),
+        spacingXFt: num('Grid: centre to centre across'),
+        spacingYFt: num('Grid: centre to centre down'),
+      },
+      required: ['xFt', 'yFt'],
+    },
+  },
+  {
+    name: 'dimension_room',
+    description: 'Dimension the room walls automatically, the way New Plan does. corners: true dimensions every wall.',
+    inputSchema: { type: 'object', properties: { corners: { type: 'boolean' } } },
+  },
+  {
+    name: 'set_table_seats',
+    description:
+      'Re-seat tables: put this many chairs around each table id (removes their old chairs), like Seats per table.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tableIds: ids,
+        seats: num('Chairs per table'),
+        chair: str('Chair name from search_library (default: the chair already used)'),
+      },
+      required: ['tableIds', 'seats'],
+    },
+  },
+  {
+    name: 'number_tables',
+    description: 'Number tables 1, 2, 3… with labels, in reading order or another order.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tableIds: ids,
+        start: num('First number (default 1)'),
+        order: { type: 'string', enum: ['left-right', 'top-bottom', 'right-left', 'bottom-top'] },
+      },
+      required: ['tableIds'],
+    },
+  },
+  {
+    name: 'calculate_projection',
+    description:
+      'The Lens and Screen calculators, without drawing anything. Give the screen size (or the farthest seat to size ' +
+      'it for), optionally a projector from the list; returns the image size, recommended stock screen, throw distance ' +
+      'range for each of that projector\'s lenses, brightness, and sight-line warnings. Call with no arguments to list projectors.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        aspect: { type: 'string', enum: ['16:9', '16:10', '4:3', '1.85:1', '2.39:1', '1:1'], description: 'Default 16:9' },
+        screenWidthFt: num('Image width'),
+        screenHeightFt: num('Image height (instead of width)'),
+        farthestSeatFt: num('Distance from screen to the last row; sizes the screen if no width is given'),
+        closestSeatFt: num('Distance from screen to the first row'),
+        bottomFt: num('Bottom of the image above the floor (default 5)'),
+        ceilingFt: num('Clear ceiling height'),
+        rule: { type: 'string', enum: ['rule-4', 'rule-6', 'rule-8', 'discas-bdm', 'discas-adm'], description: 'Viewing rule (default rule-6)' },
+        projector: str('Projector name or id from the list'),
+        throwRatio: num('A custom lens throw ratio instead of a projector'),
+      },
+    },
+  },
+  {
+    name: 'place_projector',
+    description:
+      'Place a projector at the right throw distance in front of a screen, with a throw dimension, as the Lens ' +
+      'calculator\'s Place button does. Give screenId to use a screen already on the plan, or a screen size to add one ' +
+      'at the front. throwFt is lens to screen.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        screenId: num('A screen already on the plan'),
+        screenWidthFt: num('Image width when adding a new screen'),
+        screenHeightFt: num('Image height when adding a new screen'),
+        throwFt: num('Lens to screen distance'),
+        projector: str('Projector name (default "Projector")'),
+      },
+      required: ['throwFt'],
+    },
+  },
+  {
+    name: 'add_led_wall',
+    description:
+      'Build an LED wall from panels, columns × rows, centred at xFt/yFt, with its build list and power. ' +
+      'panel is a panel name from search_library (e.g. "ROE CB5").',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        xFt: { type: 'number' },
+        yFt: { type: 'number' },
+        panel: { type: 'string' },
+        columns: { type: 'number' },
+        rows: { type: 'number' },
+        name: str('Label for the wall'),
+      },
+      required: ['xFt', 'yFt', 'panel', 'columns', 'rows'],
+    },
+  },
+  {
+    name: 'export_plan',
+    description:
+      'Write the plan to a file without any dialog: pdf (the printed sheet with title block), svg, dxf (for CAD), ' +
+      'png (a picture), or csv (the pull sheet / equipment counts). Layers that are hidden or left off printing are left out. ' +
+      'path is the full file path to write; ask the user where if they did not say.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        format: { type: 'string', enum: ['pdf', 'svg', 'dxf', 'png', 'csv'] },
+        path: str('Full path of the file to write; the extension is added if missing'),
+        scale: str('pdf/svg: drawing scale, e.g. "1/8" (1/8in = 1ft), "1/4", "1/16", or "fit"'),
+        paper: str('pdf/svg: Letter, Legal, Tabloid, ARCH C, ARCH D, A4, A3 … (default: the plan\'s print setting)'),
+        landscape: { type: 'boolean' },
+      },
+      required: ['format', 'path'],
+    },
+  },
+  {
+    name: 'list_recent_plans',
+    description: 'Plans the user opened recently, newest first, with full paths for open_plan.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'run_command',
+    description:
+      'Run any app command by id, exactly as the menu, ⌘K palette or a Stream Deck key does: switch panels ' +
+      '(mode.place, mode.inspect, mode.setup, mode.draw, mode.none), arm a drawing tool (tool.line, tool.text…), toggle ' +
+      'grid or snap (view.grid, view.snap), open the seating planner (seating.planner) and so on. Commands that open a ' +
+      'dialog wait for the user. Prefer the dedicated tools for editing; use this to set up the window for the user.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: str('Command id; call with id "list" to see every command with its title') },
+      required: ['id'],
+    },
+  },
+  {
+    name: 'run_steps',
+    description:
+      'Run several tool calls in one go, in order, e.g. place 12 items, label them and dimension the room. Each step is ' +
+      '{tool, args}. Stops at the first failure unless keepGoing is true. Returns each step\'s result. Use it to save round ' +
+      'trips; every step is still its own Undo.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        steps: {
+          type: 'array',
+          maxItems: 100,
+          items: {
+            type: 'object',
+            properties: { tool: { type: 'string' }, args: { type: 'object' } },
+            required: ['tool'],
+          },
+        },
+        keepGoing: { type: 'boolean' },
+      },
+      required: ['steps'],
+    },
+  },
+  {
+    name: 'help',
+    description:
+      'How to drive Groundplan well: the coordinate system, which tool to use for which job, and a worked example of ' +
+      'building a show. Read this once before a big job.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'save_plan',
+    description:
+      'Save the open plan to its file on disk. Give path to save a copy somewhere else (Save As), and the window then ' +
+      'edits that copy. Ask the user before saving over a plan they opened.',
+    inputSchema: { type: 'object', properties: { path: str('Full path for Save As (optional), ending .rv4') } },
+  },
 ];
+
+/** Tools that only look: an MCP client may run these without asking. */
+export const READ_ONLY_TOOLS = new Set([
+  'get_plan',
+  'get_plan_image',
+  'get_object',
+  'get_selection',
+  'get_report',
+  'list_layers',
+  'list_windows',
+  'list_recent_plans',
+  'search_library',
+  'read_pdf_plan',
+  'calculate_projection',
+  'help',
+]);
+
+/** Tools that take work away (the user can still Undo). */
+const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats']);
+
+for (const tool of AGENT_TOOLS) {
+  tool.annotations = {
+    readOnlyHint: READ_ONLY_TOOLS.has(tool.name),
+    destructiveHint: DESTRUCTIVE_TOOLS.has(tool.name),
+  };
+}
 
 export function isAgentTool(name: string): boolean {
   return AGENT_TOOLS.some((tool) => tool.name === name);

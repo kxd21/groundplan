@@ -240,7 +240,7 @@ function takePendingCeiling(room: RoomModel): RoomModel {
 export async function openPlanModel(planPath: string, doc: RVDocument, units: UnitSystem): Promise<void> {
   const loaded = await loadCompanion(planPath, doc, units);
   const spine = loaded.companion.seating;
-  const liveIds = spine ? liveSeatingNodeIds(doc, spine.nodeIds) : [];
+  const liveIds = spine ? liveSeatingNodeIds(doc, spine.nodeIds, [spine.chairName, spine.tableName]) : [];
   const liveIdSet = new Set(liveIds);
   state = {
     companion: loaded.companion,
@@ -277,10 +277,26 @@ export async function openPlanModel(planPath: string, doc: RVDocument, units: Un
 }
 
 /** Keeps only seating node ids that still exist in the open document. */
-function liveSeatingNodeIds(doc: RVDocument, ids: number[]): number[] {
+/**
+ * The managed seating's object ids in this parse.
+ *
+ * Ids follow parse order, so the ids saved beside a plan are the ids the
+ * objects had while it was being edited, not the ones they get when it is
+ * opened again: after a reopen they can name the room's walls. Re-applying the
+ * seating then "replaced" the walls. So an id only counts if it still names a
+ * chair or table of the managed kind; when any does not, the ids are stale and
+ * the managed seating is found again by name.
+ */
+function liveSeatingNodeIds(doc: RVDocument, ids: number[], names: Array<string | undefined> = []): number[] {
   if (!ids.length) return [];
-  const index = indexDocument(doc);
-  return ids.filter((id) => index.byId.has(id));
+  const wanted = new Set(names.filter((n): n is string => !!n?.trim()).map((n) => n.trim().toLowerCase()));
+  if (!wanted.size) {
+    const index = indexDocument(doc);
+    return ids.filter((id) => index.byId.has(id));
+  }
+  const byId = new Map(placedItems(doc).map((item) => [item.nodeId, item.name.trim().toLowerCase()]));
+  if (ids.every((id) => wanted.has(byId.get(id) ?? ''))) return ids;
+  return [...byId].filter(([, name]) => wanted.has(name)).map(([id]) => id);
 }
 
 /**

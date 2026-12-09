@@ -1195,6 +1195,19 @@ const api = {
   pdfAgentReply: (id: string, reply: { ok: boolean; reason?: string; result?: unknown }): Promise<boolean> =>
     ipcRenderer.invoke('pdf:agent-reply', id, reply),
 
+  /** The user's assistant asked about window state (layers, selection, view, the sheet). */
+  onAgentUiRequest: (
+    fn: (request: { id: string; op: string; args: Record<string, unknown> }) => void,
+  ): (() => void) => {
+    const listener = (_event: IpcRendererEvent, request: { id: string; op: string; args: Record<string, unknown> }) =>
+      fn(request);
+    ipcRenderer.on('agent:ui-request', listener);
+    return () => ipcRenderer.removeListener('agent:ui-request', listener);
+  },
+  agentUiReply: (id: string, reply: { ok: boolean; reason?: string; result?: unknown }): void => {
+    ipcRenderer.send('agent:ui-reply', id, reply);
+  },
+
   onAgentDoc: (fn: (payload: { doc: unknown; opened: boolean }) => void): (() => void) => {
     const listener = (_event: IpcRendererEvent, payload: { doc: unknown; opened: boolean }) => fn(payload);
     ipcRenderer.on('agent:doc', listener);
