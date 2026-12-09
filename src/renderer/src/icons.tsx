@@ -704,24 +704,31 @@ export function IconDimension({ size = 16, className }: IconProps) {
   );
 }
 
-/** Turn the view a quarter turn anticlockwise: a sheet under a curling arrow. */
+/**
+ * Turn the view a quarter turn anticlockwise: a sheet with a curved arrow
+ * sweeping over its top-left corner. Same stroke and optical size as the
+ * zoom glyphs beside it, and the arrowhead closes the curve instead of
+ * floating beside it.
+ */
 export function IconRotateViewLeft({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size)} className={className}>
-      <rect x="4.5" y="7" width="7" height="6.5" rx="1" />
-      <path d="M12.6 5.2A5.2 5.2 0 0 0 3.6 4.2" />
-      <path d="M3.4 1.7v2.7h2.7" />
+      <rect x="6" y="6" width="7.5" height="7.5" rx="1.4" />
+      <path d="M11.6 3.4A6 6 0 0 0 3 8.6" />
+      <path d="M1.4 7.1 3 9.1 4.8 7.3" />
     </svg>
   );
 }
 
-/** Turn the view a quarter turn clockwise. */
+/** Turn the view a quarter turn clockwise: the mirror of the left turn. */
 export function IconRotateViewRight({ size = 16, className }: IconProps) {
   return (
     <svg {...base(size)} className={className}>
-      <rect x="4.5" y="7" width="7" height="6.5" rx="1" />
-      <path d="M3.4 5.2A5.2 5.2 0 0 1 12.4 4.2" />
-      <path d="M12.6 1.7v2.7H9.9" />
+      <g transform="matrix(-1 0 0 1 16 0)">
+        <rect x="6" y="6" width="7.5" height="7.5" rx="1.4" />
+        <path d="M11.6 3.4A6 6 0 0 0 3 8.6" />
+        <path d="M1.4 7.1 3 9.1 4.8 7.3" />
+      </g>
     </svg>
   );
 }

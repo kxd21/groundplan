@@ -2862,7 +2862,7 @@ export function PlanCanvas({
           </ul>
         </div>
       )}
-      <div className="zoom-cluster">
+      <div className="zoom-cluster" role="toolbar" aria-label="View controls">
         <button
           className={`icon-btn${pointerMode.mode === 'pan' ? ' is-on' : ''}`}
           onClick={() => onToggleHand?.()}
@@ -2872,10 +2872,14 @@ export function PlanCanvas({
         >
           <IconHand />
         </button>
+        <span className="zoom-divider" aria-hidden />
         <button className="icon-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out" aria-label="Zoom out">
           <IconMinus />
         </button>
-        <span className="zoom-level num">{Math.round(view.scale * 1000) / 10}%</span>
+        <span className="zoom-level num" aria-label="Zoom level">
+          {formatZoomPercent(view.scale)}
+          <span className="readout-unit">%</span>
+        </span>
         <button className="icon-btn" onClick={() => zoomBy(1.3)} title="Zoom in" aria-label="Zoom in">
           <IconPlus />
         </button>
@@ -2894,8 +2898,13 @@ export function PlanCanvas({
             >
               <IconRotateViewLeft />
             </button>
+            {/*
+              One control, one fixed width: the needle points at plan north and
+              the angle sits beside it at every angle, 0° included, so turning
+              never makes the cluster grow or shift under the pointer.
+            */}
             <button
-              className={`icon-btn view-compass${rotation ? ' is-turned' : ''}`}
+              className={`view-compass${rotation ? ' is-turned' : ''}`}
               onPointerDown={onCompassPointerDown}
               onPointerMove={onCompassPointerMove}
               onPointerUp={onCompassPointerUp}
@@ -2914,12 +2923,15 @@ export function PlanCanvas({
               aria-label={rotation ? `Reset view to north up, now turned ${formatViewAngle(rotation)}` : 'View compass, north up'}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden style={{ transform: `rotate(${rotation}deg)` }}>
-                <circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" strokeWidth="1.1" opacity="0.55" />
-                <path className="view-compass-north" d="M8 2.2 10.1 8H5.9Z" />
-                <path d="M8 13.8 10.1 8H5.9Z" fill="none" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" />
+                <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.45" />
+                <path className="view-compass-north" d="M8 2.6 10 8H6Z" />
+                <path d="M8 13.4 10 8H6Z" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" />
               </svg>
+              <span className="view-turn-angle num" aria-hidden>
+                {formatViewAngle(rotation).replace('°', '')}
+                <span className="readout-unit">°</span>
+              </span>
             </button>
-            {rotation !== 0 && <span className="zoom-level num view-turn-angle">{formatViewAngle(rotation)}</span>}
             <button
               className="icon-btn"
               onClick={() => onViewRotationChange(normalizeDegrees(targetRotationRef.current + 90))}
@@ -3179,6 +3191,15 @@ function drawPointSnap(ctx: CanvasRenderingContext2D, point: { x: number; y: num
   ctx.arc(x, y, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
+}
+
+/**
+ * The zoom readout: whole percent from 10% up, one decimal below, so the
+ * figure keeps a steady length as the wheel turns.
+ */
+function formatZoomPercent(scale: number): string {
+  const percent = scale * 100;
+  return percent >= 10 ? String(Math.round(percent)) : (Math.round(percent * 10) / 10).toFixed(1);
 }
 
 /** Alignment guides, drawn only while a snap is actually holding. */

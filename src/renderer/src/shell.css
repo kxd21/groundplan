@@ -1183,65 +1183,127 @@
 
 /* ── Canvas chrome ─────────────────────────────────────────────────────── */
 
+/* View controls (bottom right). One height, one button size, one corner
+   radius; readouts sit in fixed-width slots with tabular figures so nothing
+   shifts while zooming or turning. Units (% and °) hang outside the centred
+   number so the figure itself is what sits on the centre line. */
 .app[data-theme] .zoom-cluster {
+  --zc-h: 32px;
+  --zc-btn: 30px;
+  --zc-ink: var(--sh-ink);
+  --zc-hover: rgba(255, 255, 255, 0.09);
+  --zc-press: rgba(255, 255, 255, 0.16);
+  --zc-rule: rgba(255, 255, 255, 0.14);
   right: 12px;
   bottom: 12px;
-  gap: 0;
-  padding: 0;
+  height: var(--zc-h);
+  gap: 1px;
+  padding: 2px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 999px;
   background: rgba(28, 28, 28, 0.95);
-  overflow: hidden;
+  overflow: visible;
 }
 
 .app[data-theme='light'] .zoom-cluster {
+  --zc-hover: rgba(0, 0, 0, 0.06);
+  --zc-press: rgba(0, 0, 0, 0.11);
+  --zc-rule: rgba(0, 0, 0, 0.12);
   border-color: var(--sh-line);
   background: rgba(255, 255, 255, 0.95);
 }
 
 .app[data-theme] .zoom-cluster button {
-  width: 28px;
-  height: 24px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--sh-ink);
-}
-
-.app[data-theme] .zoom-cluster .zoom-level {
-  min-width: 44px;
-  border-right: 1px solid #333;
-  border-left: 1px solid #333;
-  color: var(--sh-ink);
-  font-family: var(--sh-mono);
-  font-size: 11px;
-  line-height: 24px;
-  text-align: center;
-}
-
-.app[data-theme='light'] .zoom-cluster .zoom-level {
-  border-color: var(--sh-rule);
-}
-
-/* View turn: two quarter-turn buttons either side of a compass whose needle
-   always points at plan north. Blue only while the view is turned, so a
-   sheet that is not north-up is never mistaken for one. */
-.app[data-theme] .zoom-cluster .view-turn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--zc-btn);
+  height: calc(var(--zc-h) - 6px);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--zc-ink);
+  line-height: 1;
+}
+
+.app[data-theme] .zoom-cluster button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app[data-theme] .zoom-cluster button:hover:not(:disabled) {
+  background: var(--zc-hover);
+  color: var(--zc-ink);
+}
+
+.app[data-theme] .zoom-cluster button:active:not(:disabled) {
+  background: var(--zc-press);
+}
+
+.app[data-theme] .zoom-cluster button:focus-visible {
+  outline: 2px solid var(--gp-accent, #0a84ff);
+  outline-offset: -2px;
+}
+
+.app[data-theme] .zoom-cluster button.is-on,
+.app[data-theme] .zoom-cluster button.is-on:hover:not(:disabled) {
+  background: var(--gp-accent-fill, #0062cc);
+  color: var(--gp-accent-ink, #fff);
 }
 
 .app[data-theme] .zoom-cluster .zoom-divider {
+  flex: none;
   width: 1px;
-  height: 24px;
-  background: #333;
+  height: 16px;
+  margin: 0 3px;
+  background: var(--zc-rule);
 }
 
-.app[data-theme='light'] .zoom-cluster .zoom-divider {
-  background: var(--sh-rule);
+/* Readouts: figure centred, unit hanging to its right. */
+.app[data-theme] .zoom-cluster .zoom-level,
+.app[data-theme] .zoom-cluster .view-turn-angle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--zc-ink);
+  font-family: var(--sh-mono);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.app[data-theme] .zoom-cluster .zoom-level {
+  flex: none;
+  width: 48px;
+  min-width: 0;
+  height: calc(var(--zc-h) - 6px);
+  padding: 0;
+  border: 0;
+}
+
+.app[data-theme] .zoom-cluster .readout-unit {
+  width: 0;
+  overflow: visible;
+  opacity: 0.6;
+}
+
+/* View turn: two quarter-turn buttons either side of the compass, whose
+   needle always points at plan north. Blue only while the view is turned,
+   so a sheet that is not north-up is never mistaken for one. */
+.app[data-theme] .zoom-cluster .view-turn {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
 
 .app[data-theme] .zoom-cluster .view-compass {
+  width: 66px;
+  gap: 6px;
+  padding: 0 10px 0 8px;
+  justify-content: flex-start;
   cursor: grab;
   touch-action: none;
 }
@@ -1251,6 +1313,7 @@
 }
 
 .app[data-theme] .zoom-cluster .view-compass svg {
+  flex: none;
   transition: none;
 }
 
@@ -1258,17 +1321,64 @@
   fill: currentColor;
 }
 
-.app[data-theme] .zoom-cluster .view-compass.is-turned {
+.app[data-theme] .zoom-cluster .view-turn-angle {
+  flex: 1;
+  justify-content: flex-end;
+  padding-right: 0.55em;
+  opacity: 0.55;
+}
+
+.app[data-theme] .zoom-cluster .view-turn-angle .readout-unit {
+  opacity: 1;
+}
+
+.app[data-theme] .zoom-cluster .view-compass.is-turned,
+.app[data-theme] .zoom-cluster .view-compass.is-turned:hover:not(:disabled) {
   color: #4da3ff;
 }
 
-.app[data-theme='light'] .zoom-cluster .view-compass.is-turned {
+.app[data-theme='light'] .zoom-cluster .view-compass.is-turned,
+.app[data-theme='light'] .zoom-cluster .view-compass.is-turned:hover:not(:disabled) {
   color: #0062cc;
 }
 
-.app[data-theme] .zoom-cluster .view-turn-angle {
-  min-width: 40px;
-  border-right: 0;
+.app[data-theme] .zoom-cluster .view-compass.is-turned .view-turn-angle {
+  opacity: 1;
+}
+
+/* Smaller windows: the same layout, scaled down a step rather than
+   squeezed, so icons and figures keep their proportions. */
+@media (max-width: 1100px), (max-height: 760px) {
+  .app[data-theme] .zoom-cluster {
+    --zc-h: 28px;
+    --zc-btn: 26px;
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .app[data-theme] .zoom-cluster button svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .app[data-theme] .zoom-cluster .zoom-level {
+    width: 42px;
+    font-size: 11px;
+  }
+
+  .app[data-theme] .zoom-cluster .view-compass {
+    width: 58px;
+    gap: 4px;
+    padding: 0 8px 0 6px;
+  }
+}
+
+/* Very narrow: the Hand button goes (H and the rail still pick it). */
+@media (max-width: 760px) {
+  .app[data-theme] .zoom-cluster > button:first-child,
+  .app[data-theme] .zoom-cluster > button:first-child + .zoom-divider {
+    display: none;
+  }
 }
 
 /* ── Status line ───────────────────────────────────────────────────────── */
