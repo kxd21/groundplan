@@ -43,6 +43,8 @@ export interface BlankPlanOptions {
   identity?: { date?: string; venue?: string; event?: string; contact?: string };
   /** Add buildable wall/radius dimensions to the initial drawing. */
   autoDimensions?: UnitSystem;
+  /** COLORREF for the automatic dimensions; red when not given. */
+  dimensionColor?: number;
 }
 
 export interface BlankPlanResult {
@@ -148,7 +150,11 @@ export function createBlankPlan(options: BlankPlanOptions = {}): BlankPlanResult
     }
 
     if (options.autoDimensions) {
-      const dimensions = renderDimensions(doc, dimensionRoom(authoredRoom, options.autoDimensions));
+      const dimensions = renderDimensions(
+        doc,
+        dimensionRoom(authoredRoom, options.autoDimensions),
+        options.dimensionColor,
+      );
       if (!dimensions.ok) return { ok: false, reason: dimensions.reason };
     }
   } else if (options.sheetSize) {

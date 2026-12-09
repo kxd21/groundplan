@@ -21314,3 +21314,30 @@ svg.add-item-preview {
 .app:has(.selection-repeat-hud) .toast {
   bottom: 96px;
 }
+
+/* Settings → Default colours: one row per kind of new object. */
+.default-colors { display: grid; gap: 2px; }
+.default-color-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px 44px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line, #dcdcdc);
+}
+.default-color-row:first-child { border-top: 0; }
+.default-color-copy { display: grid; gap: 2px; min-width: 0; }
+.default-color-copy label { font-size: 12px; cursor: pointer; }
+.default-color-copy small { color: var(--ink-3, #696969); font-size: 11px; line-height: 1.35; }
+.default-color-row select { width: 100%; }
+.default-color-swatch {
+  width: 44px;
+  height: 26px;
+  padding: 2px;
+  border: 1px solid var(--line-strong, #bdbdbd);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+.default-color-swatch:disabled { opacity: .35; cursor: default; }
+.default-color-reset { font-size: 11px; padding: 3px 8px; }

@@ -103,6 +103,14 @@ export interface Settings {
     autoMatchShapes: boolean;
   };
 
+  /**
+   * The colour new things are drawn in, by kind. `#rrggbb`, or `auto` to keep
+   * what Groundplan did before: text copies the plan's own labels, gear keeps
+   * its symbol's colours. Only new items use these; what is already in a plan
+   * keeps the colour it was saved with.
+   */
+  colors: DefaultColors;
+
   assistants: {
     /**
      * Let an AI assistant the user runs on this computer draw in the open plan.
@@ -114,6 +122,27 @@ export interface Settings {
     allowLocalAgents: boolean;
   };
 }
+
+export interface DefaultColors {
+  /** Dimension lines, saved measurements and their lengths. */
+  measurements: string;
+  /** Projection screens placed from the gear list. */
+  screens: string;
+  /** Text labels. */
+  text: string;
+  /** Lines, rectangles and ellipses drawn with the draw tools. */
+  lines: string;
+  /** Drape, pipe and scenic placed from the gear list. */
+  drape: string;
+}
+
+export const DEFAULT_COLORS: DefaultColors = {
+  measurements: '#ff0000',
+  screens: '#ffcc00',
+  text: 'auto',
+  lines: '#000000',
+  drape: 'auto',
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   print: { scale: '1/8', paper: 'Tabloid', landscape: true, subtitle: '', drawnBy: '', revision: '' },
@@ -139,6 +168,7 @@ export const DEFAULT_SETTINGS: Settings = {
   catalog: { policy: 'notify', smallUpdateLimitMb: 5, checkIntervalHours: 12 },
   app: { checkOnLaunch: true },
   inventory: { autoAbsorbGear: false, autoMatchShapes: false },
+  colors: { ...DEFAULT_COLORS },
   assistants: { allowLocalAgents: false },
 };
 

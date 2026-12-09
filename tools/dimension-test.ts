@@ -29,6 +29,7 @@ import { renderDimension, renderDimensions } from '../src/format/dimension-rende
 import { setWallRadius } from '../src/format/room-edit.js';
 import { rectangularRoom, roomFromPolygon, wall, wallLength } from '../src/format/room.js';
 import { fixturePlanBuffer } from './test-fixture.js';
+import { buildScene } from '../src/format/scene.js';
 
 let passed = 0;
 let failed = 0;
@@ -262,6 +263,52 @@ console.log('\nannotating a plan drawn from scratch\n');
     countClass(doc, 'RVLabel') === 86,
     String(countClass(doc, 'RVLabel')),
   );
+}
+
+// ---------------------------------------------------------------------------
+console.log('\nnew dimensions are red, and stay red through a save\n');
+
+{
+  const RED = 0x000000ff;
+  // A real plan: its own dimensions are black, and a new one is copied from them.
+  const doc = loadBuffer(FIXTURE, 'fixture.rv4').document;
+  const before = new Set([...walk(doc)].map((n) => n.id));
+  const made = createDimension(doc, indexDocument(doc), 0, 0, 30 * F, 0);
+  check('a dimension is added to a plan that has black ones', made.ok, made.reason);
+  const fresh = [...walk(doc)].filter((n) => !before.has(n.id));
+  const line = fresh.find((n) => n.cls === 'RVDimensionLine');
+  const value = fresh.find((n) => n.cls === 'RVLabel');
+  check('its line is red, not its template\'s black', line?.color === RED, line?.color?.toString(16));
+  check('and so is its length', value?.color === RED, value?.color?.toString(16));
+
+  const verdict = verifyWritable(doc);
+  check('the plan still verifies', verdict.ok, verdict.reason);
+  const reread = loadBuffer(packContainer(FIXTURE, verdict.bytes!), 'scratch.rv4').document;
+  const redLines = [...walk(reread)].filter((n) => n.cls === 'RVDimensionLine' && n.color === RED);
+  check('the red is in the file when it is read back', redLines.length === 1, String(redLines.length));
+  const blackKept = [...walk(reread)].filter((n) => n.cls === 'RVDimensionLine' && n.color === 0);
+  const blackBefore = [...walk(loadBuffer(FIXTURE, 'f.rv4').document)].filter(
+    (n) => n.cls === 'RVDimensionLine' && n.color === 0,
+  );
+  check('the plan\'s own dimensions keep their colour', blackKept.length === blackBefore.length);
+
+  const scene = buildScene(reread);
+  const ours = scene.primitives.filter((p) => p.color === RED);
+  check(
+    'the new line and its length are both on Measurements',
+    ours.length === 2 && ours.every((p) => p.discipline === 'measurements'),
+    ours.map((p) => `${p.type}:${p.discipline}`).join(' '),
+  );
+  const strayValues = scene.primitives.filter(
+    (p) => p.type === 'text' && p.discipline === 'annotation' && /^\d+ ft\s+\d+ in$/.test(p.text ?? ''),
+  );
+  check('no dimension length is left with the text', strayValues.length === 0, strayValues.map((p) => p.text).join(' | '));
+
+  const blank = createBlankPlan({ room: { width: 40 * F, depth: 30 * F }, roomName: 'Main' });
+  const blankDoc = loadBuffer(blank.file!, 'blank.rv4').document;
+  const drawn = createDimension(blankDoc, indexDocument(blankDoc), 0, 0, 10 * F, 0);
+  const built = [...walk(blankDoc)].find((n) => n.cls === 'RVDimensionLine' && drawn.created?.includes(n.id));
+  check('a dimension built from nothing is red too', built?.color === RED, built?.color?.toString(16));
 }
 
 console.log(`\n${passed}/${passed + failed} checks passed`);

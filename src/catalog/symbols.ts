@@ -23,6 +23,7 @@
  */
 
 import { CATALOG_UNITS_PER_INCH, type CatalogProduct } from './model.js';
+import { trussSymbol } from './truss-symbols.js';
 
 /** One outline. Points are `[x0, y0, x1, y1, …]` around the insertion point. */
 export interface SymbolPath {
@@ -136,6 +137,10 @@ function line(x0: number, y0: number, x1: number, y1: number): SymbolPath {
  * coverage, a truss shows its bracing.
  */
 export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
+  // Box truss with known section geometry draws its real chords and webbing.
+  const truss = trussSymbol(product);
+  if (truss) return truss;
+
   const category = product.category;
   const fallback = FALLBACK_SIZE[category] ?? [24, 24];
 
