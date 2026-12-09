@@ -1,5 +1,6 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
 import { ControlSurfaceOffer } from './ControlSurfaceOffer.js';
+import { fieldHasUncommittedTyping, installFieldUndoTracking } from './field-undo.js';
 import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
 import type { JoinedEnd } from './wall-joins.js';
 import './update-progress.css';
@@ -548,6 +549,8 @@ function hexToColorRef(hex: string): number | null {
   const b = value & 0xff;
   return r | (g << 8) | (b << 16);
 }
+
+installFieldUndoTracking();
 
 export function App() {
   const [doc, setDoc] = useState<Doc | null>(null);
@@ -3789,6 +3792,7 @@ export function App() {
       if (reply.reason) notify(reply.reason);
       return;
     }
+    if (reply.doc) setDoc(reply.doc as Doc);
     showStatus(reply.text ?? 'Grouped');
   }, [doc?.editable, notify, selectedIds, showStatus]);
 
@@ -3799,6 +3803,7 @@ export function App() {
       if (reply.reason) notify(reply.reason);
       return;
     }
+    if (reply.doc) setDoc(reply.doc as Doc);
     showStatus(reply.text ?? 'Ungrouped');
   }, [doc?.editable, notify, selectedIds, showStatus]);
 
@@ -4224,8 +4229,10 @@ export function App() {
   const undo = useCallback(async () => {
     const next = (await api.undo()) as Doc | null;
     if (next) {
+      // Keep the selection: ids survive undo and redo, so the thing just moved
+      // stays selected (as in Figma or Vectorworks) and can be nudged again.
+      // Ids the plan no longer has are dropped by the effect below.
       setDoc(next);
-      setSelectedIds([]);
       setSelection(null);
     }
   }, []);
@@ -4270,8 +4277,10 @@ export function App() {
   const redo = useCallback(async () => {
     const next = (await api.redo()) as Doc | null;
     if (next) {
+      // Keep the selection: ids survive undo and redo, so the thing just moved
+      // stays selected (as in Figma or Vectorworks) and can be nudged again.
+      // Ids the plan no longer has are dropped by the effect below.
       setDoc(next);
-      setSelectedIds([]);
       setSelection(null);
     }
   }, []);
@@ -4739,6 +4748,20 @@ export function App() {
         target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
       ) {
+        // Cmd+Z in a field whose value is already committed undoes the plan
+        // (see field-undo.ts). Mid-typing, the field keeps its own text undo.
+        if (
+          (e.metaKey || e.ctrlKey) &&
+          e.key.toLowerCase() === 'z' &&
+          view === 'plan' &&
+          textEditingId == null &&
+          !fieldHasUncommittedTyping(target) &&
+          !document.querySelector('[role="dialog"][aria-modal="true"]')
+        ) {
+          e.preventDefault();
+          target.blur();
+          void (e.shiftKey ? redo() : undo());
+        }
         return;
       }
       if (e.key === '?' || (e.key === '/' && e.shiftKey)) {
@@ -5156,6 +5179,7 @@ export function App() {
     turnView,
     viewRotation,
     announceTurn,
+    textEditingId,
   ]);
 
   useEffect(() => {
@@ -11913,7 +11937,10 @@ export function App() {
                               }
                               const reply = await api.attachStairs(stageId, stairsId);
                               if (!reply.ok) notify(reply.reason ?? 'Could not attach stairs');
-                              else showStatus(reply.text ?? 'Stairs attached', 3000);
+                              else {
+                                if (reply.doc) setDoc(reply.doc as Doc);
+                                showStatus(reply.text ?? 'Stairs attached', 3000);
+                              }
                             })();
                           }}
                         >
@@ -12156,8 +12183,10 @@ export function App() {
                               ok: boolean;
                               reason?: string;
                               text?: string;
+                              doc?: Doc;
                             };
                             if (reply.ok) {
+                              if (reply.doc) setDoc(reply.doc as Doc);
                               showStatus(reply.text ?? 'Detached', 3000);
                               setStackSet(null);
                             } else notify(reply.reason ?? 'Could not detach');

@@ -217,6 +217,53 @@ export function restorePlanModel(snapshot: PlanModelSnapshot): void {
   pendingCeilingHeight = snapshot.pendingCeilingHeight;
 }
 
+/** A copy of the model for an undo step; see captureModelForUndo. */
+export interface PlanModelUndoState {
+  state: PlanModelState;
+  pendingCeilingHeight: number | undefined;
+}
+
+/**
+ * Copies the model so an undo step can put it back.
+ *
+ * The background image is left out: it can be megabytes of data URL, it is
+ * not changed by any edit that takes an undo step, and restoring an old copy
+ * would make an image placed after that step vanish on undo.
+ */
+export function captureModelForUndo(): PlanModelUndoState {
+  const background = state.companion?.background;
+  if (!background) return { state: structuredClone(state), pendingCeilingHeight };
+  const companion = state.companion!;
+  delete companion.background;
+  try {
+    return { state: structuredClone(state), pendingCeilingHeight };
+  } finally {
+    companion.background = background;
+  }
+}
+
+/** Puts back a model copied by captureModelForUndo, keeping today's background. */
+export function restoreModelFromUndo(saved: PlanModelUndoState): boolean {
+  const background = state.companion?.background;
+  const next = structuredClone(saved.state);
+  if (next.companion) {
+    if (background) next.companion.background = background;
+    else delete next.companion.background;
+  }
+  const changed = !sameModel(state, next);
+  state = next;
+  pendingCeilingHeight = saved.pendingCeilingHeight;
+  return changed;
+}
+
+function sameModel(a: PlanModelState, b: PlanModelState): boolean {
+  const strip = (m: PlanModelState) => ({
+    ...m,
+    companion: m.companion ? { ...m.companion, background: undefined } : null,
+  });
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b));
+}
+
 /** A fresh, empty model state for a new plan window. */
 export function emptyPlanModel(): PlanModelSnapshot {
   return { state: structuredClone(EMPTY), pendingCeilingHeight: undefined };

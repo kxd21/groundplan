@@ -933,10 +933,11 @@ export default function RoomPanel({
     const reply = await api.roomMeta(patch);
     if (!reply.ok) onError(reply.reason ?? 'could not update the room');
     else {
+      if (reply.doc) onDoc(reply.doc as Doc);
       onStatus(reply.note ?? 'Room details saved');
       await refresh();
     }
-  }, [roomName, ceiling.value, onError, onStatus, refresh]);
+  }, [roomName, ceiling.value, onDoc, onError, onStatus, refresh]);
 
   // ---- Stage --------------------------------------------------------------
   const stageWidth = useLength(24 * 120, units);

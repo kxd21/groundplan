@@ -39,6 +39,23 @@ interface Snapshot {
   /** Node classes in `walk` order, to prove the re-parse lines up. */
   classes: string[];
   nextId: number;
+  /**
+   * Everything else the edit changed that lives beside the archive: the room
+   * model, seating and stage records, grouped and stacked items, dimension
+   * links. Opaque here; the owner of that state captures and restores it.
+   *
+   * Undo used to rewind only the drawing. Undoing a room corner put the walls
+   * back while the Room panel kept the moved corner, so the next room edit
+   * brought the undone change straight back; undoing after Group undid the
+   * edit before it instead.
+   */
+  side?: unknown;
+}
+
+/** Lets the owner of side state (index.ts) ride along with every undo entry. */
+export interface SideStateHooks {
+  capture(): unknown;
+  restore(state: unknown): void;
 }
 
 function captureIds(doc: RVDocument): Pick<Snapshot, 'ids' | 'classes' | 'nextId'> {
@@ -93,6 +110,8 @@ export class Session {
    * edit is in flight means a rejected/no-op edit can restore redo exactly.
    */
   private redoBeforeCheckpoint: Snapshot[] | null = null;
+  /** Set by the app so side state is captured and restored with the archive. */
+  sideState: SideStateHooks | null = null;
   /** The body as it was last written to disk, which is what "saved" means. */
   private savedBody!: Buffer;
   /** Hash of the complete file last read or written by this session. */
@@ -211,17 +230,27 @@ export class Session {
   }
 
   private snapshot(): Snapshot {
-    return { body: this.body(), ...captureIds(this.loaded.document) };
+    return {
+      body: this.body(),
+      ...captureIds(this.loaded.document),
+      ...(this.sideState ? { side: this.sideState.capture() } : {}),
+    };
   }
 
-  /** Call after mutating, to commit the edit and refresh the derived scene. */
-  refresh(): void {
+  /**
+   * Call after mutating, to commit the edit and refresh the derived scene.
+   *
+   * `bodyChanged: false` is for edits that only touched side state (grouping,
+   * an elevation): they still take an undo step, but must not call the plan
+   * unsaved when the drawing is byte for byte what is on disk.
+   */
+  refresh(options?: { bodyChanged?: boolean }): void {
     if (this.redoBeforeCheckpoint) {
       this.redoStack.length = 0;
       this.redoBeforeCheckpoint = null;
     }
     this.cachedBody = null;
-    this.dirtyFlag = true;
+    this.dirtyFlag = options?.bodyChanged === false ? null : true;
     this.index = indexDocument(this.loaded.document);
     this.scene = buildScene(this.loaded.document);
     this.revision++;
@@ -236,6 +265,8 @@ export class Session {
     reapplyIds(loaded.document, snapshot);
     this.adopt(loaded);
     this.dirtyFlag = null;
+    if (this.sideState && snapshot.side !== undefined) this.sideState.restore(snapshot.side);
+    this.revision++;
   }
 
   canUndo(): boolean {
