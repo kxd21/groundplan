@@ -149,7 +149,7 @@ import {
   findMatchingShape,
   prefersDoorSynthesis,
 } from '../format/place.js';
-import { nearestWallSnap, wallSetback, wantsWallSnap } from '../format/wall-snap.js';
+import { doorFacingTurn, nearestWallSnap, roomSideOf, wallSetback, wantsWallSnap } from '../format/wall-snap.js';
 import { arrayGrid } from '../format/array-grid.js';
 import { deriveRoom } from '../format/room.js';
 import { isLibrary } from '../format/library.js';
@@ -5936,7 +5936,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         if (snap) {
           atX = snap.x;
           atY = snap.y;
-          alignAngle = snap.angle;
+          alignAngle = doorFacingTurn(snap, item.name, roomSideOf(derived.room, snap));
         }
       } catch {
         // Keep free placement.
@@ -6323,7 +6323,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         if (snap) {
           atX = snap.x;
           atY = snap.y;
-          alignAngle = snap.angle;
+          alignAngle = doorFacingTurn(snap, desc, roomSideOf(derived.room, snap));
         }
       } catch {
         // Leave the click where it was if the room cannot be derived.
