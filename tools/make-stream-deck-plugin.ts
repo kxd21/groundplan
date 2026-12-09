@@ -14,7 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join } from 'node:path';
 
 import { CONTROL_SURFACE_ACTIONS } from '../src/shell/control-surface.js';
-import { buildStreamDeckPlugin } from '../src/main/stream-deck.js';
+import { buildStreamDeckPlugin, zip } from '../src/main/stream-deck.js';
 
 const root = join(__dirname, '..');
 const pluginDir = join(root, 'resources', 'stream-deck', 'com.groundplan.controls.sdPlugin');
@@ -101,6 +101,122 @@ function keyImage(d: string[]): string {
   );
 }
 
+/**
+ * Ready-made "Groundplan" profiles, one per Stream Deck size. The plugin
+ * switches the deck to the one that fits when Groundplan starts, and back
+ * when it quits. People can still rearrange the keys (not read-only).
+ *
+ * Format copied from profiles Elgato's own plugins bundle (Stream Deck 6.5+:
+ * profile Version 2.0, one page, "col,row" keys, Image "" = the plugin's art).
+ */
+interface ProfileLayout {
+  /** File name under profiles/, without .streamDeckProfile; also the switchToProfile name. */
+  name: string;
+  /** Stream Deck device type: 0 Stream Deck (15 keys), 1 Mini, 2 XL. */
+  deviceType: number;
+  /** Device model code Stream Deck writes for that size. */
+  model: string;
+  /** Rows of button keys (control-surface keys); '' leaves a key empty. */
+  rows: string[][];
+  /** Fixed ids so the generated file is the same every time. */
+  profileId: string;
+  pageId: string;
+  pageFolder: string;
+}
+
+const PROFILE_LAYOUTS: ProfileLayout[] = [
+  {
+    name: 'Groundplan XL',
+    deviceType: 2,
+    model: '20GAT9901',
+    rows: [
+      ['new-plan', 'hand', 'rotate', 'rotate-left', 'export', 'new-asset', 'calculator', 'palette'],
+      ['select', 'undo', 'redo', 'fit', 'save', 'place-gear', 'export-dxf', 'open-plan'],
+    ],
+    profileId: '6F1C2B7E-3A41-4C2D-9B6E-0D5A8E1F4C21',
+    pageId: '2b0f7c9e-5d1a-4e3b-8c6f-91a4d7e2b305',
+    pageFolder: 'G7P0XL1PAGE2B0F7C9E5D1A4E3Z',
+  },
+  {
+    name: 'Groundplan',
+    deviceType: 0,
+    model: '20GBA9901',
+    rows: [
+      ['new-plan', 'hand', 'rotate', 'export', 'new-asset'],
+      ['calculator', 'select', 'undo', 'redo', 'fit'],
+      ['save', 'place-gear', 'rotate-left', 'export-dxf', 'palette'],
+    ],
+    profileId: '9A3E5D10-7B2C-4F61-A8D4-3C7E1B9F0A52',
+    pageId: '7e4d1a2b-9c3f-4b8e-a1d6-5f2c8e0b9a47',
+    pageFolder: 'G7P0SD1PAGE7E4D1A2B9C3F4B8Z',
+  },
+  {
+    name: 'Groundplan Mini',
+    deviceType: 1,
+    model: '20GAI9901',
+    rows: [
+      ['new-plan', 'hand', 'rotate'],
+      ['export', 'new-asset', 'calculator'],
+    ],
+    profileId: 'C4B2E8F1-0D6A-4E39-B7C5-2A9F1E6D3B84',
+    pageId: 'd3a9e6b1-2f7c-4a0d-9e5b-8c1f4a7d2e60',
+    pageFolder: 'G7P0MN1PAGED3A9E6B12F7C4A0Z',
+  },
+];
+
+function profileFile(layout: ProfileLayout): Buffer {
+  const actions: Record<string, unknown> = {};
+  layout.rows.forEach((row, y) =>
+    row.forEach((key, x) => {
+      if (!key) return;
+      const action = CONTROL_SURFACE_ACTIONS.find((candidate) => candidate.key === key);
+      if (!action) throw new Error(`Profile ${layout.name}: no button ${key}`);
+      actions[`${x},${y}`] = {
+        Name: action.title.replace('\n', ' '),
+        Settings: {},
+        State: 0,
+        States: [
+          {
+            FontSize: 12,
+            FontUnderline: false,
+            Image: '',
+            ShowTitle: true,
+            Title: action.title,
+            TitleAlignment: 'bottom',
+            TitleColor: '#ffffff',
+          },
+        ],
+        UUID: `com.groundplan.controls.${action.key}`,
+      };
+    }),
+  );
+  const root = `${layout.profileId}.sdProfile`;
+  const json = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8');
+  const empty = Buffer.alloc(0);
+  return zip([
+    { name: `${root}/`, data: empty },
+    { name: `${root}/Images/`, data: empty },
+    {
+      name: `${root}/manifest.json`,
+      data: json({
+        Device: { Model: layout.model, UUID: '' },
+        InstalledByPluginUUID: 'com.groundplan.controls',
+        Name: layout.name,
+        Pages: { Current: layout.pageId, Default: layout.pageId, Pages: [layout.pageId] },
+        PreconfiguredName: layout.name,
+        Version: '2.0',
+      }),
+    },
+    { name: `${root}/Profiles/`, data: empty },
+    { name: `${root}/Profiles/${layout.pageFolder}/`, data: empty },
+    { name: `${root}/Profiles/${layout.pageFolder}/Images/`, data: empty },
+    {
+      name: `${root}/Profiles/${layout.pageFolder}/manifest.json`,
+      data: json({ Controllers: [{ Actions: actions, Type: 'Keypad' }], Icon: '', Name: '' }),
+    },
+  ]);
+}
+
 function manifest(): Record<string, unknown> {
   return {
     $schema: 'https://schemas.elgato.com/streamdeck/plugins/manifest.json',
@@ -115,12 +231,22 @@ function manifest(): Record<string, unknown> {
     Icon: 'imgs/plugin/icon',
     CodePath: 'bin/plugin.js',
     SDKVersion: 2,
-    Software: { MinimumVersion: '6.5' },
+    Software: { MinimumVersion: '6.6' },
     Nodejs: { Version: '20' },
     OS: [
       { Platform: 'mac', MinimumVersion: '12' },
       { Platform: 'windows', MinimumVersion: '10' },
     ],
+    // Stream Deck tells the plugin when Groundplan starts and quits, so it can
+    // bring up the Groundplan profile.
+    ApplicationsToMonitor: { mac: ['com.groundplan.app'], windows: ['Groundplan.exe'] },
+    Profiles: PROFILE_LAYOUTS.map((layout) => ({
+      Name: `profiles/${layout.name}`,
+      DeviceType: layout.deviceType,
+      Readonly: false,
+      DontAutoSwitchWhenInstalled: true,
+      AutoInstall: true,
+    })),
     Actions: CONTROL_SURFACE_ACTIONS.map((action) => ({
       UUID: `com.groundplan.controls.${action.key}`,
       Name: action.title.replace('\n', ' '),
@@ -165,6 +291,20 @@ for (const [name, text] of files) {
   }
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, text);
+}
+
+for (const layout of PROFILE_LAYOUTS) {
+  const name = `profiles/${layout.name}.streamDeckProfile`;
+  const target = join(pluginDir, name);
+  const data = profileFile(layout);
+  if (existsSync(target) && readFileSync(target).equals(data)) continue;
+  stale++;
+  if (check) {
+    console.error(`stale: ${name}`);
+    continue;
+  }
+  mkdirSync(dirname(target), { recursive: true });
+  writeFileSync(target, data);
 }
 
 // The plugin's own icon must be PNG; the app icon already exists at both sizes.

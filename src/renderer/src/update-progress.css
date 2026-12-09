@@ -137,3 +137,32 @@
 .update-progress-card.is-done header strong {
   color: var(--sh-ok, #30d158);
 }
+
+/* First-run "Stream Deck found" offer: bottom left, so it never covers the update card. */
+.control-surface-offer {
+  position: fixed;
+  left: 16px;
+  bottom: 36px;
+  z-index: 950;
+  width: 320px;
+  padding: 12px 14px;
+  border: 1px solid var(--sh-line, rgba(255, 255, 255, 0.13));
+  border-radius: 14px;
+  background: var(--sh-panel, rgba(22, 22, 22, 0.94));
+  box-shadow: var(--sh-shadow, 0 20px 50px rgba(0, 0, 0, 0.6));
+  color: var(--sh-ink, #f4f4f4);
+  font-size: 13px;
+  backdrop-filter: blur(24px) saturate(1.4);
+}
+.control-surface-offer p {
+  margin: 6px 0 0;
+  color: var(--sh-ink-2, #c7c7c7);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.control-surface-offer-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

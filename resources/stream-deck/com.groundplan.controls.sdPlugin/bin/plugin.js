@@ -200,6 +200,71 @@ function rawSocket(port, handlers) {
 
 /* ------------------------------------------------------------------------ */
 
+/**
+ * Bundled Groundplan profiles by Stream Deck device type (manifest "Profiles").
+ * Read from our own manifest so the two never disagree.
+ */
+function profilesByDeviceType() {
+  const out = new Map();
+  try {
+    const manifest = JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'manifest.json'), 'utf8'));
+    for (const profile of manifest.Profiles || []) out.set(profile.DeviceType, profile.Name);
+  } catch {
+    // No manifest next to us (tests): no profile switching.
+  }
+  return out;
+}
+
+/**
+ * Brings up the Groundplan profile on every deck that has one while
+ * Groundplan runs, and puts each deck back on its previous profile when
+ * Groundplan quits. Stream Deck reports the launch and quit because the
+ * manifest lists Groundplan under ApplicationsToMonitor.
+ */
+function createProfileSwitcher(send, pluginUUID, info, profiles) {
+  /** device id → device type */
+  const devices = new Map();
+  for (const device of (info && info.devices) || []) devices.set(device.id, device.type);
+  let groundplanRunning = false;
+  const switched = new Set();
+
+  const show = (device) => {
+    const profile = profiles.get(devices.get(device));
+    if (!profile || switched.has(device)) return;
+    switched.add(device);
+    send({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile } });
+  };
+
+  return {
+    handle(message) {
+      switch (message.event) {
+        case 'deviceDidConnect':
+          devices.set(message.device, message.deviceInfo && message.deviceInfo.type);
+          if (groundplanRunning) show(message.device);
+          return true;
+        case 'deviceDidDisconnect':
+          devices.delete(message.device);
+          switched.delete(message.device);
+          return true;
+        case 'applicationDidLaunch':
+          groundplanRunning = true;
+          for (const device of devices.keys()) show(device);
+          return true;
+        case 'applicationDidTerminate':
+          groundplanRunning = false;
+          for (const device of switched) {
+            // No profile: Stream Deck goes back to the one shown before.
+            send({ event: 'switchToProfile', context: pluginUUID, device, payload: {} });
+          }
+          switched.clear();
+          return true;
+        default:
+          return false;
+      }
+    },
+  };
+}
+
 function main(argv) {
   const args = parseArgs(argv);
   const port = Number(args.port);
@@ -207,6 +272,19 @@ function main(argv) {
     console.error('Groundplan buttons: started without Stream Deck arguments.');
     process.exit(1);
   }
+
+  let info = {};
+  try {
+    info = JSON.parse(args.info || '{}');
+  } catch {
+    // Older Stream Deck builds always send it; carry on without device info.
+  }
+  const switcher = createProfileSwitcher(
+    (message) => socket.send(JSON.stringify(message)),
+    args.pluginUUID,
+    info,
+    profilesByDeviceType(),
+  );
 
   const socket = connectSocket(port, {
     open() {
@@ -219,6 +297,7 @@ function main(argv) {
       } catch {
         return;
       }
+      if (switcher.handle(message)) return;
       if (message.event !== 'keyDown' && message.event !== 'dialDown' && message.event !== 'touchTap') return;
       const url = linkForAction(message.action);
       if (!url) return;
@@ -239,4 +318,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { parseArgs, linkForAction, connectSocket };
+module.exports = { parseArgs, linkForAction, connectSocket, createProfileSwitcher };

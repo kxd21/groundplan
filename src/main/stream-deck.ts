@@ -11,7 +11,19 @@
  */
 
 import * as zlib from 'node:zlib';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { execFile, spawn } from 'node:child_process';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 
 export const STREAM_DECK_PLUGIN_FILE = 'Groundplan.streamDeckPlugin';
@@ -44,6 +56,127 @@ export function streamDeckVersion(appVersion: string): string {
   return parts.slice(0, 4).join('.');
 }
 
+/** Stream Deck's own plugins folder for this user. */
+export function streamDeckPluginsDir(home: string, platform: NodeJS.Platform): string | null {
+  if (platform === 'darwin') return join(home, 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins');
+  if (platform === 'win32') {
+    return join(process.env.APPDATA ?? join(home, 'AppData', 'Roaming'), 'Elgato', 'StreamDeck', 'Plugins');
+  }
+  return null;
+}
+
+/** The Groundplan plugin version Stream Deck has, or null when it has none. */
+export function installedStreamDeckPluginVersion(
+  home: string,
+  platform: NodeJS.Platform,
+  folder = 'com.groundplan.controls.sdPlugin',
+): string | null {
+  const dir = streamDeckPluginsDir(home, platform);
+  if (!dir) return null;
+  try {
+    const manifest = JSON.parse(readFileSync(join(dir, folder, 'manifest.json'), 'utf8')) as { Version?: unknown };
+    return typeof manifest.Version === 'string' ? manifest.Version : '0.0.0.0';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Puts the plugin straight into Stream Deck's Plugins folder, the way
+ * Elgato's own developer tools do. No marketplace, no file to double-click.
+ * Stream Deck loads it the next time it starts (see restartStreamDeck).
+ *
+ * Writes beside the old copy and swaps, so a half-copied plugin never sits
+ * where Stream Deck looks.
+ */
+export function installStreamDeckPluginFolder(
+  pluginDir: string,
+  home: string,
+  platform: NodeJS.Platform,
+  appVersion: string,
+): string {
+  const pluginsDir = streamDeckPluginsDir(home, platform);
+  if (!pluginsDir) throw new Error('Stream Deck runs on macOS and Windows only.');
+  if (!existsSync(join(pluginDir, 'manifest.json'))) {
+    throw new Error(`The Stream Deck plugin is missing from this copy of Groundplan (${pluginDir}).`);
+  }
+  mkdirSync(pluginsDir, { recursive: true });
+  const folder = basename(pluginDir);
+  const target = join(pluginsDir, folder);
+  const staging = join(pluginsDir, `.${folder}.installing`);
+  rmSync(staging, { recursive: true, force: true });
+  // dereference: inside an app bundle, never copy a link that points back into it.
+  cpSync(pluginDir, staging, { recursive: true, dereference: true });
+  for (const file of listFiles(staging)) {
+    try {
+      chmodSync(file, file.endsWith('.js') ? 0o755 : 0o644);
+    } catch {
+      // Windows ignores modes.
+    }
+  }
+  const manifestPath = join(staging, 'manifest.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, unknown>;
+  manifest.Version = streamDeckVersion(appVersion);
+  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  rmSync(target, { recursive: true, force: true });
+  renameSync(staging, target);
+  return target;
+}
+
+function run(command: string, args: string[]): Promise<{ code: number; stdout: string }> {
+  return new Promise((resolve) => {
+    execFile(command, args, { timeout: 15_000, windowsHide: true }, (error, stdout) => {
+      const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
+      resolve({ code, stdout: String(stdout ?? '') });
+    });
+  });
+}
+
+const STREAM_DECK_BUNDLE_ID = 'com.elgato.StreamDeck';
+
+async function streamDeckRunning(platform: NodeJS.Platform): Promise<boolean> {
+  if (platform === 'darwin') return (await run('/usr/bin/pgrep', ['-x', 'Stream Deck'])).code === 0;
+  if (platform === 'win32') {
+    const { stdout } = await run('tasklist', ['/FI', 'IMAGENAME eq StreamDeck.exe', '/NH']);
+    return /StreamDeck\.exe/i.test(stdout);
+  }
+  return false;
+}
+
+/**
+ * Quits Stream Deck if it is running and opens it again, so it loads the
+ * plugin just copied in. Returns whether Stream Deck is running afterwards.
+ */
+export async function restartStreamDeck(platform: NodeJS.Platform): Promise<boolean> {
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  if (platform === 'darwin') {
+    if (await streamDeckRunning(platform)) {
+      await run('/usr/bin/osascript', ['-e', `tell application id "${STREAM_DECK_BUNDLE_ID}" to quit`]);
+      for (let i = 0; i < 40 && (await streamDeckRunning(platform)); i++) await wait(250);
+      if (await streamDeckRunning(platform)) await run('/usr/bin/pkill', ['-x', 'Stream Deck']);
+      await wait(500);
+    }
+    // -g: start it in the background; Groundplan stays in front.
+    await run('/usr/bin/open', ['-g', '-b', STREAM_DECK_BUNDLE_ID]);
+  } else if (platform === 'win32') {
+    if (await streamDeckRunning(platform)) {
+      await run('taskkill', ['/IM', 'StreamDeck.exe']);
+      for (let i = 0; i < 20 && (await streamDeckRunning(platform)); i++) await wait(250);
+      if (await streamDeckRunning(platform)) await run('taskkill', ['/F', '/IM', 'StreamDeck.exe']);
+      await wait(500);
+    }
+    const exe = join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Elgato', 'StreamDeck', 'StreamDeck.exe');
+    if (existsSync(exe)) spawn(exe, [], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    return false;
+  }
+  for (let i = 0; i < 40; i++) {
+    if (await streamDeckRunning(platform)) return true;
+    await wait(250);
+  }
+  return false;
+}
+
 function listFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir).sort()) {
@@ -72,8 +205,16 @@ export async function buildStreamDeckPlugin(pluginDir: string, outDir: string, a
       manifest.Version = streamDeckVersion(appVersion);
       data = Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8');
     }
-    return { name, data };
+    return { name, data, executable: name.endsWith('.js') };
   });
+  // Folder entries first, so every unzipper (Stream Deck's included) makes
+  // the folders before it writes files into them.
+  const folders = new Set<string>();
+  for (const entry of entries) {
+    const parts = entry.name.split('/');
+    for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join('/') + '/');
+  }
+  entries.unshift(...[...folders].sort().map((name) => ({ name, data: Buffer.alloc(0) })));
   mkdirSync(outDir, { recursive: true });
   const target = join(outDir, STREAM_DECK_PLUGIN_FILE);
   writeFileSync(target, zip(entries));
@@ -81,8 +222,23 @@ export async function buildStreamDeckPlugin(pluginDir: string, outDir: string, a
 }
 
 export interface ZipEntry {
+  /** Forward slashes; a folder ends with `/` and has no data. */
   name: string;
   data: Buffer;
+  /** Mode 755 rather than 644 (a folder is always 755). */
+  executable?: boolean;
+}
+
+/**
+ * Unix permissions for an entry, in the high 16 bits of "external attributes".
+ *
+ * Without them macOS unzips files with no permissions at all: the Stream Deck
+ * app then installs a plugin it cannot read, and the buttons do nothing. This
+ * was the 1.3.8 bug.
+ */
+function externalAttributes(entry: ZipEntry): number {
+  if (entry.name.endsWith('/')) return ((0o040755 << 16) | 0x10) >>> 0;
+  return ((entry.executable ? 0o100755 : 0o100644) << 16) >>> 0;
 }
 
 const CRC_TABLE = (() => {
@@ -114,7 +270,7 @@ export function zip(entries: ZipEntry[]): Buffer {
   for (const entry of entries) {
     const name = Buffer.from(entry.name, 'utf8');
     const compressed = zlib.deflateRawSync(entry.data, { level: 9 });
-    const stored = compressed.length >= entry.data.length;
+    const stored = entry.data.length === 0 || compressed.length >= entry.data.length;
     const body = stored ? entry.data : compressed;
     const crc = crc32(entry.data);
 
@@ -134,7 +290,7 @@ export function zip(entries: ZipEntry[]): Buffer {
 
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE((3 << 8) | 20, 4); // made by: Unix, so the permissions below count
     central.writeUInt16LE(20, 6);
     central.writeUInt16LE(0x0800, 8);
     central.writeUInt16LE(stored ? 0 : 8, 10);
@@ -148,7 +304,7 @@ export function zip(entries: ZipEntry[]): Buffer {
     central.writeUInt16LE(0, 32);
     central.writeUInt16LE(0, 34);
     central.writeUInt16LE(0, 36);
-    central.writeUInt32LE(0, 38);
+    central.writeUInt32LE(externalAttributes(entry), 38);
     central.writeUInt32LE(offset, 42);
     centrals.push(central, name);
 

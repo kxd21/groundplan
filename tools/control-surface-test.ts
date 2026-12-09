@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,12 @@ import {
   controlUrlFromArgv,
   parseControlUrl,
 } from '../src/shell/control-surface.js';
-import { buildStreamDeckPlugin, streamDeckVersion } from '../src/main/stream-deck.js';
+import {
+  buildStreamDeckPlugin,
+  installedStreamDeckPluginVersion,
+  installStreamDeckPluginFolder,
+  streamDeckVersion,
+} from '../src/main/stream-deck.js';
 
 const root = join(__dirname, '..');
 const pluginDir = join(root, 'resources', 'stream-deck', 'com.groundplan.controls.sdPlugin');
@@ -141,6 +146,57 @@ function unzip(buffer: Buffer): Map<string, Buffer> {
   return out;
 }
 
+await test('bundled profiles: one per deck size, every key a Groundplan button', () => {
+  const manifest = JSON.parse(readFileSync(join(pluginDir, 'manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.ApplicationsToMonitor, { mac: ['com.groundplan.app'], windows: ['Groundplan.exe'] });
+  assert.deepEqual(
+    manifest.Profiles.map((profile: { DeviceType: number }) => profile.DeviceType).sort(),
+    [0, 1, 2],
+  );
+  const uuids = new Set(CONTROL_SURFACE_ACTIONS.map((action) => `com.groundplan.controls.${action.key}`));
+  for (const profile of manifest.Profiles) {
+    const entries = unzip(readFileSync(join(pluginDir, `${profile.Name}.streamDeckProfile`)));
+    const top = [...entries.keys()].find((name) => /^[^/]+\.sdProfile\/manifest\.json$/.test(name))!;
+    const topManifest = JSON.parse(entries.get(top)!.toString('utf8'));
+    assert.equal(topManifest.InstalledByPluginUUID, 'com.groundplan.controls');
+    assert.equal(topManifest.Pages.Pages.length, 1);
+    const page = [...entries.keys()].find((name) => /\/Profiles\/[^/]+\/manifest\.json$/.test(name))!;
+    const actions = JSON.parse(entries.get(page)!.toString('utf8')).Controllers[0].Actions;
+    const keys = Object.values(actions) as Array<{ UUID: string }>;
+    assert.ok(keys.length >= 6, profile.Name);
+    for (const key of keys) assert.ok(uuids.has(key.UUID), key.UUID);
+    // The six starter buttons are on every size.
+    for (const starter of ['new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator']) {
+      assert.ok(keys.some((key) => key.UUID.endsWith(`.${starter}`)), `${profile.Name} lacks ${starter}`);
+    }
+  }
+});
+
+await test('one-click install copies the plugin into Stream Deck and stamps the version', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-sd-home-'));
+  try {
+    assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), null);
+    const target = installStreamDeckPluginFolder(pluginDir, home, 'darwin', '1.3.9');
+    assert.equal(
+      target,
+      join(home, 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins', 'com.groundplan.controls.sdPlugin'),
+    );
+    assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), '1.3.9.0');
+    assert.deepEqual(readFileSync(join(target, 'bin', 'plugin.js')), readFileSync(join(pluginDir, 'bin', 'plugin.js')));
+    assert.ok(existsSync(join(target, 'profiles', 'Groundplan XL.streamDeckProfile')));
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(join(target, 'manifest.json')).mode & 0o777, 0o644);
+    }
+    // Again, over the top (an update): replaced, nothing left half-copied.
+    installStreamDeckPluginFolder(pluginDir, home, 'darwin', '1.4.0');
+    assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), '1.4.0.0');
+    const plugins = join(home, 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins');
+    assert.deepEqual(readdirSync(plugins), ['com.groundplan.controls.sdPlugin']);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
 await test('the .streamDeckPlugin file holds the plugin folder, versioned like the app', async () => {
   const out = mkdtempSync(join(tmpdir(), 'gp-sd-'));
   try {
@@ -153,6 +209,13 @@ await test('the .streamDeckPlugin file holds the plugin folder, versioned like t
       readFileSync(join(pluginDir, 'bin', 'plugin.js')),
     );
     assert.ok([...entries.keys()].every((name) => name.startsWith('com.groundplan.controls.sdPlugin/')));
+    // Unix permissions on every entry: without them a Mac unzips files nobody can read.
+    const listing = spawnSync('unzip', ['-Z', file], { encoding: 'utf8' });
+    if (!listing.error) {
+      const lines = listing.stdout.split('\n').filter((line) => /com\.groundplan/.test(line));
+      assert.ok(lines.length > 10);
+      for (const line of lines) assert.match(line, /^(-rw-r--r--|-rwxr-xr-x|drwxr-xr-x)\s+2\.0 unx/, line);
+    }
     const unzipCheck = spawnSync('unzip', ['-tq', file], { encoding: 'utf8' });
     if (!unzipCheck.error) assert.equal(unzipCheck.status, 0, unzipCheck.stdout + unzipCheck.stderr);
   } finally {
@@ -274,7 +337,13 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
         '-registerEvent',
         'registerPlugin',
         '-info',
-        '{}',
+        JSON.stringify({
+          application: { platform: 'mac', version: '7.4.2' },
+          devices: [
+            { id: 'XL-1', type: 2, size: { columns: 8, rows: 4 } },
+            { id: 'PEDAL', type: 5, size: { columns: 3, rows: 1 } },
+          ],
+        }),
       ],
       { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'pipe'] },
     );
@@ -301,6 +370,31 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
       assert.deepEqual(
         deck.received.filter((m) => m.event === 'showAlert'),
         [{ event: 'showAlert', context: 'k4' }],
+      );
+
+      // Groundplan starts: the XL shows the Groundplan profile; the pedal has none.
+      const switches = () => deck.received.filter((m) => m.event === 'switchToProfile');
+      deck.send({ event: 'applicationDidLaunch', payload: { application: 'com.groundplan.app' } });
+      await waitFor(() => switches().length === 1, 'switch to the Groundplan profile');
+      assert.deepEqual(switches()[0], {
+        event: 'switchToProfile',
+        context: 'TEST-UUID',
+        device: 'XL-1',
+        payload: { profile: 'profiles/Groundplan XL' },
+      });
+      // A Mini plugged in while Groundplan runs gets its profile too.
+      deck.send({ event: 'deviceDidConnect', device: 'MINI-1', deviceInfo: { type: 1 } });
+      await waitFor(() => switches().length === 2, 'switch the new Mini');
+      assert.deepEqual(switches()[1].payload, { profile: 'profiles/Groundplan Mini' });
+      // Groundplan quits: both go back to what they showed before.
+      deck.send({ event: 'applicationDidTerminate', payload: { application: 'com.groundplan.app' } });
+      await waitFor(() => switches().length === 4, 'switch back');
+      assert.deepEqual(
+        switches().slice(2).map((m) => [m.device, m.payload]).sort(),
+        [
+          ['MINI-1', {}],
+          ['XL-1', {}],
+        ],
       );
 
       // A long message (Stream Deck's didReceiveSettings can be big) still parses.

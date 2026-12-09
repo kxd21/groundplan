@@ -113,6 +113,11 @@ export interface Settings {
      */
     allowLocalAgents: boolean;
   };
+
+  controlSurfaces: {
+    /** The person said "Not now" to adding Groundplan buttons to their Stream Deck / Loupedeck. */
+    offerDismissed: boolean;
+  };
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -140,6 +145,7 @@ export const DEFAULT_SETTINGS: Settings = {
   app: { checkOnLaunch: true },
   inventory: { autoAbsorbGear: false, autoMatchShapes: false },
   assistants: { allowLocalAgents: false },
+  controlSurfaces: { offerDismissed: false },
 };
 
 function settingsPath(userDataDir: string): string {

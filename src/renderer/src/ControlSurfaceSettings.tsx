@@ -4,11 +4,7 @@ import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../../shell/control-surface
 
 const api = window.groundplan;
 
-interface Status {
-  streamDeckInstalled: boolean;
-  linksRegistered: boolean;
-  platform: string;
-}
+type Status = Awaited<ReturnType<typeof api.controlSurfaceStatus>>;
 
 /**
  * Settings → Stream Deck & Loupedeck.
@@ -40,10 +36,13 @@ export function ControlSurfaceSettings() {
     setMessage(null);
     try {
       const reply = await api.installStreamDeckButtons();
+      if (reply.status) setStatus(reply.status);
       setMessage(
         reply.ok
-          ? 'Stream Deck is adding the buttons. Find them under “Groundplan” in its action list and drag them onto keys.'
-          : (reply.reason ?? 'Stream Deck could not open the plugin.'),
+          ? reply.restarted
+            ? 'Done. Stream Deck restarted with the Groundplan buttons, and the Groundplan profile comes up whenever Groundplan is open.'
+            : `The buttons are installed. ${reply.reason ?? ''}`
+          : (reply.reason ?? 'Stream Deck could not be set up.'),
       );
     } finally {
       setBusy(false);
@@ -93,11 +92,17 @@ export function ControlSurfaceSettings() {
         <p className="settings-note">
           {status?.streamDeckInstalled === false
             ? 'The Stream Deck app was not found on this computer. Install it from elgato.com first, or save the plugin file for later.'
-            : 'Adds a “Groundplan” group to the Stream Deck app. Drag the buttons you want onto keys.'}
+            : status?.pluginInstalled
+              ? 'Installed. A Groundplan profile comes up on your Stream Deck whenever Groundplan is open, and the buttons are under “Groundplan” in the Stream Deck action list.'
+              : 'One click installs the buttons and a Groundplan profile that comes up whenever Groundplan is open. Stream Deck restarts once to load them.'}
         </p>
         <div className="control-surface-actions">
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void installStreamDeck()}>
-            {busy ? 'Opening Stream Deck…' : 'Add buttons to Stream Deck'}
+            {busy
+              ? 'Setting up Stream Deck…'
+              : status?.pluginInstalled
+                ? 'Reinstall Stream Deck buttons'
+                : 'Add buttons to Stream Deck'}
           </button>
           <button type="button" className="btn-outline" onClick={() => void api.revealStreamDeckPlugin()}>
             Show plugin file
