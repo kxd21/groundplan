@@ -9657,9 +9657,11 @@ function seedSeatingTemplate(
   // (The Inventory view shows what is still missing in its own banner, so the
   // health line is no longer repeated here.)
   let repairedOutlines = 0;
+  let refreshedDrawings = 0;
   try {
     const repair = await repairOutlinesFromStarter();
     repairedOutlines = repair.fromStarter + repair.matched;
+    refreshedDrawings = repair.refreshed;
     if (repairedOutlines > 0) {
       inventoryMessages.push(
         `Gave ${repairedOutlines} equipment item${repairedOutlines === 1 ? '' : 's'} a shape to place.`,
@@ -9678,6 +9680,7 @@ function seedSeatingTemplate(
     filledCategories > 0 ||
     fixedCameras > 0 ||
     repairedOutlines > 0 ||
+    refreshedDrawings > 0 ||
     starter.seeded ||
     (starter.toppedUp ?? 0) > 0 ||
     (loadedInventory.migration?.changed && !loadedInventory.warnings.some((message) => message.includes('could not be read')))
