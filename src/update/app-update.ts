@@ -58,6 +58,13 @@ export interface AppManifest {
    * force an update. Builds before 1.3.9 ignore it and show the usual prompt.
    */
   minimumVersion?: string;
+  /**
+   * One-line heading and the list of changes for this release, copied from
+   * src/update/changelog.ts by tools/app-release.ts. Optional and signed like
+   * everything else; builds before 1.4.1 ignore them.
+   */
+  title?: string;
+  changes?: { kind: 'new' | 'improved' | 'fixed'; text: string }[];
   /** Keyed `${process.platform}-${process.arch}`, e.g. `darwin-arm64`. */
   packages: Record<string, AppPackage>;
   signature?: string;
@@ -72,6 +79,10 @@ export interface AppUpdatePlan {
   reason?: string;
   /** The manifest's minimumVersion is above this copy: no Later, no Schedule. */
   required?: boolean;
+  /** When the release was published (ISO time). */
+  released?: string;
+  title?: string;
+  changes?: AppManifest['changes'];
 }
 
 /** True when a signed manifest says this copy is too old to keep running. */
@@ -165,6 +176,9 @@ export async function checkForAppUpdate(input: CheckInput): Promise<AppUpdatePla
     package: pkg,
     notes: manifest.notes,
     required: isUpdateRequired(manifest, input.currentVersion),
+    released: manifest.released,
+    title: manifest.title,
+    changes: Array.isArray(manifest.changes) ? manifest.changes : undefined,
   };
 }
 
@@ -174,6 +188,8 @@ export interface StagedUpdate {
   /** Verified archive, ready to install. */
   archivePath?: string;
   version?: string;
+  /** The signed hash the archive matched, kept to check it again before a deferred install. */
+  sha256?: string;
 }
 
 /**
@@ -216,7 +232,22 @@ export async function stageAppUpdate(
     return { ok: false, reason: 'the downloaded update was damaged in transit' };
   }
 
-  return { ok: true, archivePath, version: plan.latestVersion };
+  return { ok: true, archivePath, version: plan.latestVersion, sha256: plan.package.sha256.toLowerCase() };
+}
+
+/**
+ * True when a staged archive is still the exact bytes its signed hash names.
+ *
+ * Install now, restart later leaves the archive on disk until the next quit or
+ * launch; check it again then rather than trust that nothing touched it.
+ */
+export async function stagedArchiveIntact(staged: Pick<StagedUpdate, 'archivePath' | 'sha256'>): Promise<boolean> {
+  if (!staged.archivePath || !staged.sha256 || !existsSync(staged.archivePath)) return false;
+  try {
+    return sha256(await readFile(staged.archivePath)) === staged.sha256.toLowerCase();
+  } catch {
+    return false;
+  }
 }
 
 function archiveSuffix(): string {
@@ -244,17 +275,27 @@ export async function installAppUpdate(
   staged: StagedUpdate,
   appPath: string,
   quit: () => void,
+  /**
+   * Reopen the app once the new version is in place. False when the update
+   * goes in because the person quit (install now, restart later): they asked
+   * the app to close, so it stays closed.
+   */
+  options: { relaunch?: boolean } = {},
 ): Promise<{ ok: boolean; reason?: string }> {
+  const relaunch = options.relaunch ?? true;
   if (!staged.ok || !staged.archivePath || !existsSync(staged.archivePath)) {
     return { ok: false, reason: 'there is no verified update to install' };
   }
 
   if (process.platform === 'win32') {
-    // NSIS: /S is silent, and the installer closes the running copy, replaces
-    // it in place and relaunches. Nothing here needs to touch the files, which
-    // is why Windows needs no equivalent of the macOS swap script.
+    // NSIS: /S is silent, and the installer closes the running copy and
+    // replaces it in place. A silent install only starts the app afterwards
+    // when given --force-run (electron-builder's installSection.nsh), so pass
+    // it for a restart. Nothing here needs to touch the files, which is why
+    // Windows needs no equivalent of the macOS swap script.
     try {
-      spawn(staged.archivePath, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+      const args = relaunch ? ['/S', '--force-run'] : ['/S'];
+      spawn(staged.archivePath, args, { detached: true, stdio: 'ignore' }).unref();
     } catch (err) {
       return { ok: false, reason: `the installer would not start: ${String(err)}` };
     }
@@ -311,7 +352,7 @@ fi
 /usr/bin/xattr -dr com.apple.quarantine "$APP" 2>/dev/null || true
 
 rm -rf "$WORK" "$ARCHIVE"
-/usr/bin/open "$APP"
+${relaunch ? '/usr/bin/open "$APP"' : '# Installed on quit: leave it closed until the person opens it.'}
 rm -f "$0"
 `;
 

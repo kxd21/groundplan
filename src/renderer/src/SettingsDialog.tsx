@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { IconClose } from './icons.js';
+import { IconClose, IconMoon, IconSun } from './icons.js';
 import { SnappySlider } from './SnappySlider.js';
 import { AiAssistantSettings } from './AiAssistantSettings.js';
 import { ControlSurfaceSettings } from './ControlSurfaceSettings.js';
+import { Select } from './ui/Select.js';
 
 const api = window.groundplan;
 const FOOT = 120;
@@ -140,6 +141,18 @@ interface Props {
 }
 
 /** Two-level settings hub: plan behaviour and application behaviour. */
+const themeIcon = (value: string) =>
+  value === 'light' ? (
+    <IconSun size={13} />
+  ) : value === 'dark' ? (
+    <IconMoon size={13} />
+  ) : (
+    <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor" />
+    </svg>
+  );
+
 export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onError }: Props) {
   const [section, setSection] = useState<Section>('plan');
   /*
@@ -314,18 +327,18 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                   <div className="settings-grid two">
                     <div className="setting">
                       <label htmlFor="s-units">Measurement system</label>
-                      <select
+                      <Select
                         id="s-units"
                         value={drawing.units}
                         onChange={(event) => void patch({ drawing: { ...drawing, units: event.target.value === 'metric' ? 'metric' : 'imperial' } })}
                       >
-                        <option value="imperial">Feet and inches</option>
-                        <option value="metric">Metres and centimetres</option>
-                      </select>
+                        <option value="imperial" data-description="Lengths read 12′ 6″, the US venue standard">Feet and inches</option>
+                        <option value="metric" data-description="Lengths read 3.81 m">Metres and centimetres</option>
+                      </Select>
                     </div>
                     <div className="setting">
                       <label htmlFor="s-sheet">Default sheet</label>
-                      <select
+                      <Select
                         id="s-sheet"
                         value={drawing.sheet ?? 'match'}
                         onChange={(event) => {
@@ -333,10 +346,10 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                           void patch({ drawing: { ...drawing, sheet, paperSheet: sheet === 'paper' } });
                         }}
                       >
-                        <option value="match">Match the interface (black in dark mode)</option>
-                        <option value="paper">White paper</option>
-                        <option value="dark">Dark drafting sheet</option>
-                      </select>
+                        <option value="match" data-description="White in light mode, black in dark mode">Match the interface (black in dark mode)</option>
+                        <option value="paper" data-description="Always white, like the printed sheet">White paper</option>
+                        <option value="dark" data-description="Always dark, easy on the eyes at night">Dark drafting sheet</option>
+                      </Select>
                     </div>
                   </div>
                   <div className="settings-check-grid">
@@ -369,7 +382,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                             <small>{row.hint}</small>
                           </span>
                           {row.auto ? (
-                            <select
+                            <Select
                               aria-label={`${row.label} colour source`}
                               value={isAuto ? 'auto' : 'custom'}
                               onChange={(event) =>
@@ -383,7 +396,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                             >
                               <option value="auto">{row.auto}</option>
                               <option value="custom">Pick a colour</option>
-                            </select>
+                            </Select>
                           ) : (
                             <span />
                           )}
@@ -418,7 +431,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                   <div className="settings-grid">
                     <div className="setting">
                       <label htmlFor="s-wheel-primary">Scroll does</label>
-                      <select
+                      <Select
                         id="s-wheel-primary"
                         value={drawing.wheelPrimary === 'zoom' ? 'zoom' : 'pan'}
                         onChange={(event) =>
@@ -430,9 +443,9 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                           })
                         }
                       >
-                        <option value="pan">Pan the plan (trackpad default)</option>
-                        <option value="zoom">Zoom in and out (CAD / mouse default)</option>
-                      </select>
+                        <option value="pan" data-description="Two-finger scroll moves the plan; pinch or ⌘ zooms">Pan the plan (trackpad default)</option>
+                        <option value="zoom" data-description="The wheel zooms at the pointer, like CAD apps">Zoom in and out (CAD / mouse default)</option>
+                      </Select>
                     </div>
                   </div>
                   <label className="setting-check">
@@ -564,9 +577,9 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                 <section className="settings-card">
                   <div className="settings-card-title"><strong>Print defaults</strong><span>Starting values for Print to PDF.</span></div>
                   <div className="settings-grid three">
-                    <div className="setting"><label htmlFor="s-scale">Scale</label><select id="s-scale" value={settings.print.scale} onChange={(event) => void patch({ print: { ...settings.print, scale: event.target.value } })}>{SCALES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></div>
-                    <div className="setting"><label htmlFor="s-paper">Paper</label><select id="s-paper" value={settings.print.paper} onChange={(event) => void patch({ print: { ...settings.print, paper: event.target.value } })}>{PAPERS.map((value) => <option key={value} value={value}>{value}</option>)}</select></div>
-                    <div className="setting"><label htmlFor="s-orientation">Orientation</label><select id="s-orientation" value={settings.print.landscape ? 'landscape' : 'portrait'} onChange={(event) => void patch({ print: { ...settings.print, landscape: event.target.value === 'landscape' } })}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></div>
+                    <div className="setting"><label htmlFor="s-scale">Scale</label><Select id="s-scale" value={settings.print.scale} onChange={(event) => void patch({ print: { ...settings.print, scale: event.target.value } })}>{SCALES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</Select></div>
+                    <div className="setting"><label htmlFor="s-paper">Paper</label><Select id="s-paper" value={settings.print.paper} onChange={(event) => void patch({ print: { ...settings.print, paper: event.target.value } })}>{PAPERS.map((value) => <option key={value} value={value}>{value}</option>)}</Select></div>
+                    <div className="setting"><label htmlFor="s-orientation">Orientation</label><Select id="s-orientation" value={settings.print.landscape ? 'landscape' : 'portrait'} onChange={(event) => void patch({ print: { ...settings.print, landscape: event.target.value === 'landscape' } })}><option value="landscape">Landscape</option><option value="portrait">Portrait</option></Select></div>
                   </div>
                   <div className="setting"><label htmlFor="s-subtitle">Default title-block job line</label><input id="s-subtitle" value={settings.print.subtitle} placeholder="Company, client, or project line" onChange={(event) => void patch({ print: { ...settings.print, subtitle: event.target.value } })} /></div>
                 </section>
@@ -594,8 +607,8 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                 <section className="settings-card">
                   <div className="settings-card-title"><strong>Appearance</strong><span>Theme, information density and help cues.</span></div>
                   <div className="settings-grid two">
-                    <div className="setting"><label htmlFor="s-theme">Interface theme</label><select id="s-theme" value={appPreferences.appearance} onChange={(event) => patchApp({ appearance: event.target.value as SettingsAppPreferences['appearance'] })}><option value="system">Follow system</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-                    <div className="setting"><label htmlFor="s-density">Panel density</label><select id="s-density" value={appPreferences.density} onChange={(event) => patchApp({ density: event.target.value === 'compact' ? 'compact' : 'comfortable' })}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
+                    <div className="setting"><label htmlFor="s-theme">Interface theme</label><Select id="s-theme" optionIcon={themeIcon} value={appPreferences.appearance} onChange={(event) => patchApp({ appearance: event.target.value as SettingsAppPreferences['appearance'] })}><option value="system" data-description="Switches with your computer’s appearance">Follow system</option><option value="light" data-description="Light panels and menus">Light</option><option value="dark" data-description="Black panels and menus">Dark</option></Select></div>
+                    <div className="setting"><label htmlFor="s-density">Panel density</label><Select id="s-density" value={appPreferences.density} onChange={(event) => patchApp({ density: event.target.value === 'compact' ? 'compact' : 'comfortable' })}><option value="comfortable" data-description="Roomier rows, easier to hit">Comfortable</option><option value="compact" data-description="Tighter rows, more on screen">Compact</option></Select></div>
                   </div>
                   <label className="setting-check"><input type="checkbox" checked={appPreferences.showTooltips} onChange={(event) => patchApp({ showTooltips: event.target.checked })} /><span><strong>Show tool names on hover</strong><small>Display toolbar and control explanations.</small></span></label>
                 </section>
@@ -612,8 +625,8 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                 <section className="settings-card">
                   <div className="settings-card-title"><strong>Draw panel</strong><span>Where the Draw panel sits and how large it is.</span></div>
                   <div className="settings-grid two">
-                    <div className="setting"><label htmlFor="s-dock-side">Dock position</label><select id="s-dock-side" value={appPreferences.toolDockSide} disabled={!appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockSide: event.target.value as SettingsAppPreferences['toolDockSide'] })}><option value="left">Left</option><option value="right">Right</option><option value="floating">Floating</option></select></div>
-                    <div className="setting"><label htmlFor="s-dock-size">Toolbar size</label><select id="s-dock-size" value={appPreferences.toolDockCompact ? 'compact' : 'standard'} disabled={!appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockCompact: event.target.value === 'compact' })}><option value="standard">Standard</option><option value="compact">Compact</option></select></div>
+                    <div className="setting"><label htmlFor="s-dock-side">Dock position</label><Select id="s-dock-side" value={appPreferences.toolDockSide} disabled={!appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockSide: event.target.value as SettingsAppPreferences['toolDockSide'] })}><option value="left" data-description="Docked on the left edge">Left</option><option value="right" data-description="Docked on the right edge">Right</option><option value="floating" data-description="A panel you can drag anywhere">Floating</option></Select></div>
+                    <div className="setting"><label htmlFor="s-dock-size">Toolbar size</label><Select id="s-dock-size" value={appPreferences.toolDockCompact ? 'compact' : 'standard'} disabled={!appPreferences.toolDockOpen} onChange={(event) => patchApp({ toolDockCompact: event.target.value === 'compact' })}><option value="standard">Standard</option><option value="compact">Compact</option></Select></div>
                   </div>
                   <p className={`settings-note${appPreferences.toolDockOpen ? '' : ' is-dependency-warning'}`}>
                     {appPreferences.toolDockOpen
@@ -640,7 +653,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                 <section className="settings-card">
                   <div className="settings-card-title"><strong>Updates</strong><span>Application and equipment-catalog update behaviour.</span></div>
                   <div className="settings-grid three">
-                    <div className="setting"><label htmlFor="s-policy">Catalog updates</label><select id="s-policy" value={settings.catalog.policy} onChange={(event) => void patch({ catalog: { ...settings.catalog, policy: event.target.value as Settings['catalog']['policy'] } })}><option value="automatic">Install automatically</option><option value="automatic-small">Install small updates</option><option value="notify">Notify and ask</option><option value="manual">Manual only</option></select></div>
+                    <div className="setting"><label htmlFor="s-policy">Catalog updates</label><Select id="s-policy" value={settings.catalog.policy} onChange={(event) => void patch({ catalog: { ...settings.catalog, policy: event.target.value as Settings['catalog']['policy'] } })}><option value="automatic" data-description="New gear arrives without asking">Install automatically</option><option value="automatic-small" data-description="Small updates install, big ones ask first">Install small updates</option><option value="notify" data-description="Tell me, and I decide">Notify and ask</option><option value="manual" data-description="Only when I check myself">Manual only</option></Select></div>
                   </div>
                   <div className="settings-slider-stack">
                     <SnappySlider

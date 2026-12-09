@@ -31,6 +31,7 @@ import { LAYOUT_TYPES, type ShowBrief } from '../../format/show-brief.js';
 import { IconDrawEllipse, IconDrawPolygon, IconDrawRect, IconPlus, IconRuler } from './icons.js';
 import type { CustomRoomAngleLock, CustomRoomPrefs } from './custom-room.js';
 import SheetHeader from './SheetHeader.js';
+import { Select } from './ui/Select.js';
 
 const api = window.groundplan;
 
@@ -713,7 +714,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
             </div>
             <div className="brief-field">
               <label htmlFor="new-plan-show-layout">Layout</label>
-              <select
+              <Select
                 id="new-plan-show-layout"
                 value={showLayout}
                 disabled={busy}
@@ -723,7 +724,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 {LAYOUT_TYPES.map((l) => (
                   <option key={l.id} value={l.id}>{l.label}</option>
                 ))}
-              </select>
+              </Select>
             </div>
           </div>
         </section>

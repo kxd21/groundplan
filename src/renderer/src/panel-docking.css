@@ -1,0 +1,223 @@
+/* Docking the right-hand panels (panel-layout.ts).
+ *
+ * In a plan the inspector's .dock-body stops scrolling as one: the context
+ * strip stays on top and each column (Properties / Layers / Room, alone or
+ * as tabs) scrolls on its own. Outside a plan .dock-body is unchanged. */
+
+.app[data-theme] .body.is-plan-dock > .inspector .dock-body.is-paned {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app[data-theme] .inspector .dock-body.is-paned > .inspector-chrome {
+  position: static;
+  flex: none;
+}
+
+.app[data-theme] .inspector .dock-columns {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.app[data-theme] .inspector .dock-column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app[data-theme] .inspector .dock-column + .dock-column {
+  border-left: 1px solid var(--sh-rule);
+}
+
+/* Groups stacked in one column share its height evenly. */
+.app[data-theme] .inspector .dock-group {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.app[data-theme] .inspector .dock-group + .dock-group {
+  border-top: 1px solid var(--sh-rule);
+}
+
+.app[data-theme] .inspector .dock-group > .inspector-tabs {
+  position: static;
+  margin: 8px 8px 4px;
+}
+
+.app[data-theme] .inspector .dock-group-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.app[data-theme] .inspector .dock-pane[hidden] {
+  display: none;
+}
+
+/* ── Tabs while dragging ───────────────────────────────────────────────── */
+
+.app[data-theme] .inspector .inspector-tabs button[draggable='true'] {
+  cursor: default;
+}
+
+.app[data-theme] .inspector .inspector-tabs button.is-dragging {
+  opacity: 0.45;
+}
+
+.app[data-theme] .inspector .inspector-tabs button.is-drop-before {
+  box-shadow: inset 2px 0 0 var(--sh-accent);
+}
+
+.app[data-theme] .inspector .inspector-tabs button.is-drop-after {
+  box-shadow: inset -2px 0 0 var(--sh-accent);
+}
+
+/* Dropping onto a group's body adds the panel as a tab there. */
+.app[data-theme] .inspector .dock-group.is-drop-target::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--sh-accent);
+  border-radius: 10px;
+  background: var(--sh-accent-soft);
+  pointer-events: none;
+}
+
+/* Strips round a group's edges dock the panel on that side. Left and right
+   run the full height; top and bottom sit between them. */
+.app[data-theme] .inspector .dock-split-zone {
+  --zone: 52px;
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--sh-line);
+  border-radius: 10px;
+  background: var(--sh-panel-solid);
+  color: var(--sh-ink-3);
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0.94;
+}
+
+.app[data-theme] .inspector .dock-split-zone:is(.is-left, .is-right) {
+  top: 2px;
+  bottom: 2px;
+  width: var(--zone);
+  writing-mode: vertical-rl;
+}
+
+.app[data-theme] .inspector .dock-split-zone.is-left {
+  left: 2px;
+}
+
+.app[data-theme] .inspector .dock-split-zone.is-right {
+  right: 2px;
+}
+
+.app[data-theme] .inspector .dock-split-zone:is(.is-top, .is-bottom) {
+  left: calc(var(--zone) + 6px);
+  right: calc(var(--zone) + 6px);
+  height: min(var(--zone), 30%);
+}
+
+/* The top strip sits under the tab row so the tabs stay a drop target. */
+.app[data-theme] .inspector .dock-split-zone.is-top {
+  top: 40px;
+}
+
+.app[data-theme] .inspector .dock-split-zone.is-bottom {
+  bottom: 2px;
+}
+
+.app[data-theme] .inspector .dock-split-zone.is-active {
+  border: 2px solid var(--sh-accent);
+  background: var(--sh-accent-soft);
+  color: var(--sh-ink);
+  font-weight: 600;
+}
+
+/* ── Layers under Properties ───────────────────────────────────────────── */
+
+.app[data-theme] .inspector .dock-attached {
+  border-top: 1px solid var(--sh-rule);
+  margin-top: 4px;
+}
+
+.app[data-theme] .inspector .dock-attached-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px 6px 6px;
+  background: var(--sh-panel-solid);
+}
+
+.app[data-theme] .inspector .dock-attached-fold {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sh-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.app[data-theme] .inspector .dock-attached-fold svg {
+  flex: none;
+  color: var(--sh-ink-3);
+  transition: transform 0.15s ease;
+}
+
+.app[data-theme] .inspector .dock-attached.is-folded .dock-attached-fold svg {
+  transform: rotate(-90deg);
+}
+
+.app[data-theme] .inspector .dock-attached-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sh-ink-3);
+}
+
+.app[data-theme] .inspector :is(.dock-attached-fold, .dock-attached-action):hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+.app[data-theme] .inspector .dock-attached-action:disabled {
+  opacity: 0.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app[data-theme] .inspector .dock-attached-fold svg {
+    transition: none;
+  }
+}

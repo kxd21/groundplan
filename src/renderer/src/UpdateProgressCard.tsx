@@ -40,6 +40,8 @@ export function updateHeadline(progress: UpdateProgressEvent): string {
       return `Checking ${what}${version}`;
     case 'installing':
       return progress.kind === 'app' ? `Restarting to install${version}` : `Installing ${what}${version}`;
+    case 'ready':
+      return `${what}${version} is ready`;
     case 'done':
       return `${what}${version} is up to date`;
     case 'failed':
@@ -59,6 +61,8 @@ function detail(progress: UpdateProgressEvent): string {
       return 'Making sure the download is the one we signed';
     case 'installing':
       return progress.kind === 'app' ? 'VenueDraft will close and reopen by itself' : 'Adding the new gear';
+    case 'ready':
+      return 'It installs the next time you quit VenueDraft. Your work is not interrupted.';
     case 'done':
       return 'New gear is in the library';
     case 'failed':
@@ -72,7 +76,14 @@ function detail(progress: UpdateProgressEvent): string {
  * The main process sends `app:update-progress` for app and catalog updates;
  * this listens and stays out of the way when nothing is running.
  */
-export function UpdateProgressCard({ subscribe }: { subscribe: Subscribe }): JSX.Element | null {
+export function UpdateProgressCard({
+  subscribe,
+  onRestart,
+}: {
+  subscribe: Subscribe;
+  /** Restart now, for an update kept for the next quit. */
+  onRestart?: () => void;
+}): JSX.Element | null {
   const [progress, setProgress] = useState<UpdateProgressEvent | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
 
@@ -92,14 +103,16 @@ export function UpdateProgressCard({ subscribe }: { subscribe: Subscribe }): JSX
 
   const steps = STEPS[progress.kind];
   const failed = progress.phase === 'failed';
-  const current = failed ? -1 : steps.findIndex((step) => step.phase === progress.phase);
+  const ready = progress.phase === 'ready';
+  // Ready: Download and Verify are done, Restart is next.
+  const current = failed ? -1 : ready ? steps.length - 1 : steps.findIndex((step) => step.phase === progress.phase);
   const percent = progress.phase === 'downloading' ? downloadPercent(progress) : null;
-  const indeterminate = !failed && progress.phase !== 'done' && percent === null;
-  const barValue = progress.phase === 'done' ? 100 : (percent ?? 0);
+  const indeterminate = !failed && !ready && progress.phase !== 'done' && percent === null;
+  const barValue = progress.phase === 'done' || ready ? 100 : (percent ?? 0);
 
   return (
     <section
-      className={`update-progress-card${failed ? ' is-failed' : ''}${progress.phase === 'done' ? ' is-done' : ''}`}
+      className={`update-progress-card${failed ? ' is-failed' : ''}${progress.phase === 'done' ? ' is-done' : ''}${ready ? ' is-ready' : ''}`}
       role="status"
       aria-live="polite"
       aria-label="Update progress"
@@ -107,7 +120,7 @@ export function UpdateProgressCard({ subscribe }: { subscribe: Subscribe }): JSX
       <header>
         <strong>{updateHeadline(progress)}</strong>
         {percent !== null && <span className="update-progress-percent">{percent}%</span>}
-        {(failed || progress.phase === 'done') && (
+        {(failed || ready || progress.phase === 'done') && (
           <button type="button" className="update-progress-close" aria-label="Dismiss" onClick={() => setProgress(null)}>
             ×
           </button>
@@ -125,6 +138,20 @@ export function UpdateProgressCard({ subscribe }: { subscribe: Subscribe }): JSX
         </div>
       )}
       <p className="update-progress-detail">{detail(progress)}</p>
+      {ready && onRestart && (
+        <div className="update-progress-actions">
+          <button
+            type="button"
+            className="update-progress-restart"
+            onClick={() => {
+              setProgress(null);
+              onRestart();
+            }}
+          >
+            Restart now
+          </button>
+        </div>
+      )}
       {!failed && (
         <ol className="update-progress-steps">
           {steps.map((step, index) => (

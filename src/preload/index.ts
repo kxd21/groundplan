@@ -104,9 +104,40 @@ export interface PlanFolderReply {
  * beyond the operations listed here. Editing is expressed as intents ("move
  * object 42") rather than byte writes; the main process owns the file model.
  */
+/** What the update prompt shows. Sent by main (runAppUpdate). */
+export interface UpdateOffer {
+  id: string;
+  version: string;
+  currentVersion: string;
+  /** ISO time the release was published. */
+  released?: string;
+  title?: string;
+  notes?: string;
+  changes?: { kind: 'new' | 'improved' | 'fixed'; text: string }[];
+  /** Download size in bytes. */
+  bytes?: number;
+  /** No Later: Update Now or Quit. */
+  required: boolean;
+  /** Already downloaded and checked: Restart Now installs it. */
+  staged: boolean;
+  /** Install now, restart later is possible on this computer. */
+  canDefer: boolean;
+  /** Names of open plans and gear lists with unsaved changes. */
+  unsavedWork: string[];
+}
+
+export type UpdateOfferChoice = 'now' | 'on-quit' | 'later' | 'schedule' | 'quit';
+
+export interface UpdateOfferAnswer {
+  choice: UpdateOfferChoice;
+  /** Save open work before restarting (otherwise it is kept as recovered work). */
+  saveWork: boolean;
+}
+
 export interface UpdateProgressEvent {
   kind: 'app' | 'catalog';
-  phase: 'downloading' | 'verifying' | 'installing' | 'done' | 'failed';
+  /** `ready`: downloaded and checked, installs on the next quit (app only). */
+  phase: 'downloading' | 'verifying' | 'installing' | 'ready' | 'done' | 'failed';
   version?: string;
   received?: number;
   total?: number;
@@ -157,6 +188,7 @@ const api = {
   closePlan: (): Promise<boolean> => ipcRenderer.invoke('file:close-plan'),
   listDirectory: (path: string): Promise<DirectoryEntry[]> => ipcRenderer.invoke('dir:list', path),
   recentFiles: (): Promise<RecentFile[]> => ipcRenderer.invoke('app:recent'),
+  recentRemove: (path: string): Promise<boolean> => ipcRenderer.invoke('app:recent-remove', path),
   planFoldersList: (): Promise<PlanFolderState> => ipcRenderer.invoke('plan-folders:list'),
   planFolderCreate: (name: string, parentId: string | null): Promise<PlanFolderReply> =>
     ipcRenderer.invoke('plan-folders:create', name, parentId),
@@ -322,6 +354,29 @@ const api = {
   resolveConfirmDiscard: (id: string, choice: 'cancel' | 'save' | 'discard'): void => {
     ipcRenderer.send('dialog:confirm-discard-result', id, choice);
   },
+  /**
+   * Main asks the window to show the update prompt (UpdateOfferDialog). Same
+   * ack-then-answer handshake as the unsaved-changes prompt: no ack within a
+   * few seconds and main shows the system dialog instead.
+   */
+  onUpdateOffer: (fn: (offer: UpdateOffer) => void): (() => void) => {
+    const handler = (_event: unknown, offer: UpdateOffer) => fn(offer);
+    ipcRenderer.on('dialog:update-offer', handler);
+    return () => ipcRenderer.removeListener('dialog:update-offer', handler);
+  },
+  ackUpdateOffer: (id: string): void => {
+    ipcRenderer.send('dialog:update-offer-ack', id);
+  },
+  resolveUpdateOffer: (id: string, answer: UpdateOfferAnswer): void => {
+    ipcRenderer.send('dialog:update-offer-result', id, answer);
+  },
+  /** Install a downloaded update now (the update card's Restart now). */
+  restartToUpdate: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('app:restart-to-update'),
+  /** The running version, for Help → What's New. */
+  appVersion: (): Promise<string> => ipcRenderer.invoke('app:version'),
+  /** Whether to show the one-time banner after an update, and for which version. */
+  whatsNewBanner: (): Promise<{ show: boolean; version: string }> => ipcRenderer.invoke('app:whats-new-banner'),
+  markWhatsNewSeen: (): Promise<{ ok: boolean }> => ipcRenderer.invoke('app:whats-new-seen'),
   platform: process.platform,
 
   move: (
@@ -447,6 +502,9 @@ const api = {
     ipcRenderer.on('plan:drop-objects', listener);
     return () => ipcRenderer.removeListener('plan:drop-objects', listener);
   },
+  /** Tells a Stream Deck what the person is doing, so it can show the matching buttons. */
+  reportControlContext: (context: 'main' | 'item' | 'wall' | 'view' | 'numbers'): void =>
+    ipcRenderer.send('control-surface:context', context),
   /** Moves the calculator into its own window; `query` carries units and room size. */
   popOutCalculator: (query: string): Promise<{ ok: boolean }> => ipcRenderer.invoke('window:calculator', query),
   /** The calculator window was asked to show a different room. */
@@ -1180,6 +1238,7 @@ const api = {
       'menu:ungroup',
       'menu:palette',
       'menu:shortcuts',
+      'menu:whats-new',
       'menu:guide',
       'menu:ai-draw',
       'menu:mode-browse',
@@ -1190,6 +1249,7 @@ const api = {
       'menu:open-beside',
       'menu:new-beside',
       'menu:reload-gear',
+      'menu:panels-reset',
     ];
     const listeners = channels.map((channel) => {
       const listener = (_event: IpcRendererEvent, arg?: string) => handler(channel, arg);

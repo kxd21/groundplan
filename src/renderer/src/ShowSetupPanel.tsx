@@ -31,6 +31,7 @@ import {
   IconPlus,
   IconRuler,
 } from './icons.js';
+import { Select } from './ui/Select.js';
 
 export interface PlanIdentityFields {
   date: string;
@@ -343,7 +344,7 @@ export default function ShowSetupPanel({
                 </small>
               </div>
             </div>
-            <select
+            <Select
               id="show-kit-select"
               className="show-setup-kit-select"
               value={selectedKit}
@@ -356,7 +357,7 @@ export default function ShowSetupPanel({
                   {kit.name}{kit.capacityGuests ? ` · ${kit.capacityGuests.toLocaleString()} guests` : ''}{kit.id === suggestedKit ? ' · best fit' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
             {selected && (
               <div className="show-setup-kit-facts">
                 <span><b>{selected.chairs.toLocaleString()}</b> chairs</span>
@@ -418,10 +419,10 @@ export default function ShowSetupPanel({
           <div className="show-setup-advanced-body">
             <div className="field">
               <label htmlFor="show-kit-advanced-select">Layout kit</label>
-              <select id="show-kit-advanced-select" value={selectedKit} disabled={kitsBusy || !kits.length} onChange={(event) => setSelectedKit(event.target.value)}>
+              <Select id="show-kit-advanced-select" value={selectedKit} disabled={kitsBusy || !kits.length} onChange={(event) => setSelectedKit(event.target.value)}>
                 {!kits.length && <option value="">No kits available</option>}
                 {kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
-              </select>
+              </Select>
             </div>
             <div className="show-setup-advanced-grid">
               <button type="button" disabled={!editable || !hasRoom || !selectedKit || kitsBusy} onClick={() => selectedKit && onApplyKit?.(selectedKit, { includeStage: false, includeSeating: true, includeGear: false })}>Replace seating</button>

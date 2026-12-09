@@ -130,6 +130,8 @@ export interface Settings {
   notices: {
     /** Continue was pressed on the one-time "Groundplan is now VenueDraft" screen. */
     renameSeen: boolean;
+    /** The version the after-update "what's new" banner was last shown (or quietly recorded) for. */
+    whatsNewSeen?: string;
   };
 }
 

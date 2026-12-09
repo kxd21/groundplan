@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { RecentFile } from '../../main/index.js';
-import { IconFile, IconFolder, IconPlus, IconSearch } from './icons.js';
+import { IconFolder, IconPlus, IconSearch } from './icons.js';
+import { FileRow } from './ui/FileRow.js';
 import SheetHeader from './SheetHeader.js';
 
 interface Props {
@@ -17,6 +18,9 @@ interface Props {
   onNewPlan: () => void;
   onBrowse: () => void;
   onOpenPath: (path: string) => void;
+  onDuplicatePath?: (path: string) => void;
+  onRevealPath?: (path: string) => void;
+  onForgetPath?: (path: string) => void;
   onClose: () => void;
 }
 
@@ -37,6 +41,9 @@ export default function OpenPlanChooser({
   onNewPlan,
   onBrowse,
   onOpenPath,
+  onDuplicatePath,
+  onRevealPath,
+  onForgetPath,
   onClose,
 }: Props) {
   const [query, setQuery] = useState('');
@@ -116,35 +123,32 @@ export default function OpenPlanChooser({
               </label>
             </div>
 
-            <ul className="open-plan-chooser-list" role="listbox" aria-label="Recent shows">
-              {matches.map((entry) => {
-                const active = currentPath === entry.path;
-                return (
-                  <li key={entry.path}>
-                    <button
-                      type="button"
-                      role="option"
-                      aria-selected={active}
-                      className={[active ? 'is-current' : '', entry.unavailable ? 'is-unavailable' : '']
-                        .filter(Boolean)
-                        .join(' ') || undefined}
-                      disabled={busy || !!entry.unavailable}
-                      title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
-                      onClick={() => onOpenPath(entry.path)}
-                    >
-                      <IconFile size={14} />
-                      <span className="open-plan-chooser-copy">
-                        <strong>{entry.name.replace(/\.[^.]+$/, '')}</strong>
-                        <small>
-                          {entry.folder} ·{' '}
-                          {entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}
-                        </small>
-                      </span>
-                      <span className="open-plan-chooser-ext">{entry.extension}</span>
-                    </button>
-                  </li>
-                );
-              })}
+            <ul className="open-plan-chooser-list" aria-label="Recent shows">
+              {matches.map((entry) => (
+                <li key={entry.path}>
+                  <FileRow
+                    path={entry.path}
+                    name={entry.name}
+                    extension={entry.extension}
+                    size={entry.unavailable ? undefined : entry.size}
+                    detail={`${entry.folder} · ${entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}`}
+                    active={currentPath === entry.path}
+                    unavailable={!!entry.unavailable}
+                    disabled={busy}
+                    title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
+                    onOpen={() => onOpenPath(entry.path)}
+                    onReveal={onRevealPath && !entry.unavailable ? () => onRevealPath(entry.path) : undefined}
+                    actions={[
+                      ...(onDuplicatePath
+                        ? [{ id: 'duplicate', label: 'Start from this (open a copy)', disabled: !!entry.unavailable || busy, onSelect: () => onDuplicatePath(entry.path) }]
+                        : []),
+                      ...(onForgetPath
+                        ? [{ id: 'forget', label: 'Remove from recent shows', danger: true, onSelect: () => onForgetPath(entry.path) }]
+                        : []),
+                    ]}
+                  />
+                </li>
+              ))}
               {matches.length === 0 && (
                 <li className="empty">
                   {query.trim()

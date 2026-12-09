@@ -28,6 +28,10 @@ import {
   CONTROL_URL_SCHEMES,
   controlUrlFromArgv,
   parseControlUrl,
+  type ControlContext,
+  type ControlKeystroke,
+  type ControlSurfaceAction,
+  CONTROL_CONTEXTS,
 } from '../shell/control-surface.js';
 import {
   buildStreamDeckPlugin,
@@ -36,6 +40,7 @@ import {
   restartStreamDeck,
   streamDeckInstalled,
   streamDeckVersion,
+  writeStreamDeckContext,
 } from './stream-deck.js';
 import { LOUPEDECK_APP_NAME, loupedeckInstalled, loupedeckProfileInstalled, saveLoupedeckPackages } from './loupedeck.js';
 
@@ -74,8 +79,18 @@ import {
   cleanStaging,
   installAppUpdate,
   stageAppUpdate,
+  stagedArchiveIntact,
+  type AppUpdatePlan,
   type StagedUpdate,
 } from '../update/app-update.js';
+import {
+  clearPendingUpdate,
+  loadPendingUpdate,
+  pendingStillApplies,
+  savePendingUpdate,
+  type PendingUpdate,
+} from '../update/pending.js';
+import { whatsNewBanner } from '../update/changelog.js';
 import {
   applyUpdate,
   checkForUpdate,
@@ -747,6 +762,12 @@ let mainWindow: BrowserWindow | null = null;
 let closeConfirmed = false;
 /** Fires when a previously scheduled application update is due. */
 let scheduledUpdateTimer: ReturnType<typeof setTimeout> | null = null;
+/**
+ * An update downloaded and checked with "Install now, restart later". It goes
+ * in when the app quits (will-quit), or at the next launch if it never got to.
+ */
+let pendingInstall: PendingUpdate | null = null;
+let installingOnQuit = false;
 /** Prevents overlapping update prompts while one is already on screen. */
 let appUpdatePromptOpen = false;
 let rendererReady = false;
@@ -1936,14 +1957,20 @@ function queuePlanRecoveryWrite(s: Session): void {
     .catch((error) => console.error('[groundplan] could not write plan recovery:', error));
 }
 
-function scheduleGearRecovery(): void {
+/** Journals the gear list now instead of in 1.5 s (before an update restarts the app). */
+function flushGearRecovery(): void {
+  scheduleGearRecovery(true);
+}
+
+function scheduleGearRecovery(immediate = false): void {
   if (!recoveryRoot || !gear) return;
   if (gearRecoveryTimer) clearTimeout(gearRecoveryTimer);
+  gearRecoveryTimer = null;
   const expected = gear;
   const key = currentGearRecoveryKey();
   if (!key) return;
   const generation = gearRecoveryGeneration;
-  gearRecoveryTimer = setTimeout(() => {
+  const write = () => {
     gearRecoveryTimer = null;
     gearRecoveryWrite = gearRecoveryWrite
       .catch(() => undefined)
@@ -1970,7 +1997,9 @@ function scheduleGearRecovery(): void {
         if (generation === gearRecoveryGeneration) notifyRecoveryChanged();
       })
       .catch((error) => console.error('[groundplan] could not write gear recovery:', error));
-  }, 1_500);
+  };
+  if (immediate) write();
+  else gearRecoveryTimer = setTimeout(write, 1_500);
 }
 
 /** Builds the payload the renderer renders from, annotating catalogue names. */
@@ -3367,30 +3396,78 @@ async function armScheduledUpdateTimer(latestVersion?: string): Promise<void> {
   }, delay);
 }
 
+/** Every open plan (any window) and gear list with unsaved changes, by name. */
+function unsavedWorkNames(): string[] {
+  const names: string[] = [];
+  for (const ctx of planContexts.values()) {
+    if (ctx.window.isDestroyed()) continue;
+    const live = ctx === liveContext;
+    const open = live ? session : ctx.session;
+    const pending = live ? planSidecarPending : ctx.planSidecarPending;
+    if (open && (open.dirty || pending)) names.push(open.loaded.name || 'Untitled plan');
+  }
+  if (gear?.dirty) names.push(gear.lists[0]?.title ? `Gear list “${gear.lists[0].title}”` : 'Gear list');
+  return names;
+}
+
 /**
- * Lets the user save open work before an update restarts the app.
+ * Makes sure nothing is lost before an update restarts the app.
  *
- * Returns false when they cancel. Clean sessions skip the question.
+ * With `save`, every open plan (in every window) and the gear list is saved in
+ * place; an untitled plan asks where to save it. Whatever is not saved, because
+ * `save` is off, the save failed or the person cancelled a Save As, is written
+ * to recovery now rather than in 1.5 s, and the next launch offers it back.
+ * Nothing here discards work.
+ */
+async function secureOpenWork(save: boolean): Promise<void> {
+  for (const ctx of [...planContexts.values()]) {
+    if (ctx.window.isDestroyed()) continue;
+    await withPlanContext(ctx, async () => {
+      const s = session;
+      if (!s || !(s.dirty || planSidecarPending)) return;
+      if (save) {
+        const saved = await savePlanDocument(false).catch(() => ({ ok: false }) as SavePlanResult);
+        if (saved.ok && !(session?.dirty || planSidecarPending)) return;
+      }
+      if (session && planNeedsRecovery(session)) {
+        if (planRecoveryTimer) {
+          clearTimeout(planRecoveryTimer);
+          planRecoveryTimer = null;
+        }
+        queuePlanRecoveryWrite(session);
+      }
+      await planRecoveryWrite.catch(() => undefined);
+    }).catch((error) => console.error('[groundplan] could not secure a plan before updating:', error));
+  }
+  if (gear?.dirty) {
+    if (save) {
+      const saved = await saveGearDocument(false).catch(() => ({ ok: false }) as SaveGearResult);
+      if (saved.ok && !gear?.dirty) return;
+    }
+    flushGearRecovery();
+    await gearRecoveryWrite.catch(() => undefined);
+  }
+}
+
+/**
+ * Asks whether to save open work before an update restarts the app, with the
+ * system dialog (Go Back a Version and Install from USB still use it).
+ *
+ * Returns false when they cancel. Clean sessions skip the question. Either
+ * answer keeps the work: unsaved edits go to recovery and come back next launch.
  */
 async function confirmSaveBeforeUpdate(latestVersion: string): Promise<boolean> {
-  const dirtyPlan = !!(session && (session.dirty || planSidecarPending));
-  const dirtyGear = !!gear?.dirty;
-  if (!dirtyPlan && !dirtyGear) return true;
-
-  const work =
-    dirtyPlan && dirtyGear
-      ? 'the open plan and gear list'
-      : dirtyPlan
-        ? `“${session?.loaded.name ?? 'the open plan'}”`
-        : 'the open gear list';
+  const names = unsavedWorkNames();
+  if (!names.length) return true;
 
   const options: Electron.MessageBoxOptions = {
     type: 'warning',
     title: 'Save before updating',
-    message: `Save ${work} before updating to VenueDraft ${latestVersion}?`,
+    message: `Save your open work before updating to VenueDraft ${latestVersion}?`,
     detail:
-      'VenueDraft will restart to finish installing. Saving keeps your latest edits; updating without saving discards them.',
-    buttons: ['Save and update', 'Update without saving', 'Cancel'],
+      `Unsaved: ${names.join(', ')}.\n\n` +
+      'VenueDraft will restart to finish installing. Anything you do not save is kept and offered when VenueDraft reopens.',
+    buttons: ['Save and Update', 'Update Without Saving', 'Cancel'],
     defaultId: 0,
     cancelId: 2,
     noLink: true,
@@ -3400,22 +3477,7 @@ async function confirmSaveBeforeUpdate(latestVersion: string): Promise<boolean> 
     : await dialog.showMessageBox(options);
 
   if (response.response === 2) return false;
-  if (response.response === 1) return true;
-
-  if (dirtyPlan) {
-    const saved = await savePlanDocument(false);
-    if (!saved.ok) {
-      if (!saved.cancelled) await showSaveFailure(saved);
-      return false;
-    }
-  }
-  if (dirtyGear) {
-    const saved = await saveGearDocument(false);
-    if (!saved.ok) {
-      if (!saved.cancelled) await showSaveFailure(saved);
-      return false;
-    }
-  }
+  await secureOpenWork(response.response === 0);
   return true;
 }
 
@@ -3463,7 +3525,7 @@ async function chooseUpdateSchedule(latestVersion: string): Promise<boolean> {
  */
 interface UpdateProgressEvent {
   kind: 'app' | 'catalog';
-  phase: 'downloading' | 'verifying' | 'installing' | 'done' | 'failed';
+  phase: 'downloading' | 'verifying' | 'installing' | 'ready' | 'done' | 'failed';
   version?: string;
   received?: number;
   total?: number;
@@ -3489,6 +3551,9 @@ async function installStagedAppUpdate(
 ): Promise<void> {
   await clearReminder(app.getPath('userData'));
   clearScheduledUpdateTimer();
+  // Installing now: nothing is left to install on quit.
+  pendingInstall = null;
+  await clearPendingUpdate(app.getPath('userData')).catch(() => undefined);
   closeConfirmed = true;
   /*
    * Note which version this replaces BEFORE the swap.
@@ -3521,13 +3586,235 @@ async function installStagedAppUpdate(
   }
 }
 
+/** What the update prompt shows; mirrors UpdateOffer in the preload. */
+interface UpdateOffer {
+  id: string;
+  version: string;
+  currentVersion: string;
+  released?: string;
+  title?: string;
+  notes?: string;
+  changes?: AppUpdatePlan['changes'];
+  bytes?: number;
+  required: boolean;
+  staged: boolean;
+  canDefer: boolean;
+  unsavedWork: string[];
+}
+type UpdateOfferChoice = 'now' | 'on-quit' | 'later' | 'schedule' | 'quit';
+interface UpdateOfferAnswer {
+  choice: UpdateOfferChoice;
+  saveWork: boolean;
+}
+
+/** Help → What's New: the changelog, in the window the person is using. */
+function sendWhatsNew(): void {
+  const target = focusedPlanWindow();
+  if (!target) return;
+  if (target.isMinimized()) target.restore();
+  target.focus();
+  target.webContents.send('menu:whats-new');
+}
+
+const pendingUpdateOffers = new Map<string, (answer: UpdateOfferAnswer | null) => void>();
+const acknowledgedUpdateOffers = new Map<string, () => void>();
+let updateOfferSeq = 0;
+
+ipcMain.on('dialog:update-offer-ack', (_event, id: string) => {
+  acknowledgedUpdateOffers.get(id)?.();
+});
+
+ipcMain.on('dialog:update-offer-result', (_event, id: string, answer: UpdateOfferAnswer) => {
+  const resolve = pendingUpdateOffers.get(id);
+  if (!resolve) return;
+  const choices: UpdateOfferChoice[] = ['now', 'on-quit', 'later', 'schedule', 'quit'];
+  if (!answer || !choices.includes(answer.choice)) return;
+  resolve({ choice: answer.choice, saveWork: answer.saveWork !== false });
+});
+
 /**
- * Offers an application update, downloads it, and restarts into it.
+ * Shows the update prompt in the window (UpdateOfferDialog).
+ *
+ * Resolves null when the window cannot show it: no window, or no ack within a
+ * few seconds. The caller then uses the system dialog. Once the prompt is on
+ * screen there is no deadline; it waits for the person.
+ */
+async function askRendererUpdateOffer(offer: Omit<UpdateOffer, 'id'>): Promise<UpdateOfferAnswer | null> {
+  const target = mainWindow;
+  if (!target || target.isDestroyed() || target.webContents.isDestroyed() || !rendererReady) return null;
+  const id = `update-${++updateOfferSeq}`;
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (answer: UpdateOfferAnswer | null) => {
+      if (settled) return;
+      settled = true;
+      pendingUpdateOffers.delete(id);
+      acknowledgedUpdateOffers.delete(id);
+      clearTimeout(ackTimer);
+      target.removeListener('closed', onClosed);
+      resolve(answer);
+    };
+    const onClosed = () => finish(null);
+    const ackTimer = setTimeout(() => finish(null), 4_000);
+    acknowledgedUpdateOffers.set(id, () => clearTimeout(ackTimer));
+    pendingUpdateOffers.set(id, (answer) => finish(answer));
+    target.once('closed', onClosed);
+    try {
+      if (target.isMinimized()) target.restore();
+      target.show();
+      target.focus();
+      target.webContents.send('dialog:update-offer', { ...offer, id });
+    } catch {
+      finish(null);
+    }
+  });
+}
+
+/** The same question with the system dialog, when the window cannot ask. */
+async function askNativeUpdateOffer(offer: Omit<UpdateOffer, 'id'>): Promise<UpdateOfferAnswer> {
+  const size = offer.bytes ? `${(offer.bytes / 1024 / 1024).toFixed(1)} MB` : 'unknown size';
+  const unsaved = offer.unsavedWork.length
+    ? `\n\nUnsaved: ${offer.unsavedWork.join(', ')}. Anything you do not save is kept and offered when VenueDraft reopens.`
+    : '';
+  const checkbox = offer.unsavedWork.length
+    ? { checkboxLabel: 'Save my open work before restarting', checkboxChecked: true }
+    : {};
+  const show = (options: Electron.MessageBoxOptions) =>
+    mainWindow && !mainWindow.isDestroyed()
+      ? dialog.showMessageBox(mainWindow, options)
+      : dialog.showMessageBox(options);
+  const notes = offer.notes ? `${offer.notes}\n\n` : '';
+
+  if (offer.required) {
+    const answer = await show({
+      type: 'warning',
+      title: 'Update required',
+      message: `VenueDraft ${offer.version} is a required update`,
+      detail:
+        `${notes}You are on ${offer.currentVersion}, which can no longer be used. Download size: ${size}.` + unsaved,
+      buttons: ['Update Now', 'Quit VenueDraft'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      ...checkbox,
+    });
+    return { choice: answer.response === 0 ? 'now' : 'quit', saveWork: answer.checkboxChecked !== false };
+  }
+
+  if (offer.staged) {
+    const answer = await show({
+      type: 'info',
+      title: 'Update ready',
+      message: `VenueDraft ${offer.version} is ready to install`,
+      detail: `It is downloaded and checked. Restart now, or it installs the next time you quit.` + unsaved,
+      buttons: ['Restart Now', 'Later'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+      ...checkbox,
+    });
+    return { choice: answer.response === 0 ? 'now' : 'on-quit', saveWork: answer.checkboxChecked !== false };
+  }
+
+  const buttons = ['Update Now', ...(offer.canDefer ? ['Install, Restart Later'] : []), 'Remind Me Later', 'Schedule…'];
+  const answer = await show({
+    type: 'info',
+    title: 'Update available',
+    message: `VenueDraft ${offer.version} is available`,
+    detail: `${notes}You are on ${offer.currentVersion}. Download size: ${size}.` + unsaved,
+    buttons,
+    defaultId: 0,
+    cancelId: buttons.indexOf('Remind Me Later'),
+    noLink: true,
+    ...checkbox,
+  });
+  const picked = buttons[answer.response];
+  const choice: UpdateOfferChoice =
+    picked === 'Update Now'
+      ? 'now'
+      : picked === 'Install, Restart Later'
+        ? 'on-quit'
+        : picked === 'Schedule…'
+          ? 'schedule'
+          : 'later';
+  return { choice, saveWork: answer.checkboxChecked !== false };
+}
+
+async function askUpdateOffer(offer: Omit<UpdateOffer, 'id'>): Promise<UpdateOfferAnswer> {
+  return (await askRendererUpdateOffer(offer)) ?? (await askNativeUpdateOffer(offer));
+}
+
+/** Install now, restart later works where the app replaces itself: macOS and Windows. */
+function canInstallOnQuit(): boolean {
+  return process.platform === 'darwin' || process.platform === 'win32';
+}
+
+/** A pending update for `version` whose archive is still the bytes it was signed as. */
+async function stagedPendingFor(version: string): Promise<StagedUpdate | null> {
+  const pending = pendingInstall ?? (await loadPendingUpdate(app.getPath('userData')));
+  if (!pendingStillApplies(pending, app.getVersion()) || pending.version !== version) return null;
+  const staged: StagedUpdate = { ok: true, archivePath: pending.archivePath, version: pending.version, sha256: pending.sha256 };
+  return (await stagedArchiveIntact(staged)) ? staged : null;
+}
+
+/** Downloads and verifies, showing progress. Reports a failure itself and returns null. */
+async function downloadAppUpdate(plan: AppUpdatePlan, version: string): Promise<StagedUpdate | null> {
+  const reuse = await stagedPendingFor(version);
+  if (reuse) return reuse;
+  const staging = join(app.getPath('userData'), 'updates');
+  sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
+  const staged = await stageAppUpdate(
+    plan,
+    staging,
+    (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
+    undefined,
+    () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
+  );
+  if (!staged.ok) {
+    sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
+    await dialog.showMessageBox({
+      type: 'error',
+      message: 'The update could not be downloaded',
+      detail: `${staged.reason ?? 'The download did not finish.'}\n\nVenueDraft ${plan.currentVersion} is unchanged and still works.`,
+      buttons: ['OK'],
+    });
+    return null;
+  }
+  return staged;
+}
+
+/** Saves or journals open work, then swaps in the update and restarts. */
+async function restartIntoUpdate(staged: StagedUpdate, saveWork: boolean): Promise<void> {
+  await secureOpenWork(saveWork);
+  await installStagedAppUpdate(staged, app.getVersion());
+}
+
+/** Keeps a verified update to install on the next quit, and says so in the window. */
+async function deferUpdateToQuit(staged: StagedUpdate): Promise<void> {
+  if (!staged.archivePath || !staged.version || !staged.sha256) return;
+  pendingInstall = {
+    version: staged.version,
+    from: app.getVersion(),
+    archivePath: staged.archivePath,
+    sha256: staged.sha256,
+    at: new Date().toISOString(),
+  };
+  await savePendingUpdate(app.getPath('userData'), pendingInstall).catch((error) =>
+    console.error('[groundplan] could not note the staged update:', error),
+  );
+  await clearReminder(app.getPath('userData')).catch(() => undefined);
+  clearScheduledUpdateTimer();
+  sendUpdateProgress({ kind: 'app', phase: 'ready', version: staged.version });
+}
+
+/**
+ * Offers an application update, downloads it, and restarts into it, or keeps
+ * it to install when the app next quits.
  *
  * First open after a release (and every quiet launch check that is not snoozed)
- * gets a clear choice: update now, later, or schedule a reminder. Work can be
- * saved before the restart. Uses the system dialog so the prompt still appears
- * while a plan is mid-edit.
+ * gets a clear choice: update now, install now and restart later, remind me
+ * later, or schedule a reminder. Before any restart, open work is saved (or, if
+ * the person says not to, kept in recovery for the next launch).
  */
 async function runAppUpdate(interactive: boolean, options: { requiredOnly?: boolean } = {}): Promise<void> {
   if (appUpdatePromptOpen) return;
@@ -3560,96 +3847,174 @@ async function runAppUpdate(interactive: boolean, options: { requiredOnly?: bool
     }
 
     const latestVersion = plan.latestVersion ?? 'the new version';
-    const size = plan.package ? `${(plan.package.bytes / 1024 / 1024).toFixed(1)} MB` : 'unknown size';
+    const staged = await stagedPendingFor(latestVersion);
 
-    if (plan.required) {
-      // A required update: no Later and no Schedule. Update Now, or quit.
-      // Cancelling the save question comes back here rather than slipping past.
-      for (;;) {
-        const forced = await dialog.showMessageBox({
-          type: 'warning',
-          title: 'Update required',
-          message: `VenueDraft ${latestVersion} is a required update`,
-          detail:
-            `${plan.notes ? `${plan.notes}\n\n` : ''}` +
-            `You are on ${plan.currentVersion}, which can no longer be used. Download size: ${size}.\n\n` +
-            'Choose Update Now to install and restart. You can save open work first.',
-          buttons: ['Update Now', 'Quit VenueDraft'],
-          defaultId: 0,
-          cancelId: 1,
-          noLink: true,
-        });
-        if (forced.response !== 0) {
-          app.quit();
-          return;
-        }
-        if (await confirmSaveBeforeUpdate(latestVersion)) break;
-      }
-    } else {
+    if (!plan.required) {
       // Quiet background checks that only look for required updates stop here.
       if (options.requiredOnly) return;
-      const reminder = await loadReminder(app.getPath('userData'));
-      const offer = shouldOfferUpdate(reminder, latestVersion, new Date(), interactive);
-      if (!offer.offer) {
-        // Keep an in-session timer armed for a scheduled remind time.
-        if (offer.reason === 'scheduled') await armScheduledUpdateTimer(latestVersion);
-        return;
+      // Already downloaded and waiting for a quit: a quiet check has nothing new to say.
+      if (staged && !interactive) return;
+      if (!staged) {
+        const reminder = await loadReminder(app.getPath('userData'));
+        const offer = shouldOfferUpdate(reminder, latestVersion, new Date(), interactive);
+        if (!offer.offer) {
+          // Keep an in-session timer armed for a scheduled remind time.
+          if (offer.reason === 'scheduled') await armScheduledUpdateTimer(latestVersion);
+          return;
+        }
       }
+    }
 
-      const answer = await dialog.showMessageBox({
-        type: 'info',
-        title: 'Update available',
-        message: `VenueDraft ${latestVersion} is available`,
-        detail:
-          `${plan.notes ? `${plan.notes}\n\n` : ''}` +
-          `You are on ${plan.currentVersion}. Download size: ${size}.\n\n` +
-          'Choose Update Now to install and restart, Update Later to be asked again tomorrow, or Schedule… to pick a time.',
-        buttons: ['Update Now', 'Update Later', 'Schedule…'],
-        defaultId: 0,
-        cancelId: 1,
-        noLink: true,
-      });
+    const answer = await askUpdateOffer({
+      version: latestVersion,
+      currentVersion: plan.currentVersion,
+      released: plan.released,
+      title: plan.title,
+      notes: plan.notes,
+      changes: plan.changes,
+      bytes: plan.package?.bytes,
+      required: !!plan.required,
+      staged: !!staged,
+      canDefer: canInstallOnQuit() && !plan.required,
+      unsavedWork: unsavedWorkNames(),
+    });
 
-      if (answer.response === 1) {
+    switch (answer.choice) {
+      case 'quit':
+        // Only a required update offers Quit. The usual quit path still asks
+        // about unsaved work, so nothing is lost here either.
+        if (plan.required) app.quit();
+        return;
+      case 'later':
+        if (plan.required) return;
         await saveReminder(app.getPath('userData'), reminderAfterLater(latestVersion));
         clearScheduledUpdateTimer();
         return;
-      }
-      if (answer.response === 2) {
+      case 'schedule':
+        if (plan.required) return;
         await chooseUpdateSchedule(latestVersion);
         return;
+      case 'on-quit': {
+        if (plan.required || !canInstallOnQuit()) return;
+        if (staged) {
+          // Already staged: Later on the "ready" prompt keeps it for the quit.
+          await deferUpdateToQuit(staged);
+          return;
+        }
+        const downloaded = await downloadAppUpdate(plan, latestVersion);
+        if (downloaded) await deferUpdateToQuit(downloaded);
+        return;
       }
-      if (answer.response !== 0) return;
-
-      if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
+      case 'now': {
+        const downloaded = staged ?? (await downloadAppUpdate(plan, latestVersion));
+        if (!downloaded) return;
+        await restartIntoUpdate(downloaded, answer.saveWork);
+        return;
+      }
     }
-
-    const version = latestVersion;
-    sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
-
-    const staged = await stageAppUpdate(
-      plan,
-      staging,
-      (received, total) => sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received, total }),
-      undefined,
-      () => sendUpdateProgress({ kind: 'app', phase: 'verifying', version }),
-    );
-
-    if (!staged.ok) {
-      sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
-      await dialog.showMessageBox({
-        type: 'error',
-        message: 'The update could not be downloaded',
-        detail: `${staged.reason ?? 'The download did not finish.'}\n\nVenueDraft ${plan.currentVersion} is unchanged and still works.`,
-        buttons: ['OK'],
-      });
-      return;
-    }
-
-    await installStagedAppUpdate(staged, plan.currentVersion);
   } finally {
     appUpdatePromptOpen = false;
   }
+}
+
+/** The update card's Restart now, for an update kept for the next quit. */
+async function restartToPendingUpdate(): Promise<void> {
+  if (appUpdatePromptOpen) return;
+  const pending = pendingInstall ?? (await loadPendingUpdate(app.getPath('userData')));
+  if (!pendingStillApplies(pending, app.getVersion())) {
+    await runAppUpdate(true);
+    return;
+  }
+  const staged = await stagedPendingFor(pending.version);
+  if (!staged) {
+    pendingInstall = null;
+    await clearPendingUpdate(app.getPath('userData')).catch(() => undefined);
+    await runAppUpdate(true);
+    return;
+  }
+  const unsaved = unsavedWorkNames();
+  if (!unsaved.length) {
+    await installStagedAppUpdate(staged, app.getVersion());
+    return;
+  }
+  // Unsaved work: ask, with the same prompt, whether to save it first.
+  appUpdatePromptOpen = true;
+  try {
+    const answer = await askUpdateOffer({
+      version: pending.version,
+      currentVersion: app.getVersion(),
+      required: false,
+      staged: true,
+      canDefer: true,
+      unsavedWork: unsaved,
+    });
+    if (answer.choice !== 'now') return;
+    await restartIntoUpdate(staged, answer.saveWork);
+  } finally {
+    appUpdatePromptOpen = false;
+  }
+}
+
+/**
+ * Installs a kept update as the app quits. Called from will-quit, after every
+ * window has closed (and asked about its unsaved work), so nothing is open.
+ * Returns true when it took over the quit.
+ */
+function installPendingOnQuit(event: Electron.Event): boolean {
+  const pending = pendingInstall;
+  if (!pending || installingOnQuit || terminating) return false;
+  if (!pendingStillApplies(pending, app.getVersion())) return false;
+  installingOnQuit = true;
+  event.preventDefault();
+  void (async () => {
+    try {
+      const staged: StagedUpdate = {
+        ok: true,
+        archivePath: pending.archivePath,
+        version: pending.version,
+        sha256: pending.sha256,
+      };
+      const userData = app.getPath('userData');
+      await clearPendingUpdate(userData).catch(() => undefined);
+      if (!(await stagedArchiveIntact(staged))) return;
+      await saveRollback(userData, { from: app.getVersion(), to: pending.version, at: new Date().toISOString() }).catch(
+        () => undefined,
+      );
+      const installed = await installAppUpdate(staged, appBundlePath(), () => undefined, { relaunch: false });
+      if (!installed.ok) await clearRollback(userData).catch(() => undefined);
+    } catch (error) {
+      console.error('[groundplan] could not install the update on quit:', error);
+    } finally {
+      app.exit(0);
+    }
+  })();
+  return true;
+}
+
+/**
+ * At launch: an update kept for the quit that never got installed (the app
+ * crashed, was force quit, or the computer shut down) goes in now, before any
+ * window opens, and the app reopens on the new version. Returns true when the
+ * app is restarting.
+ */
+async function installPendingAtLaunch(): Promise<boolean> {
+  if (e2eAutomationEnabled()) return false;
+  const userData = app.getPath('userData');
+  const pending = await loadPendingUpdate(userData);
+  if (!pending) return false;
+  await clearPendingUpdate(userData).catch(() => undefined);
+  if (!pendingStillApplies(pending, app.getVersion())) return false;
+  const staged: StagedUpdate = { ok: true, archivePath: pending.archivePath, version: pending.version, sha256: pending.sha256 };
+  if (!(await stagedArchiveIntact(staged))) return false;
+  await saveRollback(userData, { from: app.getVersion(), to: pending.version, at: new Date().toISOString() }).catch(
+    () => undefined,
+  );
+  closeConfirmed = true;
+  const installed = await installAppUpdate(staged, appBundlePath(), () => app.quit(), { relaunch: true });
+  if (installed.ok) return true;
+  closeConfirmed = false;
+  await clearRollback(userData).catch(() => undefined);
+  return false;
 }
 
 async function catalogPreferences(): Promise<{
@@ -4031,9 +4396,16 @@ function runCommandInWindow(
  * until the window's renderer is listening, then runs. Only the latest press
  * is kept: three presses of New Plan during a cold start mean one new plan.
  */
-let pendingControlCommand: CommandId | null = null;
+let pendingControlAction: ControlSurfaceAction | null = null;
 /** Whether this copy registered itself as the `groundplan://` handler. */
 let controlLinksRegistered = false;
+
+/** The app window most recently in front: a plan window or the calculator. */
+let lastFocusedAppWindow: BrowserWindow | null = null;
+app.on('browser-window-focus', (_event, win) => {
+  lastFocusedAppWindow = win;
+  publishControlContext();
+});
 
 function handleControlUrl(url: string): void {
   const action = parseControlUrl(url);
@@ -4041,18 +4413,49 @@ function handleControlUrl(url: string): void {
     console.warn(`Ignoring unknown VenueDraft link: ${url.slice(0, 120)}`);
     return;
   }
-  pendingControlCommand = action.command;
+  pendingControlAction = action;
   if (!mainWindow && startupWindowCreated) createWindow();
   flushPendingControlCommand();
 }
 
+/**
+ * Types a deck's key press into the window the person was last using: the
+ * calculator's number field, a dimension being typed, or the plan (arrows
+ * nudge the selection or the picked wall).
+ */
+function typeIntoAppWindow(keystroke: ControlKeystroke): void {
+  const target =
+    lastFocusedAppWindow && !lastFocusedAppWindow.isDestroyed() ? lastFocusedAppWindow : focusedPlanWindow();
+  if (!target || target.isDestroyed() || target.webContents.isDestroyed()) return;
+  if (target.isMinimized()) target.restore();
+  target.show();
+  target.focus();
+  const modifiers: Array<'shift' | 'alt'> = [];
+  if (keystroke.shift) modifiers.push('shift');
+  if (keystroke.alt) modifiers.push('alt');
+  const contents = target.webContents;
+  contents.sendInputEvent({ type: 'keyDown', keyCode: keystroke.keyCode, modifiers });
+  if (keystroke.char) contents.sendInputEvent({ type: 'char', keyCode: keystroke.char, modifiers });
+  contents.sendInputEvent({ type: 'keyUp', keyCode: keystroke.keyCode, modifiers });
+}
+
 function flushPendingControlCommand(): void {
-  if (!pendingControlCommand) return;
+  if (!pendingControlAction) return;
+  if (pendingControlAction.keystroke) {
+    const keystroke = pendingControlAction.keystroke;
+    const win = focusedPlanWindow();
+    // Wait for a window that can take it (startup), like commands do.
+    if (!win || !commandListeners.has(win.webContents.id)) return;
+    pendingControlAction = null;
+    typeIntoAppWindow(keystroke);
+    return;
+  }
   const win = focusedPlanWindow();
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
   if (!commandListeners.has(win.webContents.id)) return;
-  const id = pendingControlCommand;
-  pendingControlCommand = null;
+  const id = pendingControlAction.command;
+  pendingControlAction = null;
+  if (!id) return;
   if (win.isMinimized()) win.restore();
   // On macOS the OS already brought us forward to open the link; on Windows a
   // second launch handed it over and focusing is allowed for that handoff.
@@ -4061,6 +4464,37 @@ function flushPendingControlCommand(): void {
   void runCommandInWindow(win, id).then((reply) => {
     if (!reply.ok && reply.reason) console.warn(`Control-surface ${id}: ${reply.reason}`);
   });
+}
+
+/**
+ * What each window says the person is doing (item selected, walls, panning,
+ * calculator), and the one in front, written where the Stream Deck plugin
+ * reads it so the deck can switch to the matching page.
+ */
+const controlContexts = new Map<number, ControlContext>();
+let publishedControlContext: ControlContext | null = null;
+let controlContextTimer: ReturnType<typeof setTimeout> | null = null;
+
+function frontControlContext(): ControlContext {
+  const win = lastFocusedAppWindow && !lastFocusedAppWindow.isDestroyed() ? lastFocusedAppWindow : mainWindow;
+  if (!win || win.isDestroyed()) return 'main';
+  return controlContexts.get(win.webContents.id) ?? 'main';
+}
+
+function publishControlContext(): void {
+  if (controlContextTimer) clearTimeout(controlContextTimer);
+  // A short wait: selecting then moving fires several changes at once.
+  controlContextTimer = setTimeout(() => {
+    controlContextTimer = null;
+    const context = frontControlContext();
+    if (context === publishedControlContext) return;
+    publishedControlContext = context;
+    try {
+      writeStreamDeckContext(app.getPath('home'), process.platform, context);
+    } catch (err) {
+      console.warn('Could not tell the Stream Deck plugin what is on screen:', err);
+    }
+  }, 120);
 }
 
 /** What Settings and the first-run offer need to know about Stream Deck. */
@@ -4490,6 +4924,7 @@ function buildMenu(): void {
               { role: 'about' as const },
               { type: 'separator' as const },
               { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
+              { label: "What's New…", click: () => sendWhatsNew() },
               { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
               { label: 'Go Back a Version…', click: () => void runAppRevert() },
               { type: 'separator' as const },
@@ -4713,6 +5148,8 @@ function buildMenu(): void {
             { label: 'Properties', click: () => focusedPlanWindow()?.webContents.send('menu:mode-inspect') },
             { label: 'Show Setup', click: () => focusedPlanWindow()?.webContents.send('menu:mode-setup') },
             { label: 'All Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
+            { type: 'separator' },
+            { label: 'Reset Panel Layout', click: () => focusedPlanWindow()?.webContents.send('menu:panels-reset') },
           ],
         },
         ...(!app.isPackaged
@@ -4739,6 +5176,7 @@ function buildMenu(): void {
           label: 'Keyboard Shortcuts…',
           click: () => focusedPlanWindow()?.webContents.send('menu:shortcuts'),
         },
+        ...(isMac ? [{ label: "What's New…", click: () => sendWhatsNew() }] : []),
         {
           label: 'Guide: Draw a Diagram…',
           click: () => focusedPlanWindow()?.webContents.send('menu:guide'),
@@ -4754,6 +5192,7 @@ function buildMenu(): void {
           : [
               { type: 'separator' as const },
               { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
+              { label: "What's New…", click: () => sendWhatsNew() },
               { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
               { label: 'Go Back a Version…', click: () => void runAppRevert() },
             ]),
@@ -4866,6 +5305,12 @@ function renameLegacyMacBundle(): boolean {
 
 if (!MCP_MODE) app.whenReady().then(async () => {
   if (renameLegacyMacBundle()) return;
+  // An update kept for the quit that never happened goes in now.
+  try {
+    if (await installPendingAtLaunch()) return;
+  } catch (error) {
+    console.error('[groundplan] could not install the staged update at launch:', error);
+  }
   // Before anything can open a plan: chairs and tables Room Viewer draws from
   // its libraries have no outline in the plan itself.
   try {
@@ -9216,6 +9661,17 @@ function seedSeatingTemplate(
     [],
   );
 
+  // Forget one recent plan. The file itself is untouched.
+  handle('app:recent-remove', (_event, path: string) => {
+    if (typeof path !== 'string') return false;
+    const before = recentFiles.length;
+    recentFiles = recentFiles.filter((entry) => entry !== path);
+    recentOpenedAt.delete(path);
+    persistRecents();
+    persistRecentTimes();
+    return recentFiles.length !== before;
+  });
+
   handle('export:svg', async (_event, payload: { suggestedName: string; svg: string }) => {
     if (
       !payload ||
@@ -9438,6 +9894,16 @@ function seedSeatingTemplate(
     flushPendingControlCommand();
   });
 
+  // A window reports what the person is doing; any window may (the
+  // calculator window too), so this is plain ipcMain, not a plan handler.
+  ipcMain.on('control-surface:context', (event, context: unknown) => {
+    if (typeof context !== 'string' || !(CONTROL_CONTEXTS as readonly string[]).includes(context)) return;
+    const id = event.sender.id;
+    if (!controlContexts.has(id)) event.sender.once('destroyed', () => controlContexts.delete(id));
+    controlContexts.set(id, context as ControlContext);
+    publishControlContext();
+  });
+
   handle('control-surface:status', async () => controlSurfaceStatus());
   // Only people who used the app as Groundplan (their data folder still has
   // that name) see the rename screen, once. Not under UI automation.
@@ -9580,6 +10046,38 @@ function seedSeatingTemplate(
   handle('app:check-update', async () => {
     await runAppUpdate(true);
     await runCatalogUpdate(true);
+    return { ok: true };
+  });
+
+  handle('app:restart-to-update', async () => {
+    await restartToPendingUpdate();
+    return { ok: true };
+  });
+
+  handle('app:version', async () => app.getVersion());
+
+  /**
+   * The one-time "what's new" banner after an update. A copy that has never
+   * recorded a version only gets it when it really updated itself to this one;
+   * a fresh install records the version quietly. Not under UI automation.
+   */
+  handle('app:whats-new-banner', async () => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    const version = app.getVersion();
+    if (e2eAutomationEnabled()) return { show: false, version };
+    const record = await loadRollback(app.getPath('userData'));
+    const decision = whatsNewBanner(version, settings.notices.whatsNewSeen ?? '', record?.to ?? null);
+    if (decision.record) {
+      settings = applyPatch(settings, { notices: { ...settings.notices, whatsNewSeen: version } });
+      await saveSettings(app.getPath('userData'), settings);
+    }
+    return { show: decision.show, version };
+  });
+
+  handle('app:whats-new-seen', async () => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    settings = applyPatch(settings, { notices: { ...settings.notices, whatsNewSeen: app.getVersion() } });
+    await saveSettings(app.getPath('userData'), settings);
     return { ok: true };
   });
 
@@ -9758,6 +10256,10 @@ let terminating = false;
 async function quitKeepingRecovery(): Promise<void> {
   if (terminating) return;
   terminating = true;
+  // A script quitting the app (a rebuild or reinstall) must not have a staged
+  // update swapped in over what it is about to install. It is offered again.
+  pendingInstall = null;
+  await clearPendingUpdate(app.getPath('userData')).catch(() => undefined);
   try {
     if (planRecoveryTimer || gearRecoveryTimer) await new Promise((resolve) => setTimeout(resolve, 2_000));
     await Promise.race([
@@ -9778,8 +10280,11 @@ if (!MCP_MODE) {
   });
 }
 
-app.on('will-quit', () => {
-  if (!MCP_MODE) void stopAgentBridge();
+app.on('will-quit', (event) => {
+  if (MCP_MODE) return;
+  void stopAgentBridge();
+  // Install now, restart later: the update goes in as the app closes.
+  installPendingOnQuit(event);
 });
 
 app.on('window-all-closed', () => {

@@ -683,12 +683,12 @@
 }
 
 .app[data-theme] .body.is-plan-dock.is-right-open {
-  grid-template-columns: 46px minmax(0, 1fr) 276px;
+  grid-template-columns: 46px minmax(0, 1fr) min(var(--inspector-w, 276px), 62vw);
   grid-template-areas: 'tools canvas right';
 }
 
 .app[data-theme] .body.is-plan-dock.is-left-open.is-right-open {
-  grid-template-columns: 46px 284px minmax(0, 1fr) 276px;
+  grid-template-columns: 46px 284px minmax(0, 1fr) min(var(--inspector-w, 276px), 62vw);
   grid-template-areas: 'tools left canvas right';
 }
 
@@ -3886,10 +3886,10 @@
   grid-template-columns: 150px 284px minmax(0, 1fr);
 }
 .app[data-theme] .body.is-plan-dock.is-right-open:has(> .editor-tool-rail.is-labelled) {
-  grid-template-columns: 150px minmax(0, 1fr) 276px;
+  grid-template-columns: 150px minmax(0, 1fr) min(var(--inspector-w, 276px), 62vw);
 }
 .app[data-theme] .body.is-plan-dock.is-left-open.is-right-open:has(> .editor-tool-rail.is-labelled) {
-  grid-template-columns: 150px 284px minmax(0, 1fr) 276px;
+  grid-template-columns: 150px 284px minmax(0, 1fr) min(var(--inspector-w, 276px), 62vw);
 }
 .app[data-theme] .body > .editor-tool-rail.is-labelled {
   width: 150px;

@@ -1,0 +1,353 @@
+/*
+ * The update prompt (UpdateOfferDialog.tsx). Black and white with two accents:
+ * blue for the icon circle, green for the release badge. Its own tokens, dark
+ * by default, with a light set under the app's light theme.
+ */
+.update-offer-backdrop {
+  --uo-scrim: rgba(0, 0, 0, 0.5);
+  --uo-card: #1c1c1e;
+  --uo-line: rgba(255, 255, 255, 0.1);
+  --uo-panel: #232325;
+  --uo-panel-rule: rgba(255, 255, 255, 0.07);
+  --uo-ink: #f5f5f7;
+  --uo-ink-2: #a1a1a6;
+  --uo-ink-3: #8e8e93;
+  --uo-info: #4ea1ff;
+  --uo-info-bg: rgba(10, 132, 255, 0.2);
+  --uo-warn: #ffb340;
+  --uo-warn-bg: rgba(255, 159, 10, 0.18);
+  --uo-ok: #4ade80;
+  --uo-ok-bg: rgba(48, 209, 88, 0.14);
+  --uo-primary: #f5f5f7;
+  --uo-primary-ink: #111111;
+  --uo-hover: rgba(255, 255, 255, 0.07);
+  --uo-field: rgba(255, 255, 255, 0.04);
+  --uo-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.05), 0 30px 80px rgba(0, 0, 0, 0.55);
+
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--uo-scrim);
+  animation: update-offer-fade 180ms ease-out both;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app[data-theme='light'] .update-offer-backdrop,
+.update-offer-backdrop[data-theme='light'] {
+  --uo-scrim: rgba(0, 0, 0, 0.32);
+  --uo-card: #ffffff;
+  --uo-line: rgba(0, 0, 0, 0.12);
+  --uo-panel: #f7f7f8;
+  --uo-panel-rule: rgba(0, 0, 0, 0.08);
+  --uo-ink: #111111;
+  --uo-ink-2: #6e6e73;
+  --uo-ink-3: #86868b;
+  --uo-info: #2f6fed;
+  --uo-info-bg: #eaf1fe;
+  --uo-warn: #b25e00;
+  --uo-warn-bg: #fff3e0;
+  --uo-ok: #1f7a4d;
+  --uo-ok-bg: #eaf7ef;
+  --uo-primary: #171717;
+  --uo-primary-ink: #ffffff;
+  --uo-hover: rgba(0, 0, 0, 0.05);
+  --uo-field: #ffffff;
+  --uo-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 24px 70px rgba(0, 0, 0, 0.18);
+}
+
+.update-offer {
+  width: min(500px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--uo-line);
+  border-radius: 18px;
+  background: var(--uo-card);
+  color: var(--uo-ink);
+  box-shadow: var(--uo-shadow);
+  animation: update-offer-rise 260ms cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+}
+
+.update-offer-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 28px 26px;
+  text-align: center;
+}
+
+.update-offer-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  background: var(--uo-info-bg);
+  color: var(--uo-info);
+}
+
+.update-offer.is-required .update-offer-icon {
+  background: var(--uo-warn-bg);
+  color: var(--uo-warn);
+}
+
+.update-offer h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.update-offer-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--uo-ok-bg);
+  color: var(--uo-ok);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.update-offer-headline {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--uo-ink-2);
+}
+
+.update-offer-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: 1px solid var(--uo-panel-rule);
+  background: var(--uo-panel);
+}
+
+.update-offer-description {
+  margin: 0;
+  padding: 22px 32px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--uo-ink-2);
+  text-wrap: pretty;
+}
+
+.update-offer-facts {
+  margin: 8px 0 0;
+  padding: 0 24px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--uo-ink-3);
+}
+
+.update-offer-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--uo-ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.update-offer-link:hover {
+  color: var(--uo-ink);
+}
+
+.update-offer-changes {
+  margin: 14px 24px 0;
+  border: 1px solid var(--uo-panel-rule);
+  border-radius: 10px;
+  background: var(--uo-field);
+  overflow: hidden;
+}
+
+.update-offer-changes-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 9px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--uo-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.update-offer-changes-toggle:hover {
+  background: var(--uo-hover);
+}
+
+.update-offer-chevron {
+  color: var(--uo-ink-3);
+  transition: transform 160ms ease;
+}
+
+.update-offer-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.update-offer-changes-list {
+  max-height: 180px;
+  overflow: auto;
+  padding: 4px 12px 12px;
+  border-top: 1px solid var(--uo-panel-rule);
+}
+
+.update-offer-notes {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--uo-ink-2);
+  white-space: pre-line;
+}
+
+.update-offer-changes-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.update-offer-changes-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--uo-ink-2);
+}
+
+.update-offer-changes-list li .vd-change-chip {
+  margin-top: 1px;
+}
+
+.update-offer-work {
+  margin: 14px 24px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--uo-panel-rule);
+  border-radius: 10px;
+  background: var(--uo-field);
+}
+
+.update-offer-work label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.update-offer-work input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--uo-primary);
+}
+
+.update-offer-work p {
+  margin: 4px 0 0 23px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--uo-ink-2);
+}
+
+.update-offer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 20px;
+  padding: 16px 20px 18px;
+  border-top: 1px solid var(--uo-panel-rule);
+}
+
+.update-offer-actions button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.update-offer-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--uo-ink);
+}
+
+.update-offer-ghost:hover {
+  background: var(--uo-hover);
+}
+
+.update-offer-secondary {
+  border: 1px solid var(--uo-line);
+  background: var(--uo-field);
+  color: var(--uo-ink);
+}
+
+.update-offer-secondary:hover {
+  background: var(--uo-hover);
+}
+
+.update-offer-primary {
+  min-width: 118px;
+  border: 1px solid var(--uo-primary);
+  background: var(--uo-primary);
+  color: var(--uo-primary-ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.update-offer-primary:hover {
+  opacity: 0.88;
+}
+
+.update-offer-actions button:focus-visible,
+.update-offer-changes-toggle:focus-visible,
+.update-offer-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--uo-info) 55%, transparent);
+  outline-offset: 2px;
+}
+
+@keyframes update-offer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes update-offer-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .update-offer-backdrop,
+  .update-offer,
+  .update-offer-chevron {
+    animation: none;
+    transition: none;
+  }
+}

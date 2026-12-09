@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PlanFolderState } from '../../main/index.js';
 import { IconFile, IconFolder, IconPlus, IconSearch, IconStar, IconTrash } from './icons.js';
 import SheetHeader from './SheetHeader.js';
+import { Select } from './ui/Select.js';
 
 const api = window.groundplan;
 type Folder = PlanFolderState['folders'][number];
@@ -322,7 +323,7 @@ export default function PlanFolderWorkspace({
           <main className="folder-workspace-plans">
             <header>
               <span><strong>{scope === 'folder' ? selectedFolder?.name ?? 'Choose a folder' : scope === 'all' ? 'All filed plans' : scope === 'starred' ? 'Starred plans' : 'Missing files'}</strong><small>{displayedPlans.length} result{displayedPlans.length === 1 ? '' : 's'}</small></span>
-              <label>Sort <select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="name">Name</option><option value="modified">Modified</option><option value="added">Date added</option><option value="status">Status</option></select></label>
+              <label>Sort <Select value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="name">Name</option><option value="modified">Modified</option><option value="added">Date added</option><option value="status">Status</option></Select></label>
             </header>
             <div className="folder-plan-select-all">
               <label><input type="checkbox" checked={!!displayedPlans.length && displayedPlans.every((plan) => selected.has(keyFor(plan)))} onChange={(event) => setSelected(event.target.checked ? new Set(displayedPlans.map(keyFor)) : new Set())} /> Select visible</label>
@@ -335,7 +336,7 @@ export default function PlanFolderWorkspace({
                   <article className={`${selected.has(keyFor(plan)) ? 'is-selected' : ''}${plan.missing ? ' is-missing' : ''}${currentPath === plan.path ? ' is-open' : ''}`} key={keyFor(plan)}>
                     <input type="checkbox" checked={selected.has(keyFor(plan))} onChange={(event) => setSelected((current) => { const next = new Set(current); if (event.target.checked) next.add(keyFor(plan)); else next.delete(keyFor(plan)); return next; })} aria-label={`Select ${plan.name}`} />
                     <button className="folder-plan-open" onClick={() => onOpenPlan(plan.path)} disabled={plan.missing || working} title={plan.path}><IconFile size={15} /><span><strong>{plan.name.replace(/\.[^.]+$/, '')}</strong><small>{folder ? folderTrail(state.folders, folder) : plan.sourceFolder} · {plan.extension}{plan.note ? ` · ${plan.note}` : ''}</small></span></button>
-                    <select className={`folder-plan-status is-${plan.status}`} value={plan.status} onChange={(event) => updatePlan(plan, { status: event.target.value as Status })} disabled={working} aria-label={`Workflow status for ${plan.name}`}>{(Object.keys(STATUS_LABELS) as Status[]).map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select>
+                    <Select className={`folder-plan-status is-${plan.status}`} value={plan.status} onChange={(event) => updatePlan(plan, { status: event.target.value as Status })} disabled={working} aria-label={`Workflow status for ${plan.name}`}>{(Object.keys(STATUS_LABELS) as Status[]).map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</Select>
                     <button className={`folder-plan-star${plan.starred ? ' is-on' : ''}`} onClick={() => updatePlan(plan, { starred: !plan.starred })} title={plan.starred ? 'Unstar plan' : 'Star plan'} aria-label={plan.starred ? `Unstar ${plan.name}` : `Star ${plan.name}`}><IconStar size={13} filled={plan.starred} /></button>
                   </article>
                 );
@@ -348,8 +349,8 @@ export default function PlanFolderWorkspace({
             {selectedPlans.length ? (
               <>
                 <div className="folder-details-heading"><small>Batch workflow</small><strong>{selectedPlans.length} selected</strong></div>
-                <label className="folder-detail-field"><span>Set status</span><select defaultValue="" onChange={(event) => { if (event.target.value) void setSelectedStatus(event.target.value as Status); event.target.value = ''; }} disabled={working}><option value="">Choose status…</option>{(Object.keys(STATUS_LABELS) as Status[]).map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</select></label>
-                <label className="folder-detail-field"><span>Destination</span><select value={targetFolderId} onChange={(event) => setTargetFolderId(event.target.value)}><option value="">Choose folder…</option>{folderRows.map(({ folder, trail }) => <option key={folder.id} value={folder.id}>{trail}</option>)}</select></label>
+                <label className="folder-detail-field"><span>Set status</span><Select defaultValue="" onChange={(event) => { if (event.target.value) void setSelectedStatus(event.target.value as Status); event.target.value = ''; }} disabled={working}><option value="">Choose status…</option>{(Object.keys(STATUS_LABELS) as Status[]).map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}</Select></label>
+                <label className="folder-detail-field"><span>Destination</span><Select value={targetFolderId} onChange={(event) => setTargetFolderId(event.target.value)}><option value="">Choose folder…</option>{folderRows.map(({ folder, trail }) => <option key={folder.id} value={folder.id}>{trail}</option>)}</Select></label>
                 <div className="folder-batch-actions"><button onClick={() => void transferSelected('copy')} disabled={!targetFolderId || working}>Copy to folder</button><button onClick={() => void transferSelected('move')} disabled={!targetFolderId || working}>Move to folder</button></div>
                 {oneSelected && <label className="folder-detail-field"><span>Plan note</span><textarea value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} placeholder="Review notes, client feedback, next step…" /><button type="button" onClick={() => updatePlan(oneSelected, { note })} disabled={working}>Save note</button></label>}
               </>
@@ -361,7 +362,7 @@ export default function PlanFolderWorkspace({
                 <div className="folder-colour-picker"><span>Colour</span><div><button className={!color ? 'active clear' : 'clear'} onClick={() => setColor('')} aria-label="No folder colour">×</button>{COLOURS.map((value) => <button key={value} className={color === value ? 'active' : ''} style={{ background: value }} onClick={() => setColor(value)} aria-label={`Use ${value}`} />)}</div></div>
                 <button className="folder-detail-primary" onClick={saveFolderDetails} disabled={working || !folderName.trim()}>Save folder details</button>
                 <button className="folder-favorite-toggle" onClick={() => void run(() => api.planFolderUpdate(selectedFolder.id, { favorite: !selectedFolder.favorite }), selectedFolder.favorite ? 'Removed from favorites' : 'Folder favorited')} disabled={working}><IconStar size={13} filled={selectedFolder.favorite} />{selectedFolder.favorite ? 'Favorite folder' : 'Add to favorites'}</button>
-                <label className="folder-detail-field"><span>Move folder under</span><select value={moveFolderTarget} onChange={(event) => setMoveFolderTarget(event.target.value)}><option value="">Top level</option>{folderRows.filter(({ folder }) => !forbiddenMoveTargets.has(folder.id)).map(({ folder, trail }) => <option key={folder.id} value={folder.id}>{trail}</option>)}</select><button type="button" onClick={moveFolder} disabled={working || moveFolderTarget === (selectedFolder.parentId ?? '')}>Move folder</button></label>
+                <label className="folder-detail-field"><span>Move folder under</span><Select value={moveFolderTarget} onChange={(event) => setMoveFolderTarget(event.target.value)}><option value="">Top level</option>{folderRows.filter(({ folder }) => !forbiddenMoveTargets.has(folder.id)).map(({ folder, trail }) => <option key={folder.id} value={folder.id}>{trail}</option>)}</Select><button type="button" onClick={moveFolder} disabled={working || moveFolderTarget === (selectedFolder.parentId ?? '')}>Move folder</button></label>
                 <button className="folder-cleanup" onClick={() => void run(() => api.planFolderCleanupMissing(selectedFolder.id), 'Missing links cleaned up')} disabled={working || !state.plans.some((plan) => plan.folderId === selectedFolder.id && plan.missing)}><IconTrash size={13} /> Remove missing links</button>
                 <button className="folder-delete" onClick={() => void deleteFolder()} disabled={working}><IconTrash size={13} /> Remove folder</button>
               </>

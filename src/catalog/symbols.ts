@@ -79,9 +79,15 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   'video-switcher': [19, 9],
   case: [48, 24],
   sign: [14, 4],
+  airwall: [192, 4],
+  'airwall-pass-door': [48, 4],
+  'airwall-stack': [96, 48],
+  'roll-door': [130, 26],
+  'sectional-door': [118, 120],
   laptop: [14, 10],
   carpet: [96, 144],
   'cross-base': [24, 24],
+  'floor-stand': [50, 20],
 };
 
 const MM = INCH / 25.4;
@@ -286,6 +292,35 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
         paths.push(circle(0, 0, Math.min(hw, hd) * 0.12, 16));
         break;
       }
+      const speakerLabel = `${product.name ?? ''} ${product.model ?? ''}`;
+      if (/\bevox\b|column (array|speaker|system)|\bmaui\b|\bl1 pro\b/i.test(speakerLabel)) {
+        // Column system from above: the sub as the footprint, its grille at
+        // the front (+y) and hand-holds at the sides, the slim column on its
+        // pole above it, with the column's own grille line.
+        const r = Math.min(hw, hd) * 0.08;
+        paths.push(roundRect(-hw, -hd, hw, hd, r));
+        paths.push(line(-hw * 0.9, hd * 0.86, hw * 0.9, hd * 0.86));
+        for (const x of [-hw, hw * 0.9]) paths.push(rect(x, -hd * 0.25, x + hw * 0.1, hd * 0.05));
+        const cw = Math.min(hw * 0.45, hd * 0.4);
+        paths.push(roundRect(-cw, -cw * 0.5, cw, cw * 1.1, cw * 0.15));
+        paths.push(line(-cw * 0.85, cw * 0.95, cw * 0.85, cw * 0.95));
+        paths.push(circle(0, cw * 0.25, cw * 0.28, 12));
+        break;
+      }
+      if (/\bkiva\b|\bkara\b|\bk[123]\b|line ?array|\bla-?\d|\bleopard\b|\bvera\b/i.test(speakerLabel)) {
+        // Line-array cabinet from above: trapezoid box (wide at the grille,
+        // +y), rigging rails down each side, the grille and the two woofers
+        // either side of the central waveguide.
+        const back = hw * 0.78;
+        paths.push({ points: [-back, -hd, back, -hd, hw, hd, -hw, hd], closed: true });
+        paths.push(line(-hw * 0.95, hd * 0.86, hw * 0.95, hd * 0.86));
+        for (const sx of [-1, 1]) {
+          paths.push({ points: [sx * back * 0.98, -hd, sx * back * 0.9, -hd, sx * hw * 0.92, hd * 0.8, sx * hw * 0.99, hd * 0.8], closed: true });
+          paths.push(circle(sx * hw * 0.5, hd * 0.45, Math.min(hw * 0.22, hd * 0.3), 16));
+        }
+        paths.push(rect(-hw * 0.08, -hd * 0.2, hw * 0.08, hd * 0.86));
+        break;
+      }
       // Splayed towards coverage, the standard plan convention for a box,
       // with the inner wall, grille line and side handles.
       const front = hw * 0.62;
@@ -412,6 +447,25 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'podium': {
+      if (/acrylic|clear|glass|plexi|lucite|\bmodern\b/i.test(`${product.name ?? ''} ${product.model ?? ''}`)) {
+        // Modern clear lectern from above: the acrylic reading shelf (lip
+        // at the presenter, +y), the two aluminium columns and the clear
+        // panel between them seen through it, the base plate edge and a
+        // laptop on the shelf.
+        paths.push(rect(-hw, -hd, hw, hd)); // shelf
+        paths.push(line(-hw, hd * 0.9, hw, hd * 0.9)); // lip
+        const col = hw * 0.18;
+        for (const sx of [-1, 1]) {
+          const cx = sx * hw * 0.62;
+          paths.push(rect(cx - col / 2, -hd * 0.3, cx + col / 2, hd * 0.05));
+          paths.push(circle(cx, -hd * 0.3, col / 2, 12));
+        }
+        paths.push(line(-hw * 0.62 + col / 2, -hd * 0.3, hw * 0.62 - col / 2, -hd * 0.3)); // front panel
+        paths.push(rect(-hw * 0.95, -hd * 0.95, hw * 0.95, hd * 0.6)); // base plate edge, seen through
+        paths.push(rect(-hw * 0.32, -hd * 0.1, hw * 0.32, hd * 0.55)); // laptop
+        paths.push(rect(-hw * 0.26, hd * 0.05, hw * 0.26, hd * 0.38));
+        break;
+      }
       // Cabinet, angled reading surface with its lip, and the mic gooseneck.
       paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
       paths.push(rect(-hw * 0.88, -hd * 0.4, hw * 0.88, hd * 0.75));
@@ -637,6 +691,22 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       break;
     }
 
+    case 'floor-stand': {
+      // Low wooden floor stand with a flat panel leaning back toward the
+      // presenter (+y is the screen side), set as a confidence monitor.
+      // From above: the base runner, the front lip, the tilted panel
+      // foreshortened with its screen, and the back brace.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06)); // base
+      paths.push(line(-hw * 0.95, -hd * 0.75, hw * 0.95, -hd * 0.7)); // grain, behind the panel
+      paths.push(rect(-hw, hd * 0.78, hw, hd)); // front lip
+      const p0 = -hd * 0.45;
+      const p1 = hd * 0.78;
+      paths.push(rect(-hw * 0.98, p0, hw * 0.98, p1)); // panel
+      paths.push(rect(-hw * 0.93, p0 + (p1 - p0) * 0.08, hw * 0.93, p1 - (p1 - p0) * 0.06)); // screen
+      for (const x of [-hw * 0.55, hw * 0.55]) paths.push(rect(x - hw * 0.04, -hd, x + hw * 0.04, p0)); // braces
+      break;
+    }
+
     case 'case': {
       // Road case: rounded corners, lid line, latches, handles, casters.
       const corner = Math.min(hw, hd) * 0.08;
@@ -650,6 +720,71 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       paths.push(rect(hw - corner, -hd * 0.15, hw, hd * 0.15));
       for (const [x, y] of [[-hw + corner * 2, -hd + corner * 2], [hw - corner * 2, -hd + corner * 2], [-hw + corner * 2, hd - corner * 2], [hw - corner * 2, hd - corner * 2]]) {
         paths.push(circle(x, y, corner * 0.8, 10));
+      }
+      break;
+    }
+
+    case 'airwall': {
+      // Operable wall: both panel faces, a joint every 4 ft, as hotel plans draw it.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const panels = Math.max(1, Math.round(width / (48 * INCH)));
+      for (let i = 1; i < panels; i++) {
+        const x = -hw + (width * i) / panels;
+        paths.push(line(x, -hd, x, hd));
+      }
+      break;
+    }
+
+    case 'airwall-pass-door': {
+      // One airwall panel with a pass door in it, swing shown on the +y side.
+      const t = Math.min(depth, 5 * INCH) / 2;
+      paths.push(rect(-hw, -t, hw, t));
+      const leaf = Math.min(width * 0.75, 36 * INCH);
+      const hinge = -leaf / 2;
+      paths.push(line(hinge, t, hinge, t + leaf));
+      const arc: number[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = (Math.PI / 2) * (i / 16);
+        arc.push(hinge + Math.sin(a) * leaf, t + Math.cos(a) * leaf);
+      }
+      paths.push({ points: arc, closed: false });
+      break;
+    }
+
+    case 'airwall-stack': {
+      // Stored panels in their pocket: an outline with the panels side by side.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const step = 5 * INCH;
+      for (let x = -hw + step; x < hw - 1; x += step) paths.push(line(x, -hd * 0.85, x, hd * 0.85));
+      break;
+    }
+
+    case 'roll-door':
+    case 'sectional-door': {
+      // Overhead door in its wall: guides at each jamb and the curtain across
+      // the opening. What hangs overhead (the coil hood, or a sectional door's
+      // tracks) is dashed, as overhead items are drawn on a plan.
+      const guide = Math.min(6 * INCH, hw * 0.2);
+      const wall = Math.min(6 * INCH, depth * 0.3);
+      paths.push(rect(-hw, -hd, -hw + guide, -hd + wall));
+      paths.push(rect(hw - guide, -hd, hw, -hd + wall));
+      paths.push(line(-hw + guide, -hd + wall / 2, hw - guide, -hd + wall / 2));
+      const dash = (x0: number, y0: number, x1: number, y1: number): void => {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const n = Math.max(1, Math.floor(len / (8 * INCH)));
+        for (let i = 0; i < n; i++) {
+          const a = i / n;
+          const b = (i + 0.55) / n;
+          paths.push(line(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b));
+        }
+      };
+      if (category === 'roll-door') {
+        dash(-hw, -hd + wall, -hw, hd);
+        dash(-hw, hd, hw, hd);
+        dash(hw, hd, hw, -hd + wall);
+      } else {
+        dash(-hw + guide / 2, -hd + wall, -hw + guide / 2, hd);
+        dash(hw - guide / 2, -hd + wall, hw - guide / 2, hd);
       }
       break;
     }

@@ -29,6 +29,7 @@ import {
 import { CUSTOM_PROJECTOR_ID, PROJECTORS, shiftFor, type LensModel, type ProjectorModel } from '../../../format/projector-lenses.js';
 import { Dual, LengthField, Segmented, lengthOr, ratio } from './shared.js';
 import './calculators.css';
+import { Select } from '../ui/Select.js';
 
 export interface ProjectionPlacement {
   projectorName: string;
@@ -181,7 +182,7 @@ export default function LensCalculator({ units, seed, onPlace, placeHint }: Prop
       <div className="calc-fields two">
         <label className="calc-field">
           <span>Projector</span>
-          <select
+          <Select
             value={projectorId}
             onChange={(event) => {
               setProjectorId(event.target.value);
@@ -192,16 +193,16 @@ export default function LensCalculator({ units, seed, onPlace, placeHint }: Prop
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
             <option value={CUSTOM_PROJECTOR_ID}>Other (type the lens ratio)</option>
-          </select>
+          </Select>
         </label>
         <label className="calc-field">
           <span>Lens</span>
-          <select value={lensId} onChange={(event) => setLensId(event.target.value)}>
+          <Select value={lensId} onChange={(event) => setLensId(event.target.value)}>
             <option value="auto">{calc.hasDistance && mode === 'throw' ? 'Best fit for the distance' : 'Standard zoom'}</option>
             {projector.lenses.map((lens) => (
               <option key={lens.id} value={lens.id}>{lensLabel(lens)}</option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
 

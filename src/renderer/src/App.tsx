@@ -1,6 +1,10 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
 import { ControlSurfaceOffer } from './ControlSurfaceOffer.js';
+import { pickControlContext } from '../../shell/control-surface.js';
 import { RenameNotice } from './RenameNotice.js';
+import { UpdateOfferDialog } from './UpdateOfferDialog.js';
+import { ChangelogDialog } from './ChangelogDialog.js';
+import { WhatsNewBanner } from './WhatsNewBanner.js';
 import { fieldHasUncommittedTyping, installFieldUndoTracking } from './field-undo.js';
 import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
 import type { JoinedEnd } from './wall-joins.js';
@@ -18,8 +22,36 @@ import {
   type FormEvent,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type DragEvent as ReactDragEvent,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  activatePane,
+  allGroups,
+  attachedLayersGroup,
+  canDropPane,
+  DOCK_SIDES,
+  groupAt,
+  groupOf,
+  inspectorWidthFor,
+  isDefaultPanelLayout,
+  isPaneShowing,
+  loadPanelLayout,
+  movePane,
+  PANE_IDS,
+  PANE_LABELS,
+  PANEL_LAYOUT_KEY,
+  resetPanelLayout,
+  setAttachedLayersFolded,
+  setLayersUnderProperties,
+  sideTarget,
+  type DockSide,
+  type PanelGroup,
+  type PaneDropTarget,
+  type PaneId,
+  type PanelLayout,
+} from './panel-layout.js';
 
 import { formatLength, parseLength } from '../../format/units.js';
 import { UNITS_PER_FOOT } from '../../format/rv.js';
@@ -74,6 +106,7 @@ import {
   IconChair,
   IconCopy,
   IconSideBySide,
+  IconClose,
   IconChevronDown,
   IconDimension,
   IconDirectSelect,
@@ -187,6 +220,8 @@ import type { CustomRoomPrefs } from './custom-room.js';
 import type { GearList, GearTotals } from '../../gear/model.js';
 import type { GroundplanApi } from '../../preload/index.js';
 import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './view-rotation.js';
+import { Select } from './ui/Select.js';
+import { FileRow } from './ui/FileRow.js';
 
 declare global {
   interface Window {
@@ -458,7 +493,7 @@ type PlanFolderState = Awaited<ReturnType<GroundplanApi['planFoldersList']>>;
 type Workspace = 'plan' | 'gear' | 'inventory';
 type PlanRailSource = 'recent' | 'collections' | 'folder' | 'equipment';
 type EquipmentSource = 'inventory' | 'gear' | 'plan';
-type InspectorTab = 'properties' | 'room' | 'layers';
+type InspectorTab = PaneId;
 
 function placeMethodStatus(method?: string, name?: string): string {
   const item = name ? ` ${name}` : '';
@@ -768,6 +803,8 @@ export function App() {
     }
   });
   const [fitToken, setFitToken] = useState(0);
+  /** Zoom in / out from a command (deck buttons); n bumps on each press. */
+  const [zoomRequest, setZoomRequest] = useState({ factor: 1, n: 0 });
   /**
    * How far this window's plan view is turned, in degrees clockwise on screen.
    * The plan itself never turns (view-rotation.ts), so this is not saved with
@@ -863,6 +900,12 @@ export function App() {
   const [bulkDeleteWarning, setBulkDeleteWarning] = useState(25);
   const [busyMessage, setBusyMessage] = useState<string | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
+  const closeChangelog = useCallback(() => setChangelogOpen(false), []);
+  const [appVersion, setAppVersion] = useState('');
+  useEffect(() => {
+    void api.appVersion?.().then(setAppVersion).catch(() => undefined);
+  }, []);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideTab, setGuideTab] = useState<GuideTab>('quick');
   const [guideSeen, setGuideSeen] = useState(() => {
@@ -1178,7 +1221,38 @@ export function App() {
     suggested?: { x: number; y: number };
     retry: (opts: { allowOverlap?: boolean; nudge?: boolean }) => Promise<void>;
   } | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('layers');
+  /**
+   * Which panels sit in which inspector column (panel-layout.ts). Saved
+   * between launches; `setInspectorTab` brings a panel to the front of
+   * whichever column holds it.
+   */
+  const [panelLayout, setPanelLayout] = useState<PanelLayout>(() => loadPanelLayout(window.localStorage));
+  useEffect(() => {
+    try {
+      localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(panelLayout));
+    } catch {
+      /* only the remembered layout is lost */
+    }
+  }, [panelLayout]);
+  const setInspectorTab = useCallback((pane: InspectorTab) => {
+    setPanelLayout((layout) => activatePane(layout, pane));
+  }, []);
+  const [draggingPane, setDraggingPane] = useState<PaneId | null>(null);
+  const [paneDrop, setPaneDrop] = useState<PaneDropTarget | null>(null);
+  const [paneMenu, setPaneMenu] = useState<{ pane: PaneId; at: { x: number; y: number }; anchor?: HTMLElement } | null>(null);
+  /** The element each panel's content is drawn into, inside its column. */
+  const [paneSlots, setPaneSlots] = useState<Partial<Record<PaneId, HTMLElement>>>({});
+  const paneSlotRefs = useMemo(() => {
+    const refs = {} as Record<PaneId, (el: HTMLElement | null) => void>;
+    for (const pane of PANE_IDS) {
+      refs[pane] = (el) =>
+        setPaneSlots((slots) => (slots[pane] === (el ?? undefined) ? slots : { ...slots, [pane]: el ?? undefined }));
+    }
+    return refs;
+  }, []);
+  const attachedLayersAt = attachedLayersGroup(panelLayout);
+  const paneShown = (pane: PaneId): boolean =>
+    isPaneShowing(panelLayout, pane) || (pane === 'layers' && !!attachedLayersAt && !panelLayout.attachedLayersFolded);
   const [wallEdit, setWallEdit] = useState<import('./wall-edit.js').WallEditSession | null>(null);
   const [wallPickIndex, setWallPickIndex] = useState<number | null>(null);
   const [wallEditGesture, setWallEditGesture] = useState<'push' | 'curve' | 'length'>('push');
@@ -1442,9 +1516,23 @@ export function App() {
     localStorage.setItem('groundplan:tool-dock-hidden', JSON.stringify(toolDockHidden));
   }, [toolDockHidden]);
 
+  // A column scrolls back to the top when its front panel changes, or when
+  // another plan or workspace is shown; the other columns keep their place.
+  const paneFrontsRef = useRef<string[]>([]);
+  useEffect(() => {
+    const fronts = allGroups(panelLayout).map((group) => group.active);
+    const columns = inspectorRef.current?.querySelectorAll<HTMLElement>('.dock-group-body');
+    columns?.forEach((column, i) => {
+      if (paneFrontsRef.current[i] !== fronts[i]) column.scrollTo({ top: 0 });
+    });
+    paneFrontsRef.current = fronts;
+  }, [panelLayout]);
   useEffect(() => {
     inspectorRef.current?.scrollTo({ top: 0 });
-  }, [doc?.path, inspectorTab, view]);
+    inspectorRef.current
+      ?.querySelectorAll<HTMLElement>('.dock-group-body')
+      .forEach((column) => column.scrollTo({ top: 0 }));
+  }, [doc?.path, view]);
 
   useEffect(() => {
     localStorage.setItem('groundplan:open-layer-groups', JSON.stringify([...openLayerGroups]));
@@ -1961,6 +2049,40 @@ export function App() {
       statusTimer.current = null;
     }, duration);
   }, []);
+
+  /** File-row actions shared by every list of plans (… menus). */
+  const duplicateRecent = useCallback(
+    (path: string) => {
+      void (async () => {
+        const reply = await api.duplicatePlanPath(path);
+        if (!reply.ok) {
+          notify(reply.reason ?? 'Could not duplicate that plan');
+          return;
+        }
+        if (reply.doc) {
+          adopt(reply.doc as Doc);
+          showStatus('Opened a copy: edit freely without touching the original', 4500);
+          refreshRecent();
+        }
+      })();
+    },
+    [adopt, notify, refreshRecent, showStatus],
+  );
+  const revealPath = useCallback(
+    (path: string) => {
+      api.revealInFolder(path).catch((error) => notify(error instanceof Error ? error.message : String(error)));
+    },
+    [notify],
+  );
+  const forgetRecent = useCallback(
+    (path: string) => {
+      void api.recentRemove(path).then(() => {
+        refreshRecent();
+        showStatus('Removed from recent plans. The file is untouched.');
+      });
+    },
+    [refreshRecent, showStatus],
+  );
 
   /** Says where a quarter-turn left the view. */
   const announceTurn = useCallback(
@@ -6194,6 +6316,266 @@ export function App() {
    * toggles (sheet, site plan, grid, stack markers, sightlines) that sat in a
    * row on the top bar; each is here by name, with its tick and its key.
    */
+  /* ── Docking the right-hand panels ─────────────────────────────────────
+   * Properties, Layers and Room are tabs in groups; groups stack top to
+   * bottom inside columns (panel-layout.ts). Drag a tab onto another group's
+   * tabs to join it, onto a group's body to add it as a tab there, or onto
+   * one of the Left / Right / Top / Bottom strips round a group's edges to
+   * dock it on that side. Right-click a tab (or View › Panel layout) for the
+   * same moves without dragging. */
+  const PANE_DRAG_TYPE = 'application/x-venuedraft-pane';
+  const paneIcon = (pane: PaneId): ReactNode =>
+    pane === 'properties' ? <IconEdit size={14} /> : pane === 'layers' ? <IconLayers size={14} /> : <IconDrawRect size={14} />;
+  const dropPane = (target: PaneDropTarget): void => {
+    const pane = draggingPane;
+    setDraggingPane(null);
+    setPaneDrop(null);
+    if (!pane || !canDropPane(panelLayout, pane, target)) return;
+    setPanelLayout((layout) => movePane(layout, pane, target));
+  };
+  const sameDrop = (a: PaneDropTarget | null, b: PaneDropTarget): boolean => !!a && JSON.stringify(a) === JSON.stringify(b);
+  const offerDrop = (event: ReactDragEvent, target: PaneDropTarget): void => {
+    if (!draggingPane || !canDropPane(panelLayout, draggingPane, target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    if (!sameDrop(paneDrop, target)) setPaneDrop(target);
+  };
+  const tabDropIndex = (event: ReactDragEvent<HTMLElement>): number => {
+    const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-pane-tab]')];
+    const at = tabs.findIndex((tab) => {
+      const box = tab.getBoundingClientRect();
+      return event.clientX < box.left + box.width / 2;
+    });
+    return at < 0 ? tabs.length : at;
+  };
+  const DOCK_SIDE_LABELS: Record<DockSide, string> = {
+    left: 'Dock left',
+    right: 'Dock right',
+    top: 'Dock top',
+    bottom: 'Dock bottom',
+  };
+  const groupName = (group: PanelGroup): string => group.panes.map((p) => PANE_LABELS[p]).join(' and ');
+  const paneMenuItems = (pane: PaneId): PlanMenuEntry[] => {
+    const from = groupOf(panelLayout, pane);
+    const entries: PlanMenuEntry[] = [{ id: 'pane-heading', heading: `${PANE_LABELS[pane]} panel` }];
+    if (!from) return entries;
+    for (const side of DOCK_SIDES) {
+      const target = sideTarget(from, side);
+      entries.push({
+        id: `pane-${side}`,
+        label: `${DOCK_SIDE_LABELS[side]}`,
+        disabled: !canDropPane(panelLayout, pane, target),
+        onSelect: () => setPanelLayout((layout) => movePane(layout, pane, target)),
+      });
+    }
+    panelLayout.columns.forEach((column, col) =>
+      column.forEach((group, row) => {
+        if (col === from.col && row === from.row) return;
+        entries.push({
+          id: `pane-join-${col}-${row}`,
+          label: `Add as a tab with ${groupName(group)}`,
+          onSelect: () => setPanelLayout((layout) => movePane(layout, pane, { kind: 'tab', col, row })),
+        });
+      }),
+    );
+    entries.push({ id: 'pane-sep', separator: true }, ...panelLayoutMenuItems());
+    return entries;
+  };
+  /** Move Layers out next to Properties on one side, keeping Properties in front. */
+  const dockLayersBy = (side: DockSide) =>
+    setPanelLayout((layout) => {
+      const at = groupOf(layout, 'properties');
+      if (!at) return layout;
+      return activatePane(movePane(layout, 'layers', sideTarget(at, side)), 'properties');
+    });
+  /** Shared by the tab menu and View › Panel layout. */
+  const panelLayoutMenuItems = (): PlanMenuEntry[] => {
+    const props = groupOf(panelLayout, 'properties');
+    const layers = groupOf(panelLayout, 'layers');
+    const layersAlone = !!layers && groupAt(panelLayout, layers)!.panes.length === 1;
+    const beside = !!props && !!layers && layersAlone && layers.col === props.col + 1 && panelLayout.columns[layers.col].length === 1;
+    const below = !!props && !!layers && layersAlone && layers.col === props.col && layers.row === props.row + 1;
+    return [
+      {
+        id: 'layers-under-properties',
+        label: 'Show Layers under Properties',
+        checked: panelLayout.layersUnderProperties,
+        onSelect: () => setPanelLayout((layout) => setLayersUnderProperties(layout, !layout.layersUnderProperties)),
+      },
+      {
+        id: 'layers-beside-properties',
+        label: 'Put Layers beside Properties',
+        checked: beside,
+        disabled: beside || !props || !canDropPane(panelLayout, 'layers', sideTarget(props, 'right')),
+        onSelect: () => dockLayersBy('right'),
+      },
+      {
+        id: 'layers-below-properties',
+        label: 'Put Layers below Properties',
+        checked: below,
+        disabled: below || !props || !canDropPane(panelLayout, 'layers', sideTarget(props, 'bottom')),
+        onSelect: () => dockLayersBy('bottom'),
+      },
+      {
+        id: 'reset-panel-layout',
+        label: 'Reset panel layout',
+        disabled: isDefaultPanelLayout(panelLayout),
+        onSelect: () => runCommand('view.panels-reset'),
+      },
+    ];
+  };
+  const renderPaneGroup = (group: PanelGroup, col: number, row: number, number: number, many: boolean): ReactNode => {
+    const at = { col, row };
+    const joinHere: PaneDropTarget = { kind: 'tab', col, row };
+    const attachedHere = attachedLayersAt?.col === col && attachedLayersAt.row === row;
+    const ownSlots = group.panes.filter((pane) => !(pane === 'layers' && attachedLayersAt));
+    const isJoinTarget = sameDrop(paneDrop, joinHere);
+    const dropIndex = paneDrop?.kind === 'tab' && paneDrop.col === col && paneDrop.row === row ? paneDrop.index : undefined;
+    return (
+      <section
+        key={group.panes.join('+')}
+        className={`dock-group${isJoinTarget ? ' is-drop-target' : ''}`}
+        aria-label={`${groupName(group)} panel`}
+        onDragOver={(event) => offerDrop(event, joinHere)}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaneDrop(null);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          dropPane(joinHere);
+        }}
+      >
+        <nav
+          className="inspector-tabs"
+          aria-label={many ? `Plan inspector, panel group ${number}` : 'Plan inspector'}
+          onDragOver={(event) => offerDrop(event, { kind: 'tab', col, row, index: tabDropIndex(event) })}
+          onDrop={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            dropPane({ kind: 'tab', col, row, index: tabDropIndex(event) });
+          }}
+        >
+          {group.panes.map((pane, ti) => (
+            <button
+              key={pane}
+              type="button"
+              data-pane-tab={pane}
+              className={`${group.active === pane ? 'active' : ''}${dropIndex === ti ? ' is-drop-before' : ''}${
+                dropIndex === group.panes.length && ti === group.panes.length - 1 ? ' is-drop-after' : ''
+              }${draggingPane === pane ? ' is-dragging' : ''}`}
+              draggable
+              title="Drag to dock left, right, top or bottom · right-click for layout"
+              onDragStart={(event) => {
+                event.dataTransfer.setData(PANE_DRAG_TYPE, pane);
+                event.dataTransfer.effectAllowed = 'move';
+                // Changing the DOM inside dragstart cancels the drag in
+                // Chromium, so the drop zones appear a tick later.
+                window.setTimeout(() => setDraggingPane(pane), 0);
+              }}
+              onDragEnd={() => {
+                setDraggingPane(null);
+                setPaneDrop(null);
+              }}
+              onClick={() => setInspectorTab(pane)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                setPaneMenu({ pane, at: { x: event.clientX, y: event.clientY }, anchor: event.currentTarget });
+              }}
+              aria-current={group.active === pane ? 'page' : undefined}
+            >
+              <span className="inspector-tab-icon" aria-hidden>
+                {paneIcon(pane)}
+              </span>
+              <span>{PANE_LABELS[pane]}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="dock-group-body">
+          {ownSlots.map((pane) => (
+            <div key={pane} ref={paneSlotRefs[pane]} className="dock-pane" data-pane={pane} hidden={group.active !== pane} />
+          ))}
+          {attachedHere && (
+            <div className={`dock-attached${panelLayout.attachedLayersFolded ? ' is-folded' : ''}`}>
+              <div className="dock-attached-head">
+                <button
+                  type="button"
+                  className="dock-attached-fold"
+                  aria-expanded={!panelLayout.attachedLayersFolded}
+                  onClick={() => setPanelLayout((layout) => setAttachedLayersFolded(layout, !layout.attachedLayersFolded))}
+                >
+                  <IconChevronDown size={11} />
+                  <span>Layers</span>
+                </button>
+                <button
+                  type="button"
+                  className="dock-attached-action"
+                  aria-label="Put Layers beside Properties"
+                  data-tooltip="Put Layers beside Properties"
+                  disabled={!canDropPane(panelLayout, 'layers', sideTarget(at, 'right'))}
+                  onClick={() => dockLayersBy('right')}
+                >
+                  <IconSideBySide size={14} />
+                </button>
+                <button
+                  type="button"
+                  className="dock-attached-action"
+                  aria-label="Stop showing Layers under Properties"
+                  data-tooltip="Stop showing Layers here (View › Panel layout brings it back)"
+                  onClick={() => setPanelLayout((layout) => setLayersUnderProperties(layout, false))}
+                >
+                  <IconClose size={12} />
+                </button>
+              </div>
+              <div
+                ref={paneSlotRefs.layers}
+                className="dock-pane"
+                data-pane="layers"
+                hidden={panelLayout.attachedLayersFolded}
+              />
+            </div>
+          )}
+        </div>
+        {draggingPane &&
+          DOCK_SIDES.map((side) => {
+            const target = sideTarget(at, side);
+            if (!canDropPane(panelLayout, draggingPane, target)) return null;
+            return (
+              <div
+                key={side}
+                className={`dock-split-zone is-${side}${sameDrop(paneDrop, target) ? ' is-active' : ''}`}
+                aria-hidden
+                onDragOver={(event) => offerDrop(event, target)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dropPane(target);
+                }}
+              >
+                <span>{DOCK_SIDE_LABELS[side]}</span>
+              </div>
+            );
+          })}
+      </section>
+    );
+  };
+  const renderPaneColumns = (): ReactNode => {
+    const many = allGroups(panelLayout).length > 1;
+    let number = 0;
+    return (
+      <div
+        className={`dock-columns${draggingPane ? ' is-dragging-pane' : ''}`}
+        data-columns={panelLayout.columns.length}
+      >
+        {panelLayout.columns.map((column, col) => (
+          <div key={column.map((g) => g.panes.join('+')).join('/')} className="dock-column">
+            {column.map((group, row) => renderPaneGroup(group, col, row, ++number, many))}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   const viewMenuItems = (): PlanMenuEntry[] => [
     { id: 'show-heading', heading: 'Show on plan' },
     { id: 'grid', label: 'Grid', shortcut: hint('view.grid'), checked: showGrid, onSelect: () => runCommand('view.grid') },
@@ -6229,6 +6611,7 @@ export function App() {
       ],
     },
     { id: 'sep-chrome', separator: true },
+    { id: 'panel-layout', label: 'Panel layout', submenu: panelLayoutMenuItems() },
     { id: 'panels', label: 'Hide panels', shortcut: hint('view.panels'), onSelect: () => runCommand('view.panels') },
     { id: 'present', label: 'Present', shortcut: hint('view.present'), onSelect: () => runCommand('view.present') },
   ];
@@ -6636,6 +7019,80 @@ export function App() {
     [doc, view, welcomeMode, shellMode],
   );
 
+  // Tell a Stream Deck which page fits what is on screen: the item page while
+  // something is selected, walls while editing the room, view while panning,
+  // the number pad while the calculator is open.
+  const handOn = isPressed(tool, HAND);
+  useEffect(() => {
+    api.reportControlContext(
+      pickControlContext({
+        calculator: calculatorOpen,
+        wallEditing: Boolean(wallEditLive),
+        selection: selectedIds.length,
+        panning: handOn,
+      }),
+    );
+  }, [calculatorOpen, wallEditLive, selectedIds.length, handOn]);
+
+  /**
+   * The picked wall's +1″ / −1″ (Push, Length or Curve, as chosen), and
+   * stepping the pick between walls. Kept in a ref so the toolbar and the
+   * command handler (Stream Deck and Loupedeck buttons) share one copy.
+   */
+  const wallActionsRef = useRef({ nudge: (_sign: 1 | -1) => {}, step: (_by: 1 | -1) => {} });
+  wallActionsRef.current = {
+    nudge: (sign) => {
+      const index = wallPickIndex ?? wallEdit?.selected;
+      const wall = index != null ? wallEdit?.walls.find((entry) => entry.index === index) : null;
+      if (index == null || !wall) {
+        showStatus('Pick a wall first', 2000);
+        return;
+      }
+      void (async () => {
+        let reply;
+        if (wallEditGesture === 'length') {
+          reply = await api.roomWallLength(index, Math.max(UNITS_PER_INCH, wall.length + sign * UNITS_PER_INCH));
+        } else if (wallEditGesture === 'push') {
+          reply = await api.roomWallOffset(index, sign * UNITS_PER_INCH);
+        } else {
+          const dx = wall.endX - wall.startX;
+          const dy = wall.endY - wall.startY;
+          const chord = Math.hypot(dx, dy) || 1;
+          const nx = dy / chord;
+          const ny = -dx / chord;
+          const bulge = wall.bulge ?? 0;
+          const existing = bulge ? (bulge * chord) / 2 : 0;
+          const next = existing + sign * UNITS_PER_INCH;
+          if (Math.abs(next) < 1) reply = await api.roomCurve(index, 0);
+          else {
+            reply = await api.roomCurveThrough(index, {
+              x: (wall.startX + wall.endX) / 2 + nx * next,
+              y: (wall.startY + wall.endY) / 2 + ny * next,
+            });
+          }
+        }
+        if (!reply.ok) {
+          notify(reply.reason ?? 'That wall could not be changed');
+          return;
+        }
+        if (reply.doc) setDoc(reply.doc as Doc);
+        showStatus(`Wall ${index + 1} · ${sign > 0 ? '+' : '−'}1″`);
+      })();
+    },
+    step: (by) => {
+      const walls = wallEdit?.walls ?? [];
+      if (!walls.length) {
+        showStatus('Open Edit room to pick walls', 2000);
+        return;
+      }
+      const current = wallPickIndex ?? wallEdit?.selected ?? walls[0]!.index;
+      const at = Math.max(0, walls.findIndex((entry) => entry.index === current));
+      const next = walls[(at + by + walls.length) % walls.length]!;
+      setWallPickIndex(next.index);
+      showStatus(`Wall ${next.index + 1} selected · ${wallEditGesture}`, 2000);
+    },
+  };
+
   const runCommand = useCallback(
     (id: CommandId) => {
       if (id !== 'palette.open') setLastCommandId(id);
@@ -6705,6 +7162,32 @@ export function App() {
         case 'view.fit':
           setFitToken((t) => t + 1);
           return;
+        case 'view.zoom-in':
+          setZoomRequest((r) => ({ factor: 1.3, n: r.n + 1 }));
+          return;
+        case 'view.zoom-out':
+          setZoomRequest((r) => ({ factor: 1 / 1.3, n: r.n + 1 }));
+          return;
+        case 'wall.push':
+        case 'wall.length':
+        case 'wall.curve': {
+          const gesture = id === 'wall.push' ? 'push' : id === 'wall.length' ? 'length' : 'curve';
+          setWallEditGesture(gesture);
+          showStatus(`Wall editing: ${gesture}`, 1600);
+          return;
+        }
+        case 'wall.nudge-out':
+          wallActionsRef.current.nudge(1);
+          return;
+        case 'wall.nudge-in':
+          wallActionsRef.current.nudge(-1);
+          return;
+        case 'wall.next':
+          wallActionsRef.current.step(1);
+          return;
+        case 'wall.previous':
+          wallActionsRef.current.step(-1);
+          return;
         case 'view.rotate-left':
           announceTurn(turnView(-90, 'by'));
           return;
@@ -6762,6 +7245,11 @@ export function App() {
           return;
         case 'view.present':
           setChrome((current) => (current === 'present' ? 'normal' : 'present'));
+          return;
+        case 'view.panels-reset':
+          setPanelLayout((layout) => resetPanelLayout(layout));
+          setRightPanel(true);
+          showStatus('Panel layout reset', 2200);
           return;
         case 'view.focus-layer-exit':
           setIsolationFocusIds(null);
@@ -6862,6 +7350,9 @@ export function App() {
         case 'help.shortcuts':
           setShortcutsOpen(true);
           return;
+        case 'help.whats-new':
+          setChangelogOpen(true);
+          return;
         case 'guide.open':
           setGuideTab('quick');
           setGuideOpen(true);
@@ -6901,6 +7392,12 @@ export function App() {
           return;
         case 'edit.rotate-cw':
           void rotateSelection(90);
+          return;
+        case 'edit.rotate-15':
+          void rotateSelection(15);
+          return;
+        case 'edit.rotate-ccw-15':
+          void rotateSelection(-15);
           return;
         case 'edit.rotate-ccw':
           void rotateSelection(-90);
@@ -7271,9 +7768,12 @@ export function App() {
         </div>
       )}
 
-      <UpdateProgressCard subscribe={api.onUpdateProgress} />
+      <UpdateProgressCard subscribe={api.onUpdateProgress} onRestart={() => void api.restartToUpdate?.()} />
       <ControlSurfaceOffer />
       <RenameNotice />
+      <WhatsNewBanner onLearnMore={() => setChangelogOpen(true)} />
+      <ChangelogDialog open={changelogOpen} version={appVersion} onClose={closeChangelog} />
+      <UpdateOfferDialog />
       <GuidePanel
         open={guideOpen}
         tab={guideTab}
@@ -7396,6 +7896,12 @@ export function App() {
             setOpenPlanChooserOpen(false);
             void load(path);
           }}
+          onDuplicatePath={(path) => {
+            setOpenPlanChooserOpen(false);
+            duplicateRecent(path);
+          }}
+          onRevealPath={revealPath}
+          onForgetPath={forgetRecent}
         />
       )}
 
@@ -8211,7 +8717,7 @@ export function App() {
                 <IconMagnet />
                 <span>Snap</span>
               </button>
-              <select
+              <Select
                 className="toolbar-select"
                 value={SNAP_STEPS.some(([value]) => value === snapStep) ? snapStep : snapStep || 0}
                 onChange={(e) => commitSnapStep(Number(e.target.value))}
@@ -8227,7 +8733,7 @@ export function App() {
                 {!SNAP_STEPS.some(([value]) => value === snapStep) && snapStep > 0 && (
                   <option value={snapStep}>Custom</option>
                 )}
-              </select>
+              </Select>
             </div>
 
             {/* Event layout, drawing tools, and wall edit live in Setup / Draw / room.edit — not the ribbon. */}
@@ -8432,7 +8938,7 @@ export function App() {
                 />
               </label>
               <div className="object-tools-group">
-                <select
+                <Select
                   className="object-tools-arrange"
                   value=""
                   disabled={!doc?.editable}
@@ -8470,7 +8976,7 @@ export function App() {
                     <option value="distribute-horizontal" disabled={selectedIds.length < 3}>Space evenly across</option>
                     <option value="distribute-vertical" disabled={selectedIds.length < 3}>Space evenly down</option>
                   </optgroup>
-                </select>
+                </Select>
               </div>
               <div className="object-tools-group object-tools-actions">
                 <button
@@ -8534,81 +9040,8 @@ export function App() {
                   return Boolean(wall?.curved);
                 })()}
                 editable={Boolean(doc?.editable)}
-                onNudgeIn={() => {
-                  const index = wallPickIndex ?? wallEdit?.selected;
-                  const wall =
-                    index != null ? wallEdit?.walls.find((entry) => entry.index === index) : null;
-                  if (index == null || !wall) return;
-                  void (async () => {
-                    let reply;
-                    if (wallEditGesture === 'length') {
-                      reply = await api.roomWallLength(
-                        index,
-                        Math.max(UNITS_PER_INCH, wall.length - UNITS_PER_INCH),
-                      );
-                    } else if (wallEditGesture === 'push') {
-                      reply = await api.roomWallOffset(index, -UNITS_PER_INCH);
-                    } else {
-                      const dx = wall.endX - wall.startX;
-                      const dy = wall.endY - wall.startY;
-                      const chord = Math.hypot(dx, dy) || 1;
-                      const nx = dy / chord;
-                      const ny = -dx / chord;
-                      const bulge = wall.bulge ?? 0;
-                      const existing = bulge ? (bulge * chord) / 2 : 0;
-                      const next = existing - UNITS_PER_INCH;
-                      if (Math.abs(next) < 1) reply = await api.roomCurve(index, 0);
-                      else {
-                        reply = await api.roomCurveThrough(index, {
-                          x: (wall.startX + wall.endX) / 2 + nx * next,
-                          y: (wall.startY + wall.endY) / 2 + ny * next,
-                        });
-                      }
-                    }
-                    if (!reply.ok) {
-                      notify(reply.reason ?? 'That wall could not be changed');
-                      return;
-                    }
-                    if (reply.doc) setDoc(reply.doc as Doc);
-                    showStatus(`Wall ${index + 1} · −1″`);
-                  })();
-                }}
-                onNudgeOut={() => {
-                  const index = wallPickIndex ?? wallEdit?.selected;
-                  const wall =
-                    index != null ? wallEdit?.walls.find((entry) => entry.index === index) : null;
-                  if (index == null || !wall) return;
-                  void (async () => {
-                    let reply;
-                    if (wallEditGesture === 'length') {
-                      reply = await api.roomWallLength(index, wall.length + UNITS_PER_INCH);
-                    } else if (wallEditGesture === 'push') {
-                      reply = await api.roomWallOffset(index, UNITS_PER_INCH);
-                    } else {
-                      const dx = wall.endX - wall.startX;
-                      const dy = wall.endY - wall.startY;
-                      const chord = Math.hypot(dx, dy) || 1;
-                      const nx = dy / chord;
-                      const ny = -dx / chord;
-                      const bulge = wall.bulge ?? 0;
-                      const existing = bulge ? (bulge * chord) / 2 : 0;
-                      const next = existing + UNITS_PER_INCH;
-                      if (Math.abs(next) < 1) reply = await api.roomCurve(index, 0);
-                      else {
-                        reply = await api.roomCurveThrough(index, {
-                          x: (wall.startX + wall.endX) / 2 + nx * next,
-                          y: (wall.startY + wall.endY) / 2 + ny * next,
-                        });
-                      }
-                    }
-                    if (!reply.ok) {
-                      notify(reply.reason ?? 'That wall could not be changed');
-                      return;
-                    }
-                    if (reply.doc) setDoc(reply.doc as Doc);
-                    showStatus(`Wall ${index + 1} · +1″`);
-                  })();
-                }}
+                onNudgeIn={() => wallActionsRef.current.nudge(-1)}
+                onNudgeOut={() => wallActionsRef.current.nudge(1)}
                 onStraighten={() => {
                   const index = wallPickIndex ?? wallEdit?.selected;
                   if (index == null) return;
@@ -8786,7 +9219,14 @@ export function App() {
         }${planDock ? ' is-plan-dock' : ''}${planDock && !dockOpen ? ' is-dock-closed' : ''}${
           planDock && leftShown ? ' is-left-open' : ''
         }${planDock && inspectorShown ? ' is-right-open' : ''}`}
-        style={planDock ? ({ '--dock-w': `${Math.round(dockWidth)}px` } as CSSProperties) : undefined}
+        style={
+          planDock
+            ? ({
+                '--dock-w': `${Math.round(dockWidth)}px`,
+                '--inspector-w': `${inspectorWidthFor(panelLayout)}px`,
+              } as CSSProperties)
+            : undefined
+        }
       >
         {planDock && dockOpen && (
           <button
@@ -9467,41 +9907,54 @@ export function App() {
                         <ul className="file-list plan-folder-plan-list">
                           {visibleFolderPlans.map((plan) => (
                             <li className={`plan-folder-plan${plan.missing ? ' is-missing' : ''}`} key={plan.path}>
-                              <button
-                                className={doc?.path === plan.path ? 'active' : ''}
-                                onClick={() => load(plan.path)}
-                                disabled={plan.missing || busy}
+                              <FileRow
+                                path={plan.path}
+                                name={plan.name}
+                                extension={plan.extension}
+                                size={plan.missing ? undefined : plan.size}
+                                active={doc?.path === plan.path}
+                                unavailable={plan.missing}
+                                disabled={busy}
+                                badge={
+                                  <span className={`plan-folder-status is-${plan.status}`}>
+                                    {plan.status === 'review'
+                                      ? 'In review'
+                                      : plan.status[0].toUpperCase() + plan.status.slice(1)}
+                                  </span>
+                                }
+                                detail={plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}
                                 title={
                                   plan.missing
                                     ? `${plan.unavailableMessage ?? 'Original file not found'}:\n${plan.path}`
                                     : `${plan.path}\n${formatBytes(plan.size)}`
                                 }
-                              >
-                                {plan.missing ? <IconWarning size={14} /> : <IconFile size={14} />}
-                                <span className="recent-copy">
-                                  <span className="recent-name">{plan.name.replace(/\.[^.]+$/, '')}</span>
-                                  <span className="recent-meta">
-                                    <span>{plan.missing ? plan.unavailableMessage ?? 'Original file missing' : plan.sourceFolder}</span>
-                                    <span aria-hidden="true">·</span>
-                                    <span>{plan.extension}</span>
-                                    <span className={`plan-folder-status is-${plan.status}`}>
-                                      {plan.status === 'review'
-                                        ? 'In review'
-                                        : plan.status[0].toUpperCase() + plan.status.slice(1)}
-                                    </span>
-                                  </span>
-                                </span>
-                                {plan.starred && <span className="plan-folder-plan-star" title="Starred"><IconStar size={12} filled /></span>}
-                              </button>
-                              <button
-                                className="plan-folder-remove-plan"
-                                onClick={() => void removePlanFromSelectedFolder(plan.path)}
-                                title="Remove from this folder (does not delete the file)"
-                                aria-label={`Remove ${plan.name} from ${selectedPlanFolder.name}`}
-                                disabled={busy}
-                              >
-                                <IconTrash size={12} />
-                              </button>
+                                onOpen={() => void load(plan.path)}
+                                onReveal={plan.missing ? undefined : () => revealPath(plan.path)}
+                                actions={[
+                                  { id: 'duplicate', label: 'Start from this (open a copy)', disabled: plan.missing, onSelect: () => duplicateRecent(plan.path) },
+                                  {
+                                    id: 'remove-from-folder',
+                                    label: `Remove from ${selectedPlanFolder.name}`,
+                                    danger: true,
+                                    disabled: busy,
+                                    onSelect: () => void removePlanFromSelectedFolder(plan.path),
+                                  },
+                                ]}
+                                trailing={
+                                  <>
+                                    {plan.starred && <span className="plan-folder-plan-star" title="Starred"><IconStar size={12} filled /></span>}
+                                    <button
+                                      className="plan-folder-remove-plan"
+                                      onClick={() => void removePlanFromSelectedFolder(plan.path)}
+                                      title="Remove from this folder (does not delete the file)"
+                                      aria-label={`Remove ${plan.name} from ${selectedPlanFolder.name}`}
+                                      disabled={busy}
+                                    >
+                                      <IconTrash size={12} />
+                                    </button>
+                                  </>
+                                }
+                              />
                             </li>
                           ))}
                           {visibleFolderPlans.length === 0 && (
@@ -9544,14 +9997,16 @@ export function App() {
                   <ul className="file-list">
                     {filtered.map((entry) => (
                       <li key={entry.path}>
-                        <button
-                          className={doc?.path === entry.path ? 'active' : ''}
-                          onClick={() => load(entry.path)}
-                          title={entry.path}
-                        >
-                          <IconFile size={13} />
-                          <span className="fname">{entry.name.replace(/\.[^.]+$/, '')}</span>
-                        </button>
+                        <FileRow
+                          path={entry.path}
+                          name={entry.name}
+                          extension={entry.extension}
+                          size={entry.size}
+                          active={doc?.path === entry.path}
+                          onOpen={() => void load(entry.path)}
+                          onReveal={() => revealPath(entry.path)}
+                          actions={[{ id: 'duplicate', label: 'Start from this (open a copy)', onSelect: () => duplicateRecent(entry.path) }]}
+                        />
                       </li>
                     ))}
                     {filtered.length === 0 && (
@@ -9831,27 +10286,27 @@ export function App() {
                     <ul className="file-list recent-list">
                       {recent.map((entry) => (
                         <li key={entry.path}>
-                          <button
-                            className={`recent-file${doc?.path === entry.path ? ' active' : ''}${entry.unavailable ? ' is-unavailable' : ''}`}
-                            onClick={() => load(entry.path)}
-                            disabled={!!entry.unavailable}
+                          <FileRow
+                            className="recent-file"
+                            path={entry.path}
+                            name={entry.name}
+                            extension={entry.extension}
+                            size={entry.unavailable ? undefined : entry.size}
+                            detail={entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}
+                            active={doc?.path === entry.path}
+                            unavailable={!!entry.unavailable}
                             title={
                               entry.unavailable
                                 ? `${entry.unavailableMessage}\n${entry.path}`
-                                : `${entry.path}\n${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
+                                : `${entry.path}\n${entry.folder} · ${formatBytes(entry.size)} · Opened ${formatRecentTime(entry.openedAt).toLowerCase()}`
                             }
-                          >
-                            {entry.unavailable ? <IconWarning size={14} /> : <IconFile size={14} />}
-                            <span className="recent-copy">
-                              <span className="recent-name">{entry.name.replace(/\.[^.]+$/, '')}</span>
-                              <span className="recent-meta">
-                                <span>{entry.folder}</span>
-                                <span aria-hidden="true">·</span>
-                                <span>{entry.unavailable ? entry.unavailableMessage : formatRecentTime(entry.openedAt)}</span>
-                              </span>
-                            </span>
-                            <span className="recent-ext">{entry.extension}</span>
-                          </button>
+                            onOpen={() => void load(entry.path)}
+                            onReveal={() => revealPath(entry.path)}
+                            actions={[
+                              { id: 'duplicate', label: 'Start from this (open a copy)', disabled: !!entry.unavailable, onSelect: () => duplicateRecent(entry.path) },
+                              { id: 'forget', label: 'Remove from recent plans', danger: true, onSelect: () => forgetRecent(entry.path) },
+                            ]}
+                          />
                         </li>
                       ))}
                       {recent.length === 0 && (
@@ -10248,6 +10703,7 @@ export function App() {
               background={planBackground}
               sightlineMarkers={sightlineMarkers}
               fitToken={fitToken}
+              zoomRequest={zoomRequest}
               viewRotation={viewRotation}
               onViewRotationChange={(degrees) => turnView(degrees)}
               levelLabels={levelLabels}
@@ -10605,20 +11061,9 @@ export function App() {
               onOpenFolder={() => void openFolder()}
               onImportPdf={() => setPdfImportOpen(true)}
               onOpenPath={(path) => void load(path)}
-              onDuplicatePath={(path) => {
-                void (async () => {
-                  const reply = await api.duplicatePlanPath(path);
-                  if (!reply.ok) {
-                    notify(reply.reason ?? 'Could not duplicate that plan');
-                    return;
-                  }
-                  if (reply.doc) {
-                    adopt(reply.doc as Doc);
-                    showStatus('Opened a copy: edit freely without touching the original', 4500);
-                    refreshRecent();
-                  }
-                })();
-              }}
+              onDuplicatePath={duplicateRecent}
+              onRevealPath={revealPath}
+              onForgetPath={forgetRecent}
               onOpenFolderWorkspace={(folderId) => {
                 if (folderId) setSelectedPlanFolderId(folderId);
                 setPlanFolderWorkspaceOpen(true);
@@ -10779,11 +11224,11 @@ export function App() {
                       </div>
                       <div className="field">
                         <label htmlFor="p-paper">Paper size</label>
-                        <select id="p-paper" value={printPaper} onChange={(event) => setPrintPaper(event.target.value)}>
+                        <Select id="p-paper" value={printPaper} onChange={(event) => setPrintPaper(event.target.value)}>
                           {Object.entries(PRINT_PAPERS).map(([id, paper]) => (
                             <option value={id} key={id}>{paper.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                       <div className="print-orientation" role="group" aria-label="Page orientation">
                         {([false, true] as const).map((landscape) => (
@@ -10808,11 +11253,11 @@ export function App() {
                       </div>
                       <div className="field">
                         <label htmlFor="p-scale">Scale</label>
-                        <select id="p-scale" value={printScale} onChange={(event) => setPrintScale(event.target.value)}>
+                        <Select id="p-scale" value={printScale} onChange={(event) => setPrintScale(event.target.value)}>
                           {PRINT_SCALES.map((scale) => (
                             <option value={scale.id} key={scale.id}>{scale.label}</option>
                           ))}
-                        </select>
+                        </Select>
                       </div>
                     </div>
 
@@ -11513,7 +11958,7 @@ export function App() {
           aria-label="Properties and layers inspector"
           tabIndex={inspectorShown && !welcomeMode ? 0 : -1}
         >
-          <div className="dock-body">
+          <div className={`dock-body${view !== 'inventory' && view !== 'gear' && doc ? ' is-paned' : ''}`}>
           {view === 'inventory' ? (
             <>
               <div className="section">
@@ -11640,31 +12085,6 @@ export function App() {
                     the panel, so the name it repeated was the one piece of
                     text guaranteed to be truncated. The editable badge it
                     carried moved to the titlebar's trailing slot. */}
-                <nav className="inspector-tabs" aria-label="Plan inspector">
-                  {([
-                    { id: 'properties', label: 'Properties', icon: <IconEdit size={14} /> },
-                    { id: 'layers', label: 'Layers', icon: <IconLayers size={14} /> },
-                    { id: 'room', label: 'Room', icon: <IconDrawRect size={14} /> },
-                  ] as const).map(({ id, label, icon }) => (
-                    <button
-                      key={id}
-                      className={inspectorTab === id ? 'active' : ''}
-                      onClick={() => {
-                        if (id === 'room') {
-                          setInspectorTab('room');
-                          return;
-                        }
-                        setInspectorTab(id);
-                      }}
-                      aria-current={inspectorTab === id ? 'page' : undefined}
-                    >
-                      <span className="inspector-tab-icon" aria-hidden>
-                        {icon}
-                      </span>
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </nav>
 
                 {/* Only when it has something to say: a tool at work or a
                     selection. With nothing selected it repeated "Nothing
@@ -11737,8 +12157,9 @@ export function App() {
                 </div>
                 )}
               </div>
+              {renderPaneColumns()}
 
-              {inspectorTab === 'properties' && (
+              {paneSlots.properties && paneShown('properties') && createPortal(
                 <>
               <div
                 className={`section selected-item-section${selectedIds.length ? ' has-selection' : ''}`}
@@ -12015,7 +12436,7 @@ export function App() {
                       </div>
                       <div className="field">
                         <label htmlFor="table-num-order">Order</label>
-                        <select
+                        <Select
                           id="table-num-order"
                           value={tableNumberOrder}
                           disabled={!doc.editable}
@@ -12033,7 +12454,7 @@ export function App() {
                           <option value="top-bottom">Top → bottom</option>
                           <option value="right-left">Right → left</option>
                           <option value="bottom-top">Bottom → top</option>
-                        </select>
+                        </Select>
                       </div>
                       <div className="field" style={{ justifyContent: 'flex-end' }}>
                         <button
@@ -13015,7 +13436,7 @@ export function App() {
                         {(canResizeSelection || canPositionSelection) && (
                           <div className="field">
                             <label htmlFor="drawing-units">Units</label>
-                            <select
+                            <Select
                               id="drawing-units"
                               value={unitSystem}
                               onChange={(e) => setDrawingUnits(e.target.value === 'metric' ? 'metric' : 'imperial')}
@@ -13023,7 +13444,7 @@ export function App() {
                             >
                               <option value="imperial">Feet &amp; inches</option>
                               <option value="metric">Metres &amp; centimetres</option>
-                            </select>
+                            </Select>
                           </div>
                         )}
 
@@ -13470,9 +13891,9 @@ export function App() {
               </div>
               )}
                 </>
-              )}
+              , paneSlots.properties)}
 
-              {inspectorTab === 'room' && (
+              {paneSlots.room && paneShown('room') && createPortal(
                 <div className="section room-inspect-gate">
                   <div className="section-title">
                     <span>Room</span>
@@ -13518,9 +13939,9 @@ export function App() {
                     </button>
                   </div>
                 </div>
-              )}
+              , paneSlots.room)}
 
-              {inspectorTab === 'layers' && (
+              {paneSlots.layers && paneShown('layers') && createPortal(
                 <>
               <div className="section layer-manager">
                 {/* Two stat tiles used to sit under this heading, in a 60px
@@ -13893,7 +14314,7 @@ export function App() {
               </div>
 
                 </>
-              )}
+              , paneSlots.layers)}
             </>
           ) : (
             <div className="inspector-empty">
@@ -13920,6 +14341,15 @@ export function App() {
             onClose={closeContextMenu}
             label={contextMenu.kind === 'layer' ? 'Layer actions' : 'Plan actions'}
             items={contextMenu.kind === 'layer' ? layerMenuItems(contextMenu.layerId) : planMenuItems(contextMenu)}
+          />
+        )}
+        {paneMenu && (
+          <PlanContextMenu
+            at={paneMenu.at}
+            anchorEl={paneMenu.anchor}
+            onClose={() => setPaneMenu(null)}
+            label={`${PANE_LABELS[paneMenu.pane]} panel layout`}
+            items={paneMenuItems(paneMenu.pane)}
           />
         )}
         {toolbarMenu && (

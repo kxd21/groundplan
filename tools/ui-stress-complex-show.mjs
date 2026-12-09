@@ -543,7 +543,7 @@ await click({ text: 'Inspect' }, 'inspector:toggle');
 await sleep(120);
 for (const tab of ['Properties', 'Room', 'Layers']) {
   const hit = await ev(`(() => {
-    const b = [...document.querySelectorAll('button,[role=tab]')].find((el) => (el.textContent || '').trim() === ${JSON.stringify(tab)});
+    const b = document.querySelector('[data-pane-tab=' + ${JSON.stringify(tab.toLowerCase())} + ']');
     if (!b) return false;
     b.click();
     return true;

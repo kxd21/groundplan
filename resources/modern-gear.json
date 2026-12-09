@@ -318,7 +318,7 @@
       "Parameters": "16,384",
       "Outputs": "6 x 5-pin XLR",
       "Note": "Folded; deeper in use",
-      "Source": "grandMA3 light \u2014 854 x 539 x 181 mm folded, 33 kg"
+      "Source": "grandMA3 light — 854 x 539 x 181 mm folded, 33 kg"
     },
     "tags": [
       "researched"
@@ -367,7 +367,7 @@
     "specifications": {
       "Channels": "72",
       "Type": "Digital mixing console",
-      "Source": "DiGiCo SD12 data sheet \u2014 1124 x 795 x 389 mm, 42 kg"
+      "Source": "DiGiCo SD12 data sheet — 1124 x 795 x 389 mm, 42 kg"
     },
     "tags": [
       "researched"
@@ -409,7 +409,7 @@
     "category": "moving-light",
     "weightLb": 72.9,
     "specifications": {
-      "Source": "Chauvet Maverick MK3 Spot \u2014 weight published, footprint not found",
+      "Source": "Chauvet Maverick MK3 Spot — weight published, footprint not found",
       "Colour": "CMY"
     },
     "tags": [
@@ -523,7 +523,7 @@
     },
     "weightLb": 14.4,
     "specifications": {
-      "Source": "Martin MAC Aura XB specifications \u2014 302 mm across yoke, 163 mm head depth, 6.5 kg",
+      "Source": "Martin MAC Aura XB specifications — 302 mm across yoke, 163 mm head depth, 6.5 kg",
       "Type": "Moving head wash with zoom"
     },
     "tags": [
@@ -636,7 +636,7 @@
     },
     "weightLb": 79.4,
     "specifications": {
-      "Source": "Robe BMFL Spot datasheet \u2014 483 x 335 x 813 mm, 36 kg",
+      "Source": "Robe BMFL Spot datasheet — 483 x 335 x 813 mm, 36 kg",
       "Type": "Moving head spot"
     },
     "tags": [
@@ -752,7 +752,7 @@
       "Brightness": "31,000 lumens",
       "Resolution": "4K UHD / WQXGA",
       "Light": "3-chip DLP laser phosphor",
-      "Source": "Barco UDX-4K32 spec sheet \u2014 660 x 830 x 350 mm, 92 kg"
+      "Source": "Barco UDX-4K32 spec sheet — 660 x 830 x 350 mm, 92 kg"
     },
     "tags": [
       "researched",
@@ -890,7 +890,7 @@
       "Type": "3-way passive line array",
       "Dispersion": "80 degrees",
       "Max SPL": "142 dB",
-      "Source": "d&b V-Series brochure \u2014 310 x 700 x 460 mm (H x W x D), 34 kg"
+      "Source": "d&b V-Series brochure — 310 x 700 x 460 mm (H x W x D), 34 kg"
     },
     "tags": [
       "researched",
@@ -932,7 +932,7 @@
       "Type": "3-way active line array",
       "Low frequency": "Dual 12 inch",
       "Max SPL": "147 dB",
-      "Source": "L-Acoustics K2 specifications \u2014 1350 x 350 x 520 mm, 56 kg"
+      "Source": "L-Acoustics K2 specifications — 1350 x 350 x 520 mm, 56 kg"
     },
     "tags": [
       "researched",
@@ -973,7 +973,7 @@
     "specifications": {
       "Type": "Compact linear line array",
       "Power": "Self-powered",
-      "Source": "Meyer Sound LEOPARD datasheet \u2014 26.93 x 11.11 x 21.66 in, 75 lb"
+      "Source": "Meyer Sound LEOPARD datasheet — 26.93 x 11.11 x 21.66 in, 75 lb"
     },
     "tags": [
       "researched",
@@ -1003,7 +1003,7 @@
     "id": "gp:truss:global-truss-f34-1-64ft",
     "manufacturer": "Global Truss",
     "model": "F34 1.64 ft",
-    "name": "Global Truss F34 12\" \u2014 1.64 ft",
+    "name": "Global Truss F34 12\" — 1.64 ft",
     "category": "truss",
     "dimensions": {
       "width": 196.8,
@@ -1014,7 +1014,7 @@
       "Section": "12 inch square",
       "Tube": "2 inch OD",
       "Bracing": "20 mm diagonal",
-      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+      "Source": "Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube"
     },
     "tags": [
       "researched",
@@ -1062,7 +1062,7 @@
     "id": "gp:truss:global-truss-f34-3-28ft",
     "manufacturer": "Global Truss",
     "model": "F34 3.28 ft",
-    "name": "Global Truss F34 12\" \u2014 3.28 ft",
+    "name": "Global Truss F34 12\" — 3.28 ft",
     "category": "truss",
     "dimensions": {
       "width": 393.6,
@@ -1073,7 +1073,7 @@
       "Section": "12 inch square",
       "Tube": "2 inch OD",
       "Bracing": "20 mm diagonal",
-      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+      "Source": "Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube"
     },
     "tags": [
       "researched",
@@ -1139,7 +1139,7 @@
     "id": "gp:truss:global-truss-f34-4-92ft",
     "manufacturer": "Global Truss",
     "model": "F34 4.92 ft",
-    "name": "Global Truss F34 12\" \u2014 4.92 ft",
+    "name": "Global Truss F34 12\" — 4.92 ft",
     "category": "truss",
     "dimensions": {
       "width": 590.4,
@@ -1150,7 +1150,7 @@
       "Section": "12 inch square",
       "Tube": "2 inch OD",
       "Bracing": "20 mm diagonal",
-      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+      "Source": "Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube"
     },
     "tags": [
       "researched",
@@ -1216,7 +1216,7 @@
     "id": "gp:truss:global-truss-f34-6-56ft",
     "manufacturer": "Global Truss",
     "model": "F34 6.56 ft",
-    "name": "Global Truss F34 12\" \u2014 6.56 ft",
+    "name": "Global Truss F34 12\" — 6.56 ft",
     "category": "truss",
     "dimensions": {
       "width": 787.2,
@@ -1227,7 +1227,7 @@
       "Section": "12 inch square",
       "Tube": "2 inch OD",
       "Bracing": "20 mm diagonal",
-      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+      "Source": "Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube"
     },
     "tags": [
       "researched",
@@ -1311,7 +1311,7 @@
     "id": "gp:truss:global-truss-f34-8-2ft",
     "manufacturer": "Global Truss",
     "model": "F34 8.2 ft",
-    "name": "Global Truss F34 12\" \u2014 8.2 ft",
+    "name": "Global Truss F34 12\" — 8.2 ft",
     "category": "truss",
     "dimensions": {
       "width": 984,
@@ -1322,7 +1322,7 @@
       "Section": "12 inch square",
       "Tube": "2 inch OD",
       "Bracing": "20 mm diagonal",
-      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+      "Source": "Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube"
     },
     "tags": [
       "researched",
@@ -1424,7 +1424,7 @@
     "id": "gp:truss:global-truss-f34-9-84ft",
     "manufacturer": "Global Truss",
     "model": "F34 9.84 ft",
-    "name": "Global Truss F34 12\" \u2014 9.84 ft",
+    "name": "Global Truss F34 12\" — 9.84 ft",
     "category": "truss",
     "dimensions": {
       "width": 1180.8,
@@ -1435,7 +1435,7 @@
       "Section": "12 inch square",
       "Tube": "2 inch OD",
       "Bracing": "20 mm diagonal",
-      "Source": "Global Truss F34 \u2014 290 mm (11.42 in) across, 50 mm OD main tube"
+      "Source": "Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube"
     },
     "tags": [
       "researched",
@@ -2326,7 +2326,7 @@
     "specifications": {
       "Section": "12 in cube",
       "Joins": "right, front",
-      "Use": "90\u00b0 corner in the same plane",
+      "Use": "90° corner in the same plane",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2358,7 +2358,7 @@
     "specifications": {
       "Section": "12 in cube",
       "Joins": "right, front, down",
-      "Use": "90\u00b0 corner with a leg down",
+      "Use": "90° corner with a leg down",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2502,7 +2502,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "5 ft",
       "Inside diameter": "36 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2534,7 +2534,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "5 ft",
       "Inside diameter": "36 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2599,7 +2599,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "10 ft",
       "Inside diameter": "96 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2631,7 +2631,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "10 ft",
       "Inside diameter": "96 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2696,7 +2696,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "15 ft",
       "Inside diameter": "156 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2728,7 +2728,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "15 ft",
       "Inside diameter": "156 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2793,7 +2793,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "20 ft",
       "Inside diameter": "216 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2825,7 +2825,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "20 ft",
       "Inside diameter": "216 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2890,7 +2890,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "30 ft",
       "Inside diameter": "336 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -2922,7 +2922,7 @@
       "Section": "12 in x 12 in",
       "Outside diameter": "30 ft",
       "Inside diameter": "336 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3086,7 +3086,7 @@
     "specifications": {
       "Section": "20.5 in cube",
       "Joins": "right, front",
-      "Use": "90\u00b0 corner in the same plane",
+      "Use": "90° corner in the same plane",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3118,7 +3118,7 @@
     "specifications": {
       "Section": "20.5 in cube",
       "Joins": "right, front, down",
-      "Use": "90\u00b0 corner with a leg down",
+      "Use": "90° corner with a leg down",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3262,7 +3262,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "10 ft",
       "Inside diameter": "79 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3294,7 +3294,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "10 ft",
       "Inside diameter": "79 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3359,7 +3359,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "15 ft",
       "Inside diameter": "139 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3391,7 +3391,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "15 ft",
       "Inside diameter": "139 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3456,7 +3456,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "20 ft",
       "Inside diameter": "199 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3488,7 +3488,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "20 ft",
       "Inside diameter": "199 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3553,7 +3553,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "30 ft",
       "Inside diameter": "319 in",
-      "Arc": "180\u00b0",
+      "Arc": "180°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3585,7 +3585,7 @@
       "Section": "20.5 in x 20.5 in",
       "Outside diameter": "30 ft",
       "Inside diameter": "319 in",
-      "Arc": "90\u00b0",
+      "Arc": "90°",
       "Dimensions source": "Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)"
     },
     "tags": [
@@ -3847,5 +3847,438 @@
       "Dimensions source": "Nominal size from the item description"
     },
     "department": "Venue"
+  },
+  {
+    "id": "gp:video:wooden-floor-stand",
+    "manufacturer": "Generic",
+    "model": "Wooden confidence-monitor floor stand",
+    "name": "Wooden Floor Stands",
+    "category": "floor-stand",
+    "dimensions": {
+      "width": 500,
+      "depth": 200
+    },
+    "specifications": {
+      "Plan footprint": "low wooden stand holding a 55in flat panel leaning back toward the presenter (confidence monitor)",
+      "Dimensions source": "Nominal size from set photos; no published size for this item"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:speaker:l-acoustics-kiva-ii",
+    "manufacturer": "L-Acoustics",
+    "model": "Kiva II",
+    "name": "L-Acoustics Kiva II",
+    "category": "speaker",
+    "dimensions": {
+      "width": 204.7,
+      "depth": 157.5,
+      "height": 66.1
+    },
+    "weightLb": 30.9,
+    "specifications": {
+      "Type": "Line-array cabinet, 2 x 6.5in + 1 x 1.75in",
+      "Source": "L-Acoustics Kiva II spec sheet - 520 x 168 x 400 mm, 14 kg"
+    },
+    "department": "Audio"
+  },
+  {
+    "id": "gp:staging:podium-acrylic-modern",
+    "manufacturer": "Generic",
+    "model": "Modern clear lectern",
+    "name": "Modern Acrylic Podium",
+    "category": "podium",
+    "dimensions": {
+      "width": 315,
+      "depth": 160,
+      "height": 460
+    },
+    "specifications": {
+      "Plan footprint": "acrylic base and sloped shelf, two aluminium columns, clear front panel",
+      "Dimensions source": "Nominal size; typical clear lectern"
+    },
+    "department": "Staging"
+  },
+  {
+    "id": "gp:airwall:run-4",
+    "manufacturer": "Generic",
+    "model": "Operable wall 4ft",
+    "name": "Airwall 4' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 480,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-8",
+    "manufacturer": "Generic",
+    "model": "Operable wall 8ft",
+    "name": "Airwall 8' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 960,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-12",
+    "manufacturer": "Generic",
+    "model": "Operable wall 12ft",
+    "name": "Airwall 12' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1440,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-16",
+    "manufacturer": "Generic",
+    "model": "Operable wall 16ft",
+    "name": "Airwall 16' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1920,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-20",
+    "manufacturer": "Generic",
+    "model": "Operable wall 20ft",
+    "name": "Airwall 20' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 2400,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-24",
+    "manufacturer": "Generic",
+    "model": "Operable wall 24ft",
+    "name": "Airwall 24' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 2880,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-32",
+    "manufacturer": "Generic",
+    "model": "Operable wall 32ft",
+    "name": "Airwall 32' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 3840,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:run-40",
+    "manufacturer": "Generic",
+    "model": "Operable wall 40ft",
+    "name": "Airwall 40' run (16' tall)",
+    "category": "airwall",
+    "department": "Venue",
+    "dimensions": {
+      "width": 4800,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Operable wall (paired or single panels), one joint per 4ft panel",
+      "Panel thickness": "3in to 4.25in depending on system; drawn at 4in",
+      "Height": "16ft; resize or rename for your ceiling, e.g. (20' tall)",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:pass-door",
+    "manufacturer": "Generic",
+    "model": "Operable wall pass door panel",
+    "name": "Airwall Pass Door Panel",
+    "category": "airwall-pass-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 480,
+      "depth": 40,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Airwall panel with a 3ft pass door",
+      "Dimensions source": "https://sweets.construction.com/swts_content_files/1485/P37601.htm"
+    }
+  },
+  {
+    "id": "gp:airwall:stack",
+    "manufacturer": "Generic",
+    "model": "Operable wall stack",
+    "name": "Airwall Stack (Panel Storage)",
+    "category": "airwall-stack",
+    "department": "Venue",
+    "dimensions": {
+      "width": 960,
+      "depth": 480,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Stored airwall panels in their pocket",
+      "Dimensions source": "Typical hotel stack pocket; resize to the venue"
+    }
+  },
+  {
+    "id": "gp:door:roll-up-8x8",
+    "manufacturer": "Generic",
+    "model": "Rolling service door 8x8",
+    "name": "Roll-Up Door 8' x 8'",
+    "category": "roll-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1060,
+      "depth": 260,
+      "height": 960
+    },
+    "specifications": {
+      "Type": "Overhead coiling door (load-in / service), drops down from a coil hood",
+      "Opening": "8' W x 8' H",
+      "Plan": "guides and curtain in the wall; coil hood dashed overhead",
+      "Hood projection": "about 20in from the wall face",
+      "Dimensions source": "https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf"
+    }
+  },
+  {
+    "id": "gp:door:roll-up-10x10",
+    "manufacturer": "Generic",
+    "model": "Rolling service door 10x10",
+    "name": "Roll-Up Door 10' x 10'",
+    "category": "roll-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1300,
+      "depth": 280,
+      "height": 1200
+    },
+    "specifications": {
+      "Type": "Overhead coiling door (load-in / service), drops down from a coil hood",
+      "Opening": "10' W x 10' H",
+      "Plan": "guides and curtain in the wall; coil hood dashed overhead",
+      "Hood projection": "about 22in from the wall face",
+      "Dimensions source": "https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf"
+    }
+  },
+  {
+    "id": "gp:door:roll-up-12x12",
+    "manufacturer": "Generic",
+    "model": "Rolling service door 12x12",
+    "name": "Roll-Up Door 12' x 12'",
+    "category": "roll-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1540,
+      "depth": 300,
+      "height": 1440
+    },
+    "specifications": {
+      "Type": "Overhead coiling door (load-in / service), drops down from a coil hood",
+      "Opening": "12' W x 12' H",
+      "Plan": "guides and curtain in the wall; coil hood dashed overhead",
+      "Hood projection": "about 24in from the wall face",
+      "Dimensions source": "https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf"
+    }
+  },
+  {
+    "id": "gp:door:roll-up-14x14",
+    "manufacturer": "Generic",
+    "model": "Rolling service door 14x14",
+    "name": "Roll-Up Door 14' x 14'",
+    "category": "roll-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1780,
+      "depth": 300,
+      "height": 1680
+    },
+    "specifications": {
+      "Type": "Overhead coiling door (load-in / service), drops down from a coil hood",
+      "Opening": "14' W x 14' H",
+      "Plan": "guides and curtain in the wall; coil hood dashed overhead",
+      "Hood projection": "about 24in from the wall face",
+      "Dimensions source": "https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf"
+    }
+  },
+  {
+    "id": "gp:door:roll-up-16x16",
+    "manufacturer": "Generic",
+    "model": "Rolling service door 16x16",
+    "name": "Roll-Up Door 16' x 16'",
+    "category": "roll-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 2020,
+      "depth": 320,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Overhead coiling door (load-in / service), drops down from a coil hood",
+      "Opening": "16' W x 16' H",
+      "Plan": "guides and curtain in the wall; coil hood dashed overhead",
+      "Hood projection": "about 26in from the wall face",
+      "Dimensions source": "https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf"
+    }
+  },
+  {
+    "id": "gp:door:roll-up-20x16",
+    "manufacturer": "Generic",
+    "model": "Rolling service door 20x16",
+    "name": "Roll-Up Door 20' x 16'",
+    "category": "roll-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 2500,
+      "depth": 340,
+      "height": 1920
+    },
+    "specifications": {
+      "Type": "Overhead coiling door (load-in / service), drops down from a coil hood",
+      "Opening": "20' W x 16' H",
+      "Plan": "guides and curtain in the wall; coil hood dashed overhead",
+      "Hood projection": "about 28in from the wall face",
+      "Dimensions source": "https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf"
+    }
+  },
+  {
+    "id": "gp:door:sectional-9x8",
+    "manufacturer": "Generic",
+    "model": "Sectional door 9x8",
+    "name": "Overhead Sectional Door 9' x 8'",
+    "category": "sectional-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1160,
+      "depth": 1200,
+      "height": 960
+    },
+    "specifications": {
+      "Type": "Garage-style sectional door that lifts on overhead tracks",
+      "Opening": "9' W x 8' H",
+      "Plan": "tracks dashed overhead, running back about the door height plus 18in",
+      "Dimensions source": "Standard sectional door track layout (door height + 18in back-room)"
+    }
+  },
+  {
+    "id": "gp:door:sectional-10x10",
+    "manufacturer": "Generic",
+    "model": "Sectional door 10x10",
+    "name": "Overhead Sectional Door 10' x 10'",
+    "category": "sectional-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1280,
+      "depth": 1440,
+      "height": 1200
+    },
+    "specifications": {
+      "Type": "Garage-style sectional door that lifts on overhead tracks",
+      "Opening": "10' W x 10' H",
+      "Plan": "tracks dashed overhead, running back about the door height plus 18in",
+      "Dimensions source": "Standard sectional door track layout (door height + 18in back-room)"
+    }
+  },
+  {
+    "id": "gp:door:sectional-12x12",
+    "manufacturer": "Generic",
+    "model": "Sectional door 12x12",
+    "name": "Overhead Sectional Door 12' x 12'",
+    "category": "sectional-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 1520,
+      "depth": 1680,
+      "height": 1440
+    },
+    "specifications": {
+      "Type": "Garage-style sectional door that lifts on overhead tracks",
+      "Opening": "12' W x 12' H",
+      "Plan": "tracks dashed overhead, running back about the door height plus 18in",
+      "Dimensions source": "Standard sectional door track layout (door height + 18in back-room)"
+    }
+  },
+  {
+    "id": "gp:door:sectional-16x8",
+    "manufacturer": "Generic",
+    "model": "Sectional door 16x8",
+    "name": "Overhead Sectional Door 16' x 8'",
+    "category": "sectional-door",
+    "department": "Venue",
+    "dimensions": {
+      "width": 2000,
+      "depth": 1200,
+      "height": 960
+    },
+    "specifications": {
+      "Type": "Garage-style sectional door that lifts on overhead tracks",
+      "Opening": "16' W x 8' H",
+      "Plan": "tracks dashed overhead, running back about the door height plus 18in",
+      "Dimensions source": "Standard sectional door track layout (door height + 18in back-room)"
+    }
   }
 ]

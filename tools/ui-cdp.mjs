@@ -125,7 +125,7 @@ export async function connectCdp(options = {}) {
    * Pick the first geometrically clickable match (w/h > 2). Falls back to the
    * first match and marks zero=true so callers can DOM-click or fail as UX.
    */
-  const findButton = async ({ text, aria, match, root, toolId, seatKind } = {}) => {
+  const findButton = async ({ text, aria, match, root, toolId, seatKind, paneTab } = {}) => {
     return ev(`(() => {
       const rootSel = ${root ? JSON.stringify(root) : 'null'};
       const root = (() => {
@@ -142,8 +142,10 @@ export async function connectCdp(options = {}) {
       const re = ${match ? match : 'null'};
       const toolId = ${toolId ? JSON.stringify(toolId) : 'null'};
       const seatKind = ${seatKind ? JSON.stringify(seatKind) : 'null'};
+      const paneTab = ${paneTab ? JSON.stringify(paneTab) : 'null'};
       const candidates = [...root.querySelectorAll('button')].filter((el) => {
         if (toolId) return el.getAttribute('data-tool-id') === toolId;
+        if (paneTab) return el.getAttribute('data-pane-tab') === paneTab;
         if (seatKind) return el.getAttribute('data-seat-kind') === seatKind;
         const t = (el.textContent || '').trim();
         const a = el.getAttribute('aria-label') || '';

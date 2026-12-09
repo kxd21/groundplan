@@ -219,6 +219,33 @@ function rawSocket(port, handlers) {
  * Bundled VenueDraft profiles by Stream Deck device type (manifest "Profiles").
  * Read from our own manifest so the two never disagree.
  */
+/** Profile pages, in the order the app's contexts map to (src/shell/control-surface.ts). */
+const CONTEXTS = ['main', 'item', 'wall', 'view', 'numbers'];
+
+/**
+ * Follows the context.json VenueDraft writes beside this plugin and calls
+ * back with its context whenever it changes.
+ */
+function watchContext(onContext, file = require('node:path').join(__dirname, '..', 'context.json'), interval = 150) {
+  const fs = require('node:fs');
+  let last = null;
+  const read = () => {
+    let context = 'main';
+    try {
+      const value = JSON.parse(fs.readFileSync(file, 'utf8')).context;
+      if (CONTEXTS.includes(value)) context = value;
+    } catch {
+      return; // Not written yet, or caught mid-swap: keep the last one.
+    }
+    if (context === last) return;
+    last = context;
+    onContext(context);
+  };
+  fs.watchFile(file, { interval, persistent: false }, read);
+  read();
+  return () => fs.unwatchFile(file, read);
+}
+
 function profilesByDeviceType() {
   const out = new Map();
   try {
@@ -286,10 +313,12 @@ function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
     clearTimeout(retries.get(device));
     retries.delete(device);
   };
+  // The page that fits what the person is doing in VenueDraft (see CONTEXTS).
+  let page = 0;
   const switchTo = (device, attempt) => {
     const profile = profiles.get(devices.get(device));
     if (!profile || !groundplanRunning || confirmed.has(device)) return;
-    enqueue({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile } });
+    enqueue({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile, page } });
     if (attempt < retryDelays.length) {
       retries.set(device, setTimeout(() => switchTo(device, attempt + 1), retryDelays[attempt]));
     }
@@ -301,6 +330,23 @@ function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
   };
 
   return {
+    /**
+     * VenueDraft says what the person is doing: show that page. Decks already
+     * showing the profile switch at once (no import can collide); the others
+     * pick the page up on their next (re)try.
+     */
+    setContext(context) {
+      const next = Math.max(0, CONTEXTS.indexOf(context));
+      if (next === page) return;
+      page = next;
+      if (!groundplanRunning) return;
+      for (const device of confirmed) {
+        const profile = profiles.get(devices.get(device));
+        if (!profile) continue;
+        log(`page ${context} on ${device}`);
+        send({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile, page } });
+      }
+    },
     handle(message) {
       switch (message.event) {
         case 'deviceDidConnect':
@@ -366,6 +412,12 @@ function main(argv) {
     // Tests run the plugin with short delays.
     process.env.GROUNDPLAN_SD_FAST ? { startDelay: 50, spacing: 50, retryDelays: [400] } : {},
   );
+  // VenueDraft writes what the person is doing; show the matching page.
+  watchContext(
+    (context) => switcher.setContext(context),
+    process.env.GROUNDPLAN_SD_CONTEXT_FILE || undefined,
+    process.env.GROUNDPLAN_SD_FAST ? 30 : 150,
+  );
 
   const socket = connectSocket(port, {
     open() {
@@ -401,4 +453,4 @@ function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2));
 
-module.exports = { parseArgs, linkForAction, connectSocket, createProfileSwitcher };
+module.exports = { parseArgs, linkForAction, connectSocket, createProfileSwitcher, watchContext, CONTEXTS };

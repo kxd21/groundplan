@@ -17,6 +17,7 @@ import {
   IconStar,
   Mark,
 } from './icons.js';
+import { FileMoreButton, fileKind, fileMenu, formatFileSize } from './ui/FileRow.js';
 
 interface Props {
   recent: RecentFile[];
@@ -28,6 +29,8 @@ interface Props {
   onImportPdf?: () => void;
   onOpenPath: (path: string) => void;
   onDuplicatePath?: (path: string) => void;
+  onRevealPath?: (path: string) => void;
+  onForgetPath?: (path: string) => void;
   onOpenFolderWorkspace: (folderId?: string) => void;
   onOpenShortcuts: () => void;
   onOpenSettings: () => void;
@@ -103,6 +106,8 @@ export default function WelcomeHome({
   onImportPdf,
   onOpenPath,
   onDuplicatePath,
+  onRevealPath,
+  onForgetPath,
   onOpenFolderWorkspace,
   onOpenShortcuts,
   onOpenSettings,
@@ -216,8 +221,24 @@ export default function WelcomeHome({
                   title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
                 >
                   <span className={`welcome-plan-preview preview-${index % 4}`} aria-hidden="true"><i /><i /><i /><i /><b /></span>
-                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{entry.folder} · {entry.extension}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
+                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{fileKind(entry.extension).label}{entry.size ? ` · ${formatFileSize(entry.size)}` : ''} · {entry.folder}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
                 </button>
+                <FileMoreButton
+                  name={entry.name.replace(/\.[^.]+$/, '')}
+                  items={fileMenu({
+                    path: entry.path,
+                    onOpen: () => onOpenPath(entry.path),
+                    openDisabled: !!entry.unavailable,
+                    unavailable: !!entry.unavailable,
+                    onReveal: onRevealPath && !entry.unavailable ? () => onRevealPath(entry.path) : undefined,
+                    actions: [
+                      ...(onDuplicatePath && !entry.unavailable
+                        ? [{ id: 'duplicate', label: 'Start from this (open a copy)', onSelect: () => onDuplicatePath(entry.path) }]
+                        : []),
+                      ...(onForgetPath ? [{ id: 'forget', label: 'Remove from recent shows', danger: true, onSelect: () => onForgetPath(entry.path) }] : []),
+                    ],
+                  })}
+                />
                 {onDuplicatePath && !entry.unavailable ? (
                   <button
                     type="button"

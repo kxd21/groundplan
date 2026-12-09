@@ -27,6 +27,7 @@ import { sign as cryptoSign } from 'node:crypto';
 
 import { canonicalise, sha256 } from '../src/catalog/manifest.js';
 import type { AppManifest, AppPackage } from '../src/update/app-update.js';
+import { releaseFor } from '../src/update/changelog.js';
 
 function arg(name: string, fallback?: string): string {
   const at = process.argv.indexOf(`--${name}`);
@@ -133,12 +134,20 @@ if (minimumVersion && !/^\d+\.\d+\.\d+$/.test(minimumVersion)) {
   process.exit(1);
 }
 
+// What the update prompt lists under "What's new": this version's entry in
+// src/update/changelog.ts. Write it there before publishing.
+const changelogEntry = releaseFor(version);
+if (!changelogEntry) {
+  console.warn(`  note        no changelog entry for ${version} in src/update/changelog.ts; the prompt will not list changes`);
+}
+
 const manifest: AppManifest = {
   schema: 1,
   version,
   released: new Date().toISOString(),
   notes: arg('notes', ''),
   ...(minimumVersion ? { minimumVersion } : {}),
+  ...(changelogEntry ? { title: changelogEntry.title, changes: changelogEntry.changes } : {}),
   packages,
 };
 manifest.signature = cryptoSign(null, Buffer.from(canonicalise(manifest), 'utf8'), privateKey).toString(

@@ -1,0 +1,500 @@
+/*
+ * Help → What's New (ChangelogDialog.tsx), the New / Improved / Fixed tags it
+ * shares with the update prompt, and the one-time after-update banner
+ * (WhatsNewBanner.tsx). Dark by default, light under the app's light theme.
+ */
+.changelog-backdrop,
+.update-offer-backdrop,
+.whats-new-banner {
+  --cl-new: #4ade80;
+  --cl-new-bg: rgba(48, 209, 88, 0.14);
+  --cl-new-line: rgba(48, 209, 88, 0.28);
+  --cl-improved: #6cb4ff;
+  --cl-improved-bg: rgba(10, 132, 255, 0.16);
+  --cl-improved-line: rgba(10, 132, 255, 0.32);
+  --cl-fixed: #ffa95c;
+  --cl-fixed-bg: rgba(255, 149, 0, 0.14);
+  --cl-fixed-line: rgba(255, 149, 0, 0.3);
+}
+
+.app[data-theme='light'] .changelog-backdrop,
+.app[data-theme='light'] .update-offer-backdrop {
+  --cl-new: #18794e;
+  --cl-new-bg: #e9f7ef;
+  --cl-new-line: #c6ead5;
+  --cl-improved: #1f5fd1;
+  --cl-improved-bg: #eaf1fe;
+  --cl-improved-line: #cbdcfb;
+  --cl-fixed: #b4530b;
+  --cl-fixed-bg: #fdf0e4;
+  --cl-fixed-line: #f6d6b8;
+}
+
+.vd-change-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.vd-change-chip.is-new {
+  border-color: var(--cl-new-line);
+  background: var(--cl-new-bg);
+  color: var(--cl-new);
+}
+
+.vd-change-chip.is-improved {
+  border-color: var(--cl-improved-line);
+  background: var(--cl-improved-bg);
+  color: var(--cl-improved);
+}
+
+.vd-change-chip.is-fixed {
+  border-color: var(--cl-fixed-line);
+  background: var(--cl-fixed-bg);
+  color: var(--cl-fixed);
+}
+
+/* --- Changelog sheet --- */
+
+.changelog-backdrop {
+  --cl-scrim: rgba(0, 0, 0, 0.5);
+  --cl-card: #161616;
+  --cl-line: rgba(255, 255, 255, 0.1);
+  --cl-rule: rgba(255, 255, 255, 0.07);
+  --cl-ink: #f5f5f7;
+  --cl-ink-2: #b0b0b5;
+  --cl-ink-3: #8e8e93;
+  --cl-hover: rgba(255, 255, 255, 0.05);
+  --cl-pill: rgba(255, 255, 255, 0.06);
+  --cl-pill-active: rgba(255, 255, 255, 0.16);
+  --cl-release: #1c1c1e;
+  --cl-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.05), 0 30px 80px rgba(0, 0, 0, 0.55);
+
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--cl-scrim);
+  animation: changelog-fade 180ms ease-out both;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app[data-theme='light'] .changelog-backdrop {
+  --cl-scrim: rgba(0, 0, 0, 0.3);
+  --cl-card: #ffffff;
+  --cl-line: rgba(0, 0, 0, 0.1);
+  --cl-rule: rgba(0, 0, 0, 0.07);
+  --cl-ink: #111111;
+  --cl-ink-2: #55555a;
+  --cl-ink-3: #86868b;
+  --cl-hover: rgba(0, 0, 0, 0.03);
+  --cl-pill: #ffffff;
+  --cl-pill-active: #f0f0f2;
+  --cl-release: #ffffff;
+  --cl-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 24px 70px rgba(0, 0, 0, 0.18);
+}
+
+.changelog {
+  width: min(680px, 100%);
+  max-height: min(760px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--cl-line);
+  border-radius: 18px;
+  background: var(--cl-card);
+  color: var(--cl-ink);
+  box-shadow: var(--cl-shadow);
+  animation: changelog-rise 240ms cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+}
+
+.changelog-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 14px 16px;
+  padding: 28px 28px 20px;
+  border-bottom: 1px solid var(--cl-rule);
+}
+
+.changelog-head-text {
+  grid-row: 1 / span 2;
+  align-self: end;
+}
+
+.changelog-head h1 {
+  margin: 0;
+  font-family: 'New York', 'Iowan Old Style', 'Charter', Georgia, 'Times New Roman', serif;
+  font-size: 38px;
+  line-height: 1.05;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.changelog-head p {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--cl-ink-2);
+}
+
+.changelog-close {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cl-ink-3);
+  cursor: pointer;
+}
+
+.changelog-close:hover {
+  background: var(--cl-pill-active);
+  color: var(--cl-ink);
+}
+
+.changelog-filters {
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  gap: 6px;
+}
+
+.changelog-filters button {
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--cl-line);
+  border-radius: 8px;
+  background: var(--cl-pill);
+  color: var(--cl-ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.changelog-filters button:hover {
+  background: var(--cl-pill-active);
+}
+
+.changelog-filters button.is-active {
+  background: var(--cl-pill-active);
+  font-weight: 600;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  overflow: auto;
+  padding: 18px 28px 24px;
+}
+
+.changelog-empty {
+  margin: 24px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--cl-ink-3);
+}
+
+.changelog-release {
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--cl-line);
+  border-radius: 12px;
+  background: var(--cl-release);
+}
+
+.changelog-release-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.changelog-release-head:hover {
+  background: var(--cl-hover);
+}
+
+.changelog-release-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.changelog-version {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-date {
+  font-size: 12px;
+  color: var(--cl-ink-3);
+  white-space: nowrap;
+}
+
+.changelog-current {
+  align-self: center;
+  padding: 0 6px;
+  border: 1px solid var(--cl-line);
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cl-ink-2);
+}
+
+.changelog-release-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--cl-ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changelog-release-kinds {
+  display: flex;
+  gap: 4px;
+}
+
+.changelog-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+}
+
+.changelog-dot.is-new {
+  background: var(--cl-new);
+}
+
+.changelog-dot.is-improved {
+  background: var(--cl-improved);
+}
+
+.changelog-dot.is-fixed {
+  background: var(--cl-fixed);
+}
+
+.changelog-chevron {
+  color: var(--cl-ink-3);
+  transition: transform 180ms ease;
+}
+
+.changelog-release.is-open .changelog-chevron {
+  transform: rotate(180deg);
+}
+
+.changelog-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 14px 14px;
+  border-top: 1px solid var(--cl-rule);
+  list-style: none;
+  animation: changelog-open 180ms ease-out both;
+}
+
+.changelog-changes li {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--cl-ink-2);
+}
+
+.changelog-changes .vd-change-chip {
+  justify-self: start;
+  margin-top: 1px;
+}
+
+.changelog-release-head:focus-visible,
+.changelog-filters button:focus-visible,
+.changelog-close:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--cl-improved) 60%, transparent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 620px) {
+  .changelog-head {
+    grid-template-columns: 1fr auto;
+  }
+  .changelog-head-text {
+    grid-row: 1;
+  }
+  .changelog-filters {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+  }
+  .changelog-release-title {
+    display: none;
+  }
+}
+
+@keyframes changelog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes changelog-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+@keyframes changelog-open {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+/* --- After-update banner: always the dark strip, in either theme --- */
+
+.whats-new-banner {
+  position: fixed;
+  top: 60px;
+  left: 50%;
+  z-index: 960;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(760px, calc(100% - 32px));
+  padding: 10px 10px 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: #1b1b1d;
+  color: #f2f2f4;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  transform: translateX(-50%);
+  animation: whats-new-drop 260ms cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: 13.5px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.whats-new-banner-icon {
+  flex: none;
+  opacity: 0.6;
+}
+
+.whats-new-banner p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.whats-new-banner p strong {
+  font-weight: 600;
+}
+
+.whats-new-banner button {
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.whats-new-banner-more {
+  gap: 4px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.whats-new-banner-more svg {
+  opacity: 0.6;
+  transition: transform 160ms ease;
+}
+
+.whats-new-banner-more:hover svg {
+  transform: translateX(2px);
+}
+
+.whats-new-banner-close {
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.whats-new-banner-close svg {
+  opacity: 0.6;
+}
+
+.whats-new-banner-more:hover,
+.whats-new-banner-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.whats-new-banner-close:hover svg {
+  opacity: 1;
+}
+
+.whats-new-banner button:focus-visible {
+  outline: 2px solid rgba(108, 180, 255, 0.7);
+  outline-offset: 1px;
+}
+
+@keyframes whats-new-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .changelog-backdrop,
+  .changelog,
+  .changelog-changes,
+  .changelog-chevron,
+  .whats-new-banner {
+    animation: none;
+    transition: none;
+  }
+}
