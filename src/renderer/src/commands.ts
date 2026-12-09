@@ -659,6 +659,14 @@ export const COMMAND_CATALOG: CommandDef[] = [
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
+    id: 'view.panels-reset',
+    title: 'Reset panel layout',
+    subtitle: 'Properties, Layers and Room back in one column',
+    keywords: ['panels', 'layout', 'dock', 'reset', 'columns', 'side by side', 'layers', 'properties', 'room'],
+    section: 'View',
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
     id: 'view.focus-layer-exit',
     title: 'Exit layer focus',
     keywords: ['layer', 'focus', 'dim', 'solo'],

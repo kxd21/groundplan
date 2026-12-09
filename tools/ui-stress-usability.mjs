@@ -438,10 +438,9 @@ console.log('\n-- E. Inspector --');
 }
 for (const tab of ['Layers', 'Properties', 'Room']) {
   await measure(`inspector-${tab}`, 800, async () => {
-    await click(
-      { match: `/^\\s*${tab}\\s*$/`, root: '.inspector-tabs, [aria-label="Plan inspector"]' },
-      `inspector:${tab}`,
-    );
+    // Panels can be docked into several tab groups, so find the tab by the
+    // panel it opens rather than inside the first tab strip.
+    await click({ paneTab: tab.toLowerCase(), root: '.inspector' }, `inspector:${tab}`);
     await sleep(120);
   });
 }
