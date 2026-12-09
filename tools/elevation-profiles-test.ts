@@ -28,7 +28,7 @@ const cases: [string, number, number, number, number][] = [
   ['Stage 24\' x 12\' x 24"', 24 * FT, 12 * FT, 24 * IN, 24 * IN],
   ['Light Tree', 36 * IN, 36 * IN, 10 * FT, 10 * FT],
   ['Truss - 10\'', 10 * FT, 12 * IN, 16 * FT, 18 * FT],
-  ['Wooden Floor Stands', 30 * IN, 24 * IN, 60 * IN, 62 * IN],
+  ['Wooden Floor Stands', 50 * IN, 20 * IN, 20 * IN, 28 * IN],
   ['Mystery crate', 30 * IN, 30 * IN, 36 * IN, 36 * IN],
 ];
 for (const [name, span, across, lo, hi] of cases) {

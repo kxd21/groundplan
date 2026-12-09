@@ -3851,16 +3851,16 @@
   {
     "id": "gp:video:wooden-floor-stand",
     "manufacturer": "Generic",
-    "model": "Wooden floor stand",
+    "model": "Wooden confidence-monitor floor stand",
     "name": "Wooden Floor Stands",
     "category": "floor-stand",
     "dimensions": {
-      "width": 300,
-      "depth": 240
+      "width": 500,
+      "depth": 200
     },
     "specifications": {
-      "Plan footprint": "two wooden feet with a centre post, for a monitor or sign",
-      "Dimensions source": "Nominal size; no published size for this item"
+      "Plan footprint": "low wooden stand holding a 55in flat panel leaning back toward the presenter (confidence monitor)",
+      "Dimensions source": "Nominal size from set photos; no published size for this item"
     },
     "department": "Video"
   }

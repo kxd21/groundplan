@@ -268,20 +268,29 @@ export function elevationProfile(input: ProfileInput): Profile {
   let cat: Profile['category'] = category;
 
   if (/\bfloor stands?\b/i.test(name)) {
-    // Wooden floor stand: feet, centre post, mounting plate near the top.
-    const top = given ?? 60 * IN;
-    const post = 3.5 * IN;
+    // Low wooden stand: a ledge on the floor holding a flat panel in
+    // landscape, leaning back ~30° toward the presenter, braced from behind.
+    // Set in a row along the stage edge as confidence monitors.
+    const ledge = 3 * IN;
+    const tilt = (30 * Math.PI) / 180;
     if (facing === 'front') {
-      ops.push(rect(0, 0, 3.5 * IN, 3.5 * IN, 'sheet'), rect(span - 3.5 * IN, 0, span, 3.5 * IN, 'sheet'));
-      ops.push(rect(3.5 * IN, 1 * IN, span - 3.5 * IN, 3.5 * IN, 'sheet'));
+      const m = Math.max(span - 1 * IN, 12 * IN);
+      const rise = (m * 9) / 16 * Math.cos(tilt);
+      ops.push(rect(0, 0, span, ledge, 'sheet'));
+      ops.push(thin(1 * IN, ledge * 0.5, span - 1 * IN, ledge * 0.55));
+      ops.push(rect(mid - m / 2, ledge - 1 * IN, mid + m / 2, ledge - 1 * IN + rise, 'sheet'));
+      ops.push(rect(mid - m / 2 + 0.75 * IN, ledge, mid + m / 2 - 0.75 * IN, ledge - 1.75 * IN + rise));
     } else {
-      ops.push(rect(0, 0, span, 3.5 * IN, 'sheet'));
-      ops.push(thin(1 * IN, 1.75 * IN, span - 1 * IN, 1.75 * IN));
+      const m = Math.max(input.across - 1 * IN, 12 * IN);
+      const panelH = (m * 9) / 16;
+      const rise = panelH * Math.cos(tilt);
+      const run = panelH * Math.sin(tilt);
+      const x0 = Math.max(0.5 * IN, mid - run / 2 - 1 * IN);
+      ops.push(rect(0, 0, span, 1 * IN, 'sheet')); // wooden base runner
+      ops.push({ k: 'shape', fill: 'sheet', pts: [x0 - 1.5 * IN, 1 * IN, x0 + 0.5 * IN, 1 * IN, x0 + 0.5 * IN, ledge + 1 * IN, x0 - 1.5 * IN, ledge + 1 * IN] }); // lip
+      ops.push({ k: 'shape', fill: 'sheet', pts: [x0, 1 * IN, x0 + 2 * IN, 1 * IN, x0 + 2 * IN + run, 1 * IN + rise, x0 + run, 1 * IN + rise] });
+      ops.push(line(x0 + 2 * IN + run * 0.7, 1 * IN + rise * 0.7, Math.min(span, x0 + run + 8 * IN), 1 * IN)); // back brace
     }
-    ops.push(rect(mid - post / 2, 3.5 * IN, mid + post / 2, top, 'sheet'));
-    ops.push(thin(mid, 5 * IN, mid, top - 2 * IN));
-    ops.push(facing === 'front' ? rect(mid - 8 * IN, top - 14 * IN, mid + 8 * IN, top - 2 * IN, 'sheet') : rect(mid + post / 2, top - 14 * IN, mid + post / 2 + 1 * IN, top - 2 * IN, 'sheet'));
-    ops.push(rect(mid - post / 2 - 0.5 * IN, top, mid + post / 2 + 0.5 * IN, top + 1 * IN, 'sheet'));
     cat = 'generic';
   } else switch (category) {
     case 'chair':

@@ -82,7 +82,7 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   laptop: [14, 10],
   carpet: [96, 144],
   'cross-base': [24, 24],
-  'floor-stand': [30, 24],
+  'floor-stand': [50, 20],
 };
 
 const MM = INCH / 25.4;
@@ -639,22 +639,18 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'floor-stand': {
-      // Wooden floor stand for a monitor or sign, seen from above: two
-      // feet running front to back, a stretcher between them, the upright
-      // post in the middle and the mounting plate on its front face.
-      const foot = hw * 0.14;
-      for (const x of [-hw, hw - foot]) {
-        paths.push(roundRect(x, -hd, x + foot, hd, foot * 0.3));
-        // Grain.
-        paths.push(line(x + foot * 0.35, -hd * 0.85, x + foot * 0.35, hd * 0.85));
-        paths.push(line(x + foot * 0.65, -hd * 0.7, x + foot * 0.65, hd * 0.6));
-      }
-      paths.push(rect(-hw + foot, -hd * 0.12, hw - foot, hd * 0.12));
-      const post = Math.min(hw, hd) * 0.22;
-      paths.push(rect(-post, -post, post, post));
-      paths.push(line(-post, -post, post, post));
-      paths.push(line(-post, post, post, -post));
-      paths.push(rect(-hw * 0.45, post, hw * 0.45, post + hd * 0.08));
+      // Low wooden floor stand with a flat panel leaning back toward the
+      // presenter (+y is the screen side), set as a confidence monitor.
+      // From above: the base runner, the front lip, the tilted panel
+      // foreshortened with its screen, and the back brace.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06)); // base
+      paths.push(line(-hw * 0.95, -hd * 0.75, hw * 0.95, -hd * 0.7)); // grain, behind the panel
+      paths.push(rect(-hw, hd * 0.78, hw, hd)); // front lip
+      const p0 = -hd * 0.45;
+      const p1 = hd * 0.78;
+      paths.push(rect(-hw * 0.98, p0, hw * 0.98, p1)); // panel
+      paths.push(rect(-hw * 0.93, p0 + (p1 - p0) * 0.08, hw * 0.93, p1 - (p1 - p0) * 0.06)); // screen
+      for (const x of [-hw * 0.55, hw * 0.55]) paths.push(rect(x - hw * 0.04, -hd, x + hw * 0.04, p0)); // braces
       break;
     }
 
