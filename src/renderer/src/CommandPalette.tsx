@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { filterCommands, type CommandDef, type CommandContext } from './commands.js';
+import { filterCommands, formatShortcut, type CommandDef, type CommandContext } from './commands.js';
 
 export interface RunnableCommand extends CommandDef {
   run: () => void;
@@ -16,18 +16,32 @@ interface Props {
   context: CommandContext;
   onClose: () => void;
   platform: 'darwin' | 'win32' | 'linux' | string;
+  /**
+   * Looks the query up in the gear library. Offered as the last row whenever
+   * something is typed, so "truss" or "chair" lands on the gear instead of
+   * "No matching actions".
+   */
+  onSearchGear?: (query: string) => void;
 }
 
-export function CommandPalette({ open, catalog, context, onClose, platform }: Props) {
+export function CommandPalette({ open, catalog, context, onClose, platform, onSearchGear }: Props) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  const matches = useMemo(
-    () => filterCommands(catalog, context, query) as RunnableCommand[],
-    [catalog, context, query],
-  );
+  const matches = useMemo(() => {
+    const found = filterCommands(catalog, context, query) as RunnableCommand[];
+    const typed = query.trim();
+    if (!typed || !onSearchGear) return found;
+    const gearRow = {
+      id: 'gear.search',
+      title: `Find “${typed}” in the gear library`,
+      section: 'Show',
+      run: () => onSearchGear(typed),
+    } as unknown as RunnableCommand;
+    return [...found, gearRow];
+  }, [catalog, context, query, onSearchGear]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,6 +94,7 @@ export function CommandPalette({ open, catalog, context, onClose, platform }: Pr
   if (!open) return null;
 
   const mod = platform === 'darwin' ? '⌘' : 'Ctrl+';
+  const keys = (shortcut: string) => formatShortcut(shortcut, platform);
 
   return createPortal(
     <div className="command-palette-backdrop" onClick={onClose} role="presentation">
@@ -127,7 +142,7 @@ export function CommandPalette({ open, catalog, context, onClose, platform }: Pr
                 </span>
                 <span className="command-palette-item-meta">
                   <em>{cmd.section}</em>
-                  {cmd.shortcut ? <kbd>{cmd.shortcut.replace(/⌘/g, mod)}</kbd> : null}
+                  {cmd.shortcut ? <kbd>{keys(cmd.shortcut)}</kbd> : null}
                 </span>
               </button>
             ))

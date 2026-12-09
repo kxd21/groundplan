@@ -6570,6 +6570,9 @@ export function App() {
         case 'view.rotate-reset':
           announceTurn(turnView(0));
           return;
+        case 'view.appearance':
+          setAppearance(darkMode ? 'light' : 'dark');
+          return;
         case 'view.labels-level':
           showStatus(
             levelLabels
@@ -6844,6 +6847,7 @@ export function App() {
       closeOverlay,
       popOutCalculator,
       reloadGear,
+      darkMode,
     ],
   );
 
@@ -6999,6 +7003,15 @@ export function App() {
         context={commandContext}
         onClose={() => setCommandPaletteOpen(false)}
         platform={api.platform}
+        onSearchGear={
+          doc && view === 'plan'
+            ? (query) => {
+                setEquipmentSource('inventory');
+                setPaletteQuery(query);
+                setShellMode('place');
+              }
+            : undefined
+        }
       />
       {pdfImportOpen && (
         <PdfImportDialog

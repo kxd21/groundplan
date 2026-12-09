@@ -205,6 +205,12 @@ export const COMMAND_CATALOG: CommandDef[] = [
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
+    id: 'view.appearance',
+    title: 'Switch between light and dark interface',
+    section: 'View',
+    keywords: ['dark mode', 'light mode', 'theme', 'appearance', 'night', 'black'],
+  },
+  {
     id: 'view.rotate-left',
     title: 'Turn view left 90°',
     subtitle: 'Turns the screen, not the plan',
@@ -655,7 +661,10 @@ export const COMMAND_CATALOG: CommandDef[] = [
     id: 'settings.open',
     title: 'Settings',
     section: 'Help',
-    keywords: ['preferences'],
+    keywords: [
+      'preferences', 'options', 'theme', 'appearance', 'dark mode', 'light mode', 'units', 'metric',
+      'imperial', 'grid size', 'scroll', 'zoom direction', 'density', 'updates', 'ai assistant', 'stream deck',
+    ],
   },
   {
     id: 'help.shortcuts',
@@ -775,20 +784,63 @@ export function deriveShellMode(flags: {
   return 'none';
 }
 
+/**
+ * The commands a query finds, best first.
+ *
+ * Each word typed must start a word somewhere in the command (its title,
+ * subtitle, section, keywords or id), or appear inside its title. Plain
+ * substring matching over everything found "rect" inside "directory", so
+ * Open folder used to come first for "rect". Ranking puts title matches
+ * ahead of keyword matches, and a title that starts with the query first.
+ */
 export function filterCommands(
   catalog: CommandDef[],
   ctx: CommandContext,
   query: string,
 ): CommandDef[] {
   const q = query.trim().toLowerCase();
-  return catalog.filter((cmd) => {
-    if (cmd.when && !cmd.when(ctx)) return false;
-    if (cmd.id === 'palette.open') return false;
-    if (!q) return true;
-    const hay = [cmd.title, cmd.subtitle, cmd.section, ...(cmd.keywords ?? []), cmd.id]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return hay.includes(q) || q.split(/\s+/).every((part) => hay.includes(part));
+  const visible = catalog.filter((cmd) => (!cmd.when || cmd.when(ctx)) && cmd.id !== 'palette.open');
+  if (!q) return visible;
+  const parts = q.split(/\s+/).filter(Boolean);
+  const wordsOf = (text: string) => text.toLowerCase().split(/[^a-z0-9°/]+/).filter(Boolean);
+  const scored: Array<{ cmd: CommandDef; score: number; index: number }> = [];
+  visible.forEach((cmd, index) => {
+    const title = cmd.title.toLowerCase();
+    const titleWords = wordsOf(cmd.title);
+    const keywordText = (cmd.keywords ?? []).join(' ');
+    const keywordWords = wordsOf(keywordText);
+    const otherWords = wordsOf([cmd.subtitle ?? '', cmd.section, cmd.id].join(' '));
+    let score = 0;
+    for (const part of parts) {
+      const starts = (words: string[]) => words.some((word) => word.startsWith(part));
+      if (titleWords.some((word) => word.startsWith(part))) score += 40;
+      else if (title.includes(part)) score += 25;
+      else if (starts(keywordWords) || keywordText.toLowerCase().includes(` ${part}`) || keywordText.toLowerCase().startsWith(part)) score += 15;
+      else if (starts(otherWords)) score += 5;
+      else return;
+    }
+    if (title.startsWith(q)) score += 60;
+    else if (title.includes(q)) score += 20;
+    scored.push({ cmd, score, index });
   });
+  return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((row) => row.cmd);
+}
+
+/**
+ * A shortcut as this platform writes it. The catalogue is written with Mac
+ * glyphs; Windows and Linux read Ctrl+Shift+O, not ⇧⌘O or ⌥[.
+ */
+export function formatShortcut(shortcut: string, platform: string): string {
+  if (platform === 'darwin') return shortcut;
+  const names: Record<string, string> = { '⌘': 'Ctrl', '⇧': 'Shift', '⌥': 'Alt', '⌃': 'Ctrl' };
+  const order = ['Ctrl', 'Alt', 'Shift'];
+  const mods = new Set<string>();
+  let key = '';
+  for (const char of shortcut) {
+    if (names[char]) mods.add(names[char]!);
+    else key += char;
+  }
+  if (!mods.size) return shortcut.replace('⌫', 'Backspace');
+  const keyName = key.replace('⌫', 'Backspace');
+  return [...order.filter((mod) => mods.has(mod)), keyName].join('+');
 }
