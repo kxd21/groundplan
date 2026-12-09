@@ -331,7 +331,8 @@ async function main() {
   const { aiQuickStart } = await import('./build-ai-quick-start.js');
   check(
     'docs/ai-quick-start.md is up to date (npx tsx tools/build-ai-quick-start.ts)',
-    readFileSync(join(import.meta.dirname, '..', 'docs', 'ai-quick-start.md'), 'utf8') === aiQuickStart(),
+    // Windows checkouts turn line ends into CRLF.
+    readFileSync(join(import.meta.dirname, '..', 'docs', 'ai-quick-start.md'), 'utf8').replace(/\r\n/g, '\n') === aiQuickStart(),
   );
   check(
     'every tool says whether it only reads',
