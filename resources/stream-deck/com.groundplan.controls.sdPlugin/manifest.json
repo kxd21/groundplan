@@ -37,21 +37,21 @@
   },
   "Profiles": [
     {
-      "Name": "profiles/Groundplan XL",
+      "Name": "profiles/VenueDraft XL",
       "DeviceType": 2,
       "Readonly": false,
       "DontAutoSwitchWhenInstalled": true,
       "AutoInstall": true
     },
     {
-      "Name": "profiles/Groundplan",
+      "Name": "profiles/VenueDraft",
       "DeviceType": 0,
       "Readonly": false,
       "DontAutoSwitchWhenInstalled": true,
       "AutoInstall": true
     },
     {
-      "Name": "profiles/Groundplan Mini",
+      "Name": "profiles/VenueDraft Mini",
       "DeviceType": 1,
       "Readonly": false,
       "DontAutoSwitchWhenInstalled": true,
@@ -73,8 +73,8 @@
           "Image": "imgs/actions/new-plan-key",
           "Title": "New\nPlan",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -93,8 +93,8 @@
           "Image": "imgs/actions/hand-key",
           "Title": "Hand\nTool",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -113,8 +113,8 @@
           "Image": "imgs/actions/rotate-key",
           "Title": "Quick\nRotate",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -133,8 +133,8 @@
           "Image": "imgs/actions/export-key",
           "Title": "Export",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -153,8 +153,8 @@
           "Image": "imgs/actions/new-asset-key",
           "Title": "New\nAsset",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -173,8 +173,8 @@
           "Image": "imgs/actions/calculator-key",
           "Title": "Quick\nCalc",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -193,8 +193,8 @@
           "Image": "imgs/actions/rotate-left-key",
           "Title": "Rotate\nLeft",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -213,8 +213,8 @@
           "Image": "imgs/actions/select-key",
           "Title": "Select",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -233,8 +233,8 @@
           "Image": "imgs/actions/undo-key",
           "Title": "Undo",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -253,8 +253,8 @@
           "Image": "imgs/actions/redo-key",
           "Title": "Redo",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -273,8 +273,8 @@
           "Image": "imgs/actions/fit-key",
           "Title": "Zoom\nto Fit",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -293,8 +293,8 @@
           "Image": "imgs/actions/save-key",
           "Title": "Save",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -313,8 +313,8 @@
           "Image": "imgs/actions/place-gear-key",
           "Title": "Place\nGear",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -333,8 +333,8 @@
           "Image": "imgs/actions/export-dxf-key",
           "Title": "Export\nDXF",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -353,8 +353,8 @@
           "Image": "imgs/actions/open-plan-key",
           "Title": "Open\nPlan",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]
@@ -373,8 +373,1108 @@
           "Image": "imgs/actions/palette-key",
           "Title": "Search",
           "ShowTitle": true,
-          "TitleAlignment": "bottom",
           "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.rotate-15",
+      "Name": "Turn 15° R",
+      "Tooltip": "Turn the selection 15° right",
+      "Icon": "imgs/actions/rotate-15",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/rotate-15-key",
+          "Title": "Turn\n15° R",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.rotate-left-15",
+      "Name": "Turn 15° L",
+      "Tooltip": "Turn the selection 15° left",
+      "Icon": "imgs/actions/rotate-left-15",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/rotate-left-15-key",
+          "Title": "Turn\n15° L",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.duplicate",
+      "Name": "Dupli- cate",
+      "Tooltip": "Duplicate the selection",
+      "Icon": "imgs/actions/duplicate",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/duplicate-key",
+          "Title": "Dupli-\ncate",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.flip-h",
+      "Name": "Flip ↔",
+      "Tooltip": "Flip the selection left to right",
+      "Icon": "imgs/actions/flip-h",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/flip-h-key",
+          "Title": "Flip\n↔",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.flip-v",
+      "Name": "Flip ↕",
+      "Tooltip": "Flip the selection top to bottom",
+      "Icon": "imgs/actions/flip-v",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/flip-v-key",
+          "Title": "Flip\n↕",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.to-front",
+      "Name": "To Front",
+      "Tooltip": "Bring the selection to the front",
+      "Icon": "imgs/actions/to-front",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/to-front-key",
+          "Title": "To\nFront",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.to-back",
+      "Name": "To Back",
+      "Tooltip": "Send the selection to the back",
+      "Icon": "imgs/actions/to-back",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/to-back-key",
+          "Title": "To\nBack",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.group",
+      "Name": "Group",
+      "Tooltip": "Group the selection",
+      "Icon": "imgs/actions/group",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/group-key",
+          "Title": "Group",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.ungroup",
+      "Name": "Un- group",
+      "Tooltip": "Ungroup the selection",
+      "Icon": "imgs/actions/ungroup",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/ungroup-key",
+          "Title": "Un-\ngroup",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-up",
+      "Name": "Nudge ↑",
+      "Tooltip": "Move the selection (or the picked wall) up a step",
+      "Icon": "imgs/actions/nudge-up",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-up-key",
+          "Title": "Nudge\n↑",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-down",
+      "Name": "Nudge ↓",
+      "Tooltip": "Move the selection (or the picked wall) down a step",
+      "Icon": "imgs/actions/nudge-down",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-down-key",
+          "Title": "Nudge\n↓",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-left",
+      "Name": "Nudge ←",
+      "Tooltip": "Move the selection (or the picked wall) left a step",
+      "Icon": "imgs/actions/nudge-left",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-left-key",
+          "Title": "Nudge\n←",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-right",
+      "Name": "Nudge →",
+      "Tooltip": "Move the selection (or the picked wall) right a step",
+      "Icon": "imgs/actions/nudge-right",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-right-key",
+          "Title": "Nudge\n→",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-big-up",
+      "Name": "Move 1 ft ↑",
+      "Tooltip": "Move the selection a foot up",
+      "Icon": "imgs/actions/nudge-big-up",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-big-up-key",
+          "Title": "Move\n1 ft ↑",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-big-down",
+      "Name": "Move 1 ft ↓",
+      "Tooltip": "Move the selection a foot down",
+      "Icon": "imgs/actions/nudge-big-down",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-big-down-key",
+          "Title": "Move\n1 ft ↓",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-big-left",
+      "Name": "Move 1 ft ←",
+      "Tooltip": "Move the selection a foot left",
+      "Icon": "imgs/actions/nudge-big-left",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-big-left-key",
+          "Title": "Move\n1 ft ←",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.nudge-big-right",
+      "Name": "Move 1 ft →",
+      "Tooltip": "Move the selection a foot right",
+      "Icon": "imgs/actions/nudge-big-right",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/nudge-big-right-key",
+          "Title": "Move\n1 ft →",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.deselect",
+      "Name": "Done",
+      "Tooltip": "Deselect / close (Esc)",
+      "Icon": "imgs/actions/deselect",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/deselect-key",
+          "Title": "Done",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-push",
+      "Name": "Push Wall",
+      "Tooltip": "Wall editing: move the wall in or out",
+      "Icon": "imgs/actions/wall-push",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-push-key",
+          "Title": "Push\nWall",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-length",
+      "Name": "Wall Length",
+      "Tooltip": "Wall editing: make the wall longer or shorter",
+      "Icon": "imgs/actions/wall-length",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-length-key",
+          "Title": "Wall\nLength",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-curve",
+      "Name": "Curve Wall",
+      "Tooltip": "Wall editing: bow the wall",
+      "Icon": "imgs/actions/wall-curve",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-curve-key",
+          "Title": "Curve\nWall",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-out",
+      "Name": "Wall +1″",
+      "Tooltip": "Push, lengthen or curve the picked wall by 1 inch",
+      "Icon": "imgs/actions/wall-out",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-out-key",
+          "Title": "Wall\n+1″",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-in",
+      "Name": "Wall −1″",
+      "Tooltip": "Pull, shorten or straighten the picked wall by 1 inch",
+      "Icon": "imgs/actions/wall-in",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-in-key",
+          "Title": "Wall\n−1″",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-next",
+      "Name": "Next Wall",
+      "Tooltip": "Pick the next wall",
+      "Icon": "imgs/actions/wall-next",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-next-key",
+          "Title": "Next\nWall",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.wall-prev",
+      "Name": "Prev Wall",
+      "Tooltip": "Pick the previous wall",
+      "Icon": "imgs/actions/wall-prev",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/wall-prev-key",
+          "Title": "Prev\nWall",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.edit-room",
+      "Name": "Edit Room",
+      "Tooltip": "Open room editing",
+      "Icon": "imgs/actions/edit-room",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/edit-room-key",
+          "Title": "Edit\nRoom",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.zoom-in",
+      "Name": "Zoom In",
+      "Tooltip": "Zoom in",
+      "Icon": "imgs/actions/zoom-in",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/zoom-in-key",
+          "Title": "Zoom\nIn",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.zoom-out",
+      "Name": "Zoom Out",
+      "Tooltip": "Zoom out",
+      "Icon": "imgs/actions/zoom-out",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/zoom-out-key",
+          "Title": "Zoom\nOut",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.view-left",
+      "Name": "Turn View ⟲",
+      "Tooltip": "Turn the view a quarter turn left",
+      "Icon": "imgs/actions/view-left",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/view-left-key",
+          "Title": "Turn\nView ⟲",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.view-right",
+      "Name": "Turn View ⟳",
+      "Tooltip": "Turn the view a quarter turn right",
+      "Icon": "imgs/actions/view-right",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/view-right-key",
+          "Title": "Turn\nView ⟳",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.view-north",
+      "Name": "North Up",
+      "Tooltip": "Put the view back with north up",
+      "Icon": "imgs/actions/view-north",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/view-north-key",
+          "Title": "North\nUp",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.view-3d",
+      "Name": "3D View",
+      "Tooltip": "Show the 3D view",
+      "Icon": "imgs/actions/view-3d",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/view-3d-key",
+          "Title": "3D\nView",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.view-top",
+      "Name": "Plan View",
+      "Tooltip": "Back to the plan from above",
+      "Icon": "imgs/actions/view-top",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/view-top-key",
+          "Title": "Plan\nView",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.grid",
+      "Name": "Grid",
+      "Tooltip": "Show or hide the grid",
+      "Icon": "imgs/actions/grid",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/grid-key",
+          "Title": "Grid",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.snap",
+      "Name": "Snap",
+      "Tooltip": "Snapping on or off",
+      "Icon": "imgs/actions/snap",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/snap-key",
+          "Title": "Snap",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-0",
+      "Name": "0",
+      "Tooltip": "Type 0",
+      "Icon": "imgs/actions/num-0",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-0-key",
+          "Title": "0",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-1",
+      "Name": "1",
+      "Tooltip": "Type 1",
+      "Icon": "imgs/actions/num-1",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-1-key",
+          "Title": "1",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-2",
+      "Name": "2",
+      "Tooltip": "Type 2",
+      "Icon": "imgs/actions/num-2",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-2-key",
+          "Title": "2",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-3",
+      "Name": "3",
+      "Tooltip": "Type 3",
+      "Icon": "imgs/actions/num-3",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-3-key",
+          "Title": "3",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-4",
+      "Name": "4",
+      "Tooltip": "Type 4",
+      "Icon": "imgs/actions/num-4",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-4-key",
+          "Title": "4",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-5",
+      "Name": "5",
+      "Tooltip": "Type 5",
+      "Icon": "imgs/actions/num-5",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-5-key",
+          "Title": "5",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-6",
+      "Name": "6",
+      "Tooltip": "Type 6",
+      "Icon": "imgs/actions/num-6",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-6-key",
+          "Title": "6",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-7",
+      "Name": "7",
+      "Tooltip": "Type 7",
+      "Icon": "imgs/actions/num-7",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-7-key",
+          "Title": "7",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-8",
+      "Name": "8",
+      "Tooltip": "Type 8",
+      "Icon": "imgs/actions/num-8",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-8-key",
+          "Title": "8",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-9",
+      "Name": "9",
+      "Tooltip": "Type 9",
+      "Icon": "imgs/actions/num-9",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-9-key",
+          "Title": "9",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-dot",
+      "Name": ".",
+      "Tooltip": "Type a decimal point",
+      "Icon": "imgs/actions/num-dot",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-dot-key",
+          "Title": ".",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-plus",
+      "Name": "+",
+      "Tooltip": "Type +",
+      "Icon": "imgs/actions/num-plus",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-plus-key",
+          "Title": "+",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-minus",
+      "Name": "−",
+      "Tooltip": "Type −",
+      "Icon": "imgs/actions/num-minus",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-minus-key",
+          "Title": "−",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-times",
+      "Name": "×",
+      "Tooltip": "Type ×",
+      "Icon": "imgs/actions/num-times",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-times-key",
+          "Title": "×",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-divide",
+      "Name": "÷",
+      "Tooltip": "Type ÷",
+      "Icon": "imgs/actions/num-divide",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-divide-key",
+          "Title": "÷",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-feet",
+      "Name": "ft '",
+      "Tooltip": "Type a feet mark",
+      "Icon": "imgs/actions/num-feet",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-feet-key",
+          "Title": "ft '",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-inches",
+      "Name": "in \"",
+      "Tooltip": "Type an inch mark",
+      "Icon": "imgs/actions/num-inches",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-inches-key",
+          "Title": "in \"",
+          "ShowTitle": true,
+          "FontSize": 30,
+          "TitleAlignment": "middle",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-enter",
+      "Name": "Enter",
+      "Tooltip": "Enter / equals",
+      "Icon": "imgs/actions/num-enter",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-enter-key",
+          "Title": "Enter",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-backspace",
+      "Name": "⌫",
+      "Tooltip": "Delete the last character typed",
+      "Icon": "imgs/actions/num-backspace",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-backspace-key",
+          "Title": "⌫",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
+          "TitleColor": "#ffffff"
+        }
+      ]
+    },
+    {
+      "UUID": "com.groundplan.controls.num-tab",
+      "Name": "Next Field",
+      "Tooltip": "Move to the next field (Tab)",
+      "Icon": "imgs/actions/num-tab",
+      "Controllers": [
+        "Keypad"
+      ],
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/actions/num-tab-key",
+          "Title": "Next\nField",
+          "ShowTitle": true,
+          "FontSize": 12,
+          "TitleAlignment": "bottom",
           "TitleColor": "#ffffff"
         }
       ]

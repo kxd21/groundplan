@@ -28,6 +28,10 @@ import {
   CONTROL_URL_SCHEMES,
   controlUrlFromArgv,
   parseControlUrl,
+  type ControlContext,
+  type ControlKeystroke,
+  type ControlSurfaceAction,
+  CONTROL_CONTEXTS,
 } from '../shell/control-surface.js';
 import {
   buildStreamDeckPlugin,
@@ -36,6 +40,7 @@ import {
   restartStreamDeck,
   streamDeckInstalled,
   streamDeckVersion,
+  writeStreamDeckContext,
 } from './stream-deck.js';
 import { LOUPEDECK_APP_NAME, loupedeckInstalled, loupedeckProfileInstalled, saveLoupedeckPackages } from './loupedeck.js';
 
@@ -4391,9 +4396,16 @@ function runCommandInWindow(
  * until the window's renderer is listening, then runs. Only the latest press
  * is kept: three presses of New Plan during a cold start mean one new plan.
  */
-let pendingControlCommand: CommandId | null = null;
+let pendingControlAction: ControlSurfaceAction | null = null;
 /** Whether this copy registered itself as the `groundplan://` handler. */
 let controlLinksRegistered = false;
+
+/** The app window most recently in front: a plan window or the calculator. */
+let lastFocusedAppWindow: BrowserWindow | null = null;
+app.on('browser-window-focus', (_event, win) => {
+  lastFocusedAppWindow = win;
+  publishControlContext();
+});
 
 function handleControlUrl(url: string): void {
   const action = parseControlUrl(url);
@@ -4401,18 +4413,49 @@ function handleControlUrl(url: string): void {
     console.warn(`Ignoring unknown VenueDraft link: ${url.slice(0, 120)}`);
     return;
   }
-  pendingControlCommand = action.command;
+  pendingControlAction = action;
   if (!mainWindow && startupWindowCreated) createWindow();
   flushPendingControlCommand();
 }
 
+/**
+ * Types a deck's key press into the window the person was last using: the
+ * calculator's number field, a dimension being typed, or the plan (arrows
+ * nudge the selection or the picked wall).
+ */
+function typeIntoAppWindow(keystroke: ControlKeystroke): void {
+  const target =
+    lastFocusedAppWindow && !lastFocusedAppWindow.isDestroyed() ? lastFocusedAppWindow : focusedPlanWindow();
+  if (!target || target.isDestroyed() || target.webContents.isDestroyed()) return;
+  if (target.isMinimized()) target.restore();
+  target.show();
+  target.focus();
+  const modifiers: Array<'shift' | 'alt'> = [];
+  if (keystroke.shift) modifiers.push('shift');
+  if (keystroke.alt) modifiers.push('alt');
+  const contents = target.webContents;
+  contents.sendInputEvent({ type: 'keyDown', keyCode: keystroke.keyCode, modifiers });
+  if (keystroke.char) contents.sendInputEvent({ type: 'char', keyCode: keystroke.char, modifiers });
+  contents.sendInputEvent({ type: 'keyUp', keyCode: keystroke.keyCode, modifiers });
+}
+
 function flushPendingControlCommand(): void {
-  if (!pendingControlCommand) return;
+  if (!pendingControlAction) return;
+  if (pendingControlAction.keystroke) {
+    const keystroke = pendingControlAction.keystroke;
+    const win = focusedPlanWindow();
+    // Wait for a window that can take it (startup), like commands do.
+    if (!win || !commandListeners.has(win.webContents.id)) return;
+    pendingControlAction = null;
+    typeIntoAppWindow(keystroke);
+    return;
+  }
   const win = focusedPlanWindow();
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
   if (!commandListeners.has(win.webContents.id)) return;
-  const id = pendingControlCommand;
-  pendingControlCommand = null;
+  const id = pendingControlAction.command;
+  pendingControlAction = null;
+  if (!id) return;
   if (win.isMinimized()) win.restore();
   // On macOS the OS already brought us forward to open the link; on Windows a
   // second launch handed it over and focusing is allowed for that handoff.
@@ -4421,6 +4464,37 @@ function flushPendingControlCommand(): void {
   void runCommandInWindow(win, id).then((reply) => {
     if (!reply.ok && reply.reason) console.warn(`Control-surface ${id}: ${reply.reason}`);
   });
+}
+
+/**
+ * What each window says the person is doing (item selected, walls, panning,
+ * calculator), and the one in front, written where the Stream Deck plugin
+ * reads it so the deck can switch to the matching page.
+ */
+const controlContexts = new Map<number, ControlContext>();
+let publishedControlContext: ControlContext | null = null;
+let controlContextTimer: ReturnType<typeof setTimeout> | null = null;
+
+function frontControlContext(): ControlContext {
+  const win = lastFocusedAppWindow && !lastFocusedAppWindow.isDestroyed() ? lastFocusedAppWindow : mainWindow;
+  if (!win || win.isDestroyed()) return 'main';
+  return controlContexts.get(win.webContents.id) ?? 'main';
+}
+
+function publishControlContext(): void {
+  if (controlContextTimer) clearTimeout(controlContextTimer);
+  // A short wait: selecting then moving fires several changes at once.
+  controlContextTimer = setTimeout(() => {
+    controlContextTimer = null;
+    const context = frontControlContext();
+    if (context === publishedControlContext) return;
+    publishedControlContext = context;
+    try {
+      writeStreamDeckContext(app.getPath('home'), process.platform, context);
+    } catch (err) {
+      console.warn('Could not tell the Stream Deck plugin what is on screen:', err);
+    }
+  }, 120);
 }
 
 /** What Settings and the first-run offer need to know about Stream Deck. */
@@ -9818,6 +9892,16 @@ function seedSeatingTemplate(
     if (!planContexts.has(event.sender.id)) return;
     commandListeners.add(event.sender.id);
     flushPendingControlCommand();
+  });
+
+  // A window reports what the person is doing; any window may (the
+  // calculator window too), so this is plain ipcMain, not a plan handler.
+  ipcMain.on('control-surface:context', (event, context: unknown) => {
+    if (typeof context !== 'string' || !(CONTROL_CONTEXTS as readonly string[]).includes(context)) return;
+    const id = event.sender.id;
+    if (!controlContexts.has(id)) event.sender.once('destroyed', () => controlContexts.delete(id));
+    controlContexts.set(id, context as ControlContext);
+    publishControlContext();
   });
 
   handle('control-surface:status', async () => controlSurfaceStatus());

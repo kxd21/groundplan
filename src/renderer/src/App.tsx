@@ -1,5 +1,6 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
 import { ControlSurfaceOffer } from './ControlSurfaceOffer.js';
+import { pickControlContext } from '../../shell/control-surface.js';
 import { RenameNotice } from './RenameNotice.js';
 import { UpdateOfferDialog } from './UpdateOfferDialog.js';
 import { ChangelogDialog } from './ChangelogDialog.js';
@@ -802,6 +803,8 @@ export function App() {
     }
   });
   const [fitToken, setFitToken] = useState(0);
+  /** Zoom in / out from a command (deck buttons); n bumps on each press. */
+  const [zoomRequest, setZoomRequest] = useState({ factor: 1, n: 0 });
   /**
    * How far this window's plan view is turned, in degrees clockwise on screen.
    * The plan itself never turns (view-rotation.ts), so this is not saved with
@@ -7016,6 +7019,80 @@ export function App() {
     [doc, view, welcomeMode, shellMode],
   );
 
+  // Tell a Stream Deck which page fits what is on screen: the item page while
+  // something is selected, walls while editing the room, view while panning,
+  // the number pad while the calculator is open.
+  const handOn = isPressed(tool, HAND);
+  useEffect(() => {
+    api.reportControlContext(
+      pickControlContext({
+        calculator: calculatorOpen,
+        wallEditing: Boolean(wallEditLive),
+        selection: selectedIds.length,
+        panning: handOn,
+      }),
+    );
+  }, [calculatorOpen, wallEditLive, selectedIds.length, handOn]);
+
+  /**
+   * The picked wall's +1″ / −1″ (Push, Length or Curve, as chosen), and
+   * stepping the pick between walls. Kept in a ref so the toolbar and the
+   * command handler (Stream Deck and Loupedeck buttons) share one copy.
+   */
+  const wallActionsRef = useRef({ nudge: (_sign: 1 | -1) => {}, step: (_by: 1 | -1) => {} });
+  wallActionsRef.current = {
+    nudge: (sign) => {
+      const index = wallPickIndex ?? wallEdit?.selected;
+      const wall = index != null ? wallEdit?.walls.find((entry) => entry.index === index) : null;
+      if (index == null || !wall) {
+        showStatus('Pick a wall first', 2000);
+        return;
+      }
+      void (async () => {
+        let reply;
+        if (wallEditGesture === 'length') {
+          reply = await api.roomWallLength(index, Math.max(UNITS_PER_INCH, wall.length + sign * UNITS_PER_INCH));
+        } else if (wallEditGesture === 'push') {
+          reply = await api.roomWallOffset(index, sign * UNITS_PER_INCH);
+        } else {
+          const dx = wall.endX - wall.startX;
+          const dy = wall.endY - wall.startY;
+          const chord = Math.hypot(dx, dy) || 1;
+          const nx = dy / chord;
+          const ny = -dx / chord;
+          const bulge = wall.bulge ?? 0;
+          const existing = bulge ? (bulge * chord) / 2 : 0;
+          const next = existing + sign * UNITS_PER_INCH;
+          if (Math.abs(next) < 1) reply = await api.roomCurve(index, 0);
+          else {
+            reply = await api.roomCurveThrough(index, {
+              x: (wall.startX + wall.endX) / 2 + nx * next,
+              y: (wall.startY + wall.endY) / 2 + ny * next,
+            });
+          }
+        }
+        if (!reply.ok) {
+          notify(reply.reason ?? 'That wall could not be changed');
+          return;
+        }
+        if (reply.doc) setDoc(reply.doc as Doc);
+        showStatus(`Wall ${index + 1} · ${sign > 0 ? '+' : '−'}1″`);
+      })();
+    },
+    step: (by) => {
+      const walls = wallEdit?.walls ?? [];
+      if (!walls.length) {
+        showStatus('Open Edit room to pick walls', 2000);
+        return;
+      }
+      const current = wallPickIndex ?? wallEdit?.selected ?? walls[0]!.index;
+      const at = Math.max(0, walls.findIndex((entry) => entry.index === current));
+      const next = walls[(at + by + walls.length) % walls.length]!;
+      setWallPickIndex(next.index);
+      showStatus(`Wall ${next.index + 1} selected · ${wallEditGesture}`, 2000);
+    },
+  };
+
   const runCommand = useCallback(
     (id: CommandId) => {
       if (id !== 'palette.open') setLastCommandId(id);
@@ -7084,6 +7161,32 @@ export function App() {
           return;
         case 'view.fit':
           setFitToken((t) => t + 1);
+          return;
+        case 'view.zoom-in':
+          setZoomRequest((r) => ({ factor: 1.3, n: r.n + 1 }));
+          return;
+        case 'view.zoom-out':
+          setZoomRequest((r) => ({ factor: 1 / 1.3, n: r.n + 1 }));
+          return;
+        case 'wall.push':
+        case 'wall.length':
+        case 'wall.curve': {
+          const gesture = id === 'wall.push' ? 'push' : id === 'wall.length' ? 'length' : 'curve';
+          setWallEditGesture(gesture);
+          showStatus(`Wall editing: ${gesture}`, 1600);
+          return;
+        }
+        case 'wall.nudge-out':
+          wallActionsRef.current.nudge(1);
+          return;
+        case 'wall.nudge-in':
+          wallActionsRef.current.nudge(-1);
+          return;
+        case 'wall.next':
+          wallActionsRef.current.step(1);
+          return;
+        case 'wall.previous':
+          wallActionsRef.current.step(-1);
           return;
         case 'view.rotate-left':
           announceTurn(turnView(-90, 'by'));
@@ -7289,6 +7392,12 @@ export function App() {
           return;
         case 'edit.rotate-cw':
           void rotateSelection(90);
+          return;
+        case 'edit.rotate-15':
+          void rotateSelection(15);
+          return;
+        case 'edit.rotate-ccw-15':
+          void rotateSelection(-15);
           return;
         case 'edit.rotate-ccw':
           void rotateSelection(-90);
@@ -8931,81 +9040,8 @@ export function App() {
                   return Boolean(wall?.curved);
                 })()}
                 editable={Boolean(doc?.editable)}
-                onNudgeIn={() => {
-                  const index = wallPickIndex ?? wallEdit?.selected;
-                  const wall =
-                    index != null ? wallEdit?.walls.find((entry) => entry.index === index) : null;
-                  if (index == null || !wall) return;
-                  void (async () => {
-                    let reply;
-                    if (wallEditGesture === 'length') {
-                      reply = await api.roomWallLength(
-                        index,
-                        Math.max(UNITS_PER_INCH, wall.length - UNITS_PER_INCH),
-                      );
-                    } else if (wallEditGesture === 'push') {
-                      reply = await api.roomWallOffset(index, -UNITS_PER_INCH);
-                    } else {
-                      const dx = wall.endX - wall.startX;
-                      const dy = wall.endY - wall.startY;
-                      const chord = Math.hypot(dx, dy) || 1;
-                      const nx = dy / chord;
-                      const ny = -dx / chord;
-                      const bulge = wall.bulge ?? 0;
-                      const existing = bulge ? (bulge * chord) / 2 : 0;
-                      const next = existing - UNITS_PER_INCH;
-                      if (Math.abs(next) < 1) reply = await api.roomCurve(index, 0);
-                      else {
-                        reply = await api.roomCurveThrough(index, {
-                          x: (wall.startX + wall.endX) / 2 + nx * next,
-                          y: (wall.startY + wall.endY) / 2 + ny * next,
-                        });
-                      }
-                    }
-                    if (!reply.ok) {
-                      notify(reply.reason ?? 'That wall could not be changed');
-                      return;
-                    }
-                    if (reply.doc) setDoc(reply.doc as Doc);
-                    showStatus(`Wall ${index + 1} · −1″`);
-                  })();
-                }}
-                onNudgeOut={() => {
-                  const index = wallPickIndex ?? wallEdit?.selected;
-                  const wall =
-                    index != null ? wallEdit?.walls.find((entry) => entry.index === index) : null;
-                  if (index == null || !wall) return;
-                  void (async () => {
-                    let reply;
-                    if (wallEditGesture === 'length') {
-                      reply = await api.roomWallLength(index, wall.length + UNITS_PER_INCH);
-                    } else if (wallEditGesture === 'push') {
-                      reply = await api.roomWallOffset(index, UNITS_PER_INCH);
-                    } else {
-                      const dx = wall.endX - wall.startX;
-                      const dy = wall.endY - wall.startY;
-                      const chord = Math.hypot(dx, dy) || 1;
-                      const nx = dy / chord;
-                      const ny = -dx / chord;
-                      const bulge = wall.bulge ?? 0;
-                      const existing = bulge ? (bulge * chord) / 2 : 0;
-                      const next = existing + UNITS_PER_INCH;
-                      if (Math.abs(next) < 1) reply = await api.roomCurve(index, 0);
-                      else {
-                        reply = await api.roomCurveThrough(index, {
-                          x: (wall.startX + wall.endX) / 2 + nx * next,
-                          y: (wall.startY + wall.endY) / 2 + ny * next,
-                        });
-                      }
-                    }
-                    if (!reply.ok) {
-                      notify(reply.reason ?? 'That wall could not be changed');
-                      return;
-                    }
-                    if (reply.doc) setDoc(reply.doc as Doc);
-                    showStatus(`Wall ${index + 1} · +1″`);
-                  })();
-                }}
+                onNudgeIn={() => wallActionsRef.current.nudge(-1)}
+                onNudgeOut={() => wallActionsRef.current.nudge(1)}
                 onStraighten={() => {
                   const index = wallPickIndex ?? wallEdit?.selected;
                   if (index == null) return;
@@ -10667,6 +10703,7 @@ export function App() {
               background={planBackground}
               sightlineMarkers={sightlineMarkers}
               fitToken={fitToken}
+              zoomRequest={zoomRequest}
               viewRotation={viewRotation}
               onViewRotationChange={(degrees) => turnView(degrees)}
               levelLabels={levelLabels}

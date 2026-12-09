@@ -82,6 +82,29 @@ export function streamDeckPluginsDir(home: string, platform: NodeJS.Platform): s
 }
 
 /** The VenueDraft plugin version Stream Deck has, or null when it has none. */
+/**
+ * What the person is doing in the app, for the plugin to follow. The app
+ * writes it into the installed plugin's folder (the one place both sides know
+ * without settings); the plugin watches the file and switches profile page.
+ */
+export const CONTEXT_FILE = 'context.json';
+
+/** Writes `context` for the installed plugin; does nothing when it isn't installed. */
+export function writeStreamDeckContext(
+  home: string,
+  platform: NodeJS.Platform,
+  context: string,
+  folder = 'com.groundplan.controls.sdPlugin',
+): boolean {
+  const dir = streamDeckPluginsDir(home, platform);
+  if (!dir || !existsSync(join(dir, folder, 'manifest.json'))) return false;
+  const file = join(dir, folder, CONTEXT_FILE);
+  const temp = `${file}.${process.pid}.tmp`;
+  writeFileSync(temp, JSON.stringify({ context, at: Date.now() }) + '\n');
+  renameSync(temp, file);
+  return true;
+}
+
 export function installedStreamDeckPluginVersion(
   home: string,
   platform: NodeJS.Platform,
@@ -125,7 +148,7 @@ export function installStreamDeckPluginFolder(
   cpSync(pluginDir, staging, {
     recursive: true,
     dereference: true,
-    filter: (source) => basename(source) !== 'logs' && basename(source) !== '.DS_Store',
+    filter: (source) => !['logs', '.DS_Store', CONTEXT_FILE].includes(basename(source)),
   });
   for (const file of listFiles(staging)) {
     try {
@@ -201,7 +224,7 @@ function listFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir).sort()) {
     // logs/: what a plugin run (or its test) wrote beside itself; never shipped.
-    if (entry === '.DS_Store' || entry === 'Thumbs.db' || entry === 'logs') continue;
+    if (entry === '.DS_Store' || entry === 'Thumbs.db' || entry === 'logs' || entry === CONTEXT_FILE) continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...listFiles(full));
     else out.push(full);

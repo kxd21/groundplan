@@ -48,6 +48,10 @@ const PROFILE_ID = '6A0D2F8C4B1E4E7A9C35D1F0B2E8A417';
 const PACKAGE_ID = '3E9B7C1D5A2F4C68B04E9D7A1C5F2B83';
 const PAGE_IDS = {
   touch: 'B47E1C9A2D5F4A0E8C3B6F1D9E2A7C50',
+  touchItem: 'B47E1C9A2D5F4A0E8C3B6F1D9E2A7C51',
+  touchWall: 'B47E1C9A2D5F4A0E8C3B6F1D9E2A7C52',
+  touchView: 'B47E1C9A2D5F4A0E8C3B6F1D9E2A7C53',
+  touchNumbers: 'B47E1C9A2D5F4A0E8C3B6F1D9E2A7C54',
   encoder: 'C58F2DAB3E604B1F9D4C7A2E0F3B8D61',
   wheel: 'D69A3EBC4F715C2A0E5D8B3F1A4C9E72',
   round: 'E7AB4FCD50826D3B1F6E9C4A2B5DAF83',
@@ -141,12 +145,57 @@ export const LOUPEDECK_TOUCH_KEYS = [
   'hand', 'select', 'place-gear', 'calculator',
   'rotate-left', 'rotate', 'undo', 'redo',
 ] as const;
+/**
+ * More touch pages, one per thing you do in VenueDraft. Swipe the Live's
+ * screen left or right to reach them (Loupedeck can't be switched by the app
+ * the way Stream Deck is, so these are a swipe away rather than automatic).
+ */
+export const LOUPEDECK_TOUCH_PAGES: ReadonlyArray<{ id: string; title: string; keys: readonly string[] }> = [
+  { id: PAGE_IDS.touch, title: LOUPEDECK_APP_NAME, keys: LOUPEDECK_TOUCH_KEYS },
+  {
+    id: PAGE_IDS.touchItem,
+    title: 'Item',
+    keys: [
+      'rotate-left-15', 'rotate-15', 'to-front', 'to-back',
+      'duplicate', 'nudge-up', 'flip-h', 'flip-v',
+      'nudge-left', 'nudge-down', 'nudge-right', 'deselect',
+    ],
+  },
+  {
+    id: PAGE_IDS.touchWall,
+    title: 'Wall',
+    keys: [
+      'wall-prev', 'wall-next', 'wall-out', 'wall-in',
+      'wall-push', 'wall-length', 'wall-curve', 'edit-room',
+      'undo', 'redo', 'select', 'deselect',
+    ],
+  },
+  {
+    id: PAGE_IDS.touchView,
+    title: 'View',
+    keys: [
+      'zoom-out', 'zoom-in', 'fit', 'hand',
+      'view-left', 'view-right', 'view-north', 'view-3d',
+      'view-top', 'grid', 'snap', 'select',
+    ],
+  },
+  {
+    id: PAGE_IDS.touchNumbers,
+    title: 'Numbers',
+    keys: [
+      'num-7', 'num-8', 'num-9', 'num-backspace',
+      'num-4', 'num-5', 'num-6', 'num-dot',
+      'num-1', 'num-2', 'num-3', 'num-0',
+    ],
+  },
+];
 export const LOUPEDECK_KNOBS: ReadonlyArray<{ press: string | null; turn: [string, string, string] | null }> = [
   { press: 'fit', turn: ['undo-redo', 'undo', 'redo'] },
   { press: 'palette', turn: ['rotate-turn', 'rotate-left', 'rotate'] },
   { press: 'new-asset', turn: null },
   { press: 'export-dxf', turn: null },
-  { press: null, turn: null },
+  // Enter for the Numbers page (the 12 touch keys hold 0-9, the point and delete).
+  { press: 'num-enter', turn: null },
   { press: null, turn: null },
 ];
 export const LOUPEDECK_ROUND_BUTTONS = [
@@ -158,7 +207,7 @@ const KNOB_TITLES: Record<string, string> = { 'undo-redo': 'Undo / Redo', 'rotat
 /** ProfileInfo.json for one device. */
 export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.Platform): Record<string, unknown> {
   const used = new Set<string>([
-    ...LOUPEDECK_TOUCH_KEYS,
+    ...LOUPEDECK_TOUCH_PAGES.flatMap((touchPage) => touchPage.keys),
     ...LOUPEDECK_ROUND_BUTTONS,
     ...LOUPEDECK_KNOBS.flatMap((knob) => (knob.press ? [knob.press] : [])),
   ]);
@@ -235,7 +284,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
         actions: null,
         dynamicButtonPages: null,
         dynamicEncoderPages: null,
-        touchPages: [page(PAGE_IDS.touch, LOUPEDECK_APP_NAME, LOUPEDECK_TOUCH_KEYS.map(button))],
+        touchPages: LOUPEDECK_TOUCH_PAGES.map((touchPage) => page(touchPage.id, touchPage.title, touchPage.keys.map(button))),
         encoderPages: [
           {
             $type: 'Loupedeck.Service.ProfileLayoutEncoderPage, LoupedeckService',
@@ -274,7 +323,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
             name: PAGE_IDS.workspace,
             displayName: LOUPEDECK_APP_NAME,
             description: '',
-            touchPageNames: [PAGE_IDS.touch],
+            touchPageNames: LOUPEDECK_TOUCH_PAGES.map((touchPage) => touchPage.id),
             encoderPageNames: [PAGE_IDS.encoder],
             wheelPageNames: [PAGE_IDS.wheel],
             activationActions: [],
