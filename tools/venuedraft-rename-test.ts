@@ -60,14 +60,16 @@ await check('VD. names', () => {
 });
 
 await check('data folder: old Groundplan folder is kept, new installs get VenueDraft', () => {
+  // join() so the expectations use this platform's separator (Windows CI).
+  const AD = join('/', 'AD');
   const has = (paths: string[]) => (p: string) => paths.includes(p);
-  assert.equal(resolveUserDataDir('/AD', has(['/AD/Groundplan'])), '/AD/Groundplan');
-  assert.equal(resolveUserDataDir('/AD', has([])), '/AD/VenueDraft');
-  assert.equal(resolveUserDataDir('/AD', has(['/AD/Groundplan', '/AD/VenueDraft'])), '/AD/VenueDraft');
+  assert.equal(resolveUserDataDir(AD, has([join(AD, 'Groundplan')])), join(AD, 'Groundplan'));
+  assert.equal(resolveUserDataDir(AD, has([])), join(AD, 'VenueDraft'));
+  assert.equal(resolveUserDataDir(AD, has([join(AD, 'Groundplan'), join(AD, 'VenueDraft')])), join(AD, 'VenueDraft'));
 });
 
 await check('Mac bundle rename after a 1.3.x update', () => {
-  assert.equal(legacyBundleRenameTarget('/Applications/Groundplan.app', () => false), '/Applications/VenueDraft.app');
+  assert.equal(legacyBundleRenameTarget('/Applications/Groundplan.app', () => false), join('/Applications', 'VenueDraft.app'));
   assert.equal(legacyBundleRenameTarget('/Applications/Groundplan.app', () => true), null);
   assert.equal(legacyBundleRenameTarget('/Applications/VenueDraft.app', () => false), null);
 });
