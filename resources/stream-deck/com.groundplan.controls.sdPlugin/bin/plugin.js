@@ -275,11 +275,29 @@ function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
     if (!timer) pump();
   };
 
-  const show = (device) => {
+  // The first switch also makes Stream Deck ask "Install Profile(s)?" once,
+  // and every switch waits on that click; a second deck's switch made
+  // meanwhile is dropped. So keep switching each deck until it shows one of
+  // our buttons (willAppear from that deck), a few times, further apart.
+  const retryDelays = timing.retryDelays ?? [10000, 20000, 40000, 80000];
+  const confirmed = new Set();
+  const retries = new Map();
+  const cancelRetry = (device) => {
+    clearTimeout(retries.get(device));
+    retries.delete(device);
+  };
+  const switchTo = (device, attempt) => {
     const profile = profiles.get(devices.get(device));
-    if (!profile || switched.has(device)) return;
-    switched.add(device);
+    if (!profile || !groundplanRunning || confirmed.has(device)) return;
     enqueue({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile } });
+    if (attempt < retryDelays.length) {
+      retries.set(device, setTimeout(() => switchTo(device, attempt + 1), retryDelays[attempt]));
+    }
+  };
+  const show = (device) => {
+    if (!profiles.get(devices.get(device)) || switched.has(device)) return;
+    switched.add(device);
+    switchTo(device, 0);
   };
 
   return {
@@ -292,7 +310,17 @@ function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
         case 'deviceDidDisconnect':
           devices.delete(message.device);
           switched.delete(message.device);
+          confirmed.delete(message.device);
+          cancelRetry(message.device);
           return true;
+        case 'willAppear':
+          // One of our buttons is on that deck: the profile is showing.
+          if (message.device && switched.has(message.device) && !confirmed.has(message.device)) {
+            confirmed.add(message.device);
+            cancelRetry(message.device);
+            log(`profile showing on ${message.device}`);
+          }
+          return false;
         case 'applicationDidLaunch':
           log('Groundplan started');
           groundplanRunning = true;
@@ -301,6 +329,8 @@ function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
         case 'applicationDidTerminate':
           log('Groundplan quit');
           groundplanRunning = false;
+          for (const device of retries.keys()) cancelRetry(device);
+          confirmed.clear();
           for (const device of switched) {
             // No profile: Stream Deck goes back to the one shown before.
             enqueue({ event: 'switchToProfile', context: pluginUUID, device, payload: {} });
@@ -334,7 +364,7 @@ function main(argv) {
     info,
     profilesByDeviceType(),
     // Tests run the plugin with short delays.
-    process.env.GROUNDPLAN_SD_FAST ? { startDelay: 50, spacing: 50 } : {},
+    process.env.GROUNDPLAN_SD_FAST ? { startDelay: 50, spacing: 50, retryDelays: [400] } : {},
   );
 
   const socket = connectSocket(port, {

@@ -382,15 +382,22 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
         device: 'XL-1',
         payload: { profile: 'profiles/Groundplan XL' },
       });
+      // Our button showing on the XL confirms the profile: no retry for it.
+      deck.send({ event: 'willAppear', action: 'com.groundplan.controls.hand', context: 'x1', device: 'XL-1', payload: {} });
       // A Mini plugged in while Groundplan runs gets its profile too.
       deck.send({ event: 'deviceDidConnect', device: 'MINI-1', deviceInfo: { type: 1 } });
       await waitFor(() => switches().length === 2, 'switch the new Mini');
       assert.deepEqual(switches()[1].payload, { profile: 'profiles/Groundplan Mini' });
+      // The Mini's switch was dropped (no button appeared): it is tried again, once in test timing.
+      await waitFor(() => switches().length === 3, 'retry the Mini');
+      assert.deepEqual([switches()[2].device, switches()[2].payload], ['MINI-1', { profile: 'profiles/Groundplan Mini' }]);
+      await new Promise((done) => setTimeout(done, 600));
+      assert.equal(switches().length, 3, 'the confirmed XL is not switched again');
       // Groundplan quits: both go back to what they showed before.
       deck.send({ event: 'applicationDidTerminate', payload: { application: 'com.groundplan.app' } });
-      await waitFor(() => switches().length === 4, 'switch back');
+      await waitFor(() => switches().length === 5, 'switch back');
       assert.deepEqual(
-        switches().slice(2).map((m) => [m.device, m.payload]).sort(),
+        switches().slice(3).map((m) => [m.device, m.payload]).sort(),
         [
           ['MINI-1', {}],
           ['XL-1', {}],
