@@ -30,6 +30,14 @@ interface Pairing {
 
 type PairingReply = { ok: true; file: string; finish: string } | { ok: false; reason: string };
 
+/** Plain monograms, not vendor logos. */
+const APP_MONOGRAM: Record<string, string> = {
+  'claude-desktop': 'Cl',
+  chatgpt: 'GPT',
+  cursor: 'Cu',
+  windsurf: 'Ws',
+};
+
 interface Props {
   enabled: boolean;
   onChange: (enabled: boolean) => void;
@@ -75,7 +83,7 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
       if (reply.ok) {
         setNotice({
           text: connect
-            ? `${app.label} is connected. ${reply.finish} Then ask it: “${pairing?.firstPrompt ?? 'Call help, then get_plan.'}”`
+            ? `${app.label} is connected. ${reply.finish}`
             : `Groundplan was removed from ${app.label}. ${reply.finish}`,
         });
         if (connect && !enabled) onChange(true);
@@ -107,95 +115,132 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
   const config = status ? JSON.stringify(status.mcpConfig, null, 2) : '';
 
 
+  const ready = enabled && status?.listening === true;
+  const connectedCount = (pairing?.apps ?? []).filter((app) => app.connected).length;
+
   return (
-    <section className="settings-card" aria-labelledby="ai-assistants-title">
-      <div className="settings-card-title">
-        <strong id="ai-assistants-title">AI assistants</strong>
-        <span>Use an AI you already have to draw for you. Groundplan has no AI of its own and never asks for a key.</span>
+    <section className="settings-card ai-card" aria-labelledby="ai-assistants-title">
+      <header className="ai-card-head">
+        <span className="ai-card-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22">
+            <defs>
+              <linearGradient id="ai-spark" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#7cc4ff" />
+                <stop offset="0.55" stopColor="#8e7dff" />
+                <stop offset="1" stopColor="#ff8ad8" />
+              </linearGradient>
+            </defs>
+            <path
+              fill="url(#ai-spark)"
+              d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5Zm6.5 11.5c.3 2 1.2 2.9 3.2 3.2-2 .3-2.9 1.2-3.2 3.2-.3-2-1.2-2.9-3.2-3.2 2-.3 2.9-1.2 3.2-3.2Z"
+            />
+          </svg>
+        </span>
+        <span className="ai-card-titles">
+          <strong id="ai-assistants-title">AI assistants</strong>
+          <span>Bring the AI you already use. No key, no account, and nothing leaves this computer.</span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={enabled}
+          aria-label="Let an AI assistant on this computer draw in Groundplan"
+          className="ai-switch"
+          onClick={() => onChange(!enabled)}
+        >
+          <span className="ai-switch-thumb" />
+        </button>
+      </header>
+
+      <div className="ai-status" role="status">
+        <span className={`ai-status-dot${ready ? ' is-on' : enabled ? ' is-wait' : ''}`} />
+        <span>
+          {ready
+            ? connectedCount
+              ? `Ready · ${connectedCount} app${connectedCount === 1 ? '' : 's'} connected`
+              : 'Ready · connect an app below'
+            : enabled
+              ? 'Starting… if this stays, turn the switch off and on.'
+              : 'Off · your assistant can’t see Groundplan until you connect it'}
+        </span>
       </div>
-      <div className="settings-check-grid">
-        <label className="setting-check">
-          <input type="checkbox" checked={enabled} onChange={(event) => onChange(event.target.checked)} />
-          <span>
-            <strong>Let an AI assistant on this computer draw in Groundplan</strong>
-            <small>
-              Your assistant can read the open plan, draw rooms, place items, lay out seating and save. Every change
-              shows up here and can be undone. Only programs on this computer can connect.
-            </small>
-          </span>
-        </label>
-      </div>
-      <div className="ai-assistant-connect">
-        <p className="settings-note">
-          <strong>Connect in one click.</strong> Groundplan adds itself to the app’s tool settings and leaves everything
-          else there as it was. Then restart that app.
+
+      <ol className="ai-steps" aria-label="How to connect">
+        <li><b>1</b>Connect your app</li>
+        <li><b>2</b>Restart it</li>
+        <li><b>3</b>Ask it to draw</li>
+      </ol>
+
+      <ul className="ai-app-grid" aria-label="AI apps on this computer">
+        {(pairing?.apps ?? []).map((app) => (
+          <li key={app.id} className={`ai-app${app.connected ? ' is-connected' : ''}${app.installed ? '' : ' is-missing'}`}>
+            <span className={`ai-app-badge ai-app-badge-${app.id}`} aria-hidden="true">
+              {APP_MONOGRAM[app.id] ?? app.label.slice(0, 1)}
+            </span>
+            <span className="ai-app-text">
+              <strong>{app.label}</strong>
+              <small>
+                {app.connected
+                  ? 'Connected'
+                  : app.stale
+                    ? 'Points at another copy'
+                    : app.installed
+                      ? 'Ready to connect'
+                      : 'Not found'}
+              </small>
+            </span>
+            {app.connected ? (
+              <button type="button" className="ai-pill ghost" disabled={busy != null} onClick={() => void pair(app, false)}>
+                Disconnect
+              </button>
+            ) : (
+              <button
+                type="button"
+                className={`ai-pill${app.installed || app.stale ? ' primary' : ''}`}
+                disabled={busy != null}
+                title={app.file}
+                aria-label={`Connect ${app.label}`}
+                onClick={() => void pair(app, true)}
+              >
+                {busy === app.id ? 'Connecting…' : 'Connect'}
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {notice && (
+        <p className={`ai-notice${notice.error ? ' is-error' : ''}`} role="status">
+          {notice.text}
         </p>
-        <ul className="ai-pairing-list" aria-label="AI apps on this computer">
-          {(pairing?.apps ?? []).map((app) => (
-            <li key={app.id} className="settings-actions-row">
-              <span>
-                <strong>{app.label}</strong>
-                <small>
-                  {app.connected
-                    ? 'Connected'
-                    : app.stale
-                      ? 'Set up for another copy of Groundplan. Connect again to point it here.'
-                      : app.installed
-                        ? 'Not connected'
-                        : 'Not found on this computer'}
-                </small>
-              </span>
-              {app.connected ? (
-                <button type="button" disabled={busy != null} onClick={() => void pair(app, false)}>
-                  Disconnect
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className={app.installed ? 'primary' : undefined}
-                  disabled={busy != null}
-                  title={app.file}
-                  onClick={() => void pair(app, true)}
-                >
-                  {busy === app.id ? 'Connecting…' : `Connect ${app.label.split(' /')[0]}`}
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        {notice && (
-          <p className={`settings-note${notice.error ? ' is-dependency-warning' : ''}`} role="status">
-            {notice.text}
-          </p>
-        )}
-        {enabled && status && (
-          <p className="settings-note" role="status">
-            {status.listening ? 'Groundplan is ready for your assistant.' : 'Not listening yet. Try turning the switch off and on.'}
-          </p>
-        )}
-        <p className="settings-note">
-          <strong>Another assistant, or want it to set itself up?</strong> Copy these instructions and paste them into
-          your AI. They have the exact command for this copy of Groundplan.
-        </p>
-        <div className="settings-actions-row">
-          <button type="button" disabled={!pairing} onClick={() => pairing && void copyText('instructions', pairing.instructions)}>
-            {copied === 'instructions' ? 'Copied' : 'Copy instructions for my AI'}
-          </button>
-          <button type="button" disabled={!pairing} onClick={() => pairing && void copyText('claude-code', pairing.claudeCode)}>
-            {copied === 'claude-code' ? 'Copied' : 'Copy Claude Code command'}
-          </button>
-          <button type="button" disabled={!config} onClick={() => void copyText('config', config)}>
-            {copied === 'config' ? 'Copied' : 'Copy configuration'}
+      )}
+
+      {pairing && (
+        <div className="ai-prompt">
+          <span className="ai-prompt-label">First thing to ask</span>
+          <q>{pairing.firstPrompt}</q>
+          <button type="button" className="ai-pill ghost" onClick={() => void copyText('first', pairing.firstPrompt)}>
+            {copied === 'first' ? 'Copied' : 'Copy'}
           </button>
         </div>
-        {pairing && (
-          <p className="settings-note">
-            Once connected, start with: “{pairing.firstPrompt}”{' '}
-            <button type="button" className="link" onClick={() => void copyText('first', pairing.firstPrompt)}>
-              {copied === 'first' ? 'Copied' : 'Copy'}
-            </button>
-          </p>
-        )}
+      )}
+
+      <div className="ai-other">
+        <span className="ai-other-text">
+          <strong>Using another assistant?</strong>
+          <small>Paste these instructions into it. They have the exact setup for this copy of Groundplan.</small>
+        </span>
+        <div className="ai-other-actions">
+          <button type="button" className="ai-pill primary" disabled={!pairing} onClick={() => pairing && void copyText('instructions', pairing.instructions)}>
+            {copied === 'instructions' ? 'Copied' : 'Copy instructions for my AI'}
+          </button>
+          <button type="button" className="ai-pill ghost" disabled={!pairing} onClick={() => pairing && void copyText('claude-code', pairing.claudeCode)}>
+            {copied === 'claude-code' ? 'Copied' : 'Claude Code command'}
+          </button>
+          <button type="button" className="ai-pill ghost" disabled={!config} onClick={() => void copyText('config', config)}>
+            {copied === 'config' ? 'Copied' : 'Raw configuration'}
+          </button>
+        </div>
       </div>
     </section>
   );
