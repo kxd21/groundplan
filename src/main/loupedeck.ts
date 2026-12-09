@@ -1,0 +1,450 @@
+/**
+ * The Groundplan profile for Loupedeck CT and Loupedeck Live.
+ *
+ * Loupedeck's software (now Logi Plugin Service, part of Logi Options+) keeps
+ * one folder per app it has a profile for:
+ *
+ *     …/LogiPluginService/Applications/<device>/<app id>/
+ *         ApplicationInfo.json                    which app (bundle id or .exe)
+ *         Profiles/<32 hex>/ProfileInfo.json      the whole layout
+ *         Profiles/<32 hex>/metadata/LoupedeckPackage.yaml
+ *
+ * It switches to an app's profile by itself whenever that app is in front,
+ * so writing this folder is all it takes for the Groundplan layout to come up
+ * with Groundplan. Each button is a macro that opens a `groundplan://run/…`
+ * link, the same as the Stream Deck keys; nothing to build or sign.
+ *
+ * The format was read from profiles the Loupedeck app itself wrote (6.x).
+ * The service must not be running while its files change, so installing
+ * stops it, writes, and starts it again.
+ *
+ * No Electron imports: the tests use this.
+ */
+
+import { execFile, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../shell/control-surface.js';
+
+/**
+ * Loupedeck's own device folder names for the CT and the Live (both have 12
+ * touch keys, 6 knobs and 8 round buttons; the CT adds a wheel and 12 square
+ * buttons). Which number is which is not documented, so both get the same
+ * layout.
+ */
+export const LOUPEDECK_DEVICES = {
+  Loupedeck20: 'Loupedeck',
+  Loupedeck30: 'Loupedeck',
+} as const;
+export type LoupedeckDevice = keyof typeof LOUPEDECK_DEVICES;
+
+export const LOUPEDECK_MAC_APP_ID = 'com.groundplan.app';
+export const LOUPEDECK_WINDOWS_APP_ID = 'groundplan';
+
+/** Fixed ids, so installing again replaces the same profile. */
+const PROFILE_ID = '6A0D2F8C4B1E4E7A9C35D1F0B2E8A417';
+const PACKAGE_ID = '3E9B7C1D5A2F4C68B04E9D7A1C5F2B83';
+const PAGE_IDS = {
+  touch: 'B47E1C9A2D5F4A0E8C3B6F1D9E2A7C50',
+  encoder: 'C58F2DAB3E604B1F9D4C7A2E0F3B8D61',
+  wheel: 'D69A3EBC4F715C2A0E5D8B3F1A4C9E72',
+  round: 'E7AB4FCD50826D3B1F6E9C4A2B5DAF83',
+  square: 'F8BC50DE61937E4C2A7FAD5B3C6EB094',
+  workspace: 'A936E1F0728A4F5D3B80BE6C4D7FC1A5',
+};
+
+/** Where Logi Plugin Service keeps its data for this user, or null. */
+export function logiPluginServiceDir(home: string, platform: NodeJS.Platform): string | null {
+  if (platform === 'darwin') return join(home, 'Library', 'Application Support', 'Logi', 'LogiPluginService');
+  if (platform === 'win32') {
+    return join(process.env.LOCALAPPDATA ?? join(home, 'AppData', 'Local'), 'Logi', 'LogiPluginService');
+  }
+  return null;
+}
+
+/** Whether the Loupedeck / Logi Plugin Service software is on this computer. */
+export function loupedeckInstalled(home: string, platform: NodeJS.Platform): boolean {
+  const dir = logiPluginServiceDir(home, platform);
+  return dir !== null && existsSync(join(dir, 'Applications'));
+}
+
+/**
+ * The Loupedeck CT / Live device folders to write. The service makes one per
+ * device it has seen; with none yet, write both so the profile is there the
+ * day one is plugged in.
+ */
+export function loupedeckDevices(home: string, platform: NodeJS.Platform): LoupedeckDevice[] {
+  const dir = logiPluginServiceDir(home, platform);
+  if (!dir) return [];
+  const known = Object.keys(LOUPEDECK_DEVICES) as LoupedeckDevice[];
+  let present: string[] = [];
+  try {
+    present = readdirSync(join(dir, 'Applications'));
+  } catch {
+    return [];
+  }
+  const seen = known.filter((device) => present.includes(device));
+  return seen.length ? seen : known;
+}
+
+function appId(platform: NodeJS.Platform): string {
+  return platform === 'win32' ? LOUPEDECK_WINDOWS_APP_ID : LOUPEDECK_MAC_APP_ID;
+}
+
+/** Whether every Loupedeck CT / Live seen here has the Groundplan profile. */
+export function loupedeckProfileInstalled(home: string, platform: NodeJS.Platform): boolean {
+  const dir = logiPluginServiceDir(home, platform);
+  if (!dir) return false;
+  const devices = loupedeckDevices(home, platform);
+  return (
+    devices.length > 0 &&
+    devices.every((device) =>
+      existsSync(join(dir, 'Applications', device, appId(platform), 'Profiles', PROFILE_ID, 'ProfileInfo.json')),
+    )
+  );
+}
+
+const macroName = (key: string) => {
+  // 32 hex characters, stable per button: "6A0D…" prefix + key bytes.
+  const hex = Buffer.from(key, 'utf8').toString('hex').toUpperCase();
+  return `1A${hex}`.padEnd(32, '0').slice(0, 32);
+};
+const adjustmentName = (key: string) => `2B${macroName(key).slice(2)}`;
+const press = (key: string | null) => (key ? `$@Generic___@Macro___${macroName(key)}` : null);
+const link = (key: string) => `$@Generic___@ExecuteApplication___${controlUrl(key)}`;
+
+const button = (key: string | null) => ({
+  $type: 'Loupedeck.Service.ProfileLayoutButton, LoupedeckService',
+  pressAction: press(key),
+  fnPressAction: null,
+});
+
+/**
+ * The layout. Touch keys, 4 × 3, read like the Stream Deck XL rows:
+ *   New plan   Open plan   Save          Export
+ *   Hand       Select      Place gear    Quick calc
+ *   Rotate L   Rotate      Undo          Redo
+ * Knobs: 1 turns Undo / Redo, 2 rotates, presses zoom to fit, search, new asset…
+ * Round buttons along the bottom: the starter set.
+ */
+export const LOUPEDECK_TOUCH_KEYS = [
+  'new-plan', 'open-plan', 'save', 'export',
+  'hand', 'select', 'place-gear', 'calculator',
+  'rotate-left', 'rotate', 'undo', 'redo',
+] as const;
+export const LOUPEDECK_KNOBS: ReadonlyArray<{ press: string | null; turn: [string, string, string] | null }> = [
+  { press: 'fit', turn: ['undo-redo', 'undo', 'redo'] },
+  { press: 'palette', turn: ['rotate-turn', 'rotate-left', 'rotate'] },
+  { press: 'new-asset', turn: null },
+  { press: 'export-dxf', turn: null },
+  { press: null, turn: null },
+  { press: null, turn: null },
+];
+export const LOUPEDECK_ROUND_BUTTONS = [
+  'new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator', 'undo', 'redo',
+] as const;
+
+const KNOB_TITLES: Record<string, string> = { 'undo-redo': 'Undo / Redo', 'rotate-turn': 'Rotate' };
+
+/** ProfileInfo.json for one device. */
+export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.Platform): Record<string, unknown> {
+  const used = new Set<string>([
+    ...LOUPEDECK_TOUCH_KEYS,
+    ...LOUPEDECK_ROUND_BUTTONS,
+    ...LOUPEDECK_KNOBS.flatMap((knob) => (knob.press ? [knob.press] : [])),
+  ]);
+  const actions = CONTROL_SURFACE_ACTIONS.filter((action) => used.has(action.key));
+  const group = {
+    $type: 'Loupedeck.Service.ApplicationProfileMacroCommand, LoupedeckService',
+    isCommand: true,
+    name: '0A47524F554E44504C414E0000000000',
+    displayName: '___GROUP___',
+    description: '',
+    groupName: 'Groundplan',
+    superGroupName: '@macro',
+    supportedOs: 'All',
+    supportedModes: ['main'],
+    showAsSingleAction: false,
+    actionEditorCommands: [],
+    isMultiState: false,
+    actions: [],
+  };
+  const macroCommands = [
+    group,
+    ...actions.map((action) => ({
+      ...group,
+      name: macroName(action.key),
+      displayName: action.title.replace(/\n/g, ' '),
+      description: action.tooltip,
+      showAsSingleAction: true,
+      actions: [link(action.key)],
+    })),
+  ];
+  const macroAdjustments = LOUPEDECK_KNOBS.flatMap((knob) =>
+    knob.turn
+      ? [
+          {
+            $type: 'Loupedeck.Service.ApplicationProfileMacroAdjustment, LoupedeckService',
+            isCommand: false,
+            name: adjustmentName(knob.turn[0]),
+            displayName: KNOB_TITLES[knob.turn[0]] ?? knob.turn[0],
+            description: '',
+            groupName: 'Groundplan',
+            superGroupName: '@Macro',
+            supportedOs: 'All',
+            supportedModes: ['main'],
+            showAsSingleAction: false,
+            actionEditorCommands: [],
+            actionsBefore: [''],
+            actionsLeft: [link(knob.turn[1])],
+            actionsRight: [link(knob.turn[2])],
+            actionsReset: [],
+          },
+        ]
+      : [],
+  );
+  const page = (name: string, displayName: string, controls: unknown[]) => ({
+    $type: 'Loupedeck.Service.ProfileLayoutButtonPage, LoupedeckService',
+    name,
+    displayName,
+    description: null,
+    controls,
+    dynamicPageName: null,
+    dynamicPagePluginName: null,
+    dynamicPageNumber: 0,
+  });
+  const layout = {
+    $type: 'Loupedeck.Service.ProfileLayout20, LoupedeckService',
+    deviceType: device,
+    profileFlags: 'None',
+    layoutModes: [
+      {
+        $type: 'Loupedeck.Service.ProfileLayoutMode20, LoupedeckService',
+        deviceType: 'None',
+        modeName: 'main',
+        parentModeName: null,
+        actions: null,
+        dynamicButtonPages: null,
+        dynamicEncoderPages: null,
+        touchPages: [page(PAGE_IDS.touch, 'Groundplan', LOUPEDECK_TOUCH_KEYS.map(button))],
+        encoderPages: [
+          {
+            $type: 'Loupedeck.Service.ProfileLayoutEncoderPage, LoupedeckService',
+            name: PAGE_IDS.encoder,
+            displayName: 'Groundplan',
+            description: null,
+            controls: LOUPEDECK_KNOBS.map((knob) => ({
+              $type: 'Loupedeck.Service.ProfileLayoutEncoder, LoupedeckService',
+              pressAction: press(knob.press),
+              fnPressAction: null,
+              rotateAction: knob.turn ? `$@Generic___@MacroAdjustment___${adjustmentName(knob.turn[0])}` : null,
+              fnRotateAction: null,
+            })),
+            dynamicPageName: null,
+            dynamicPagePluginName: null,
+            dynamicPageNumber: 0,
+          },
+        ],
+        wheelPages: [
+          {
+            $type: 'Loupedeck.Service.ProfileLayoutWheelPage, LoupedeckService',
+            name: PAGE_IDS.wheel,
+            displayName: 'Clock',
+            description: null,
+            templateName: 'WheelToolAnalogClock',
+            parameters: {
+              $type: 'Loupedeck.StringDictionaryNoCase, PluginApi',
+              actions: '$@Generic___@ButtonClock',
+              adjustment: '$@Generic___@MouseWheel',
+            },
+          },
+        ],
+        workspaces: [
+          {
+            $type: 'Loupedeck.Service.ProfileLayoutWorkspace20, LoupedeckService',
+            name: PAGE_IDS.workspace,
+            displayName: 'Groundplan',
+            description: '',
+            touchPageNames: [PAGE_IDS.touch],
+            encoderPageNames: [PAGE_IDS.encoder],
+            wheelPageNames: [PAGE_IDS.wheel],
+            activationActions: [],
+          },
+        ],
+        homeWorkspaceName: PAGE_IDS.workspace,
+      },
+    ],
+    roundPage: page(PAGE_IDS.round, '', LOUPEDECK_ROUND_BUTTONS.map(button)),
+    // Loupedeck CT's square buttons: left free for the person's own.
+    squarePage: page(PAGE_IDS.square, '', Array.from({ length: 12 }, () => button(null))),
+  };
+  return {
+    $type: 'Loupedeck.Service.ApplicationProfile, LoupedeckService',
+    name: PROFILE_ID,
+    profileFlags: 'None',
+    displayName: 'Groundplan',
+    description: null,
+    deviceType: device,
+    applicationName: appId(platform),
+    nativePluginName: null,
+    hasNativePlugin: false,
+    additionalNativePluginNames: [],
+    lastModifiedTimeUtc: '2026-12-09T00:00:00.000000Z',
+    profileSettings: { $type: 'Loupedeck.DictionaryNoCase`1[[System.String, System.Private.CoreLib]], PluginApi' },
+    actionImages90: null,
+    actionImages60: null,
+    wheelImages: null,
+    actionColors: null,
+    layout,
+    macroCommands,
+    macroAdjustments,
+    profileCommands: [],
+    profileAdjustments: [],
+    conversionHistory: '',
+    packageName: PACKAGE_ID,
+    packageVersion: '1.0.0.0',
+    profileActions: [],
+  };
+}
+
+export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: NodeJS.Platform): Record<string, unknown> {
+  const id = appId(platform);
+  return {
+    $type: 'Loupedeck.Service.SupportedApplicationInfo, LoupedeckService',
+    name: id,
+    displayName: 'Groundplan',
+    description: null,
+    deviceType: device,
+    nativePluginName: null,
+    hasNativePlugin: false,
+    processOrBundleName: platform === 'win32' ? 'Groundplan' : LOUPEDECK_MAC_APP_ID,
+    modes: [
+      { $type: 'Loupedeck.Service.ApplicationMode, LoupedeckService', name: 'main', parentModeName: null, displayName: 'Main' },
+    ],
+    defaultProfileName: PROFILE_ID,
+    isEnabled: true,
+  };
+}
+
+const PACKAGE_YAML = `type: Profile5
+name: ${PACKAGE_ID}
+displayName: Groundplan
+version: 1.0.0.0
+description: ''
+author: Groundplan
+copyright: ''
+license: ''
+licenseUrl: ''
+homePageUrl: ''
+supportPageUrl: ''
+moreContentUrl: ''
+icon16x16: ''
+icon32x32: ''
+icon48x48: ''
+icon256x256: ''
+`;
+
+/**
+ * Writes the Groundplan app profile for each Loupedeck CT / Live. Call with
+ * Logi Plugin Service stopped. Returns the app folders written.
+ */
+export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform): string[] {
+  const dir = logiPluginServiceDir(home, platform);
+  if (!dir) return [];
+  const written: string[] = [];
+  for (const device of loupedeckDevices(home, platform)) {
+    const target = join(dir, 'Applications', device, appId(platform));
+    const staging = `${target}.installing`;
+    rmSync(staging, { recursive: true, force: true });
+    const profile = join(staging, 'Profiles', PROFILE_ID);
+    mkdirSync(join(profile, 'metadata'), { recursive: true });
+    // Loupedeck writes these with the BOM-less UTF-8 JSON it reads back.
+    writeFileSync(join(staging, 'ApplicationInfo.json'), JSON.stringify(loupedeckApplicationInfo(device, platform)));
+    writeFileSync(join(profile, 'ProfileInfo.json'), JSON.stringify(loupedeckProfileInfo(device, platform)));
+    writeFileSync(join(profile, 'metadata', 'LoupedeckPackage.yaml'), PACKAGE_YAML);
+    rmSync(target, { recursive: true, force: true });
+    renameSync(staging, target);
+    written.push(target);
+  }
+  return written;
+}
+
+function run(command: string, args: string[]): Promise<{ code: number; stdout: string }> {
+  return new Promise((resolve) => {
+    execFile(command, args, { timeout: 15_000, windowsHide: true }, (error, stdout) => {
+      const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0;
+      resolve({ code, stdout: String(stdout ?? '') });
+    });
+  });
+}
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function serviceRunning(platform: NodeJS.Platform): Promise<boolean> {
+  if (platform === 'darwin') return (await run('/usr/bin/pgrep', ['-x', 'LogiPluginService'])).code === 0;
+  if (platform === 'win32') {
+    const { stdout } = await run('tasklist', ['/FI', 'IMAGENAME eq LogiPluginService.exe', '/NH']);
+    return /LogiPluginService\.exe/i.test(stdout);
+  }
+  return false;
+}
+
+/** Where the service's app lives, for starting it again. */
+function serviceApp(platform: NodeJS.Platform): string | null {
+  const candidates =
+    platform === 'darwin'
+      ? ['/Applications/Utilities/LogiPluginService.app', '/Applications/LogiPluginService.app']
+      : platform === 'win32'
+        ? [
+            join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Logi', 'LogiPluginService', 'LogiPluginService.exe'),
+            join(process.env.ProgramFiles ?? 'C:\\Program Files', 'LogiOptionsPlus', 'LogiPluginService', 'LogiPluginService.exe'),
+          ]
+        : [];
+  return candidates.find((path) => existsSync(path)) ?? null;
+}
+
+/**
+ * Stops Logi Plugin Service, writes the Groundplan profile, starts the service
+ * again. Returns the folders written and whether the service is back up.
+ */
+export async function installLoupedeckProfile(
+  home: string,
+  platform: NodeJS.Platform,
+): Promise<{ written: string[]; restarted: boolean }> {
+  const wasRunning = await serviceRunning(platform);
+  if (wasRunning) {
+    if (platform === 'darwin') await run('/usr/bin/pkill', ['-x', 'LogiPluginService']);
+    else if (platform === 'win32') await run('taskkill', ['/IM', 'LogiPluginService.exe']);
+    for (let i = 0; i < 40 && (await serviceRunning(platform)); i++) await wait(250);
+    if (await serviceRunning(platform)) {
+      if (platform === 'darwin') await run('/usr/bin/pkill', ['-9', '-x', 'LogiPluginService']);
+      else if (platform === 'win32') await run('taskkill', ['/F', '/IM', 'LogiPluginService.exe']);
+      await wait(500);
+    }
+  }
+  const written = writeLoupedeckProfile(home, platform);
+  // Logi Options+ usually starts the service again by itself; give it a moment.
+  for (let i = 0; i < 12 && !(await serviceRunning(platform)); i++) await wait(250);
+  if (!(await serviceRunning(platform))) {
+    const app = serviceApp(platform);
+    if (app && platform === 'darwin') await run('/usr/bin/open', ['-g', app]);
+    else if (app && platform === 'win32') spawn(app, [], { detached: true, stdio: 'ignore' }).unref();
+  }
+  let restarted = false;
+  for (let i = 0; i < 40; i++) {
+    if (await serviceRunning(platform)) {
+      restarted = true;
+      break;
+    }
+    await wait(250);
+  }
+  return { written, restarted: restarted || !wasRunning };
+}
+
+/** For tests: read back what was written. */
+export function readLoupedeckProfile(target: string): { info: unknown; profile: unknown } {
+  return {
+    info: JSON.parse(readFileSync(join(target, 'ApplicationInfo.json'), 'utf8')),
+    profile: JSON.parse(readFileSync(join(target, 'Profiles', PROFILE_ID, 'ProfileInfo.json'), 'utf8')),
+  };
+}

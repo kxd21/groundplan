@@ -116,6 +116,10 @@ export interface ControlSurfaceStatus {
   /** …and it is the one this Groundplan ships. */
   pluginCurrent: boolean;
   linksRegistered: boolean;
+  /** Loupedeck / Logi Plugin Service software is on this computer. */
+  loupedeckInstalled: boolean;
+  /** The Groundplan app profile is there for every Loupedeck CT / Live seen. */
+  loupedeckProfileInstalled: boolean;
   platform: string;
 }
 
@@ -1250,6 +1254,15 @@ const api = {
     reason?: string;
     status?: ControlSurfaceStatus;
   }> => ipcRenderer.invoke('control-surface:install-stream-deck'),
+
+  /** Writes the Groundplan profile for Loupedeck CT / Live and restarts its service. */
+  installLoupedeckProfile: (): Promise<{
+    ok: boolean;
+    restarted?: boolean;
+    devices?: string[];
+    reason?: string;
+    status?: ControlSurfaceStatus;
+  }> => ipcRenderer.invoke('control-surface:install-loupedeck'),
 
   /** Shows the Stream Deck plugin file in Finder / Explorer. */
   revealStreamDeckPlugin: (): Promise<{ ok: boolean; file?: string }> =>

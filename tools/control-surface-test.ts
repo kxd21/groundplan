@@ -12,7 +12,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,6 +33,13 @@ import {
   profilePageFolder,
   streamDeckVersion,
 } from '../src/main/stream-deck.js';
+import {
+  loupedeckDevices,
+  loupedeckInstalled,
+  loupedeckProfileInstalled,
+  readLoupedeckProfile,
+  writeLoupedeckProfile,
+} from '../src/main/loupedeck.js';
 
 const root = join(__dirname, '..');
 const pluginDir = join(root, 'resources', 'stream-deck', 'com.groundplan.controls.sdPlugin');
@@ -198,6 +205,90 @@ await test('one-click install copies the plugin into Stream Deck and stamps the 
     assert.equal(installedStreamDeckPluginVersion(home, 'darwin'), '1.4.0.0');
     const plugins = join(home, 'Library', 'Application Support', 'com.elgato.StreamDeck', 'Plugins');
     assert.deepEqual(readdirSync(plugins), ['com.groundplan.controls.sdPlugin']);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+await test('Loupedeck: the Groundplan app profile is written for each CT / Live, every button a Groundplan link', () => {
+  const home = mkdtempSync(join(tmpdir(), 'gp-ld-home-'));
+  try {
+    assert.equal(loupedeckInstalled(home, 'darwin'), false);
+    const apps = join(home, 'Library', 'Application Support', 'Logi', 'LogiPluginService', 'Applications');
+    mkdirSync(join(apps, 'Loupedeck30', '@_defaultmac'), { recursive: true });
+    assert.equal(loupedeckInstalled(home, 'darwin'), true);
+    // Only the device this computer has seen.
+    assert.deepEqual(loupedeckDevices(home, 'darwin'), ['Loupedeck30']);
+    assert.equal(loupedeckProfileInstalled(home, 'darwin'), false);
+    const written = writeLoupedeckProfile(home, 'darwin');
+    assert.deepEqual(written, [join(apps, 'Loupedeck30', 'com.groundplan.app')]);
+    assert.equal(loupedeckProfileInstalled(home, 'darwin'), true);
+    // Again (an update): replaced in place, nothing else touched.
+    writeLoupedeckProfile(home, 'darwin');
+    assert.deepEqual(readdirSync(join(apps, 'Loupedeck30')).sort(), ['@_defaultmac', 'com.groundplan.app']);
+
+    const { info, profile } = readLoupedeckProfile(written[0]) as {
+      info: Record<string, unknown>;
+      profile: Record<string, any>;
+    };
+    assert.equal(info.processOrBundleName, 'com.groundplan.app');
+    assert.equal(info.deviceType, 'Loupedeck30');
+    assert.equal(info.defaultProfileName, profile.name);
+    assert.equal(profile.deviceType, 'Loupedeck30');
+    assert.equal(profile.applicationName, 'com.groundplan.app');
+    const macros = new Map<string, string[]>(
+      profile.macroCommands.map((macro: { name: string; actions: string[] }) => [macro.name, macro.actions]),
+    );
+    const adjustments = new Map<string, { actionsLeft: string[]; actionsRight: string[] }>(
+      profile.macroAdjustments.map((adj: { name: string }) => [adj.name, adj]),
+    );
+    const linkOk = (action: string) => {
+      const m = /^\$@Generic___@ExecuteApplication___(groundplan:\/\/run\/[a-z-]+)$/.exec(action);
+      assert.ok(m, action);
+      assert.ok(parseControlUrl(m![1]), action);
+    };
+    const pressOk = (press: string | null) => {
+      if (press === null) return 0;
+      const m = /^\$@Generic___@Macro___([0-9A-F]{32})$/.exec(press);
+      assert.ok(m, press);
+      const actions = macros.get(m![1]);
+      assert.ok(actions && actions.length === 1, press);
+      linkOk(actions![0]);
+      return 1;
+    };
+    const mode = profile.layout.layoutModes[0];
+    const touch = mode.touchPages[0].controls;
+    assert.equal(touch.length, 12);
+    assert.equal(touch.map((c: { pressAction: string }) => pressOk(c.pressAction)).reduce((a: number, b: number) => a + b), 12);
+    const knobs = mode.encoderPages[0].controls;
+    assert.equal(knobs.length, 6);
+    for (const knob of knobs) {
+      pressOk(knob.pressAction);
+      if (knob.rotateAction) {
+        const m = /^\$@Generic___@MacroAdjustment___([0-9A-F]{32})$/.exec(knob.rotateAction);
+        const adj = adjustments.get(m![1])!;
+        assert.ok(adj, knob.rotateAction);
+        [...adj.actionsLeft, ...adj.actionsRight].forEach(linkOk);
+      }
+    }
+    assert.equal(profile.layout.roundPage.controls.length, 8);
+    profile.layout.roundPage.controls.forEach((c: { pressAction: string }) => pressOk(c.pressAction));
+    assert.equal(profile.layout.squarePage.controls.length, 12);
+    // Workspace points at real pages.
+    const ws = mode.workspaces[0];
+    assert.equal(mode.homeWorkspaceName, ws.name);
+    assert.deepEqual(ws.touchPageNames, [mode.touchPages[0].name]);
+    assert.deepEqual(ws.encoderPageNames, [mode.encoderPages[0].name]);
+    // The six starter buttons are on the touch keys or round buttons.
+    const linksOnKeys = [...touch, ...profile.layout.roundPage.controls].map(
+      (c: { pressAction: string }) => macros.get(c.pressAction.slice(-32))![0],
+    );
+    for (const starter of ['new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator']) {
+      assert.ok(linksOnKeys.some((l: string) => l.endsWith(`/run/${starter}`)), starter);
+    }
+    // No device folder seen yet: both CT and Live get it.
+    rmSync(join(apps, 'Loupedeck30'), { recursive: true, force: true });
+    assert.deepEqual(loupedeckDevices(home, 'darwin').sort(), ['Loupedeck20', 'Loupedeck30']);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

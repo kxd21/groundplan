@@ -49,6 +49,24 @@ export function ControlSurfaceSettings() {
     }
   };
 
+  const [loupedeckMessage, setLoupedeckMessage] = useState<string | null>(null);
+  const [loupedeckBusy, setLoupedeckBusy] = useState(false);
+  const installLoupedeck = async () => {
+    setLoupedeckBusy(true);
+    setLoupedeckMessage(null);
+    try {
+      const reply = await api.installLoupedeckProfile();
+      if (reply.status) setStatus(reply.status);
+      setLoupedeckMessage(
+        reply.ok
+          ? `Done. The Groundplan profile comes up on your Loupedeck whenever Groundplan is in front.${reply.reason ? ` ${reply.reason}` : ''}`
+          : (reply.reason ?? 'Loupedeck could not be set up.'),
+      );
+    } finally {
+      setLoupedeckBusy(false);
+    }
+  };
+
   const copy = async (key: string) => {
     try {
       await navigator.clipboard.writeText(controlUrl(key));
@@ -116,10 +134,40 @@ export function ControlSurfaceSettings() {
       </div>
 
       <div className="control-surface-block">
-        <strong>Loupedeck, Logi Options+ and other button panels</strong>
+        <strong>Loupedeck CT and Loupedeck Live</strong>
         <p className="settings-note">
-          In Loupedeck, create a Custom action of type <b>Run</b>, paste a link below, and drag the action onto a
-          button. Any app that can open a link works the same way.
+          {status?.loupedeckInstalled === false
+            ? 'The Loupedeck software (Logi Options+) was not found on this computer.'
+            : status?.loupedeckProfileInstalled
+              ? 'Installed. The Groundplan profile comes up on your Loupedeck whenever Groundplan is in front.'
+              : 'One click adds a Groundplan profile that comes up whenever Groundplan is in front: plan tools on the touch keys, Undo / Redo and rotate on the knobs.'}
+        </p>
+        <div className="control-surface-actions">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={loupedeckBusy || status?.loupedeckInstalled === false}
+            onClick={() => void installLoupedeck()}
+          >
+            {loupedeckBusy
+              ? 'Setting up Loupedeck…'
+              : status?.loupedeckProfileInstalled
+                ? 'Reinstall Loupedeck profile'
+                : 'Add Groundplan profile to Loupedeck'}
+          </button>
+        </div>
+        {loupedeckMessage && (
+          <p className="settings-note" role="status">
+            {loupedeckMessage}
+          </p>
+        )}
+      </div>
+
+      <div className="control-surface-block">
+        <strong>Other button panels</strong>
+        <p className="settings-note">
+          In Loupedeck, Logi Options+, Razer, X-keys or Companion, make an action that opens a link (Loupedeck: a
+          Custom action of type <b>Run</b>), paste a link below, and put it on a button.
         </p>
         <ul className="control-surface-links">{starter.map(row)}</ul>
         <details className="control-surface-more">
