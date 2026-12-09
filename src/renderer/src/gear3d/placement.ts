@@ -1,0 +1,567 @@
+/**
+ * Reads a plan's scene into what the 3D view stands up: room walls (with
+ * door gaps), the floor, and each placed item with its footprint and the way
+ * it faces.
+ *
+ * Plan scenes carry only drawn outlines, not a turn per item, so the turn and
+ * footprint come from the outline itself: the smallest rectangle around it.
+ * Which of its four sides is the front is then decided by what the item is.
+ * Chairs face the table they sit at, or the stage. Screens, speakers and
+ * lecterns face the audience. Cameras, projectors and consoles face the
+ * stage. Everything else just lines up with its long side.
+ *
+ * Everything here is in plan units (tenths of an inch), plan y pointing down
+ * the screen.
+ */
+
+import type { Scene, ScenePrimitive } from '../../../format/scene.js';
+import { gearKind, type GearKind } from './recipes.js';
+
+export interface Item3D {
+  id: number;
+  name: string;
+  kind: GearKind;
+  /** Footprint centre. */
+  x: number;
+  y: number;
+  /** Size across the front and front to back. */
+  w: number;
+  d: number;
+  /** Plan direction of the front, radians: atan2(dy, dx). */
+  facing: number;
+  /** Outline points, relative to the centre, unrotated plan frame. */
+  outline: Array<[number, number]>;
+}
+
+export interface Wall3D {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  thickness: number;
+  /** Door gaps along the wall, as fractions 0..1 from (x0, y0). */
+  gaps: Array<[number, number]>;
+}
+
+/** A hole cut in a drape run for a screen, measured along the run. */
+export interface DrapeOpening {
+  /** Distance from the run's start to the screen's centre, plan units. */
+  at: number;
+  width: number;
+  /** Screen bottom and top above the floor, plan units. */
+  bottom: number;
+  top: number;
+  /** True when no screen is placed and one is implied by a projector aimed here. */
+  implied: boolean;
+}
+
+/**
+ * Pipe and drape sections joined end to end, drawn as one straight run.
+ * `joints` are upright positions from start to end; each section is the span
+ * between two neighbouring joints and keeps its own item id for selection.
+ */
+export interface DrapeRun {
+  joints: P[];
+  sectionIds: number[];
+  sectionNames: string[];
+  openings: DrapeOpening[];
+}
+
+export interface Room3D {
+  walls: Wall3D[];
+  items: Item3D[];
+  /** Pipe and drape, joined into runs (their sections are not in `items`). */
+  drapes: DrapeRun[];
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  /** Centre of the stage (risers, else screens and lecterns), when there is one. */
+  stage: [number, number] | null;
+  /** Centre of the seating, when there is any. */
+  audience: [number, number] | null;
+}
+
+const DEFAULT_WALL = 40; // 4 in
+
+type P = [number, number];
+
+export function convexHull(points: P[]): P[] {
+  const pts = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const cross = (o: P, a: P, b: P) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lower: P[] = [];
+  for (const p of pts) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2]!, lower[lower.length - 1]!, p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper: P[] = [];
+  for (let i = pts.length - 1; i >= 0; i--) {
+    const p = pts[i]!;
+    while (upper.length >= 2 && cross(upper[upper.length - 2]!, upper[upper.length - 1]!, p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  upper.pop();
+  lower.pop();
+  return lower.concat(upper);
+}
+
+/** Smallest-area rectangle around the points: centre, size along `angle` and across it. */
+export function minAreaRect(points: P[]): { cx: number; cy: number; angle: number; len: number; wid: number } {
+  const hull = convexHull(points);
+  if (hull.length < 3) {
+    const xs = points.map((p) => p[0]);
+    const ys = points.map((p) => p[1]);
+    const x0 = Math.min(...xs);
+    const x1 = Math.max(...xs);
+    const y0 = Math.min(...ys);
+    const y1 = Math.max(...ys);
+    return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, angle: 0, len: x1 - x0, wid: y1 - y0 };
+  }
+  let best = { area: Infinity, cx: 0, cy: 0, angle: 0, len: 0, wid: 0 };
+  for (let i = 0; i < hull.length; i++) {
+    const a = hull[i]!;
+    const b = hull[(i + 1) % hull.length]!;
+    const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    let u0 = Infinity;
+    let u1 = -Infinity;
+    let v0 = Infinity;
+    let v1 = -Infinity;
+    for (const p of hull) {
+      const u = p[0] * c + p[1] * s;
+      const v = -p[0] * s + p[1] * c;
+      if (u < u0) u0 = u;
+      if (u > u1) u1 = u;
+      if (v < v0) v0 = v;
+      if (v > v1) v1 = v;
+    }
+    const area = (u1 - u0) * (v1 - v0);
+    // Prefer square-to-the-plan rectangles when areas tie (most gear is).
+    const tie = Math.abs(area - best.area) < best.area * 1e-6;
+    const squarer = Math.abs(Math.sin(angle * 2)) < Math.abs(Math.sin(best.angle * 2));
+    if (best.area === Infinity || area < best.area - best.area * 1e-6 || (tie && squarer)) {
+      const um = (u0 + u1) / 2;
+      const vm = (v0 + v1) / 2;
+      best = { area, cx: um * c - vm * s, cy: um * s + vm * c, angle, len: u1 - u0, wid: v1 - v0 };
+    }
+  }
+  return { cx: best.cx, cy: best.cy, angle: best.angle, len: best.len, wid: best.wid };
+}
+
+function pointsOf(prim: ScenePrimitive): P[] {
+  const out: P[] = [];
+  for (let i = 0; i + 1 < prim.pts.length; i += 2) out.push([prim.pts[i]!, prim.pts[i + 1]!]);
+  return out;
+}
+
+/**
+ * Room walls: wall-layer lines that belong to no placed item. `doors` are
+ * outlines of placed door items; they open gaps too.
+ */
+function readWalls(scene: Scene, doorItems: P[][]): Wall3D[] {
+  const walls: Wall3D[] = [];
+  const doors: P[][] = [...doorItems];
+  for (const prim of scene.primitives) {
+    if (prim.layer !== 'walls' || prim.owner) continue;
+    if (prim.type === 'text' || prim.type === 'dimension') continue;
+    const pts = pointsOf(prim);
+    if (prim.paperInk) {
+      doors.push(pts);
+      continue;
+    }
+    const closed = prim.type === 'polygon';
+    const thickness = Math.max(prim.penWidth ?? DEFAULT_WALL, 10);
+    for (let i = 0; i + 1 < pts.length + (closed ? 1 : 0); i++) {
+      const a = pts[i]!;
+      const b = pts[(i + 1) % pts.length]!;
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) continue;
+      walls.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], thickness, gaps: [] });
+    }
+  }
+  // A door is a white rectangle laid over a wall: where it crosses, open a gap.
+  for (const door of doors) {
+    if (door.length < 3) continue;
+    for (const wall of walls) {
+      const dx = wall.x1 - wall.x0;
+      const dy = wall.y1 - wall.y0;
+      const len = Math.hypot(dx, dy);
+      const ux = dx / len;
+      const uy = dy / len;
+      let t0 = Infinity;
+      let t1 = -Infinity;
+      let near = false;
+      for (const [px, py] of door) {
+        const t = (px - wall.x0) * ux + (py - wall.y0) * uy;
+        const off = Math.abs(-(px - wall.x0) * uy + (py - wall.y0) * ux);
+        if (off <= wall.thickness * 1.5 + 4) near = true;
+        t0 = Math.min(t0, t);
+        t1 = Math.max(t1, t);
+      }
+      if (!near) continue;
+      const a = Math.max(0, t0 / len);
+      const b = Math.min(1, t1 / len);
+      // Only real gaps: narrower than the wall and wider than a few inches.
+      if (b - a > 0.002 && (t1 - t0) > 60 && (t1 - t0) < len * 0.98 && b > 0 && a < 1) wall.gaps.push([a, b]);
+    }
+  }
+  return walls;
+}
+
+/** Groups primitives into placed items, the way the Front/Side views do. */
+function readItems(scene: Scene): RawItem[] {
+  const byId = new Map<number, RawItem>();
+  for (const prim of scene.primitives) {
+    if (prim.layer === 'annotation' || prim.layer === 'region') continue;
+    if (prim.type === 'text' || prim.type === 'dimension') continue;
+    if (!prim.owner || /^(power|signal) run\b/i.test(prim.owner)) continue;
+    const id = prim.selectId || prim.nodeId;
+    if (!id) continue;
+    const entry = byId.get(id) ?? { id, name: prim.owner, pts: [], curves: [] };
+    const pts = pointsOf(prim);
+    entry.pts.push(...pts);
+    if (prim.type === 'bezier') entry.curves.push(pts);
+    byId.set(id, entry);
+  }
+  return [...byId.values()].filter((e) => e.pts.length >= 2);
+}
+
+interface RawItem {
+  id: number;
+  name: string;
+  pts: P[];
+  /** Bezier pieces; a small circle (a drape upright's base) is two of them. */
+  curves: P[][];
+}
+
+/** Centres of the small circles drawn in an item (drape upright bases). */
+function circleCentres(item: RawItem): P[] {
+  const out: P[] = [];
+  for (const c of item.curves) {
+    if (c.length < 4) continue;
+    const xs = c.map((p) => p[0]);
+    const ys = c.map((p) => p[1]);
+    const w = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    if (Math.max(w, h) > 120) continue; // bigger than a 12-inch base: not an upright
+    // A half circle's chord ends are the circle's diameter ends.
+    const a = c[0]!;
+    const b = c[c.length - 1]!;
+    const centre: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (!out.some((o) => Math.hypot(o[0] - centre[0], o[1] - centre[1]) < 10)) out.push(centre);
+  }
+  return out;
+}
+
+const FACES_AUDIENCE = new Set<GearKind>(['riser', 'stairs', 'screen', 'flat-panel', 'speaker', 'subwoofer', 'podium', 'moving-light', 'par-light', 'ellipsoidal', 'light-tree']);
+const FACES_STAGE = new Set<GearKind>(['camera', 'projector', 'mixer', 'lighting-console']);
+
+export function readRoom(scene: Scene): Room3D {
+  const raw = readItems(scene);
+  const walls = readWalls(
+    scene,
+    raw.filter((r) => gearKind(r.name) === 'door').map((r) => r.pts),
+  );
+
+  const shaped = raw.map((r) => {
+    const rect = minAreaRect(r.pts);
+    return { ...r, rect, kind: gearKind(r.name) };
+  });
+
+  const centroid = (list: typeof shaped): P | null => {
+    if (!list.length) return null;
+    let x = 0;
+    let y = 0;
+    for (const s of list) {
+      x += s.rect.cx;
+      y += s.rect.cy;
+    }
+    return [x / list.length, y / list.length];
+  };
+  const tables = shaped.filter((s) => s.kind === 'table-round' || s.kind === 'table-rect');
+  const stageLike = shaped.filter((s) => s.kind === 'riser' || s.kind === 'screen' || s.kind === 'podium');
+  const stage = centroid(stageLike.filter((s) => s.kind === 'riser').length ? stageLike.filter((s) => s.kind === 'riser') : stageLike);
+  const audience = centroid(shaped.filter((s) => s.kind === 'chair' || s.kind === 'table-round'));
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const grow = (x: number, y: number) => {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  for (const w of walls) {
+    grow(w.x0, w.y0);
+    grow(w.x1, w.y1);
+  }
+  if (!Number.isFinite(minX) && scene.roomExtent) {
+    grow(scene.roomExtent.minX, scene.roomExtent.minY);
+    grow(scene.roomExtent.maxX, scene.roomExtent.maxY);
+  }
+  const roomMid: P = Number.isFinite(minX) ? [(minX + maxX) / 2, (minY + maxY) / 2] : [0, 0];
+
+  const items: Item3D[] = shaped.map((s) => {
+    const { rect } = s;
+    let target: P | null = null;
+    if (s.kind === 'chair') {
+      // The nearest table within 3 ft of the chair's edge, else the stage.
+      let best = Infinity;
+      for (const t of tables) {
+        const dist = Math.hypot(t.rect.cx - rect.cx, t.rect.cy - rect.cy) - Math.max(t.rect.len, t.rect.wid) / 2;
+        if (dist < best && dist < 360) {
+          best = dist;
+          target = [t.rect.cx, t.rect.cy];
+        }
+      }
+      if (!target) target = stage;
+    } else if (FACES_AUDIENCE.has(s.kind)) {
+      target = audience ?? roomMid;
+    } else if (FACES_STAGE.has(s.kind)) {
+      target = stage ?? roomMid;
+    }
+    // The four sides of the rectangle, as directions; pick the one that
+    // points closest at the target. Without one, the front is the long side.
+    const sides = [rect.angle + Math.PI / 2, rect.angle - Math.PI / 2, rect.angle, rect.angle + Math.PI];
+    let facing = sides[0]!;
+    if (target && Math.hypot(target[0] - rect.cx, target[1] - rect.cy) > 1) {
+      const want = Math.atan2(target[1] - rect.cy, target[0] - rect.cx);
+      let bestDiff = Infinity;
+      for (const a of sides) {
+        const diff = Math.abs(Math.atan2(Math.sin(a - want), Math.cos(a - want)));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          facing = a;
+        }
+      }
+    } else if (rect.wid > rect.len) {
+      facing = rect.angle;
+    }
+    // Width runs across the facing direction.
+    const alongAngle = Math.abs(Math.sin(facing - rect.angle)) < 0.5;
+    const w = alongAngle ? rect.wid : rect.len;
+    const d = alongAngle ? rect.len : rect.wid;
+    return {
+      id: s.id,
+      name: s.name,
+      kind: s.kind,
+      x: rect.cx,
+      y: rect.cy,
+      w,
+      d,
+      facing,
+      outline: convexHull(s.pts).map(([x, y]) => [x - rect.cx, y - rect.cy] as P),
+    };
+  });
+
+  for (const it of items) {
+    grow(it.x - Math.max(it.w, it.d) / 2, it.y - Math.max(it.w, it.d) / 2);
+    grow(it.x + Math.max(it.w, it.d) / 2, it.y + Math.max(it.w, it.d) / 2);
+  }
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    minY = 0;
+    maxX = 1200;
+    maxY = 1200;
+  }
+  const drapes = buildDrapeRuns(raw.filter((r) => gearKind(r.name) === 'drape'), items, audience ?? roomMid);
+  return { walls, items: items.filter((it) => it.kind !== 'drape'), drapes, minX, minY, maxX, maxY, stage, audience };
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Pipe and drape runs                                                  */
+/* ------------------------------------------------------------------ */
+
+const IN = 10; // plan units per inch
+const FT = 12 * IN;
+/** Uprights this close are one shared upright. */
+const JOINT_SNAP = 8 * IN;
+/** Bends sharper than this start a new straight leg. */
+const MAX_BEND = (20 * Math.PI) / 180;
+
+/** The two upright positions at a drape section's ends. */
+function sectionEnds(item: RawItem): [P, P] {
+  const circles = circleCentres(item);
+  if (circles.length >= 2) {
+    let best: [P, P] = [circles[0]!, circles[1]!];
+    let far = -1;
+    for (const a of circles) {
+      for (const b of circles) {
+        const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (d > far) {
+          far = d;
+          best = [a, b];
+        }
+      }
+    }
+    return best;
+  }
+  const r = minAreaRect(item.pts);
+  const c = Math.cos(r.angle);
+  const s = Math.sin(r.angle);
+  const half = (r.len >= r.wid ? r.len : r.wid) / 2;
+  const ux = r.len >= r.wid ? c : -s;
+  const uy = r.len >= r.wid ? s : c;
+  return [
+    [r.cx - ux * half, r.cy - uy * half],
+    [r.cx + ux * half, r.cy + uy * half],
+  ];
+}
+
+/** Chains sections that share an upright, then straightens each leg. */
+export function chainDrape(sections: Array<{ id: number; name: string; ends: [P, P] }>): Array<{ joints: P[]; ids: number[]; names: string[] }> {
+  const left = [...sections];
+  const runs: Array<{ joints: P[]; ids: number[]; names: string[] }> = [];
+  const near = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= JOINT_SNAP;
+  while (left.length) {
+    const first = left.shift()!;
+    const run = { joints: [first.ends[0], first.ends[1]], ids: [first.id], names: [first.name] };
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (let i = 0; i < left.length; i++) {
+        const sec = left[i]!;
+        const head = run.joints[0]!;
+        const tail = run.joints[run.joints.length - 1]!;
+        let added = true;
+        if (near(sec.ends[0], tail)) run.joints.push(sec.ends[1]), run.ids.push(sec.id), run.names.push(sec.name);
+        else if (near(sec.ends[1], tail)) run.joints.push(sec.ends[0]), run.ids.push(sec.id), run.names.push(sec.name);
+        else if (near(sec.ends[1], head)) run.joints.unshift(sec.ends[0]), run.ids.unshift(sec.id), run.names.unshift(sec.name);
+        else if (near(sec.ends[0], head)) run.joints.unshift(sec.ends[1]), run.ids.unshift(sec.id), run.names.unshift(sec.name);
+        else added = false;
+        if (added) {
+          left.splice(i, 1);
+          grew = true;
+          break;
+        }
+      }
+    }
+    runs.push(run);
+  }
+  // Split at real corners, then put every joint of a straight leg exactly on
+  // the line between the leg's ends, so joined sections read as one line.
+  const out: Array<{ joints: P[]; ids: number[]; names: string[] }> = [];
+  for (const run of runs) {
+    let start = 0;
+    const flush = (end: number) => {
+      const joints = run.joints.slice(start, end + 1);
+      const a = joints[0]!;
+      const b = joints[joints.length - 1]!;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const ux = (b[0] - a[0]) / len;
+      const uy = (b[1] - a[1]) / len;
+      const straight = joints.map((p) => {
+        const t = (p[0] - a[0]) * ux + (p[1] - a[1]) * uy;
+        return [a[0] + ux * t, a[1] + uy * t] as P;
+      });
+      out.push({ joints: straight, ids: run.ids.slice(start, end), names: run.names.slice(start, end) });
+      start = end;
+    };
+    for (let i = 1; i < run.joints.length - 1; i++) {
+      const p = run.joints[i - 1]!;
+      const q = run.joints[i]!;
+      const r = run.joints[i + 1]!;
+      const a1 = Math.atan2(q[1] - p[1], q[0] - p[0]);
+      const a2 = Math.atan2(r[1] - q[1], r[0] - q[0]);
+      const bend = Math.abs(Math.atan2(Math.sin(a2 - a1), Math.cos(a2 - a1)));
+      if (bend > MAX_BEND) flush(i);
+    }
+    flush(run.joints.length - 1);
+  }
+  return out;
+}
+
+/** Throw ratio from a projector name ("Barco LC w/1.2 Lens"), else a common 1.5. */
+export function throwRatio(name: string): number {
+  const m = name.match(/(\d+(?:\.\d+)?)\s*(?::\s*1)?\s*(?:lens|throw|tr\b)/i) ?? name.match(/\b(\d\.\d{1,2})\b/);
+  const n = m ? Number(m[1]) : NaN;
+  return n > 0.2 && n < 10 ? n : 1.5;
+}
+
+function screenAspect(name: string): number {
+  if (/4\s*[:x×]\s*3/.test(name)) return 4 / 3;
+  if (/16\s*[:x×]\s*10/.test(name)) return 16 / 10;
+  return 16 / 9;
+}
+
+/**
+ * Screens in the drape line: placed screen items standing on it, and, where
+ * a projector is aimed at the drape with no screen there, the screen it
+ * implies (width from throw distance and lens). Neighbouring screens are
+ * narrowed so at least a foot of drape stays between them.
+ */
+function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): DrapeRun[] {
+  const chained = chainDrape(drapeItems.map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) })));
+  // Run each leg so its left-hand side (the drape's face) is towards the audience.
+  for (const c of chained) {
+    const a = c.joints[0]!;
+    const b = c.joints[c.joints.length - 1]!;
+    const nx = -(b[1] - a[1]);
+    const ny = b[0] - a[0];
+    if (nx * (audience[0] - a[0]) + ny * (audience[1] - a[1]) < 0) {
+      c.joints.reverse();
+      c.ids.reverse();
+      c.names.reverse();
+    }
+  }
+  const runs: DrapeRun[] = chained.map((c) => ({ joints: c.joints, sectionIds: c.ids, sectionNames: c.names, openings: [] }));
+  const BOTTOM = 5 * FT;
+
+  for (const run of runs) {
+    const a = run.joints[0]!;
+    const b = run.joints[run.joints.length - 1]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < FT) continue;
+    const ux = (b[0] - a[0]) / len;
+    const uy = (b[1] - a[1]) / len;
+    const along = (x: number, y: number) => (x - a[0]) * ux + (y - a[1]) * uy;
+    const off = (x: number, y: number) => -(x - a[0]) * uy + (y - a[1]) * ux;
+
+    for (const it of items) {
+      if (it.kind !== 'screen') continue;
+      if (Math.abs(off(it.x, it.y)) > 3 * FT) continue;
+      const t = along(it.x, it.y);
+      if (t < 0 || t > len) continue;
+      const h = it.w / screenAspect(it.name);
+      run.openings.push({ at: t, width: it.w, bottom: BOTTOM, top: BOTTOM + h, implied: false });
+    }
+    for (const it of items) {
+      if (it.kind !== 'projector') continue;
+      const dx = Math.cos(it.facing);
+      const dy = Math.sin(it.facing);
+      // Where the projector's beam crosses the run's line.
+      const denom = dx * -uy + dy * ux;
+      if (Math.abs(denom) < 0.2) continue;
+      const dist = -off(it.x, it.y) / denom;
+      if (dist <= 2 * FT || dist > 120 * FT) continue;
+      const hx = it.x + dx * dist;
+      const hy = it.y + dy * dist;
+      const t = along(hx, hy);
+      if (t < 0 || t > len) continue;
+      if (run.openings.some((o) => !o.implied && Math.abs(o.at - t) < o.width / 2)) continue;
+      const width = Math.min(dist / throwRatio(it.name), 20 * FT);
+      const h = width / screenAspect(it.name);
+      run.openings.push({ at: t, width, bottom: BOTTOM, top: BOTTOM + h, implied: true });
+    }
+    run.openings.sort((p, q) => p.at - q.at);
+    // Keep a foot of drape between neighbours and at the run's ends.
+    for (let i = 0; i < run.openings.length; i++) {
+      const o = run.openings[i]!;
+      const prev = run.openings[i - 1];
+      const next = run.openings[i + 1];
+      let room = Math.min(o.at, len - o.at) * 2 - 2 * FT;
+      if (prev) room = Math.min(room, (o.at - prev.at) - FT);
+      if (next) room = Math.min(room, (next.at - o.at) - FT);
+      if (o.implied && o.width > room) {
+        const aspect = o.width / (o.top - o.bottom);
+        o.width = Math.max(4 * FT, room);
+        o.top = o.bottom + o.width / aspect;
+      }
+    }
+  }
+  return runs;
+}

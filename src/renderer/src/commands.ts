@@ -286,6 +286,14 @@ export const COMMAND_CATALOG: CommandDef[] = [
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
+    id: 'view.3d',
+    title: '3D view',
+    subtitle: 'Walk round the room and its gear',
+    section: 'View',
+    keywords: ['3d', 'perspective', 'model', 'render', 'orbit'],
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
     id: 'isolation.exit',
     title: 'Exit solo / isolation',
     section: 'View',
