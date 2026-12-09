@@ -94,6 +94,7 @@ export const COMMAND_IDS = [
   'ai.draw',
   'view.panels',
   'view.present',
+  'view.panels-reset',
   'view.focus-layer-exit',
   'plan.reload-gear',
 ] as const;
@@ -148,6 +149,7 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'isolation.exit', title: 'Exit solo / isolation', section: 'View' },
   { id: 'view.panels', title: 'Hide or show all panels', section: 'View', shortcut: 'Tab' },
   { id: 'view.present', title: 'Present mode', section: 'View', shortcut: 'F' },
+  { id: 'view.panels-reset', title: 'Reset panel layout', section: 'View' },
   { id: 'view.focus-layer-exit', title: 'Exit layer focus', section: 'View' },
   { id: 'seating.variant-save', title: 'Save seating layout variant', section: 'Show' },
   { id: 'tool.select', title: 'Select tool', section: 'Tool', shortcut: 'V' },
@@ -224,4 +226,5 @@ export const MENU_TO_COMMAND: Record<string, CommandId> = {
   'menu:open-beside': 'window.open-beside',
   'menu:new-beside': 'window.new-beside',
   'menu:reload-gear': 'plan.reload-gear',
+  'menu:panels-reset': 'view.panels-reset',
 };

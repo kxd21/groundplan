@@ -4713,6 +4713,8 @@ function buildMenu(): void {
             { label: 'Properties', click: () => focusedPlanWindow()?.webContents.send('menu:mode-inspect') },
             { label: 'Show Setup', click: () => focusedPlanWindow()?.webContents.send('menu:mode-setup') },
             { label: 'All Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
+            { type: 'separator' },
+            { label: 'Reset Panel Layout', click: () => focusedPlanWindow()?.webContents.send('menu:panels-reset') },
           ],
         },
         ...(!app.isPackaged

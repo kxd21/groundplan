@@ -1190,6 +1190,7 @@ const api = {
       'menu:open-beside',
       'menu:new-beside',
       'menu:reload-gear',
+      'menu:panels-reset',
     ];
     const listeners = channels.map((channel) => {
       const listener = (_event: IpcRendererEvent, arg?: string) => handler(channel, arg);

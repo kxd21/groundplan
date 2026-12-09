@@ -18,8 +18,29 @@ import {
   type FormEvent,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
+  type DragEvent as ReactDragEvent,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import {
+  activatePane,
+  attachedLayersGroup,
+  canDropPane,
+  inspectorWidthFor,
+  isDefaultPanelLayout,
+  isPaneShowing,
+  loadPanelLayout,
+  movePane,
+  PANE_IDS,
+  PANE_LABELS,
+  PANEL_LAYOUT_KEY,
+  resetPanelLayout,
+  setAttachedLayersFolded,
+  setLayersUnderProperties,
+  type PaneDropTarget,
+  type PaneId,
+  type PanelLayout,
+} from './panel-layout.js';
 
 import { formatLength, parseLength } from '../../format/units.js';
 import { UNITS_PER_FOOT } from '../../format/rv.js';
@@ -74,6 +95,7 @@ import {
   IconChair,
   IconCopy,
   IconSideBySide,
+  IconClose,
   IconChevronDown,
   IconDimension,
   IconDirectSelect,
@@ -458,7 +480,7 @@ type PlanFolderState = Awaited<ReturnType<GroundplanApi['planFoldersList']>>;
 type Workspace = 'plan' | 'gear' | 'inventory';
 type PlanRailSource = 'recent' | 'collections' | 'folder' | 'equipment';
 type EquipmentSource = 'inventory' | 'gear' | 'plan';
-type InspectorTab = 'properties' | 'room' | 'layers';
+type InspectorTab = PaneId;
 
 function placeMethodStatus(method?: string, name?: string): string {
   const item = name ? ` ${name}` : '';
@@ -1178,7 +1200,38 @@ export function App() {
     suggested?: { x: number; y: number };
     retry: (opts: { allowOverlap?: boolean; nudge?: boolean }) => Promise<void>;
   } | null>(null);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('layers');
+  /**
+   * Which panels sit in which inspector column (panel-layout.ts). Saved
+   * between launches; `setInspectorTab` brings a panel to the front of
+   * whichever column holds it.
+   */
+  const [panelLayout, setPanelLayout] = useState<PanelLayout>(() => loadPanelLayout(window.localStorage));
+  useEffect(() => {
+    try {
+      localStorage.setItem(PANEL_LAYOUT_KEY, JSON.stringify(panelLayout));
+    } catch {
+      /* only the remembered layout is lost */
+    }
+  }, [panelLayout]);
+  const setInspectorTab = useCallback((pane: InspectorTab) => {
+    setPanelLayout((layout) => activatePane(layout, pane));
+  }, []);
+  const [draggingPane, setDraggingPane] = useState<PaneId | null>(null);
+  const [paneDrop, setPaneDrop] = useState<PaneDropTarget | null>(null);
+  const [paneMenu, setPaneMenu] = useState<{ pane: PaneId; at: { x: number; y: number }; anchor?: HTMLElement } | null>(null);
+  /** The element each panel's content is drawn into, inside its column. */
+  const [paneSlots, setPaneSlots] = useState<Partial<Record<PaneId, HTMLElement>>>({});
+  const paneSlotRefs = useMemo(() => {
+    const refs = {} as Record<PaneId, (el: HTMLElement | null) => void>;
+    for (const pane of PANE_IDS) {
+      refs[pane] = (el) =>
+        setPaneSlots((slots) => (slots[pane] === (el ?? undefined) ? slots : { ...slots, [pane]: el ?? undefined }));
+    }
+    return refs;
+  }, []);
+  const attachedLayersAt = attachedLayersGroup(panelLayout);
+  const paneShown = (pane: PaneId): boolean =>
+    isPaneShowing(panelLayout, pane) || (pane === 'layers' && attachedLayersAt >= 0 && !panelLayout.attachedLayersFolded);
   const [wallEdit, setWallEdit] = useState<import('./wall-edit.js').WallEditSession | null>(null);
   const [wallPickIndex, setWallPickIndex] = useState<number | null>(null);
   const [wallEditGesture, setWallEditGesture] = useState<'push' | 'curve' | 'length'>('push');
@@ -1442,9 +1495,23 @@ export function App() {
     localStorage.setItem('groundplan:tool-dock-hidden', JSON.stringify(toolDockHidden));
   }, [toolDockHidden]);
 
+  // A column scrolls back to the top when its front panel changes, or when
+  // another plan or workspace is shown; the other columns keep their place.
+  const paneFrontsRef = useRef<string[]>([]);
+  useEffect(() => {
+    const fronts = panelLayout.groups.map((group) => group.active);
+    const columns = inspectorRef.current?.querySelectorAll<HTMLElement>('.dock-column-body');
+    columns?.forEach((column, i) => {
+      if (paneFrontsRef.current[i] !== fronts[i]) column.scrollTo({ top: 0 });
+    });
+    paneFrontsRef.current = fronts;
+  }, [panelLayout]);
   useEffect(() => {
     inspectorRef.current?.scrollTo({ top: 0 });
-  }, [doc?.path, inspectorTab, view]);
+    inspectorRef.current
+      ?.querySelectorAll<HTMLElement>('.dock-column-body')
+      .forEach((column) => column.scrollTo({ top: 0 }));
+  }, [doc?.path, view]);
 
   useEffect(() => {
     localStorage.setItem('groundplan:open-layer-groups', JSON.stringify([...openLayerGroups]));
@@ -6194,6 +6261,278 @@ export function App() {
    * toggles (sheet, site plan, grid, stack markers, sightlines) that sat in a
    * row on the top bar; each is here by name, with its tick and its key.
    */
+  /* ── Docking the right-hand panels ─────────────────────────────────────
+   * Properties, Layers and Room are tabs in one or more columns
+   * (panel-layout.ts). Drag a tab onto another column's tabs to join it, or
+   * onto a column's left or right edge to put it beside. Right-click a tab
+   * (or use View › Panel layout) for the same moves without dragging. */
+  const PANE_DRAG_TYPE = 'application/x-venuedraft-pane';
+  const paneIcon = (pane: PaneId): ReactNode =>
+    pane === 'properties' ? <IconEdit size={14} /> : pane === 'layers' ? <IconLayers size={14} /> : <IconDrawRect size={14} />;
+  const dropPane = (target: PaneDropTarget): void => {
+    const pane = draggingPane;
+    setDraggingPane(null);
+    setPaneDrop(null);
+    if (!pane || !canDropPane(panelLayout, pane, target)) return;
+    setPanelLayout((layout) => movePane(layout, pane, target));
+  };
+  const sameDrop = (a: PaneDropTarget | null, b: PaneDropTarget): boolean =>
+    !!a &&
+    a.kind === b.kind &&
+    (a.kind === 'split'
+      ? a.at === (b as { at: number }).at
+      : a.group === (b as { group: number }).group && a.index === (b as { index?: number }).index);
+  const offerDrop = (event: ReactDragEvent, target: PaneDropTarget): void => {
+    if (!draggingPane || !canDropPane(panelLayout, draggingPane, target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'move';
+    if (!sameDrop(paneDrop, target)) setPaneDrop(target);
+  };
+  const tabDropIndex = (event: ReactDragEvent<HTMLElement>): number => {
+    const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-pane-tab]')];
+    const at = tabs.findIndex((tab) => {
+      const box = tab.getBoundingClientRect();
+      return event.clientX < box.left + box.width / 2;
+    });
+    return at < 0 ? tabs.length : at;
+  };
+  const paneMenuItems = (pane: PaneId): PlanMenuEntry[] => {
+    const from = panelLayout.groups.findIndex((group) => group.panes.includes(pane));
+    const entries: PlanMenuEntry[] = [{ id: 'pane-heading', heading: `${PANE_LABELS[pane]} panel` }];
+    const left: PaneDropTarget = { kind: 'split', at: from };
+    const right: PaneDropTarget = { kind: 'split', at: from + 1 };
+    entries.push({
+      id: 'pane-left',
+      label: 'Dock to the left',
+      disabled: !canDropPane(panelLayout, pane, left),
+      onSelect: () => setPanelLayout((layout) => movePane(layout, pane, left)),
+    });
+    entries.push({
+      id: 'pane-right',
+      label: 'Dock to the right',
+      disabled: !canDropPane(panelLayout, pane, right),
+      onSelect: () => setPanelLayout((layout) => movePane(layout, pane, right)),
+    });
+    panelLayout.groups.forEach((group, i) => {
+      if (i === from) return;
+      entries.push({
+        id: `pane-join-${i}`,
+        label: `Add as a tab with ${group.panes.map((p) => PANE_LABELS[p]).join(' and ')}`,
+        onSelect: () => setPanelLayout((layout) => movePane(layout, pane, { kind: 'tab', group: i })),
+      });
+    });
+    entries.push({ id: 'pane-sep', separator: true }, ...panelLayoutMenuItems());
+    return entries;
+  };
+  /** Shared by the tab menu and View › Panel layout. */
+  const panelLayoutMenuItems = (): PlanMenuEntry[] => {
+    const propsGroup = panelLayout.groups.findIndex((group) => group.panes.includes('properties'));
+    const layersGroup = panelLayout.groups.findIndex((group) => group.panes.includes('layers'));
+    const besideTarget: PaneDropTarget = { kind: 'split', at: propsGroup + 1 };
+    const layersBeside =
+      layersGroup === propsGroup + 1 && panelLayout.groups[layersGroup].panes.length === 1 && propsGroup !== layersGroup;
+    return [
+      {
+        id: 'layers-under-properties',
+        label: 'Show Layers under Properties',
+        checked: panelLayout.layersUnderProperties,
+        onSelect: () => setPanelLayout((layout) => setLayersUnderProperties(layout, !layout.layersUnderProperties)),
+      },
+      {
+        id: 'layers-beside-properties',
+        label: 'Put Layers beside Properties',
+        checked: layersBeside,
+        disabled: layersBeside || !canDropPane(panelLayout, 'layers', besideTarget),
+        onSelect: () =>
+          setPanelLayout((layout) => {
+            const at = layout.groups.findIndex((group) => group.panes.includes('properties')) + 1;
+            return activatePane(movePane(layout, 'layers', { kind: 'split', at }), 'properties');
+          }),
+      },
+      {
+        id: 'reset-panel-layout',
+        label: 'Reset panel layout',
+        disabled: isDefaultPanelLayout(panelLayout),
+        onSelect: () => runCommand('view.panels-reset'),
+      },
+    ];
+  };
+  const renderPaneColumns = (): ReactNode => {
+    const many = panelLayout.groups.length > 1;
+    return (
+      <div
+        className={`dock-columns${draggingPane ? ' is-dragging-pane' : ''}`}
+        data-columns={panelLayout.groups.length}
+      >
+        {panelLayout.groups.map((group, gi) => {
+          const splitLeft: PaneDropTarget = { kind: 'split', at: gi };
+          const splitRight: PaneDropTarget = { kind: 'split', at: gi + 1 };
+          const joinHere: PaneDropTarget = { kind: 'tab', group: gi };
+          const ownSlots = group.panes.filter((pane) => !(pane === 'layers' && attachedLayersAt >= 0));
+          const isJoinTarget = paneDrop?.kind === 'tab' && paneDrop.group === gi && paneDrop.index === undefined;
+          return (
+            <section
+              key={group.panes.join('+')}
+              className={`dock-column${isJoinTarget ? ' is-drop-target' : ''}`}
+              aria-label={`${group.panes.map((pane) => PANE_LABELS[pane]).join(', ')} panel`}
+              onDragOver={(event) => offerDrop(event, joinHere)}
+              onDragLeave={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaneDrop(null);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                dropPane(joinHere);
+              }}
+            >
+              <nav
+                className="inspector-tabs"
+                aria-label={many ? `Plan inspector, column ${gi + 1}` : 'Plan inspector'}
+                onDragOver={(event) => offerDrop(event, { kind: 'tab', group: gi, index: tabDropIndex(event) })}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  dropPane({ kind: 'tab', group: gi, index: tabDropIndex(event) });
+                }}
+              >
+                {group.panes.map((pane, ti) => (
+                  <button
+                    key={pane}
+                    type="button"
+                    data-pane-tab={pane}
+                    className={`${group.active === pane ? 'active' : ''}${
+                      paneDrop?.kind === 'tab' && paneDrop.group === gi && paneDrop.index === ti ? ' is-drop-before' : ''
+                    }${
+                      paneDrop?.kind === 'tab' &&
+                      paneDrop.group === gi &&
+                      paneDrop.index === group.panes.length &&
+                      ti === group.panes.length - 1
+                        ? ' is-drop-after'
+                        : ''
+                    }${draggingPane === pane ? ' is-dragging' : ''}`}
+                    draggable
+                    title="Drag to dock beside another panel · right-click for layout"
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData(PANE_DRAG_TYPE, pane);
+                      event.dataTransfer.effectAllowed = 'move';
+                      // Changing the DOM inside dragstart cancels the drag in
+                      // Chromium, so the drop zones appear a tick later.
+                      window.setTimeout(() => setDraggingPane(pane), 0);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingPane(null);
+                      setPaneDrop(null);
+                    }}
+                    onClick={() => setInspectorTab(pane)}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      setPaneMenu({ pane, at: { x: event.clientX, y: event.clientY }, anchor: event.currentTarget });
+                    }}
+                    aria-current={group.active === pane ? 'page' : undefined}
+                  >
+                    <span className="inspector-tab-icon" aria-hidden>
+                      {paneIcon(pane)}
+                    </span>
+                    <span>{PANE_LABELS[pane]}</span>
+                  </button>
+                ))}
+              </nav>
+              <div className="dock-column-body">
+                {ownSlots.map((pane) => (
+                  <div
+                    key={pane}
+                    ref={paneSlotRefs[pane]}
+                    className="dock-pane"
+                    data-pane={pane}
+                    hidden={group.active !== pane}
+                  />
+                ))}
+                {attachedLayersAt === gi && (
+                  <div className={`dock-attached${panelLayout.attachedLayersFolded ? ' is-folded' : ''}`}>
+                    <div className="dock-attached-head">
+                      <button
+                        type="button"
+                        className="dock-attached-fold"
+                        aria-expanded={!panelLayout.attachedLayersFolded}
+                        onClick={() =>
+                          setPanelLayout((layout) => setAttachedLayersFolded(layout, !layout.attachedLayersFolded))
+                        }
+                      >
+                        <IconChevronDown size={11} />
+                        <span>Layers</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="dock-attached-action"
+                        aria-label="Put Layers beside Properties"
+                        data-tooltip="Put Layers beside Properties"
+                        disabled={!canDropPane(panelLayout, 'layers', { kind: 'split', at: gi + 1 })}
+                        onClick={() =>
+                          setPanelLayout((layout) =>
+                            activatePane(movePane(layout, 'layers', { kind: 'split', at: gi + 1 }), 'properties'),
+                          )
+                        }
+                      >
+                        <IconSideBySide size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="dock-attached-action"
+                        aria-label="Stop showing Layers under Properties"
+                        data-tooltip="Stop showing Layers here (View › Panel layout brings it back)"
+                        onClick={() => setPanelLayout((layout) => setLayersUnderProperties(layout, false))}
+                      >
+                        <IconClose size={12} />
+                      </button>
+                    </div>
+                    <div
+                      ref={paneSlotRefs.layers}
+                      className="dock-pane"
+                      data-pane="layers"
+                      hidden={panelLayout.attachedLayersFolded}
+                    />
+                  </div>
+                )}
+              </div>
+              {draggingPane && (
+                <>
+                  {canDropPane(panelLayout, draggingPane, splitLeft) && (
+                    <div
+                      className={`dock-split-zone is-left${sameDrop(paneDrop, splitLeft) ? ' is-active' : ''}`}
+                      aria-hidden
+                      onDragOver={(event) => offerDrop(event, splitLeft)}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        dropPane(splitLeft);
+                      }}
+                    >
+                      <span>Dock left</span>
+                    </div>
+                  )}
+                  {canDropPane(panelLayout, draggingPane, splitRight) && (
+                    <div
+                      className={`dock-split-zone is-right${sameDrop(paneDrop, splitRight) ? ' is-active' : ''}`}
+                      aria-hidden
+                      onDragOver={(event) => offerDrop(event, splitRight)}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        dropPane(splitRight);
+                      }}
+                    >
+                      <span>Dock right</span>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    );
+  };
+
   const viewMenuItems = (): PlanMenuEntry[] => [
     { id: 'show-heading', heading: 'Show on plan' },
     { id: 'grid', label: 'Grid', shortcut: hint('view.grid'), checked: showGrid, onSelect: () => runCommand('view.grid') },
@@ -6229,6 +6568,7 @@ export function App() {
       ],
     },
     { id: 'sep-chrome', separator: true },
+    { id: 'panel-layout', label: 'Panel layout', submenu: panelLayoutMenuItems() },
     { id: 'panels', label: 'Hide panels', shortcut: hint('view.panels'), onSelect: () => runCommand('view.panels') },
     { id: 'present', label: 'Present', shortcut: hint('view.present'), onSelect: () => runCommand('view.present') },
   ];
@@ -6762,6 +7102,11 @@ export function App() {
           return;
         case 'view.present':
           setChrome((current) => (current === 'present' ? 'normal' : 'present'));
+          return;
+        case 'view.panels-reset':
+          setPanelLayout((layout) => resetPanelLayout(layout));
+          setRightPanel(true);
+          showStatus('Panel layout reset', 2200);
           return;
         case 'view.focus-layer-exit':
           setIsolationFocusIds(null);
@@ -8786,7 +9131,14 @@ export function App() {
         }${planDock ? ' is-plan-dock' : ''}${planDock && !dockOpen ? ' is-dock-closed' : ''}${
           planDock && leftShown ? ' is-left-open' : ''
         }${planDock && inspectorShown ? ' is-right-open' : ''}`}
-        style={planDock ? ({ '--dock-w': `${Math.round(dockWidth)}px` } as CSSProperties) : undefined}
+        style={
+          planDock
+            ? ({
+                '--dock-w': `${Math.round(dockWidth)}px`,
+                '--inspector-w': `${inspectorWidthFor(panelLayout)}px`,
+              } as CSSProperties)
+            : undefined
+        }
       >
         {planDock && dockOpen && (
           <button
@@ -11513,7 +11865,7 @@ export function App() {
           aria-label="Properties and layers inspector"
           tabIndex={inspectorShown && !welcomeMode ? 0 : -1}
         >
-          <div className="dock-body">
+          <div className={`dock-body${view !== 'inventory' && view !== 'gear' && doc ? ' is-paned' : ''}`}>
           {view === 'inventory' ? (
             <>
               <div className="section">
@@ -11640,31 +11992,6 @@ export function App() {
                     the panel, so the name it repeated was the one piece of
                     text guaranteed to be truncated. The editable badge it
                     carried moved to the titlebar's trailing slot. */}
-                <nav className="inspector-tabs" aria-label="Plan inspector">
-                  {([
-                    { id: 'properties', label: 'Properties', icon: <IconEdit size={14} /> },
-                    { id: 'layers', label: 'Layers', icon: <IconLayers size={14} /> },
-                    { id: 'room', label: 'Room', icon: <IconDrawRect size={14} /> },
-                  ] as const).map(({ id, label, icon }) => (
-                    <button
-                      key={id}
-                      className={inspectorTab === id ? 'active' : ''}
-                      onClick={() => {
-                        if (id === 'room') {
-                          setInspectorTab('room');
-                          return;
-                        }
-                        setInspectorTab(id);
-                      }}
-                      aria-current={inspectorTab === id ? 'page' : undefined}
-                    >
-                      <span className="inspector-tab-icon" aria-hidden>
-                        {icon}
-                      </span>
-                      <span>{label}</span>
-                    </button>
-                  ))}
-                </nav>
 
                 {/* Only when it has something to say: a tool at work or a
                     selection. With nothing selected it repeated "Nothing
@@ -11737,8 +12064,9 @@ export function App() {
                 </div>
                 )}
               </div>
+              {renderPaneColumns()}
 
-              {inspectorTab === 'properties' && (
+              {paneSlots.properties && paneShown('properties') && createPortal(
                 <>
               <div
                 className={`section selected-item-section${selectedIds.length ? ' has-selection' : ''}`}
@@ -13470,9 +13798,9 @@ export function App() {
               </div>
               )}
                 </>
-              )}
+              , paneSlots.properties)}
 
-              {inspectorTab === 'room' && (
+              {paneSlots.room && paneShown('room') && createPortal(
                 <div className="section room-inspect-gate">
                   <div className="section-title">
                     <span>Room</span>
@@ -13518,9 +13846,9 @@ export function App() {
                     </button>
                   </div>
                 </div>
-              )}
+              , paneSlots.room)}
 
-              {inspectorTab === 'layers' && (
+              {paneSlots.layers && paneShown('layers') && createPortal(
                 <>
               <div className="section layer-manager">
                 {/* Two stat tiles used to sit under this heading, in a 60px
@@ -13893,7 +14221,7 @@ export function App() {
               </div>
 
                 </>
-              )}
+              , paneSlots.layers)}
             </>
           ) : (
             <div className="inspector-empty">
@@ -13920,6 +14248,15 @@ export function App() {
             onClose={closeContextMenu}
             label={contextMenu.kind === 'layer' ? 'Layer actions' : 'Plan actions'}
             items={contextMenu.kind === 'layer' ? layerMenuItems(contextMenu.layerId) : planMenuItems(contextMenu)}
+          />
+        )}
+        {paneMenu && (
+          <PlanContextMenu
+            at={paneMenu.at}
+            anchorEl={paneMenu.anchor}
+            onClose={() => setPaneMenu(null)}
+            label={`${PANE_LABELS[paneMenu.pane]} panel layout`}
+            items={paneMenuItems(paneMenu.pane)}
           />
         )}
         {toolbarMenu && (
