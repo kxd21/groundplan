@@ -140,7 +140,11 @@ export async function repairMissingOutlines(options: {
       bundledCandidates.push({ ...item, symbolPath: bundled, symbolAsset: undefined });
     }
   }
-  const candidates = [...own, ...bundledCandidates];
+  // Only top-down drawings: a side view of a lift is not what a plan shows.
+  const candidates = [...own, ...bundledCandidates].filter(
+    // Room Viewer sometimes puts the view mid-name: "Fastfold 6' x 8' (SV) with back leg".
+    (c) => (c.view ?? classify(c.name).view) === 'plan' && !/\((FV|SV|RV|R)\b/i.test(c.name),
+  );
   let borrowedBundled = false;
   const byPath = new Map<string, InventoryItem>();
   for (const c of candidates) byPath.set(`${c.symbolPath}\u0000${c.symbolName ?? c.name}`, c);
