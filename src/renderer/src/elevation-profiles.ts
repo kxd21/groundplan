@@ -69,6 +69,35 @@ export function nameHeight(name: string): number | null {
   return null;
 }
 
+/** Tech drape: the short drape (3–5 ft) that masks a tech or FOH table. */
+export const TECH_DRAPE = /\btech(nical)?\s*drape\b|\bfoh\s*drape\b|\btech\s*(table\s*)?masking\b|\btable\s*masking\b/i;
+
+/**
+ * Height of a drape section from its name, in plan units. Drape is named
+ * length by height ("10' x 8' Pipe and Drape"), so a two-part size gives the
+ * height second. Tech drape defaults to 4′, other drape to 8′, and no drape
+ * stands over 16′.
+ */
+export function drapeHeight(name: string): number {
+  return Math.min(drapeHeightAsNamed(name), DRAPE_MAX);
+}
+
+/** Drape stands at most 16′: uprights go no higher. */
+export const DRAPE_MAX = 16 * FT;
+/** A drape section is 10′ wide. */
+export const DRAPE_SECTION = 10 * FT;
+
+function drapeHeightAsNamed(name: string): number {
+  const full = nameHeight(name);
+  if (full != null) return full;
+  const two = name.match(/\d+(?:\.\d+)?\s*(?:['’]|ft)?\s*[xX×]\s*(\d+(?:\.\d+)?)\s*(['’]|ft|feet|["”]|in)/);
+  if (two) {
+    const n = Number(two[1]);
+    if (n > 0) return two[2] === '"' || two[2] === '”' || two[2] === 'in' ? n * IN : n * FT;
+  }
+  return TECH_DRAPE.test(name) ? 4 * FT : 8 * FT;
+}
+
 const rect = (x0: number, y0: number, x1: number, y1: number, fill?: 'sheet' | 'ink'): ProfileOp => ({
   k: 'shape',
   pts: [x0, y0, x1, y0, x1, y1, x0, y1],
@@ -805,7 +834,7 @@ export function elevationProfile(input: ProfileInput): Profile {
       break;
     }
     case 'drape': {
-      const h = given ?? 10 * FT;
+      const h = drapeHeight(name);
       const foot = 18 * IN;
       if (facing === 'front' || span > across * 2) {
         ops.push(rect(-foot / 2, 0, foot / 2, 0.75 * IN, 'sheet'), rect(span - foot / 2, 0, span + foot / 2, 0.75 * IN, 'sheet'));

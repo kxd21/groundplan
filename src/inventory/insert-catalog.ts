@@ -104,7 +104,7 @@ export const PALETTE_CATEGORIES: PaletteCategory[] = [
     id: 'drape',
     label: 'Drape',
     short: 'Drp',
-    keywords: ['drape', 'pipe and drape'],
+    keywords: ['drape', 'pipe and drape', 'tech drape'],
     categories: ['drape', 'drape-upright'],
   },
   {
@@ -447,6 +447,7 @@ export const INSERT_TREE: InsertBranch[] = [
         ['drape'],
         "10' x 8' Pipe and Drape",
       ),
+      leaf('drape-tech', 'Tech drape', ['Tech Drape', 'FOH Drape', 'Tech Table Masking'], ['drape'], "10' x 4' Tech Drape"),
       leaf('drape-upright', 'Drape upright', ['Drape Upright', 'Upright'], ['drape-upright'], "1' x 1' Drape Upright"),
     ],
   },

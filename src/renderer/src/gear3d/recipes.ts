@@ -12,7 +12,7 @@
 
 import { UNITS_PER_INCH } from '../../../format/units.js';
 import type { Category } from '../../../inventory/classify.js';
-import { COLUMN_SPEAKER, LINE_ARRAY, columnSpeakerSize, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
+import { COLUMN_SPEAKER, LINE_ARRAY, columnSpeakerSize, drapeHeight, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
 import { FT, IN, Kit } from './kit.js';
 
 export type GearKind = Category | 'confidence-monitor' | 'rack' | 'stage-box' | 'mic-stand' | 'column' | 'plant' | 'generic';
@@ -160,7 +160,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       trussTower(k, w, d, input.trim ?? 16 * FT);
       return true;
     case 'drape':
-      pipeAndDrape(k, w, d, heightFromName(name) ?? 8 * FT);
+      pipeAndDrape(k, w, d, (drapeHeight(name) / UNITS_PER_INCH) * IN);
       return true;
     case 'drape-upright':
       upright(k, heightFromName(name) ?? 8 * FT);

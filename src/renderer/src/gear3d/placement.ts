@@ -16,6 +16,7 @@
 
 import type { Scene, ScenePrimitive } from '../../../format/scene.js';
 import { gearKind, type GearKind } from './recipes.js';
+import { TECH_DRAPE } from '../elevation-profiles.js';
 
 export interface Item3D {
   id: number;
@@ -67,6 +68,8 @@ export interface DrapeRun {
   sectionIds: number[];
   sectionNames: string[];
   openings: DrapeOpening[];
+  /** Short tech drape (masking a tech table): never carries screens. */
+  tech: boolean;
 }
 
 export interface Room3D {
@@ -681,7 +684,12 @@ function screenAspect(name: string): number {
  * narrowed so at least a foot of drape stays between them.
  */
 function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): DrapeRun[] {
-  const chained = chainDrape(drapeItems.map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) })));
+  // Tech drape and regular drape never join into one run: they differ in height.
+  const isTech = (d: RawItem) => TECH_DRAPE.test(d.name);
+  const chained = [
+    ...chainDrape(drapeItems.filter((d) => !isTech(d)).map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) }))),
+    ...chainDrape(drapeItems.filter(isTech).map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) }))),
+  ];
   // Run each leg so its left-hand side (the drape's face) is towards the audience.
   for (const c of chained) {
     const a = c.joints[0]!;
@@ -694,7 +702,13 @@ function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): Dr
       c.names.reverse();
     }
   }
-  const runs: DrapeRun[] = chained.map((c) => ({ joints: c.joints, sectionIds: c.ids, sectionNames: c.names, openings: [] }));
+  const runs: DrapeRun[] = chained.map((c) => ({
+    joints: c.joints,
+    sectionIds: c.ids,
+    sectionNames: c.names,
+    openings: [],
+    tech: c.names.some((n) => TECH_DRAPE.test(n)),
+  }));
   // Screens stand with their bottom at 48″, as the Front/Side views draw them.
   const BOTTOM = 48 * IN;
 
@@ -702,7 +716,7 @@ function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): Dr
     const a = run.joints[0]!;
     const b = run.joints[run.joints.length - 1]!;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (len < FT) continue;
+    if (len < FT || run.tech) continue;
     const ux = (b[0] - a[0]) / len;
     const uy = (b[1] - a[1]) / len;
     const along = (x: number, y: number) => (x - a[0]) * ux + (y - a[1]) * uy;
