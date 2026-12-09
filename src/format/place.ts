@@ -104,6 +104,23 @@ export function parseDimensions(description: string): Dimensions {
   return { width: DEFAULT_SIZE, height: DEFAULT_SIZE, source: 'default' };
 }
 
+/**
+ * The plan footprint for a description. A size the inventory holds wins.
+ * Drape is named length by height ("10' x 8' Pipe and Drape", "8' x 4' Tech
+ * Drape"): on the plan it is a line of that length, as deep as an upright's
+ * base, not a box as deep as the drape is tall. Unsized drape is a 10′ section.
+ */
+export function gearSize(description: string, known?: { width: number; height: number }): Dimensions {
+  if (known) return { width: known.width, height: known.height, source: 'parsed' };
+  const size = parseDimensions(description);
+  if (/\bdrape\b|\bmasking\b/i.test(description) && !/\bupright\b/i.test(description)) {
+    // A drape section is 10′ wide unless the name gives its length.
+    const length = size.source === 'parsed' && size.width !== size.height ? size.width : 10 * UNITS_PER_FOOT;
+    return { width: length, height: 18 * UNITS_PER_INCH, source: size.source === 'parsed' ? 'parsed' : 'default' };
+  }
+  return size;
+}
+
 /** Normalises a name for matching: case, quotes and spacing all vary. */
 function normalise(text: string): string {
   return text
@@ -298,9 +315,7 @@ export function placeGear(
 
   // Synthesized: rename it and resize its outline. A size the inventory holds is
   // authoritative — it was either corrected by hand or learned from a match.
-  const size: Dimensions = known
-    ? { width: known.width, height: known.height, source: 'parsed' }
-    : parseDimensions(description);
+  const size = gearSize(description, known);
   renameShape(doc, copy, description);
 
   const geometry = copy.children.find((c) => c.cls === 'RVGeometry');
@@ -344,9 +359,7 @@ function placeSynthesized(
   y: number,
   known?: { width: number; height: number },
 ): PlaceResult {
-  const size: Dimensions = known
-    ? { width: known.width, height: known.height, source: 'parsed' }
-    : parseDimensions(description);
+  const size = gearSize(description, known);
 
   const outline = outlineForDescription(description, size.width, size.height);
   const built = createShape(doc, {

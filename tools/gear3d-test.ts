@@ -13,6 +13,8 @@ import { Kit } from '../src/renderer/src/gear3d/kit.js';
 import { isMouseWheel, orbitBy, panBy, zoomAt } from '../src/renderer/src/plan3d-nav.js';
 import { chainDrape, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
 import { buildGear, drapeSection, drapeScreen, gearKind } from '../src/renderer/src/gear3d/recipes.js';
+import { drapeHeight } from '../src/renderer/src/elevation-profiles.js';
+import { gearSize } from '../src/format/place.js';
 
 const IN = 10;
 const FT = 12 * IN;
@@ -228,6 +230,20 @@ assert.equal(throwRatio('Projector'), 1.5);
     assert.ok(Math.abs(Math.atan2(Math.sin(c.facing - want), Math.cos(c.facing - want))) < 1e-6, 'chair faces its table');
   }
 
+  // Prince (Dec 9): the drape line stands 12″ over the screen with a valance
+  // there and a skirt below; uprights and pipe stay hidden behind the cloth.
+  {
+    const k = new Kit();
+    drapeSection(k, 4, 3 + 0.3048, [{ x0: 0.5, x1: 3.5, bottom: 1.2, top: 3 }], { start: true, end: true });
+    const model = k.build();
+    for (const piece of model.pieces) {
+      piece.geometry.computeBoundingBox();
+      const bb = piece.geometry.boundingBox!;
+      if (piece.material.startsWith('metal:')) assert.ok(bb.max.z < -0.02, `${piece.material} hidden behind the drape`);
+      if (piece.material.startsWith('fabric:')) assert.ok(Math.abs(bb.max.y - (3 + 0.3048)) < 0.01, 'cloth reaches the drape top');
+    }
+  }
+
   // The run and its screen build.
   const k = new Kit();
   drapeSection(k, 3, 4, [{ x0: 0.5, x1: 2.5, bottom: 1.5, top: 3 }], { start: true, end: true });
@@ -378,6 +394,26 @@ assert.equal(throwRatio('Projector'), 1.5);
   orbitBy(nav, 1, 2);
   assert.ok(Math.abs(camera.position.distanceTo(controls.target) - d0 * 0.7) < 1e-6);
   assert.ok(camera.position.y > controls.target.y);
+}
+
+// Tech drape (Prince, Dec 9): the short 3–5 ft drape that masks a tech table.
+{
+  assert.equal(drapeHeight("10' x 8' Pipe and Drape"), 8 * FT, 'drape named length by height');
+  assert.equal(drapeHeight("8' x 4' Tech Drape"), 4 * FT);
+  assert.equal(drapeHeight('Tech Drape'), 4 * FT, 'tech drape defaults to 4 ft');
+  assert.equal(drapeHeight('Pipe and Drape'), 8 * FT);
+  assert.equal(drapeHeight("Tech Drape 3' tall"), 3 * FT);
+  assert.equal(drapeHeight("10' x 20' Pipe and Drape"), 16 * FT, 'drape stands 16 ft at most');
+  assert.equal(gearKind("8' x 4' Tech Drape"), 'drape');
+  const placed = gearSize("10' x 4' Tech Drape");
+  assert.equal(placed.width, 10 * FT, 'placed as a 10 ft section');
+  assert.equal(placed.height, 18 * IN, 'as deep as an upright base, not 4 ft');
+  assert.equal(gearSize("10' x 8' Pipe and Drape").height, 18 * IN);
+  assert.equal(gearSize('Tech Drape').width, 10 * FT, 'an unsized drape section is 10 ft wide');
+  assert.equal(gearSize('Pipe and Drape').width, 10 * FT);
+  const k = new Kit();
+  buildGear(k, { name: "8' x 4' Tech Drape", w: 8 * 0.3048, d: 0.45 });
+  assert.ok(Math.abs(k.build().box.max.y - 4 * 0.3048) < 0.03, 'tech drape stands 4 ft');
 }
 
 console.log('gear3d tests passed');

@@ -238,6 +238,8 @@ const INFERENCE: Array<{
   seats?: number;
   aspect?: AspectRatio;
 }> = [
+  // Tech drape masks a tech table: 3–5 ft, so seated sight lines pass over it.
+  { test: /\btech(nical)?\s*drape\b|\bfoh\s*drape\b|\btech\s*(table\s*)?masking\b|\btable\s*masking\b/i, category: 'drape', height: 4 * FT, obstruction: 'partial' },
   { test: /\bpipe\s*(&|and)?\s*drape\b|\bdrape\b|\bmasking\b/i, category: 'drape', height: 12 * FT, obstruction: 'full' },
   { test: /\bscreen\b|\bprojection surface\b|\bfast[- ]?fold\b/i, category: 'screen', elevation: 3 * FT, height: 9 * FT, obstruction: 'full', aspect: { w: 16, h: 9 } },
   { test: /\b(led )?wall\b|\bvideo wall\b/i, category: 'screen', elevation: 3 * FT, height: 9 * FT, obstruction: 'full', aspect: { w: 16, h: 9 } },

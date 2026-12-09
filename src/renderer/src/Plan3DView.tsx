@@ -24,6 +24,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import type { Scene } from '../../format/scene.js';
 import { UNITS_PER_INCH } from '../../format/units.js';
+import { drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName } from './gear3d/recipes.js';
@@ -319,7 +320,8 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
     if (runLen < 0.1) continue;
     const ux = (b[0] - a[0]) / (runLen / M);
     const uy = (b[1] - a[1]) / (runLen / M);
-    const named = run.sectionNames.map((n) => heightFromName(n)).find((v) => v != null) ?? null;
+    // The height the drape's name gives (tech drape 4′, other drape 8′ unless named).
+    const named = run.sectionNames.length ? Math.max(...run.sectionNames.map((n) => drapeHeight(n))) * M : 8 * FT;
     const openings = run.openings.map((o) => ({
       at: o.at * M,
       width: o.width * M,
@@ -327,7 +329,10 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
       top: o.top * M,
     }));
     const tallestScreen = openings.reduce((t, o) => Math.max(t, o.top), 0);
-    const h = Math.min(Math.max(named ?? 8 * FT, tallestScreen + 1 * FT), ceiling - 1 * FT);
+    // With screens cut in, the drape line stands 12″ over the tallest one so
+    // a 12″ valance dresses its top; otherwise the name's height, or 8′.
+    // Drape stands 16′ at most (Prince, Dec 9).
+    const h = Math.min(tallestScreen > 0 && !run.tech ? tallestScreen + 12 * IN : named, 16 * FT, ceiling - 1 * FT);
     // Turn the run's local +x onto its direction; +z (drape face) to its left.
     const turn = Math.atan2(-uy, ux);
     const rot = new THREE.Quaternion().setFromAxisAngle(up, turn);
