@@ -327,7 +327,9 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
       top: o.top * M,
     }));
     const tallestScreen = openings.reduce((t, o) => Math.max(t, o.top), 0);
-    const h = Math.min(Math.max(named ?? 8 * FT, tallestScreen + 1 * FT), ceiling - 1 * FT);
+    // With screens cut in, the drape line stands 12″ over the tallest one so
+    // a 12″ valance dresses its top; otherwise the name's height, or 8′.
+    const h = Math.min(tallestScreen > 0 ? tallestScreen + 12 * IN : named ?? 8 * FT, ceiling - 1 * FT);
     // Turn the run's local +x onto its direction; +z (drape face) to its left.
     const turn = Math.atan2(-uy, ux);
     const rot = new THREE.Quaternion().setFromAxisAngle(up, turn);

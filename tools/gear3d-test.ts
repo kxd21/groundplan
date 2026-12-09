@@ -228,6 +228,20 @@ assert.equal(throwRatio('Projector'), 1.5);
     assert.ok(Math.abs(Math.atan2(Math.sin(c.facing - want), Math.cos(c.facing - want))) < 1e-6, 'chair faces its table');
   }
 
+  // Prince (Dec 9): the drape line stands 12″ over the screen with a valance
+  // there and a skirt below; uprights and pipe stay hidden behind the cloth.
+  {
+    const k = new Kit();
+    drapeSection(k, 4, 3 + 0.3048, [{ x0: 0.5, x1: 3.5, bottom: 1.2, top: 3 }], { start: true, end: true });
+    const model = k.build();
+    for (const piece of model.pieces) {
+      piece.geometry.computeBoundingBox();
+      const bb = piece.geometry.boundingBox!;
+      if (piece.material.startsWith('metal:')) assert.ok(bb.max.z < -0.02, `${piece.material} hidden behind the drape`);
+      if (piece.material.startsWith('fabric:')) assert.ok(Math.abs(bb.max.y - (3 + 0.3048)) < 0.01, 'cloth reaches the drape top');
+    }
+  }
+
   // The run and its screen build.
   const k = new Kit();
   drapeSection(k, 3, 4, [{ x0: 0.5, x1: 2.5, bottom: 1.5, top: 3 }], { start: true, end: true });

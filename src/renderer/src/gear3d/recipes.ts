@@ -831,9 +831,12 @@ function generic(k: Kit, input: RecipeInput): void {
 
 /**
  * One section of a pipe-and-drape run, `len` long, in its own frame: x runs
- * along the run from 0 to `len`, the drape faces +z. `cuts` are screen holes
- * (x from and to, bottom and top, metres): the drape stops either side, a
- * short skirt runs under the screen and a header over it.
+ * along the run from 0 to `len`, the drape faces +z. The uprights, bases and
+ * top pipe stand behind the cloth, hidden, as a dressed drape line looks.
+ * `cuts` are screen holes (x from and to, bottom and top, metres): the drape
+ * stops either side, a pleated valance dresses the screen from its top edge
+ * up to the drape top, and a pleated skirt runs from its bottom edge to the
+ * floor.
  */
 export function drapeSection(
   k: Kit,
@@ -842,28 +845,37 @@ export function drapeSection(
   cuts: Array<{ x0: number; x1: number; bottom: number; top: number }>,
   ends: { start: boolean; end: boolean },
 ): void {
-  if (ends.start) k.group({ at: [0, 0, 0] }, (k) => upright(k, h));
-  if (ends.end) k.group({ at: [len, 0, 0] }, (k) => upright(k, h));
-  k.rod([0, h - 0.02, 0], [len, h - 0.02, 0], 0.016, { mat: 'metal:silver' });
+  const behind = -0.1; // hardware sits this far behind the cloth
+  const hardware = (x: number) =>
+    k.group({ at: [x, 0, behind] }, (k) => {
+      k.box(0.45, 0.012, 0.3, { at: [0, 0, -0.12], mat: 'metal:#6d7178', r: 0.003 });
+      k.cyl(0.02, h - 0.05, { mat: 'metal:silver' });
+    });
+  if (ends.start) hardware(0);
+  if (ends.end) hardware(len);
+  k.rod([0, h - 0.07, behind], [len, h - 0.07, behind], 0.016, { mat: 'metal:silver' });
   const sorted = [...cuts].sort((a, b) => a.x0 - b.x0);
-  const panel = (x0: number, x1: number, y0: number, y1: number) => {
+  const panel = (x0: number, x1: number, y0: number, y1: number, dress = false) => {
     const w = x1 - x0;
     if (w < 0.03 || y1 - y0 < 0.03) return;
-    const folds = Math.max(1, Math.round(w / 0.25));
-    k.group({ at: [(x0 + x1) / 2, y0, 0] }, (k) => k.drape(w, y1 - y0, { mat: 'fabric:velour', depth: 0.07, folds }));
+    // Valances and skirts are gathered tighter and hang just proud of the drape.
+    const folds = Math.max(1, Math.round(w / (dress ? 0.12 : 0.25)));
+    k.group({ at: [(x0 + x1) / 2, y0, dress ? 0.04 : 0] }, (k) =>
+      k.drape(w, y1 - y0, { mat: 'fabric:velour', depth: dress ? 0.05 : 0.07, folds }),
+    );
   };
+  const lap = 2 * IN; // valance and skirt overlap the drape either side
   let x = 0.02;
   for (const c of sorted) {
     const x0 = Math.max(0, c.x0);
     const x1 = Math.min(len, c.x1);
     if (x1 <= x0) continue;
-    panel(x, x0, 0.03, h - 0.04);
-    // Under the screen and over it the drape carries on, gathered less.
-    panel(x0, x1, 0.03, c.bottom - 0.02);
-    if (c.top < h - 0.1) panel(x0, x1, c.top + 0.02, h - 0.04);
+    panel(x, x0, 0.01, h);
+    panel(Math.max(0, x0 - lap), Math.min(len, x1 + lap), 0.01, c.bottom - 0.01, true); // skirt
+    if (c.top < h - 0.03) panel(Math.max(0, x0 - lap), Math.min(len, x1 + lap), c.top + 0.01, h, true); // valance
     x = x1;
   }
-  panel(x, len - 0.02, 0.03, h - 0.04);
+  panel(x, len - 0.02, 0.01, h);
 }
 
 /** A screen set into a drape line: surface, black border, the frame behind. */
