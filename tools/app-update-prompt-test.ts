@@ -20,6 +20,7 @@ import {
   scheduleOptions,
   shouldOfferUpdate,
 } from '../src/update/reminder.js';
+import { isUpdateRequired } from '../src/update/app-update.js';
 
 let failed = 0;
 function check(label: string, ok: boolean, detail = ''): void {
@@ -94,7 +95,16 @@ async function main(): Promise<void> {
   check('clear empties the reminder', !cleared.version && !cleared.silentUntil && !cleared.remindAt);
 
   rmSync(root, { recursive: true, force: true });
-  if (failed) {
+  
+// Required updates: a signed minimumVersion above this copy removes Later.
+check('no minimumVersion is never required', !isUpdateRequired({}, '1.3.8'));
+check('an older copy must update', isUpdateRequired({ minimumVersion: '1.3.9' }, '1.3.8'));
+check('an older minor must update', isUpdateRequired({ minimumVersion: '1.3.9' }, '1.2.10'));
+check('the minimum itself is fine', !isUpdateRequired({ minimumVersion: '1.3.9' }, '1.3.9'));
+check('a newer copy is fine', !isUpdateRequired({ minimumVersion: '1.3.9' }, '1.4.0'));
+check('a blank minimum is ignored', !isUpdateRequired({ minimumVersion: '  ' }, '1.0.0'));
+
+if (failed) {
     console.error(`\n${failed} check(s) failed`);
     process.exit(1);
   }

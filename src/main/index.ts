@@ -3449,7 +3449,7 @@ async function installStagedAppUpdate(
  * saved before the restart. Uses the system dialog so the prompt still appears
  * while a plan is mid-edit.
  */
-async function runAppUpdate(interactive: boolean): Promise<void> {
+async function runAppUpdate(interactive: boolean, options: { requiredOnly?: boolean } = {}): Promise<void> {
   if (appUpdatePromptOpen) return;
   appUpdatePromptOpen = true;
   try {
@@ -3480,41 +3480,69 @@ async function runAppUpdate(interactive: boolean): Promise<void> {
     }
 
     const latestVersion = plan.latestVersion ?? 'the new version';
-    const reminder = await loadReminder(app.getPath('userData'));
-    const offer = shouldOfferUpdate(reminder, latestVersion, new Date(), interactive);
-    if (!offer.offer) {
-      // Keep an in-session timer armed for a scheduled remind time.
-      if (offer.reason === 'scheduled') await armScheduledUpdateTimer(latestVersion);
-      return;
-    }
-
     const size = plan.package ? `${(plan.package.bytes / 1024 / 1024).toFixed(1)} MB` : 'unknown size';
-    const answer = await dialog.showMessageBox({
-      type: 'info',
-      title: 'Update available',
-      message: `Groundplan ${latestVersion} is available`,
-      detail:
-        `${plan.notes ? `${plan.notes}\n\n` : ''}` +
-        `You are on ${plan.currentVersion}. Download size: ${size}.\n\n` +
-        'Choose Update Now to install and restart, Update Later to be asked again tomorrow, or Schedule… to pick a time.',
-      buttons: ['Update Now', 'Update Later', 'Schedule…'],
-      defaultId: 0,
-      cancelId: 1,
-      noLink: true,
-    });
 
-    if (answer.response === 1) {
-      await saveReminder(app.getPath('userData'), reminderAfterLater(latestVersion));
-      clearScheduledUpdateTimer();
-      return;
-    }
-    if (answer.response === 2) {
-      await chooseUpdateSchedule(latestVersion);
-      return;
-    }
-    if (answer.response !== 0) return;
+    if (plan.required) {
+      // A required update: no Later and no Schedule. Update Now, or quit.
+      // Cancelling the save question comes back here rather than slipping past.
+      for (;;) {
+        const forced = await dialog.showMessageBox({
+          type: 'warning',
+          title: 'Update required',
+          message: `Groundplan ${latestVersion} is a required update`,
+          detail:
+            `${plan.notes ? `${plan.notes}\n\n` : ''}` +
+            `You are on ${plan.currentVersion}, which can no longer be used. Download size: ${size}.\n\n` +
+            'Choose Update Now to install and restart. You can save open work first.',
+          buttons: ['Update Now', 'Quit Groundplan'],
+          defaultId: 0,
+          cancelId: 1,
+          noLink: true,
+        });
+        if (forced.response !== 0) {
+          app.quit();
+          return;
+        }
+        if (await confirmSaveBeforeUpdate(latestVersion)) break;
+      }
+    } else {
+      // Quiet background checks that only look for required updates stop here.
+      if (options.requiredOnly) return;
+      const reminder = await loadReminder(app.getPath('userData'));
+      const offer = shouldOfferUpdate(reminder, latestVersion, new Date(), interactive);
+      if (!offer.offer) {
+        // Keep an in-session timer armed for a scheduled remind time.
+        if (offer.reason === 'scheduled') await armScheduledUpdateTimer(latestVersion);
+        return;
+      }
 
-    if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
+      const answer = await dialog.showMessageBox({
+        type: 'info',
+        title: 'Update available',
+        message: `Groundplan ${latestVersion} is available`,
+        detail:
+          `${plan.notes ? `${plan.notes}\n\n` : ''}` +
+          `You are on ${plan.currentVersion}. Download size: ${size}.\n\n` +
+          'Choose Update Now to install and restart, Update Later to be asked again tomorrow, or Schedule… to pick a time.',
+        buttons: ['Update Now', 'Update Later', 'Schedule…'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      });
+
+      if (answer.response === 1) {
+        await saveReminder(app.getPath('userData'), reminderAfterLater(latestVersion));
+        clearScheduledUpdateTimer();
+        return;
+      }
+      if (answer.response === 2) {
+        await chooseUpdateSchedule(latestVersion);
+        return;
+      }
+      if (answer.response !== 0) return;
+
+      if (!(await confirmSaveBeforeUpdate(latestVersion))) return;
+    }
 
     const version = latestVersion;
     sendUpdateProgress({ kind: 'app', phase: 'downloading', version, received: 0, total: plan.package?.bytes });
@@ -9561,11 +9589,19 @@ function seedSeatingTemplate(
     void (async () => {
       settings ??= await loadSettings(app.getPath('userData'));
     setDefaultColors(settings.colors);
+      // A required update is still looked for when launch checks are off.
       if (settings.app.checkOnLaunch) await runAppUpdate(false);
-      else await armScheduledUpdateTimer();
+      else {
+        await runAppUpdate(false, { requiredOnly: true });
+        await armScheduledUpdateTimer();
+      }
       await runCatalogUpdate(false);
     })();
   }, 8000);
+  // A copy left open for days still hears about a required update.
+  if (!e2eAutomationEnabled()) {
+    setInterval(() => void runAppUpdate(false, { requiredOnly: true }), 6 * 60 * 60 * 1000);
+  }
   createWindow();
   startupWindowCreated = true;
   void syncAgentBridge();
