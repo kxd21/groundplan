@@ -157,6 +157,12 @@ interface Props {
    * Cleared when the pointer leaves a stack or selection starts elsewhere.
    */
   onStackCandidates?: (items: Array<{ id: number; name: string }>) => void;
+  /**
+   * A plain click landed on something that is locked (its layer, or the item
+   * itself), so nothing was selected. Lets the app say why and offer Unlock
+   * instead of the click silently doing nothing.
+   */
+  onLockedClick?: (hit: { id: number; layer: string; itemLocked: boolean }) => void;
   /** Enriched stack peek for the hover card (elevations filled by App). */
   stackPeekItems?: Array<{ id: number; name: string; elevation?: number }> | null;
   /** Status line when Alt-click cycles the stack. */
@@ -430,6 +436,7 @@ export function PlanCanvas({
   onSelect,
   onContextMenu,
   onStackCandidates,
+  onLockedClick,
   stackPeekItems = null,
   onStackCycle,
   showStackPeek = true,
@@ -663,6 +670,8 @@ export function PlanCanvas({
   const measureClickRef = useRef<{ t: number; x: number; y: number } | null>(null);
   /** The press that started a two-click tool, so a drag can finish it on release. */
   const dragSpanRef = useRef<{ x: number; y: number; from: PlanPoint } | null>(null);
+  /** A press on a locked item, reported on release if it stayed a click. */
+  const lockedPressRef = useRef<{ id: number; layer: string; itemLocked: boolean } | null>(null);
   const stackCycleRef = useRef<{ key: string; index: number; ids: number[] } | null>(null);
   const [dropping, setDropping] = useState<{
     kind: 'inventory' | 'gear';
@@ -2159,6 +2168,23 @@ export function PlanCanvas({
           return;
         }
       } else if (e.shiftKey || e.button === 0) {
+        // Nothing selectable here. If that is because what is under the
+        // pointer is locked, remember it: if this turns out to be a click
+        // rather than a rubber band, the release says why nothing happened.
+        lockedPressRef.current = null;
+        if (!e.shiftKey && onLockedClick && lockedIds.size) {
+          const lockedHit = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, undefined, focusSet).find(
+            (c) => lockedIds.has(c.id),
+          );
+          if (lockedHit) {
+            const item = prepared.find((p) => p.primitive.selectId === lockedHit.id);
+            lockedPressRef.current = {
+              id: lockedHit.id,
+              layer: item?.primitive.discipline ?? '',
+              itemLocked: Boolean(lockedObjectIds?.has(lockedHit.id)),
+            };
+          }
+        }
         // Empty space: start a rubber band rather than panning.
         marqueeRef.current = { x0: x, y0: y };
         setMarquee({ x0: x, y0: y, x1: x, y1: y });
@@ -2545,7 +2571,10 @@ export function PlanCanvas({
           if (crossing ? intersects : enclosed) caught.add(id);
         }
         onSelect([...caught]);
+      } else if (lockedPressRef.current) {
+        onLockedClick?.(lockedPressRef.current);
       }
+      lockedPressRef.current = null;
       return;
     }
 

@@ -598,6 +598,9 @@ export function App() {
   // open plan only, like the layer toggles above.
   const [hiddenObjectIds, setHiddenObjectIds] = useState<Set<number>>(() => new Set());
   const [lockedObjectIds, setLockedObjectIds] = useState<Set<number>>(() => new Set());
+  /** A click landed on something locked: say which and offer Unlock. */
+  const [lockedNotice, setLockedNotice] = useState<{ id: number; layer: string; itemLocked: boolean } | null>(null);
+  const lockedNoticeTimer = useRef<number | null>(null);
   /** Layers left off the printed sheet, by id. */
   const [unprintedLayers, setUnprintedLayers] = useState<Set<string>>(new Set());
 
@@ -5228,6 +5231,37 @@ export function App() {
       return next;
     });
   }, []);
+
+  const showLockedNotice = useCallback((hit: { id: number; layer: string; itemLocked: boolean }) => {
+    if (lockedNoticeTimer.current != null) window.clearTimeout(lockedNoticeTimer.current);
+    setLockedNotice(hit);
+    lockedNoticeTimer.current = window.setTimeout(() => {
+      setLockedNotice(null);
+      lockedNoticeTimer.current = null;
+    }, 6000);
+  }, []);
+
+  /** Unlocks what the notice named and selects the item that was clicked. */
+  const unlockFromNotice = useCallback(() => {
+    if (!lockedNotice) return;
+    if (lockedNotice.itemLocked) {
+      setLockedObjectIds((current) => {
+        const next = new Set(current);
+        next.delete(lockedNotice.id);
+        return next;
+      });
+    }
+    if (lockedNotice.layer) {
+      setLockedLayers((current) => {
+        if (!current.has(lockedNotice.layer)) return current;
+        const next = new Set(current);
+        next.delete(lockedNotice.layer);
+        return next;
+      });
+    }
+    setSelectedIds([lockedNotice.id]);
+    setLockedNotice(null);
+  }, [lockedNotice]);
 
   const toggleLayerLock = useCallback((id: string) => {
     setLockedLayers((current) => {
@@ -9991,6 +10025,7 @@ export function App() {
               ) : (
               <PlanCanvas
               lockedLayers={lockedLayers}
+              onLockedClick={showLockedNotice}
               hiddenObjectIds={hiddenObjectIds}
               lockedObjectIds={lockedObjectIds}
               onUnlockLayer={(layer) => {
@@ -10777,6 +10812,19 @@ export function App() {
           <div className="sr-only" role="status" aria-live="polite">{modeAnnouncement}</div>
           {busy && <div className="toast" role="status">{busyMessage ?? 'Working…'}</div>}
           {status && <div className="toast toast-ok" role="status">{status}</div>}
+          {lockedNotice && (
+            <div className="toast toast-ok toast-action" role="status">
+              <span>
+                {lockedNotice.itemLocked && !lockedLayers.has(lockedNotice.layer)
+                  ? 'That item is locked'
+                  : `${LAYERS.find((layer) => layer.id === lockedNotice.layer)?.label ?? 'That layer'} is locked`}
+              </span>
+              <button className="btn-outline" onClick={unlockFromNotice}>
+                Unlock
+              </button>
+              <button onClick={() => setLockedNotice(null)}>Dismiss</button>
+            </div>
+          )}
           {inventoryUndoNotice && (
             <div className="toast toast-ok toast-action" role="status">
               <span>{inventoryUndoNotice}</span>

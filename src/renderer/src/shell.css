@@ -2549,6 +2549,16 @@
 
 /* The array / table bars sit at the bottom of the canvas; lift the toast
    above them so neither covers the other. */
+/* Toasts with buttons (Undo, Unlock, Save a copy) took the legacy dark-theme
+   --ink for their text, which is near-white, on the light toast. */
+.app[data-theme] .stage .toast-action > span,
+.app[data-theme] .stage .toast-action button.btn-outline {
+  color: var(--sh-ink);
+}
+.app[data-theme] .stage .toast-action button:not(.btn-outline) {
+  color: var(--sh-ink-2);
+}
+
 .app[data-theme] .stage:has(.selection-repeat-hud, .table-quick-hud) .toast {
   bottom: 84px;
 }
