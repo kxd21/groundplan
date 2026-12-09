@@ -815,10 +815,18 @@
     0 0 22px rgba(255, 255, 255, 0.35);
 }
 
-.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active {
+.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active,
+.app[data-theme='light'] .editor-tool-rail .editor-tool-action.is-active:hover:not(:disabled) {
   background: #1d1d1d;
   color: #fff;
   box-shadow: none;
+}
+
+/* The tool in hand: the icon follows the button's ink. refresh.css paints
+   active icons in the accent ink (white), which vanished on the white
+   dark-mode fill and on the hovered light-mode fill. */
+.app[data-theme] .editor-tool-rail .editor-tool-action.is-active svg {
+  color: inherit;
 }
 
 .app[data-theme] .editor-tool-rail .editor-rail-icon svg {
@@ -2541,6 +2549,16 @@
 
 /* The array / table bars sit at the bottom of the canvas; lift the toast
    above them so neither covers the other. */
+/* Toasts with buttons (Undo, Unlock, Save a copy) took the legacy dark-theme
+   --ink for their text, which is near-white, on the light toast. */
+.app[data-theme] .stage .toast-action > span,
+.app[data-theme] .stage .toast-action button.btn-outline {
+  color: var(--sh-ink);
+}
+.app[data-theme] .stage .toast-action button:not(.btn-outline) {
+  color: var(--sh-ink-2);
+}
+
 .app[data-theme] .stage:has(.selection-repeat-hud, .table-quick-hud) .toast {
   bottom: 84px;
 }
@@ -4450,4 +4468,26 @@
   background: transparent !important;
   box-shadow: none !important;
   text-align: right;
+}
+
+/* ── Export dialog footer ─────────────────────────────────────────────── */
+/* DXF and SVG sit at the left as quiet secondary buttons; Save PDF is the
+   one filled, accent button, the same as every other dialog's main action. */
+.app[data-theme] .print-dialog-footer > .print-dialog-formats {
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--sh-ink-2);
+  font-size: 12px;
+}
+.app[data-theme] .print-dialog-footer > .print-dialog-formats button {
+  min-width: 0;
+  padding: 0 10px;
+}
+.app[data-theme] .print-dialog-footer button.btn-primary,
+.app[data-theme] .print-dialog-footer button.btn-primary:hover:not(:disabled) {
+  background: var(--sh-accent-fill, #0071e3);
+  border-color: transparent;
+  color: var(--sh-accent-ink, #fff);
 }

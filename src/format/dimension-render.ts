@@ -14,7 +14,7 @@ import { addRoot, appendChild, type EditResult } from './edit.js';
 import type { DimensionDrawing } from './dimension.js';
 import { planBody } from './plan-skeleton.js';
 import { type Point, type RVDocument, type RVNode } from './rv.js';
-import { createLabel, createSegment } from './synthesize.js';
+import { createLabel, createSegment, DIMENSION_COLOR } from './synthesize.js';
 
 /** Splits a polyline into the class that can carry it. */
 function classOf(points: Point[]): 'RVDimensionLine' | 'RVSegmentPoly' {
@@ -33,12 +33,16 @@ export interface DimensionRenderResult extends EditResult {
  * failure part-way through leaves the document untouched rather than holding
  * half a dimension.
  */
-export function renderDimension(doc: RVDocument, drawing: DimensionDrawing): DimensionRenderResult {
+export function renderDimension(
+  doc: RVDocument,
+  drawing: DimensionDrawing,
+  color: number = DIMENSION_COLOR,
+): DimensionRenderResult {
   const built: RVNode[] = [];
 
   for (const line of drawing.lines) {
     if (line.length < 2) continue;
-    const segment = createSegment(doc, { cls: classOf(line), points: line });
+    const segment = createSegment(doc, { cls: classOf(line), points: line, color });
     if (!segment.ok || !segment.node) {
       return { ok: false, reason: segment.reason ?? 'the dimension geometry could not be built', created: [] };
     }
@@ -47,7 +51,7 @@ export function renderDimension(doc: RVDocument, drawing: DimensionDrawing): Dim
 
   if (!built.length) return { ok: false, reason: 'that dimension has no geometry', created: [] };
 
-  const label = createLabel(doc, { text: drawing.text, x: drawing.at.x, y: drawing.at.y });
+  const label = createLabel(doc, { text: drawing.text, x: drawing.at.x, y: drawing.at.y, color });
   if (!label.ok || !label.node) {
     return { ok: false, reason: label.reason ?? 'the dimension value could not be built', created: [] };
   }
@@ -69,10 +73,14 @@ export function renderDimension(doc: RVDocument, drawing: DimensionDrawing): Dim
 }
 
 /** Draws a set of dimensions, stopping at the first one that cannot be drawn. */
-export function renderDimensions(doc: RVDocument, drawings: DimensionDrawing[]): DimensionRenderResult {
+export function renderDimensions(
+  doc: RVDocument,
+  drawings: DimensionDrawing[],
+  color: number = DIMENSION_COLOR,
+): DimensionRenderResult {
   const created: number[] = [];
   for (const drawing of drawings) {
-    const result = renderDimension(doc, drawing);
+    const result = renderDimension(doc, drawing, color);
     created.push(...result.created);
     if (!result.ok) return { ok: false, reason: result.reason, created };
   }

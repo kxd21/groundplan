@@ -17,7 +17,7 @@ import {
   saveVersion,
 } from './version-store.js';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
-import { join, dirname, basename, extname } from 'node:path';
+import { join, dirname, basename, extname, isAbsolute } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -44,9 +44,11 @@ import { buildStreamDeckPlugin, streamDeckInstalled } from './stream-deck.js';
 }
 
 import { buildScene, type Scene } from '../format/scene.js';
+import { collectJointItems } from '../renderer/src/item-joints.js';
 import { libraryThumbnail, symbolThumbnail, type Thumbnail } from '../format/thumbnail.js';
 import { toDxf } from '../format/dxf.js';
 import { applyPatch, loadSettings, saveSettings, type Settings } from './settings.js';
+import { defaultColor, paintPlacedGear, setDefaultColors } from './default-colors.js';
 import {
   checkForAppUpdate,
   cleanStaging,
@@ -148,7 +150,7 @@ import {
   findMatchingShape,
   prefersDoorSynthesis,
 } from '../format/place.js';
-import { nearestWallSnap, wallSetback, wantsWallSnap } from '../format/wall-snap.js';
+import { doorFacingTurn, nearestWallSnap, roomSideOf, wallSetback, wantsWallSnap } from '../format/wall-snap.js';
 import { arrayGrid } from '../format/array-grid.js';
 import { deriveRoom } from '../format/room.js';
 import { isLibrary } from '../format/library.js';
@@ -370,7 +372,7 @@ import {
 } from './plan-folders.js';
 import { agentBridgeStatus, startAgentBridge, stopAgentBridge, type AgentDispatch } from './agent-bridge.js';
 import { createAgentDispatcher } from './agent-tools.js';
-import type { BridgeCallReply } from '../agent/protocol.js';
+import { isAgentTool, type BridgeCallReply } from '../agent/protocol.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
 import { installShapeCatalog } from './shape-libraries.js';
 import {
@@ -1084,6 +1086,12 @@ function placementTurnRadians(options?: PlaceMoveOverlapOptions): number {
   return wrapped === 0 ? 0 : (wrapped * Math.PI) / 180;
 }
 
+/** Paints newly placed gear in its kind's default colour (Settings → Default colours). */
+function paintNew(s: Session, result: EditRunResult, name: string): EditRunResult {
+  if (result.ok) paintPlacedGear(s.loaded.document, result.created, name);
+  return result;
+}
+
 function settlePlacedOverlap(
   doc: RVDocument,
   result: EditRunResult,
@@ -1495,6 +1503,7 @@ async function absorbOpenGearIntoInventory(): Promise<{ added: number; updated: 
 
 async function maybeAutoAbsorbGear(): Promise<string | undefined> {
   settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
   if (!settings.inventory.autoAbsorbGear) return undefined;
   const summary = await absorbOpenGearIntoInventory();
   if (!summary) return undefined;
@@ -2195,22 +2204,149 @@ function handle(
  * Groundplan has no model and no API key; this only answers an assistant the
  * user connected themselves, and only while Settings → AI assistants is on.
  */
+/**
+ * The window an assistant's call is about: the one it picked with use_window or
+ * open_plan_beside, else the one in front. Handlers are invoked as if that
+ * window had called, so a call never edits the plan in the other window.
+ */
+function agentTargetWindow(): BrowserWindow | null {
+  const win = agentWindowContext()?.window ?? mainWindow;
+  return win && !win.isDestroyed() ? win : null;
+}
+
+const agentUiWaits = new Map<string, (reply: BridgeCallReply) => void>();
+
+/** Asks the target window about state only it holds (layers, selection, view, sheet). */
+function agentUiRequest(op: string, args: Record<string, unknown>): Promise<unknown> {
+  const target = agentTargetWindow();
+  if (!target) return Promise.reject(new Error('Groundplan has no window open'));
+  const id = randomUUID();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      agentUiWaits.delete(id);
+      reject(new Error('the window did not answer in time'));
+    }, 20_000);
+    agentUiWaits.set(id, (reply) => {
+      clearTimeout(timer);
+      agentUiWaits.delete(id);
+      if (reply.ok) resolve(reply.result);
+      else reject(new Error(reply.reason ?? 'the window refused'));
+    });
+    target.webContents.send('agent:ui-request', { id, op, args });
+  });
+}
+
+ipcMain.on('agent:ui-reply', (event, id: unknown, reply: unknown) => {
+  if (!planContexts.has(event.sender.id) || typeof id !== 'string') return;
+  const done = agentUiWaits.get(id);
+  if (done) done(reply && typeof reply === 'object' ? (reply as BridgeCallReply) : { ok: false, reason: 'no answer' });
+});
+
+/** Draws an SVG to a PNG in a hidden window, `width` pixels wide. */
+async function rasterizeSvg(svg: string, width: number): Promise<Buffer> {
+  const box = /viewBox="([-\d.e]+) ([-\d.e]+) ([\d.e]+) ([\d.e]+)"/.exec(svg);
+  const aspect = box ? Number(box[4]) / Math.max(1, Number(box[3])) : 0.75;
+  // Tall plans narrow rather than run past what a picture can usefully hold.
+  const maxHeight = 2400;
+  if (width * aspect > maxHeight) width = Math.max(300, Math.round(maxHeight / aspect));
+  const height = Math.max(200, Math.round(width * aspect));
+  const sized = svg.replace(/<svg([^>]*?) width="[^"]*" height="[^"]*"/, `<svg$1 width="${width}" height="${height}"`);
+  const win = new BrowserWindow({
+    show: false,
+    width,
+    height,
+    useContentSize: true,
+    enableLargerThanScreen: true,
+    webPreferences: { offscreen: true, javascript: false },
+  });
+  win.setContentSize(width, height);
+  try {
+    const html =
+      '<!doctype html><html><head><style>html,body{margin:0;background:#fff;overflow:hidden}svg{display:block}</style></head><body>' +
+      sized +
+      '</body></html>';
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const image = await win.webContents.capturePage({ x: 0, y: 0, width, height });
+    return image.toPNG();
+  } finally {
+    win.destroy();
+  }
+}
+
+function agentOutputPath(path: unknown, extension: string): string {
+  if (typeof path !== 'string' || !path.trim()) throw new Error('path is required: a full file path');
+  let target = path.trim();
+  if (target.startsWith('~/')) target = join(app.getPath('home'), target.slice(2));
+  if (!isAbsolute(target)) throw new Error('path must be a full path, e.g. /Users/name/Desktop/plan.pdf');
+  if (extname(target).toLowerCase() !== `.${extension}`) target += `.${extension}`;
+  if (!existsSync(dirname(target))) throw new Error(`the folder ${dirname(target)} does not exist`);
+  return target;
+}
+
 const agentToolDispatch = createAgentDispatcher({
   invoke: async (channel, ...args) => {
     const handler = ipcHandlers.get(channel);
-    if (!handler || !mainWindow) throw new Error('Groundplan has no window open');
-    return handler({ sender: mainWindow.webContents } as Electron.IpcMainInvokeEvent, ...args);
+    const target = agentTargetWindow();
+    if (!handler || !target) throw new Error('Groundplan has no window open');
+    return handler({ sender: target.webContents } as Electron.IpcMainInvokeEvent, ...args);
   },
   session: () => session,
   capturePng: async () => {
-    if (!mainWindow || mainWindow.isDestroyed()) return null;
-    let image = await mainWindow.webContents.capturePage();
+    const target = agentTargetWindow();
+    if (!target) return null;
+    let image = await target.webContents.capturePage();
     const { width } = image.getSize();
     if (width > 1600) image = image.resize({ width: 1600 });
     return image.toPNG();
   },
   showDoc: (doc, opened) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('agent:doc', { doc, opened });
+    agentTargetWindow()?.webContents.send('agent:doc', { doc, opened });
+  },
+  ui: agentUiRequest,
+  rasterize: rasterizeSvg,
+  outputPath: agentOutputPath,
+  writeFile: async (path, data) => {
+    await atomicWriteFile(path, data, { backupPath: existsSync(path) ? `${path}.bak` : undefined });
+    grantPath(path);
+  },
+  printPdf: async (request, path) => {
+    const fit = await printPlanToPdf(
+      {
+        ...(request as Omit<PrintRequest, 'printedOn'>),
+        legend: session ? planLegend(session) : undefined,
+        printedOn: new Date().toLocaleDateString(),
+      },
+      path,
+    );
+    grantPath(path);
+    return fit;
+  },
+  dxf: () => {
+    if (!session) throw new Error('no plan is open');
+    return toDxf(session.loaded.document, session.scene, { elevations: placementElevations(session) });
+  },
+  scheduleCsv: async () => {
+    if (!session) throw new Error('no plan is open');
+    const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
+    return scheduleToCsv(schedule, placementElevations(session));
+  },
+  savePlanAs: async (path) => {
+    if (!PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
+      throw new Error(`save as a plan file (${PLAN_EXTENSIONS.join(', ')})`);
+    }
+    const reply = await savePlanDocument(true, grantPath(path));
+    const target = agentTargetWindow();
+    if (reply.ok && session) target?.webContents.send('agent:doc', { doc: describe(session), opened: true });
+    return reply;
+  },
+  commands: () => COMMAND_LIST,
+  linked: (id) => expandLinkedIds([id]),
+  runCommand: async (id) => {
+    if (!isCommandId(id)) return { ok: false, reason: `unknown command "${id}"; run_command with id "list" shows them all` };
+    const target = agentTargetWindow();
+    if (!target) return { ok: false, reason: 'Groundplan has no window open' };
+    return runCommandInWindow(target, id);
   },
   openPlan: async (path) => {
     if (typeof path !== 'string' || !PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
@@ -2258,6 +2394,46 @@ function describePlanWindows(): Array<Record<string, unknown>> {
  * front.
  */
 const agentDispatch: AgentDispatch = async (tool, args) => {
+  if (tool === 'run_steps') {
+    const steps = Array.isArray(args.steps) ? (args.steps as Array<{ tool?: unknown; args?: unknown }>) : [];
+    if (!steps.length) return { ok: false, reason: 'steps must list at least one {tool, args}' };
+    if (steps.length > 100) return { ok: false, reason: 'at most 100 steps per call' };
+    const results: Array<Record<string, unknown>> = [];
+    let failed = 0;
+    for (const [index, step] of steps.entries()) {
+      const name = String(step?.tool ?? '');
+      if (name === 'run_steps' || !isAgentTool(name)) {
+        results.push({ step: index + 1, tool: name, ok: false, reason: `unknown tool: ${name}` });
+        failed++;
+        if (args.keepGoing !== true) break;
+        continue;
+      }
+      const stepArgs =
+        step?.args && typeof step.args === 'object' && !Array.isArray(step.args) ? (step.args as Record<string, unknown>) : {};
+      const reply = await agentDispatch(name, stepArgs);
+      results.push({
+        step: index + 1,
+        tool: name,
+        ok: reply.ok,
+        ...(reply.ok ? { result: reply.result } : { reason: reply.reason }),
+        ...(reply.imagePng ? { note: 'pictures are not returned from run_steps; call get_plan_image on its own' } : {}),
+      });
+      if (!reply.ok) {
+        failed++;
+        if (args.keepGoing !== true) break;
+      }
+    }
+    return {
+      ok: failed === 0 || args.keepGoing === true,
+      reason:
+        failed && args.keepGoing !== true
+          ? `step ${results.length} (${String(results.at(-1)?.tool)}) failed: ${String(results.at(-1)?.reason)}. ` +
+            `Steps 1-${results.length - 1} were done and stay done (undo takes them back one by one). Results: ` +
+            JSON.stringify(results)
+          : undefined,
+      result: { ran: results.length, of: steps.length, failed, results },
+    };
+  }
   if (tool === 'list_windows') return { ok: true, result: { windows: describePlanWindows() } };
   if (tool === 'use_window') {
     const id = Number(args.windowId);
@@ -2348,6 +2524,7 @@ async function pdfAgentRequest(tool: string, args: Record<string, unknown>): Pro
 /** Starts or stops the assistant bridge to match the setting. */
 async function syncAgentBridge(): Promise<void> {
   settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
   if (settings.assistants.allowLocalAgents) {
     try {
       await startAgentBridge(app.getPath('userData'), app.getVersion(), agentDispatch);
@@ -2459,14 +2636,17 @@ interface SavePlanResult {
   doc?: OpenResult;
 }
 
-async function savePlanDocumentCore(saveAs: boolean): Promise<SavePlanResult> {
+async function savePlanDocumentCore(saveAs: boolean, explicitTarget?: string): Promise<SavePlanResult> {
   const s = session;
   if (!s) return { ok: false, reason: 'no plan is open' };
   if (!s.editable) return { ok: false, reason: 'this file is open read-only' };
 
   const source = s.path;
   let target = source;
-  if (saveAs) {
+  if (saveAs && explicitTarget) {
+    // An assistant's Save As names its own path; there is no dialog to show.
+    target = explicitTarget;
+  } else if (saveAs) {
     const result = await dialog.showSaveDialog({
       title: 'Save plan as',
       defaultPath: source,
@@ -2662,13 +2842,13 @@ async function savePlanDocumentCore(saveAs: boolean): Promise<SavePlanResult> {
   return { ok: true, path: target, warning, doc: describe(s) };
 }
 
-async function savePlanDocument(saveAs: boolean): Promise<SavePlanResult> {
+async function savePlanDocument(saveAs: boolean, explicitTarget?: string): Promise<SavePlanResult> {
   if (planSaving) {
     return { ok: false, reason: 'a plan save is already in progress' };
   }
   planSaving = true;
   try {
-    return await savePlanDocumentCore(saveAs);
+    return await savePlanDocumentCore(saveAs, explicitTarget);
   } finally {
     planSaving = false;
   }
@@ -3296,6 +3476,7 @@ async function catalogPreferences(): Promise<{
   const paths = catalogPaths(root);
   const stored = await loadPreferences(root);
   settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
   return {
     paths,
     preferences: {
@@ -5780,7 +5961,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         if (snap) {
           atX = snap.x;
           atY = snap.y;
-          alignAngle = snap.angle;
+          alignAngle = doorFacingTurn(snap, item.name, roomSideOf(derived.room, snap));
         }
       } catch {
         // Keep free placement.
@@ -5789,7 +5970,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
     const placeAt = { x: atX, y: atY };
     const guarded = (run: (s: Session) => EditRunResult) =>
-      applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
+      applyEdit((s) => settlePlacedOverlap(s.loaded.document, paintNew(s, run(s), item.name), placeAt, options));
 
     const extraTurn = placementTurnRadians(options);
     const finish = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
@@ -6167,7 +6348,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         if (snap) {
           atX = snap.x;
           atY = snap.y;
-          alignAngle = snap.angle;
+          alignAngle = doorFacingTurn(snap, desc, roomSideOf(derived.room, snap));
         }
       } catch {
         // Leave the click where it was if the room cannot be derived.
@@ -6176,7 +6357,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
     const placeAt = { x: atX, y: atY };
     const guarded = (run: (s: Session) => EditRunResult) =>
-      applyEdit((s) => settlePlacedOverlap(s.loaded.document, run(s), placeAt, options));
+      applyEdit((s) => settlePlacedOverlap(s.loaded.document, paintNew(s, run(s), desc), placeAt, options));
 
     const extraTurn = placementTurnRadians(options);
     const alignIfDoor = (reply: EditRunResult & { doc?: OpenResult; method?: string }) => {
@@ -6669,7 +6850,11 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       text,
       x,
       y,
-      Number.isSafeInteger(color) && color! >= 0 && color! <= 0xffffff ? { color } : {},
+      Number.isSafeInteger(color) && color! >= 0 && color! <= 0xffffff
+        ? { color }
+        : defaultColor('text') != null
+          ? { color: defaultColor('text') }
+          : {},
     )),
   );
 
@@ -6686,7 +6871,9 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     ) => {
       let registered = false;
       const reply = applyEdit((s) => {
-        const created = createDimension(s.loaded.document, s.index, x1, y1, x2, y2);
+        const created = createDimension(s.loaded.document, s.index, x1, y1, x2, y2, undefined, {
+          color: defaultColor('measurements'),
+        });
         if (created.ok && created.created) {
           registered = registerDimensionAssociation(
             s.loaded.document,
@@ -7688,6 +7875,7 @@ function seedSeatingTemplate(
         : undefined;
 
     const built = createBlankPlan({
+      dimensionColor: defaultColor('measurements'),
       roomSpec: options?.room,
       room: !options?.room && width > 0 && depth > 0 ? { width, depth } : undefined,
       sheetSize: !options?.room ? sheet : undefined,
@@ -8044,6 +8232,28 @@ function seedSeatingTemplate(
 
         if (touched === 0) {
           return { ok: false, reason: reasons[0] ?? 'nothing could be changed' };
+        }
+        // The next section of a staggered drape run: mirror the copy across its
+        // long axis and put its near joint back on the joint it joins, all in
+        // this one Undo step (see nextSectionOffset).
+        const mirrorAt = options?.mirrorAt;
+        if (kind === 'duplicate' && mirrorAt && created.length === 1) {
+          const copy = s.index.byId.get(created[0]!);
+          if (copy && flipNode(s.loaded.document, copy, 'vertical').ok) {
+            const scene = buildScene(s.loaded.document);
+            const joints =
+              collectJointItems(
+                scene.primitives.map((p) => ({ type: p.type, pts: p.pts, selectId: p.selectId || p.nodeId, owner: p.owner })),
+              ).get(copy.id)?.joints ?? [];
+            const near = joints.reduce<{ x: number; y: number } | null>(
+              (best, j) =>
+                !best || Math.hypot(j.x - mirrorAt.x, j.y - mirrorAt.y) < Math.hypot(best.x - mirrorAt.x, best.y - mirrorAt.y)
+                  ? j
+                  : best,
+              null,
+            );
+            if (near) moveNode(s.loaded.document, copy, mirrorAt.x - near.x, mirrorAt.y - near.y);
+          }
         }
         return { ok: true, created: created.length ? created : undefined, text: moveText };
       }, { skipRoundTripVerify });
@@ -8924,6 +9134,7 @@ function seedSeatingTemplate(
 
   handle('settings:get', async () => {
     settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
     return settings;
   });
 
@@ -8935,7 +9146,9 @@ function seedSeatingTemplate(
    */
   handle('settings:patch', async (_event, patch: Partial<Settings>) => {
     settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
     settings = applyPatch(settings, patch ?? {});
+    setDefaultColors(settings.colors);
     await saveSettings(app.getPath('userData'), settings);
     if (patch && 'assistants' in patch) await syncAgentBridge();
     return { ok: true, settings };
@@ -8951,6 +9164,7 @@ function seedSeatingTemplate(
 
   handle('agent:status', async () => {
     settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
     return agentConnectionInfo();
   });
 
@@ -9092,6 +9306,7 @@ function seedSeatingTemplate(
   if (!e2eAutomationEnabled()) setTimeout(() => {
     void (async () => {
       settings ??= await loadSettings(app.getPath('userData'));
+    setDefaultColors(settings.colors);
       if (settings.app.checkOnLaunch) await runAppUpdate(false);
       else await armScheduledUpdateTimer();
       await runCatalogUpdate(false);

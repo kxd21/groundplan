@@ -67,6 +67,8 @@ const UNITS_PER_INCH = 10;
 const RULER = 22;
 /** Hit-testing every pointer move gets expensive on very large plans. */
 const HOVER_PRIMITIVE_LIMIT = 24000;
+/** How far a press must travel, in screen pixels, before a two-click tool treats it as a drag. */
+const DRAG_TO_DRAW_PX = 6;
 
 export interface View {
   scale: number;
@@ -155,6 +157,12 @@ interface Props {
    * Cleared when the pointer leaves a stack or selection starts elsewhere.
    */
   onStackCandidates?: (items: Array<{ id: number; name: string }>) => void;
+  /**
+   * A plain click landed on something that is locked (its layer, or the item
+   * itself), so nothing was selected. Lets the app say why and offer Unlock
+   * instead of the click silently doing nothing.
+   */
+  onLockedClick?: (hit: { id: number; layer: string; itemLocked: boolean }) => void;
   /** Enriched stack peek for the hover card (elevations filled by App). */
   stackPeekItems?: Array<{ id: number; name: string; elevation?: number }> | null;
   /** Status line when Alt-click cycles the stack. */
@@ -209,6 +217,8 @@ interface Props {
   wheelPrimary?: 'pan' | 'zoom';
   /** When true, scroll-up zooms out. */
   wheelInvertZoom?: boolean;
+  /** The Measurements default colour, `#rrggbb`. Red when not given. */
+  measureColor?: string;
   /**
    * How far the VIEW is turned, in degrees clockwise on screen. The plan itself
    * never turns; see view-rotation.ts.
@@ -381,7 +391,10 @@ function colorRefToCss(color: number, paper: boolean): string {
     // Dark pens (navy, maroon, forest green) all but vanish on the black
     // sheet. Lift them toward white, keeping the hue, until they read.
     const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-    if (lum < 0.45) {
+    // A full-strength red or orange already reads on black. Lifting it turned
+    // the red of a dimension into pink. Pure blue still needs the lift.
+    const vivid = Math.max(r, g, b) >= 200 && lum >= 0.2;
+    if (lum < 0.45 && !vivid) {
       const t = Math.min(0.6, (0.45 - lum) / (1 - lum) + 0.15);
       const lift = (c: number) => Math.round(c + (255 - c) * t);
       return `rgb(${lift(r)},${lift(g)},${lift(b)})`;
@@ -428,6 +441,7 @@ export function PlanCanvas({
   onSelect,
   onContextMenu,
   onStackCandidates,
+  onLockedClick,
   stackPeekItems = null,
   onStackCycle,
   showStackPeek = true,
@@ -448,6 +462,7 @@ export function PlanCanvas({
   snapStep = 0,
   wheelPrimary = 'pan',
   wheelInvertZoom = false,
+  measureColor,
   viewRotation = 0,
   onViewRotationChange,
   levelLabels = false,
@@ -659,6 +674,10 @@ export function PlanCanvas({
   }, []);
   const pointerScreenRef = useRef<{ x: number; y: number } | null>(null);
   const measureClickRef = useRef<{ t: number; x: number; y: number } | null>(null);
+  /** The press that started a two-click tool, so a drag can finish it on release. */
+  const dragSpanRef = useRef<{ x: number; y: number; from: PlanPoint } | null>(null);
+  /** A press on a locked item, reported on release if it stayed a click. */
+  const lockedPressRef = useRef<{ id: number; layer: string; itemLocked: boolean } | null>(null);
   const stackCycleRef = useRef<{ key: string; index: number; ids: number[] } | null>(null);
   const [dropping, setDropping] = useState<{
     kind: 'inventory' | 'gear';
@@ -1353,6 +1372,22 @@ export function PlanCanvas({
           ctx.moveTo(tx(p.pts[0] + ox), ty(p.pts[1] + oy));
           for (let i = 2; i < p.pts.length; i += 2) ctx.lineTo(tx(p.pts[i] + ox), ty(p.pts[i + 1] + oy));
           ctx.stroke();
+          // An arrowhead at each end, pointing out to what is measured. Drawn
+          // here only: the file has no arrow of its own to change, so this
+          // costs nothing on save.
+          const n = p.pts.length;
+          if (n >= 4) {
+            const head = dimensionArrowPx(scale);
+            drawArrowhead(ctx, tx(p.pts[0] + ox), ty(p.pts[1] + oy), tx(p.pts[2] + ox), ty(p.pts[3] + oy), head);
+            drawArrowhead(
+              ctx,
+              tx(p.pts[n - 2] + ox),
+              ty(p.pts[n - 1] + oy),
+              tx(p.pts[n - 4] + ox),
+              ty(p.pts[n - 3] + oy),
+              head,
+            );
+          }
           ctx.restore();
           break;
         }
@@ -1636,7 +1671,7 @@ export function PlanCanvas({
       if (pointerMode.preview === 'measure') {
         // Measure chains its legs (the readout holds them); dimension is one pair.
         const chain = readout?.points.length ? readout.points : [spanFrom];
-        drawMeasureChain(ctx, [...chain, to], view, paper, units);
+        drawMeasureChain(ctx, [...chain, to], view, paper, units, measureColor);
       } else if (pointerMode.preview !== 'room' && pointerMode.preview !== 'cable' && pointerMode.preview !== 'arc') {
         drawShapePreview(ctx, spanFrom, to, pointerMode.preview, view);
       }
@@ -1655,7 +1690,7 @@ export function PlanCanvas({
           : pointer;
       drawRoomPathPreview(ctx, pathPoints, live, view, { closed: !cable });
     } else if (readout && readout.points.length >= 2) {
-      drawMeasureChain(ctx, readout.points, view, paper, units);
+      drawMeasureChain(ctx, readout.points, view, paper, units, measureColor);
     }
 
     if (sightlineMarkers.length) {
@@ -1708,6 +1743,7 @@ export function PlanCanvas({
     pathAngleLock,
     shiftHeld,
     readout,
+    measureColor,
     sightlineMarkers,
     pointerMode,
     pointer,
@@ -1838,6 +1874,58 @@ export function PlanCanvas({
     // way the view is turned.
     const { x: panX, y: panY } = rotateVector({ x: screenPanX, y: screenPanY }, -rotation);
     scheduleView((v) => ({ ...v, offsetX: v.offsetX - panX, offsetY: v.offsetY - panY }));
+  };
+
+  /**
+   * Where a press or release lands for the tool in hand: the item under it
+   * (for dimensions that follow what they measure), then the feature or grid
+   * snap, then Shift's square / circle / 45° constraint measured from `from`.
+   * Shared by the press and by the release of a drag-to-draw, so both ends of
+   * a dragged shape snap exactly as two clicks would.
+   */
+  const resolveToolPoint = (
+    e: React.PointerEvent<HTMLCanvasElement>,
+    from: PlanPoint | null | undefined,
+  ): PlanPoint => {
+    const point = toPlan(e);
+    // Association is decided at the actual click location, before optional
+    // grid snapping changes the coordinate. This lets a dimension follow the
+    // object that was clicked instead of becoming a detached drawing line.
+    const nodeId = pointerMode.associate
+      ? (hitTest(pickable, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
+      : undefined;
+    // A wall corner, line end or object corner within reach wins over the
+    // grid, the way an endpoint snap does in any CAD tool. Stamps are left
+    // to the grid: a stamped item is placed by its centre, and its centre
+    // on a wall corner is never what was meant.
+    const caught =
+      pointerMode.mode !== 'stamp' && !e.altKey && !e.metaKey && !e.ctrlKey
+        ? snapToFeaturePoint(point, objectBounds, snapFeatures, view.scale)
+        : null;
+    const coordinate = caught
+      ? caught
+      : pointerMode.snap === 'grid'
+        ? snapPlanPoint(point, snapStep, units, { shift: e.shiftKey, alt: e.altKey })
+        : point;
+    const constrained =
+      pointerMode.mode === 'path' && pathPoints.length
+        ? constrainRoomCorner(
+            pathPoints[pathPoints.length - 1]!,
+            coordinate,
+            pathAngleLock,
+            e.shiftKey,
+          )
+        : // Shift regularises the second click of a span — square, circle, or
+          // a run locked to 45°. Only the far end: the first click sets the
+          // origin the constraint is measured from.
+          pointerMode.mode === 'span' && from
+          ? constrainSpanEnd(
+              from,
+              coordinate,
+              spanConstraintFor(String(pointerMode.preview), e.shiftKey),
+            )
+          : coordinate;
+    return nodeId == null ? constrained : { ...constrained, nodeId };
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -2022,44 +2110,11 @@ export function PlanCanvas({
       e.button === 0 &&
       !grabArmedSelection
     ) {
-      const point = toPlan(e);
-      // Association is decided at the actual click location, before optional
-      // grid snapping changes the coordinate. This lets a dimension follow the
-      // object that was clicked instead of becoming a detached drawing line.
-      const nodeId = pointerMode.associate
-        ? (hitTest(pickable, visibleLayers, point.x, point.y, 8 / view.scale, lockedLayers, focusSet) ?? undefined)
-        : undefined;
-      // A wall corner, line end or object corner within reach wins over the
-      // grid, the way an endpoint snap does in any CAD tool. Stamps are left
-      // to the grid: a stamped item is placed by its centre, and its centre
-      // on a wall corner is never what was meant.
-      const caught =
-        pointerMode.mode !== 'stamp' && !e.altKey && !e.metaKey && !e.ctrlKey
-          ? snapToFeaturePoint(point, objectBounds, snapFeatures, view.scale)
-          : null;
-      const coordinate = caught
-        ? caught
-        : pointerMode.snap === 'grid'
-          ? snapPlanPoint(point, snapStep, units, { shift: e.shiftKey, alt: e.altKey })
-          : point;
-      const constrained =
-        pointerMode.mode === 'path' && pathPoints.length
-          ? constrainRoomCorner(
-              pathPoints[pathPoints.length - 1]!,
-              coordinate,
-              pathAngleLock,
-              e.shiftKey,
-            )
-          : // Shift regularises the second click of a span — square, circle, or
-            // a run locked to 45°. Only the far end: the first click sets the
-            // origin the constraint is measured from.
-            pointerMode.mode === 'span' && spanFrom
-            ? constrainSpanEnd(
-                spanFrom,
-                coordinate,
-                spanConstraintFor(String(pointerMode.preview), e.shiftKey),
-              )
-            : coordinate;
+      const resolved = resolveToolPoint(e, spanFrom);
+      // Pressing with a two-click tool and no start point yet also lets the
+      // user drag the shape out: the release becomes the second click.
+      dragSpanRef.current =
+        pointerMode.mode === 'span' && !spanFrom ? { x: e.clientX, y: e.clientY, from: resolved } : null;
       // A second click on the same spot in quick succession finishes a
       // measurement. Judged on screen, so it works at any zoom.
       if (onFinishMeasure) {
@@ -2072,7 +2127,7 @@ export function PlanCanvas({
           return;
         }
       }
-      onCanvasClick(nodeId == null ? constrained : { ...constrained, nodeId });
+      onCanvasClick(resolved);
       return;
     }
 
@@ -2136,6 +2191,23 @@ export function PlanCanvas({
           return;
         }
       } else if (e.shiftKey || e.button === 0) {
+        // Nothing selectable here. If that is because what is under the
+        // pointer is locked, remember it: if this turns out to be a click
+        // rather than a rubber band, the release says why nothing happened.
+        lockedPressRef.current = null;
+        if (!e.shiftKey && onLockedClick && lockedIds.size) {
+          const lockedHit = hitTestCandidates(prepared, visibleLayers, x, y, tolerance, undefined, focusSet).find(
+            (c) => lockedIds.has(c.id),
+          );
+          if (lockedHit) {
+            const item = prepared.find((p) => p.primitive.selectId === lockedHit.id);
+            lockedPressRef.current = {
+              id: lockedHit.id,
+              layer: item?.primitive.discipline ?? '',
+              itemLocked: Boolean(lockedObjectIds?.has(lockedHit.id)),
+            };
+          }
+        }
         // Empty space: start a rubber band rather than panning.
         marqueeRef.current = { x0: x, y0: y };
         setMarquee({ x0: x, y0: y, x1: x, y1: y });
@@ -2438,6 +2510,24 @@ export function PlanCanvas({
   const endDrag = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
 
+    // Drag to draw: a Rectangle, Ellipse, Line, Dimension or Measure pressed
+    // and dragged past a few pixels ends where it is let go, the same as
+    // clicking the opposite corner. A press that barely moves stays a click,
+    // so click-click drawing works exactly as before.
+    if (dragSpanRef.current) {
+      const press = dragSpanRef.current;
+      dragSpanRef.current = null;
+      if (
+        pointerMode.mode === 'span' &&
+        onCanvasClick &&
+        Math.hypot(e.clientX - press.x, e.clientY - press.y) > DRAG_TO_DRAW_PX
+      ) {
+        measureClickRef.current = null;
+        onCanvasClick(resolveToolPoint(e, press.from));
+        return;
+      }
+    }
+
     if (transformRef.current) {
       const drag = transformRef.current;
       transformRef.current = null;
@@ -2504,7 +2594,10 @@ export function PlanCanvas({
           if (crossing ? intersects : enclosed) caught.add(id);
         }
         onSelect([...caught]);
+      } else if (lockedPressRef.current) {
+        onLockedClick?.(lockedPressRef.current);
       }
+      lockedPressRef.current = null;
       return;
     }
 
@@ -3351,6 +3444,56 @@ function drawRoomPathPreview(
 }
 
 /**
+ * How long a dimension's arrowhead is on screen: grows a little as you zoom in,
+ * but never so small it reads as a smudge or so big it swamps a short line.
+ */
+function dimensionArrowPx(scale: number): number {
+  return Math.min(18, Math.max(11, 24 * scale));
+}
+
+/**
+ * A filled arrowhead with its tip at (tipX, tipY), pointing away from
+ * (fromX, fromY). Never longer than a third of the line it ends, so a short
+ * dimension still shows its line between the two heads.
+ */
+function drawArrowhead(
+  ctx: CanvasRenderingContext2D,
+  tipX: number,
+  tipY: number,
+  fromX: number,
+  fromY: number,
+  length: number,
+): void {
+  const dx = tipX - fromX;
+  const dy = tipY - fromY;
+  const span = Math.hypot(dx, dy);
+  if (span < 1e-6) return;
+  const size = Math.min(length, span / 3);
+  if (size < 2) return;
+  const ux = dx / span;
+  const uy = dy / span;
+  const half = size * 0.36;
+  const bx = tipX - ux * size;
+  const by = tipY - uy * size;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(bx - uy * half, by + ux * half);
+  ctx.lineTo(bx + uy * half, by - ux * half);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The live Measure readout's colour. The default red is tuned for the sheet it
+ * is drawn on; a colour picked in Settings is used as it is, so the readout
+ * matches the dimensions it will save.
+ */
+function measureRed(paper: boolean, chosen?: string): string {
+  if (chosen && chosen.toLowerCase() !== '#ff0000') return chosen;
+  return paper ? '#d70015' : '#ff453a';
+}
+
+/**
  * Draws a measured chain: every leg labelled with its own length, and once
  * there is more than one leg, a running total beside the last point.
  */
@@ -3360,10 +3503,11 @@ function drawMeasureChain(
   view: View,
   paper: boolean,
   system: UnitSystem,
+  color?: string,
 ): void {
   let total = 0;
   for (let i = 1; i < points.length; i++) {
-    drawMeasurement(ctx, points[i - 1]!, points[i]!, view, paper, system);
+    drawMeasurement(ctx, points[i - 1]!, points[i]!, view, paper, system, color);
     total += Math.hypot(points[i]!.x - points[i - 1]!.x, points[i]!.y - points[i - 1]!.y);
   }
   if (points.length < 3) return;
@@ -3378,11 +3522,11 @@ function drawMeasureChain(
   const width = ctx.measureText(label).width + 16;
   const left = x + 12;
   const top = y + 12;
-  ctx.fillStyle = '#ff9f43';
+  ctx.fillStyle = measureRed(paper, color);
   ctx.beginPath();
   ctx.roundRect(left, top, width, 22, 11);
   ctx.fill();
-  ctx.fillStyle = '#1a1206';
+  ctx.fillStyle = '#ffffff';
   ctx.fillText(label, left + 8, top + 11);
   ctx.restore();
 }
@@ -3397,6 +3541,7 @@ function drawMeasurement(
   view: View,
   paper: boolean,
   system: UnitSystem,
+  color?: string,
 ): void {
   const x0 = from.x * view.scale + view.offsetX;
   const y0 = screenY(view, from.y);
@@ -3406,9 +3551,10 @@ function drawMeasurement(
   const span = Math.hypot(to.x - from.x, to.y - from.y);
   const label = formatLength(span, system);
 
+  const red = measureRed(paper, color);
   ctx.save();
-  ctx.strokeStyle = '#ff9f43';
-  ctx.fillStyle = '#ff9f43';
+  ctx.strokeStyle = red;
+  ctx.fillStyle = red;
   ctx.lineWidth = 1.5;
   ctx.setLineDash([6, 4]);
   ctx.beginPath();
@@ -3416,15 +3562,10 @@ function drawMeasurement(
   ctx.lineTo(x1, y1);
   ctx.stroke();
 
+  // Arrowheads, as the saved dimension will have them.
   ctx.setLineDash([]);
-  for (const [px, py] of [
-    [x0, y0],
-    [x1, y1],
-  ]) {
-    ctx.beginPath();
-    ctx.arc(px, py, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawArrowhead(ctx, x0, y0, x1, y1, 10);
+  drawArrowhead(ctx, x1, y1, x0, y0, 10);
 
   // Keep the readout upright and legible against either sheet colour.
   const mx = (x0 + x1) / 2;
@@ -3435,10 +3576,10 @@ function drawMeasurement(
   const width = ctx.measureText(label).width + 12;
   ctx.fillStyle = paper ? 'rgba(255,255,255,0.92)' : 'rgba(16,16,16,0.92)';
   ctx.fillRect(mx - width / 2, my - 10, width, 20);
-  ctx.strokeStyle = '#ff9f43';
+  ctx.strokeStyle = red;
   ctx.lineWidth = 1;
   ctx.strokeRect(mx - width / 2, my - 10, width, 20);
-  ctx.fillStyle = '#ff9f43';
+  ctx.fillStyle = red;
   ctx.fillText(label, mx, my);
   ctx.restore();
 }

@@ -399,6 +399,37 @@ async function main(): Promise<void> {
   }
 
   {
+    // Ids follow parse order, so the managed seating's ids saved in the sidecar
+    // name other objects once the plan is reopened. Re-applying the seating
+    // used to "replace" whatever those ids now named, the walls among them.
+    const session = await open();
+    commit(session, () => createRectangularRoom(session, 40 * F, 30 * F, 'imperial'));
+    const request = { style: 'theatre' as const, focusX: 20 * F, focusY: -6 * F };
+    commit(session, () => applySeating(session, { ...request, maxSeats: 20 }, 'Fixture Table'));
+    const bytes = session.file();
+    writeFileSync(planPath, bytes);
+    session.markSaved(bytes, session.body());
+    await savePlanModel(planPath, session.body());
+
+    resetPlanModel();
+    const reopened = new Session(planPath, readFileSync(planPath));
+    await openPlanModel(planPath, reopened.loaded.document, 'imperial');
+    const wallsBefore = reopened.scene.primitives.filter((p) => p.layer === 'walls').length;
+    const again = commit(reopened, () => applySeating(reopened, { ...request, maxSeats: 12 }, 'Fixture Table'));
+    check('seating can be re-applied after a reopen', again.ok, again.reason);
+    check(
+      'and the walls survive it',
+      reopened.scene.primitives.filter((p) => p.layer === 'walls').length === wallsBefore && wallsBefore > 0,
+      `${wallsBefore} walls before`,
+    );
+    check(
+      'and the old layout is replaced, not added to',
+      planModelView(reopened, 'imperial').itemCount <= 13,
+      `${planModelView(reopened, 'imperial').itemCount}`,
+    );
+  }
+
+  {
     const session = await open();
     commit(session, () => createRectangularRoom(session, 40 * F, 30 * F, 'imperial'));
     const noChair = commit(session, () => applySeating(session, { style: 'theatre', focusX: 0, focusY: 0 }, ''));

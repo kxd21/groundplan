@@ -5,6 +5,9 @@ use an AI assistant that can connect to tools over MCP (Claude Desktop,
 ChatGPT desktop, Cursor, and others), you can let it draw in the plan you have
 open. Whatever it costs runs on your own assistant account.
 
+Once connected, your assistant can call `help` for a short guide. The same guide,
+with every tool listed, is in [AI quick start](ai-quick-start.md).
+
 ## Turn it on
 
 1. Open Groundplan.

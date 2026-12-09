@@ -846,13 +846,12 @@ export function isLibraryShape(node: RVNode): boolean {
  * Which way a placed item faces, in radians clockwise on screen, as the
  * rotate commands count it.
  *
- * A library shape's angle is its true facing with the sign Room Viewer uses,
- * which is the other way round. Any other item keeps the running total
- * `rotateNode` has always kept.
+ * Room Viewer stores the angle with the other sign, for library shapes and
+ * outlines alike, and `rotateNode` keeps it that way.
  */
 export function shapeFacing(node: RVNode): number | null {
   if (node.angle == null || !Number.isFinite(node.angle)) return null;
-  return isLibraryShape(node) ? -node.angle : node.angle;
+  return -node.angle;
 }
 
 /**
@@ -894,7 +893,12 @@ export function rotateNode(doc: RVDocument, node: RVNode, radians: number): Edit
       const header = editableHeader(doc, node);
       const at = rel(node, node.fields.angleAt);
       if (at >= 0 && at + 8 <= header.length) {
-        const angle = header.readDoubleLE(at) + radians;
+        // Room Viewer keeps the angle with the opposite sign to the turn on
+        // screen, for outlines as for library shapes: a Technician it turned
+        // a quarter clockwise reads 270, not 90. Adding here made our turns
+        // read back mirrored, so an assistant copying angles from a Room
+        // Viewer plan turned everything the wrong way.
+        const angle = header.readDoubleLE(at) - radians;
         header.writeDoubleLE(angle, at);
         node.angle = angle;
       }

@@ -20,6 +20,7 @@
 
 import { allocate, summariseAllocation, type Allocation } from '../format/allocation.js';
 import { createDimension } from '../format/annotate.js';
+import { defaultColor } from './default-colors.js';
 import { placeGear } from '../format/place.js';
 import {
   checkSightlines,
@@ -239,7 +240,7 @@ function takePendingCeiling(room: RoomModel): RoomModel {
 export async function openPlanModel(planPath: string, doc: RVDocument, units: UnitSystem): Promise<void> {
   const loaded = await loadCompanion(planPath, doc, units);
   const spine = loaded.companion.seating;
-  const liveIds = spine ? liveSeatingNodeIds(doc, spine.nodeIds) : [];
+  const liveIds = spine ? liveSeatingNodeIds(doc, spine.nodeIds, [spine.chairName, spine.tableName]) : [];
   const liveIdSet = new Set(liveIds);
   state = {
     companion: loaded.companion,
@@ -276,10 +277,26 @@ export async function openPlanModel(planPath: string, doc: RVDocument, units: Un
 }
 
 /** Keeps only seating node ids that still exist in the open document. */
-function liveSeatingNodeIds(doc: RVDocument, ids: number[]): number[] {
+/**
+ * The managed seating's object ids in this parse.
+ *
+ * Ids follow parse order, so the ids saved beside a plan are the ids the
+ * objects had while it was being edited, not the ones they get when it is
+ * opened again: after a reopen they can name the room's walls. Re-applying the
+ * seating then "replaced" the walls. So an id only counts if it still names a
+ * chair or table of the managed kind; when any does not, the ids are stale and
+ * the managed seating is found again by name.
+ */
+function liveSeatingNodeIds(doc: RVDocument, ids: number[], names: Array<string | undefined> = []): number[] {
   if (!ids.length) return [];
-  const index = indexDocument(doc);
-  return ids.filter((id) => index.byId.has(id));
+  const wanted = new Set(names.filter((n): n is string => !!n?.trim()).map((n) => n.trim().toLowerCase()));
+  if (!wanted.size) {
+    const index = indexDocument(doc);
+    return ids.filter((id) => index.byId.has(id));
+  }
+  const byId = new Map(placedItems(doc).map((item) => [item.nodeId, item.name.trim().toLowerCase()]));
+  if (ids.every((id) => wanted.has(byId.get(id) ?? ''))) return ids;
+  return [...byId].filter(([, name]) => wanted.has(name)).map(([id]) => id);
 }
 
 /**
@@ -1363,7 +1380,7 @@ export function dimensionTheRoom(
 
   if (!drawings.length) return { ok: false, reason: 'this room has no walls to dimension' };
 
-  const drawn = renderDimensions(doc, drawings);
+  const drawn = renderDimensions(doc, drawings, defaultColor('measurements'));
   if (!drawn.ok) return { ok: false, reason: drawn.reason, created: drawn.created };
   return { ok: true, created: drawn.created, note: `${drawings.length} dimensions added.` };
 }
@@ -1422,7 +1439,7 @@ export function dimensionOneWall(
 
   if (!drawing) return { ok: false, reason: 'that wall could not be dimensioned' };
 
-  const drawn = renderDimensions(doc, [drawing]);
+  const drawn = renderDimensions(doc, [drawing], defaultColor('measurements'));
   if (!drawn.ok) return { ok: false, reason: drawn.reason, created: drawn.created };
   return { ok: true, created: drawn.created, note: `${drawing.text} added.` };
 }
@@ -2094,7 +2111,9 @@ export function placeScreenProjectorPair(
   }
   const created = [...(screen.created ?? []), ...(projector.created ?? [])];
   const dimIndex = indexDocument(doc);
-  const dim = createDimension(doc, dimIndex, at.x, at.y, at.x, at.y + throwDist);
+  const dim = createDimension(doc, dimIndex, at.x, at.y, at.x, at.y + throwDist, undefined, {
+    color: defaultColor('measurements'),
+  });
   if (dim.ok && dim.created?.length) created.push(...dim.created);
   return {
     ok: true,
@@ -2203,7 +2222,9 @@ export function placeProjection(
     if (node) rotateNode(doc, node, radians);
   }
 
-  const dim = createDimension(doc, indexDocument(doc), screen.x, screen.y, lens.x, lens.y);
+  const dim = createDimension(doc, indexDocument(doc), screen.x, screen.y, lens.x, lens.y, undefined, {
+    color: defaultColor('measurements'),
+  });
   if (dim.ok && dim.created?.length) created.push(...dim.created);
 
   const feet = (throwDistance / UNITS_PER_FOOT).toFixed(1);
@@ -2291,7 +2312,11 @@ export function drawShape(
 
   let built;
   if (tool === 'line') {
-    built = createSegment(doc, { cls: 'RVSegmentLine', points: [{ x: x1, y: y1 }, { x: x2, y: y2 }] });
+    built = createSegment(doc, {
+      cls: 'RVSegmentLine',
+      points: [{ x: x1, y: y1 }, { x: x2, y: y2 }],
+      color: defaultColor('lines'),
+    });
   } else if (tool === 'rect') {
     built = createSegment(doc, {
       cls: 'RVSegmentRect',
@@ -2301,6 +2326,7 @@ export function drawShape(
         { x: right, y: bottom },
         { x: left, y: bottom },
       ],
+      color: defaultColor('lines'),
     });
   } else {
     const cx = (left + right) / 2;
@@ -2312,7 +2338,7 @@ export function drawShape(
       const angle = (i / ELLIPSE_SEGMENTS) * 2 * Math.PI;
       points.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
     }
-    built = createSegment(doc, { cls: 'RVSegmentPoly', points });
+    built = createSegment(doc, { cls: 'RVSegmentPoly', points, color: defaultColor('lines') });
   }
 
   if (!built.ok || !built.node) return { ok: false, reason: built.reason };

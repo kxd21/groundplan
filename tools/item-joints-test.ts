@@ -226,5 +226,36 @@ console.log('\na turned section keeps its own size');
   );
 }
 
+{
+  // Room Viewer's drape: a zigzag with its upright circles at a low point at
+  // one end and a high point at the other (90 units apart over 1224). Copied
+  // joint to joint unchanged the run climbs; the next section is mirrored.
+  const circle = (x: number, y: number) => [
+    { type: 'bezier', pts: [x - 17, y, x - 17, y + 23, x + 17, y + 23, x + 17, y] },
+    { type: 'bezier', pts: [x - 17, y, x - 17, y - 23, x + 17, y - 23, x + 17, y] },
+  ];
+  const zig: Array<{ type: string; pts: number[] }> = [];
+  for (let i = 0; i < 8; i++) {
+    const x0 = -612 + i * 153;
+    const up = i % 2 === 0;
+    zig.push({ type: 'line', pts: [x0, up ? 68 : -68, x0 + 153, up ? -68 : 68] });
+  }
+  const prims = [...zig, ...circle(-612, 45), ...circle(612, -45)].map((p) => ({
+    ...p,
+    selectId: 9,
+    owner: "Pipe and Drape - 12 '",
+  }));
+  const items = collectJointItems(prims);
+  check('a zigzag drape with uprights either side of its axis is staggered', items.get(9)?.staggered === true);
+  const next = nextSectionOffset(items, 9);
+  check(
+    'its next section is mirrored onto the far upright',
+    !!next?.mirrorAt && Math.abs(next.mirrorAt.x - 612) < 1 && Math.abs(next.mirrorAt.y + 45) < 1,
+    JSON.stringify(next),
+  );
+  const level = [...zig, ...circle(-612, 0), ...circle(612, 0)].map((p) => ({ ...p, selectId: 9, owner: "Pipe and Drape - 12 '" }));
+  check('a level drape is not staggered', !collectJointItems(level).get(9)?.staggered);
+}
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
