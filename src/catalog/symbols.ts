@@ -82,6 +82,7 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   laptop: [14, 10],
   carpet: [96, 144],
   'cross-base': [24, 24],
+  'floor-stand': [50, 20],
 };
 
 const MM = INCH / 25.4;
@@ -286,6 +287,35 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
         paths.push(circle(0, 0, Math.min(hw, hd) * 0.12, 16));
         break;
       }
+      const speakerLabel = `${product.name ?? ''} ${product.model ?? ''}`;
+      if (/\bevox\b|column (array|speaker|system)|\bmaui\b|\bl1 pro\b/i.test(speakerLabel)) {
+        // Column system from above: the sub as the footprint, its grille at
+        // the front (+y) and hand-holds at the sides, the slim column on its
+        // pole above it, with the column's own grille line.
+        const r = Math.min(hw, hd) * 0.08;
+        paths.push(roundRect(-hw, -hd, hw, hd, r));
+        paths.push(line(-hw * 0.9, hd * 0.86, hw * 0.9, hd * 0.86));
+        for (const x of [-hw, hw * 0.9]) paths.push(rect(x, -hd * 0.25, x + hw * 0.1, hd * 0.05));
+        const cw = Math.min(hw * 0.45, hd * 0.4);
+        paths.push(roundRect(-cw, -cw * 0.5, cw, cw * 1.1, cw * 0.15));
+        paths.push(line(-cw * 0.85, cw * 0.95, cw * 0.85, cw * 0.95));
+        paths.push(circle(0, cw * 0.25, cw * 0.28, 12));
+        break;
+      }
+      if (/\bkiva\b|\bkara\b|\bk[123]\b|line ?array|\bla-?\d|\bleopard\b|\bvera\b/i.test(speakerLabel)) {
+        // Line-array cabinet from above: trapezoid box (wide at the grille,
+        // +y), rigging rails down each side, the grille and the two woofers
+        // either side of the central waveguide.
+        const back = hw * 0.78;
+        paths.push({ points: [-back, -hd, back, -hd, hw, hd, -hw, hd], closed: true });
+        paths.push(line(-hw * 0.95, hd * 0.86, hw * 0.95, hd * 0.86));
+        for (const sx of [-1, 1]) {
+          paths.push({ points: [sx * back * 0.98, -hd, sx * back * 0.9, -hd, sx * hw * 0.92, hd * 0.8, sx * hw * 0.99, hd * 0.8], closed: true });
+          paths.push(circle(sx * hw * 0.5, hd * 0.45, Math.min(hw * 0.22, hd * 0.3), 16));
+        }
+        paths.push(rect(-hw * 0.08, -hd * 0.2, hw * 0.08, hd * 0.86));
+        break;
+      }
       // Splayed towards coverage, the standard plan convention for a box,
       // with the inner wall, grille line and side handles.
       const front = hw * 0.62;
@@ -412,6 +442,25 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'podium': {
+      if (/acrylic|clear|glass|plexi|lucite|\bmodern\b/i.test(`${product.name ?? ''} ${product.model ?? ''}`)) {
+        // Modern clear lectern from above: the acrylic reading shelf (lip
+        // at the presenter, +y), the two aluminium columns and the clear
+        // panel between them seen through it, the base plate edge and a
+        // laptop on the shelf.
+        paths.push(rect(-hw, -hd, hw, hd)); // shelf
+        paths.push(line(-hw, hd * 0.9, hw, hd * 0.9)); // lip
+        const col = hw * 0.18;
+        for (const sx of [-1, 1]) {
+          const cx = sx * hw * 0.62;
+          paths.push(rect(cx - col / 2, -hd * 0.3, cx + col / 2, hd * 0.05));
+          paths.push(circle(cx, -hd * 0.3, col / 2, 12));
+        }
+        paths.push(line(-hw * 0.62 + col / 2, -hd * 0.3, hw * 0.62 - col / 2, -hd * 0.3)); // front panel
+        paths.push(rect(-hw * 0.95, -hd * 0.95, hw * 0.95, hd * 0.6)); // base plate edge, seen through
+        paths.push(rect(-hw * 0.32, -hd * 0.1, hw * 0.32, hd * 0.55)); // laptop
+        paths.push(rect(-hw * 0.26, hd * 0.05, hw * 0.26, hd * 0.38));
+        break;
+      }
       // Cabinet, angled reading surface with its lip, and the mic gooseneck.
       paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06));
       paths.push(rect(-hw * 0.88, -hd * 0.4, hw * 0.88, hd * 0.75));
@@ -634,6 +683,22 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       ] as const) {
         paths.push(circle(x * 0.92, y * 0.92, Math.min(hw, hd) * 0.07, 12));
       }
+      break;
+    }
+
+    case 'floor-stand': {
+      // Low wooden floor stand with a flat panel leaning back toward the
+      // presenter (+y is the screen side), set as a confidence monitor.
+      // From above: the base runner, the front lip, the tilted panel
+      // foreshortened with its screen, and the back brace.
+      paths.push(roundRect(-hw, -hd, hw, hd, Math.min(hw, hd) * 0.06)); // base
+      paths.push(line(-hw * 0.95, -hd * 0.75, hw * 0.95, -hd * 0.7)); // grain, behind the panel
+      paths.push(rect(-hw, hd * 0.78, hw, hd)); // front lip
+      const p0 = -hd * 0.45;
+      const p1 = hd * 0.78;
+      paths.push(rect(-hw * 0.98, p0, hw * 0.98, p1)); // panel
+      paths.push(rect(-hw * 0.93, p0 + (p1 - p0) * 0.08, hw * 0.93, p1 - (p1 - p0) * 0.06)); // screen
+      for (const x of [-hw * 0.55, hw * 0.55]) paths.push(rect(x - hw * 0.04, -hd, x + hw * 0.04, p0)); // braces
       break;
     }
 

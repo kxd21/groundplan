@@ -3847,5 +3847,56 @@
       "Dimensions source": "Nominal size from the item description"
     },
     "department": "Venue"
+  },
+  {
+    "id": "gp:video:wooden-floor-stand",
+    "manufacturer": "Generic",
+    "model": "Wooden confidence-monitor floor stand",
+    "name": "Wooden Floor Stands",
+    "category": "floor-stand",
+    "dimensions": {
+      "width": 500,
+      "depth": 200
+    },
+    "specifications": {
+      "Plan footprint": "low wooden stand holding a 55in flat panel leaning back toward the presenter (confidence monitor)",
+      "Dimensions source": "Nominal size from set photos; no published size for this item"
+    },
+    "department": "Video"
+  },
+  {
+    "id": "gp:speaker:l-acoustics-kiva-ii",
+    "manufacturer": "L-Acoustics",
+    "model": "Kiva II",
+    "name": "L-Acoustics Kiva II",
+    "category": "speaker",
+    "dimensions": {
+      "width": 204.7,
+      "depth": 157.5,
+      "height": 66.1
+    },
+    "weightLb": 30.9,
+    "specifications": {
+      "Type": "Line-array cabinet, 2 x 6.5in + 1 x 1.75in",
+      "Source": "L-Acoustics Kiva II spec sheet - 520 x 168 x 400 mm, 14 kg"
+    },
+    "department": "Audio"
+  },
+  {
+    "id": "gp:staging:podium-acrylic-modern",
+    "manufacturer": "Generic",
+    "model": "Modern clear lectern",
+    "name": "Modern Acrylic Podium",
+    "category": "podium",
+    "dimensions": {
+      "width": 315,
+      "depth": 160,
+      "height": 460
+    },
+    "specifications": {
+      "Plan footprint": "acrylic base and sloped shelf, two aluminium columns, clear front panel",
+      "Dimensions source": "Nominal size; typical clear lectern"
+    },
+    "department": "Staging"
   }
 ]
