@@ -119,6 +119,16 @@ const REQUIRED_POINTS: Record<SynthesizableSegment, number | null> = {
 export const DEFAULT_COLOR = 0x00000000;
 
 /**
+ * Red, the colour Groundplan draws new dimensions and saved measurements in.
+ *
+ * A COLORREF (0x00BBGGRR), so pure red is 0xff in the low byte. It is stored in
+ * the line's own pen, so Room Viewer shows the same red and the user can
+ * recolour it like any other line. Dimensions already in a plan keep the
+ * colour they were saved with.
+ */
+export const DIMENSION_COLOR = 0x000000ff;
+
+/**
  * The style block used when a document has nothing to borrow from.
  *
  * Bytes +26..+62 exactly as Room Viewer writes a plain hairline — a partition

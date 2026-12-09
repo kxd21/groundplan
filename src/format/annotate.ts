@@ -24,7 +24,7 @@ import {
   type EditResult,
 } from './edit.js';
 import { planBody } from './plan-skeleton.js';
-import { createLabel as synthesizeLabel, createSegment } from './synthesize.js';
+import { createLabel as synthesizeLabel, createSegment, DIMENSION_COLOR } from './synthesize.js';
 import { formatLength, type UnitSystem } from './units.js';
 
 /** Finds a template of a given class that carries the fields we need to rewrite. */
@@ -236,7 +236,9 @@ export function createDimension(
   x2: number,
   y2: number,
   system: UnitSystem = 'imperial',
+  options: { color?: number } = {},
 ): AnnotateResult {
+  const color = options.color ?? DIMENSION_COLOR;
   const length = Math.hypot(x2 - x1, y2 - y1);
   if (length < UNITS_PER_FOOT / 12) return { ok: false, reason: 'those two points are the same' };
 
@@ -258,6 +260,9 @@ export function createDimension(
     }
     const geometry = setDimensionGeometry(doc, node, x1, y1, x2, y2);
     if (!geometry.ok) return geometry;
+    // The copy carries its template's pen colour, usually Room Viewer's black.
+    const recolored = recolorNode(doc, node, color);
+    if (!recolored.ok) return recolored;
     created.push(...copy.created);
   } else {
     const built = createSegment(doc, {
@@ -266,6 +271,7 @@ export function createDimension(
         { x: x1, y: y1 },
         { x: x2, y: y2 },
       ],
+      color,
     });
     if (!built.ok || !built.node) return { ok: false, reason: built.reason };
     const added = placeNew(doc, built.node);
@@ -277,7 +283,7 @@ export function createDimension(
 
   // The measurement itself is a label at the midpoint, matching how these
   // drawings are put together.
-  const label = createLabel(doc, index, text, (x1 + x2) / 2, (y1 + y2) / 2);
+  const label = createLabel(doc, index, text, (x1 + x2) / 2, (y1 + y2) / 2, { color });
   if (!label.ok) {
     // The Session transaction wrapper restores the checkpoint when this
     // failure is returned, leaving neither a line nor a partial label behind.

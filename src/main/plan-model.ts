@@ -20,6 +20,7 @@
 
 import { allocate, summariseAllocation, type Allocation } from '../format/allocation.js';
 import { createDimension } from '../format/annotate.js';
+import { defaultColor } from './default-colors.js';
 import { placeGear } from '../format/place.js';
 import {
   checkSightlines,
@@ -1363,7 +1364,7 @@ export function dimensionTheRoom(
 
   if (!drawings.length) return { ok: false, reason: 'this room has no walls to dimension' };
 
-  const drawn = renderDimensions(doc, drawings);
+  const drawn = renderDimensions(doc, drawings, defaultColor('measurements'));
   if (!drawn.ok) return { ok: false, reason: drawn.reason, created: drawn.created };
   return { ok: true, created: drawn.created, note: `${drawings.length} dimensions added.` };
 }
@@ -1422,7 +1423,7 @@ export function dimensionOneWall(
 
   if (!drawing) return { ok: false, reason: 'that wall could not be dimensioned' };
 
-  const drawn = renderDimensions(doc, [drawing]);
+  const drawn = renderDimensions(doc, [drawing], defaultColor('measurements'));
   if (!drawn.ok) return { ok: false, reason: drawn.reason, created: drawn.created };
   return { ok: true, created: drawn.created, note: `${drawing.text} added.` };
 }
@@ -2094,7 +2095,9 @@ export function placeScreenProjectorPair(
   }
   const created = [...(screen.created ?? []), ...(projector.created ?? [])];
   const dimIndex = indexDocument(doc);
-  const dim = createDimension(doc, dimIndex, at.x, at.y, at.x, at.y + throwDist);
+  const dim = createDimension(doc, dimIndex, at.x, at.y, at.x, at.y + throwDist, undefined, {
+    color: defaultColor('measurements'),
+  });
   if (dim.ok && dim.created?.length) created.push(...dim.created);
   return {
     ok: true,
@@ -2203,7 +2206,9 @@ export function placeProjection(
     if (node) rotateNode(doc, node, radians);
   }
 
-  const dim = createDimension(doc, indexDocument(doc), screen.x, screen.y, lens.x, lens.y);
+  const dim = createDimension(doc, indexDocument(doc), screen.x, screen.y, lens.x, lens.y, undefined, {
+    color: defaultColor('measurements'),
+  });
   if (dim.ok && dim.created?.length) created.push(...dim.created);
 
   const feet = (throwDistance / UNITS_PER_FOOT).toFixed(1);
@@ -2291,7 +2296,11 @@ export function drawShape(
 
   let built;
   if (tool === 'line') {
-    built = createSegment(doc, { cls: 'RVSegmentLine', points: [{ x: x1, y: y1 }, { x: x2, y: y2 }] });
+    built = createSegment(doc, {
+      cls: 'RVSegmentLine',
+      points: [{ x: x1, y: y1 }, { x: x2, y: y2 }],
+      color: defaultColor('lines'),
+    });
   } else if (tool === 'rect') {
     built = createSegment(doc, {
       cls: 'RVSegmentRect',
@@ -2301,6 +2310,7 @@ export function drawShape(
         { x: right, y: bottom },
         { x: left, y: bottom },
       ],
+      color: defaultColor('lines'),
     });
   } else {
     const cx = (left + right) / 2;
@@ -2312,7 +2322,7 @@ export function drawShape(
       const angle = (i / ELLIPSE_SEGMENTS) * 2 * Math.PI;
       points.push({ x: cx + rx * Math.cos(angle), y: cy + ry * Math.sin(angle) });
     }
-    built = createSegment(doc, { cls: 'RVSegmentPoly', points });
+    built = createSegment(doc, { cls: 'RVSegmentPoly', points, color: defaultColor('lines') });
   }
 
   if (!built.ok || !built.node) return { ok: false, reason: built.reason };

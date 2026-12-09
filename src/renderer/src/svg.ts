@@ -182,12 +182,21 @@ export function toSvg(
       out.push(line(x0, y0, x1, y1));
     }
 
-    // Architectural 45-degree ticks, 1/8in on paper.
-    const t = units(9);
-    const tx = (ux + -uy) * t * 0.5;
-    const ty = (uy + ux) * t * 0.5;
-    out.push(line(x0 - tx, y0 - ty, x0 + tx, y0 + ty));
-    out.push(line(x1 - tx, y1 - ty, x1 + tx, y1 + ty));
+    // A filled arrowhead at each end, 1/8in on paper, pointing out to what is
+    // measured. Never more than a third of the line, so a short dimension
+    // keeps some line between its heads.
+    const head = Math.min(units(9), length / 3);
+    const half = head * 0.36;
+    const arrow = (tipX: number, tipY: number, dirX: number, dirY: number) => {
+      const bx = tipX - dirX * head;
+      const by = tipY - dirY * head;
+      return (
+        `<polygon points="${n(tipX)},${n(tipY)} ${n(bx - dirY * half)},${n(by + dirX * half)} ` +
+        `${n(bx + dirY * half)},${n(by - dirX * half)}" fill="${stroke}" stroke="none"/>`
+      );
+    };
+    out.push(arrow(x0, y0, -ux, -uy));
+    out.push(arrow(x1, y1, ux, uy));
 
     if (p.text) {
       const ox = -uy * units(2.5);
