@@ -30,11 +30,18 @@ To install on another computer by hand, use **Show plugin file** and
 double-click `Groundplan.streamDeckPlugin` there. The plugin is plain Node with
 no dependencies, needs Stream Deck 6.6 or later, and never uses the network.
 
-## Loupedeck CT and Loupedeck Live
+## Loupedeck Live and Loupedeck CT
 
-**Add Groundplan profile to Loupedeck** writes an app profile tied to
-Groundplan, so the Loupedeck software switches to it whenever Groundplan is in
-front. It restarts the Logi Plugin Service once.
+**Set up Loupedeck** saves the Groundplan profile to Downloads as
+`Groundplan for Loupedeck Live.lp5` (or `… CT.lp5`), shows it, and lists the
+steps. Double-clicking an `.lp5` does nothing, so the steps go through the
+Loupedeck app:
+
+1. Open the Loupedeck app and click **Main Profile** at the top.
+2. At the bottom of the list, click **Import profile**.
+3. In Downloads, choose the `.lp5` file and click **Import**.
+4. Groundplan now shows under **Application Profiles**. With **Adapt to App**
+   on, the profile comes up whenever Groundplan is in front.
 
 - 12 touch keys: New plan, Open plan, Save, Export / Hand, Select, Place gear,
   Quick calc / Rotate left, Rotate, Undo, Redo.
@@ -89,7 +96,10 @@ a Copy button.
   retries each deck until one of its buttons appears there (`willAppear`):
   right after start-up, and while the one-time "Install Profile(s)" prompt is
   open, Stream Deck drops switches.
-- `src/main/loupedeck.ts` writes
+- `src/main/loupedeck.ts` builds the `.lp5` (a zip with ApplicationIcon.png,
+  ApplicationInfo.json, ProfileInfo.json and metadata/LoupedeckPackage.yaml at
+  its root, the yaml `name` equal to the profile name; read from a real export).
+  It can also write
   `LogiPluginService/Applications/<Loupedeck20|Loupedeck30>/com.groundplan.app/`
   (`groundplan` on Windows) with the service stopped. Each button is a macro
   `$@Generic___@ExecuteApplication___groundplan://run/<key>`.

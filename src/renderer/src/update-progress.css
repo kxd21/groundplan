@@ -166,3 +166,19 @@
   gap: 8px;
   margin-top: 10px;
 }
+.loupedeck-steps {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.control-surface-offer .loupedeck-steps {
+  color: var(--sh-ink-2, #c7c7c7);
+}
+.loupedeck-steps li + li {
+  margin-top: 3px;
+}
+.loupedeck-steps b {
+  color: inherit;
+  font-weight: 600;
+}

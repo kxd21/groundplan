@@ -25,6 +25,7 @@ import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../shell/control-surface.js';
+import { zip, type ZipEntry } from './stream-deck.js';
 
 /**
  * Loupedeck's own device folder names. Loupedeck20 is the Live (seen on a real
@@ -90,16 +91,23 @@ function appId(platform: NodeJS.Platform): string {
   return platform === 'win32' ? LOUPEDECK_WINDOWS_APP_ID : LOUPEDECK_MAC_APP_ID;
 }
 
-/** Whether every Loupedeck CT / Live seen here has the Groundplan profile. */
+/** Whether every Loupedeck CT / Live seen here has a Groundplan profile. */
 export function loupedeckProfileInstalled(home: string, platform: NodeJS.Platform): boolean {
   const dir = logiPluginServiceDir(home, platform);
   if (!dir) return false;
   const devices = loupedeckDevices(home, platform);
   return (
     devices.length > 0 &&
-    devices.every((device) =>
-      existsSync(join(dir, 'Applications', device, appId(platform), 'Profiles', PROFILE_ID, 'ProfileInfo.json')),
-    )
+    devices.every((device) => {
+      // An imported profile may get a new folder name; any profile counts.
+      try {
+        return readdirSync(join(dir, 'Applications', device, appId(platform), 'Profiles')).some((name) =>
+          existsSync(join(dir, 'Applications', device, appId(platform), 'Profiles', name, 'ProfileInfo.json')),
+        );
+      } catch {
+        return false;
+      }
+    })
   );
 }
 
@@ -438,6 +446,63 @@ export async function installLoupedeckProfile(
     await wait(250);
   }
   return { written, restarted: restarted || !wasRunning };
+}
+
+/**
+ * A Loupedeck profile package (`.lp5`): what the Loupedeck app's own
+ * Export profile writes and its Import profile reads. A zip with these at its
+ * root (format read from a real export, Loupedeck 6.1):
+ *
+ *     ApplicationIcon.png  ApplicationInfo.json  ProfileInfo.json
+ *     metadata/LoupedeckPackage.yaml      (name = the profile's name)
+ *
+ * Nothing opens `.lp5` files on a double-click; the person imports it from
+ * Main Profile → Import profile in the Loupedeck app.
+ */
+export function buildLoupedeckPackage(
+  device: LoupedeckDevice,
+  platform: NodeJS.Platform,
+  icon?: Buffer,
+): Buffer {
+  const profile = loupedeckProfileInfo(device, platform);
+  // The service adds these itself when it saves; an export has neither.
+  delete profile.packageName;
+  delete profile.packageVersion;
+  const yaml = PACKAGE_YAML.replace(`name: ${PACKAGE_ID}`, `name: ${PROFILE_ID}`) + 'minimumLoupedeckVersion: \nfilePath: \n';
+  const entries: ZipEntry[] = [];
+  if (icon) entries.push({ name: 'ApplicationIcon.png', data: icon });
+  entries.push(
+    { name: 'ApplicationInfo.json', data: Buffer.from(JSON.stringify(loupedeckApplicationInfo(device, platform), null, 2)) },
+    { name: 'ProfileInfo.json', data: Buffer.from(JSON.stringify(profile, null, 2)) },
+    { name: 'metadata/', data: Buffer.alloc(0) },
+    { name: 'metadata/LoupedeckPackage.yaml', data: Buffer.from(yaml) },
+  );
+  return zip(entries);
+}
+
+/** "Groundplan for Loupedeck Live.lp5" */
+export function loupedeckPackageName(appName: string, device: LoupedeckDevice): string {
+  return `${appName} for ${LOUPEDECK_DEVICES[device]}.lp5`;
+}
+
+/**
+ * Saves one `.lp5` per Loupedeck model this computer has seen (both when it
+ * has seen none) into `outDir`, replacing older copies. Returns the files.
+ */
+export function saveLoupedeckPackages(
+  outDir: string,
+  home: string,
+  platform: NodeJS.Platform,
+  appName: string,
+  icon?: Buffer,
+): string[] {
+  mkdirSync(outDir, { recursive: true });
+  const devices = loupedeckDevices(home, platform);
+  return (devices.length ? devices : (Object.keys(LOUPEDECK_DEVICES) as LoupedeckDevice[])).map((device) => {
+    const file = join(outDir, loupedeckPackageName(appName, device));
+    writeFileSync(file, buildLoupedeckPackage(device, platform, icon));
+    return file;
+  });
 }
 
 /** For tests: read back what was written. */

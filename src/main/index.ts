@@ -36,7 +36,7 @@ import {
   streamDeckInstalled,
   streamDeckVersion,
 } from './stream-deck.js';
-import { installLoupedeckProfile, LOUPEDECK_DEVICES, loupedeckInstalled, loupedeckProfileInstalled } from './loupedeck.js';
+import { loupedeckInstalled, loupedeckProfileInstalled, saveLoupedeckPackages } from './loupedeck.js';
 
 // Electron shows a modal for every main-process uncaughtException. EPIPE from a
 // closed stdout/stderr is harmless — hide that dialog if one still slips through.
@@ -2100,7 +2100,7 @@ function isSafeIpcValue(value: unknown, depth = 0): boolean {
 const RESULT_CHANNELS = new Set([
   'control-surface:install-stream-deck',
   'control-surface:reveal-stream-deck',
-  'control-surface:install-loupedeck',
+  'control-surface:save-loupedeck-profile',
   'recovery:dismiss',
   'plan-folders:create',
   'plan-folders:rename',
@@ -3994,6 +3994,7 @@ function controlSurfaceStatus() {
     linksRegistered: controlLinksRegistered,
     loupedeckInstalled: loupedeckInstalled(home, process.platform),
     loupedeckProfileInstalled: loupedeckProfileInstalled(home, process.platform),
+    appName: app.getName(),
     platform: process.platform,
   };
 }
@@ -9351,26 +9352,22 @@ function seedSeatingTemplate(
   });
 
   /**
-   * One click: write the Groundplan app profile for Loupedeck CT / Live. Its
-   * service switches to it whenever Groundplan is in front.
+   * Saves the Groundplan profile for Loupedeck Live / CT into Downloads as
+   * `.lp5` files and shows them; the person imports one from the Loupedeck
+   * app (Main Profile → Import profile). Nothing else on the computer changes.
    */
-  handle('control-surface:install-loupedeck', async () => {
+  handle('control-surface:save-loupedeck-profile', async () => {
     const home = app.getPath('home');
     try {
-      if (!loupedeckInstalled(home, process.platform)) {
-        return {
-          ok: false,
-          reason: 'The Loupedeck software (Logi Options+) was not found on this computer. Install it, then click this button again.',
-        };
+      let icon: Buffer | undefined;
+      try {
+        icon = readFileSync(join(streamDeckPluginSource(), 'imgs', 'plugin', 'icon.png'));
+      } catch {
+        icon = undefined;
       }
-      const { written, restarted } = await installLoupedeckProfile(home, process.platform);
-      return {
-        ok: written.length > 0,
-        restarted,
-        devices: written.map((path) => LOUPEDECK_DEVICES[basename(dirname(path)) as keyof typeof LOUPEDECK_DEVICES]),
-        reason: restarted ? undefined : 'Open Logi Options+ (or the Loupedeck app) to load the Groundplan profile.',
-        status: controlSurfaceStatus(),
-      };
+      const files = saveLoupedeckPackages(app.getPath('downloads'), home, process.platform, app.getName(), icon);
+      if (files[0]) shell.showItemInFolder(files[0]);
+      return { ok: files.length > 0, files: files.map((file) => basename(file)), status: controlSurfaceStatus() };
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }

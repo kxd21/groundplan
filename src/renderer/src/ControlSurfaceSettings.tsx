@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../../shell/control-surface.js';
+import { LoupedeckSteps } from './LoupedeckSteps.js';
 
 const api = window.groundplan;
 
@@ -49,23 +50,22 @@ export function ControlSurfaceSettings() {
     }
   };
 
-  const [loupedeckMessage, setLoupedeckMessage] = useState<string | null>(null);
+  const [loupedeckFiles, setLoupedeckFiles] = useState<string[] | null>(null);
+  const [loupedeckError, setLoupedeckError] = useState<string | null>(null);
   const [loupedeckBusy, setLoupedeckBusy] = useState(false);
-  const installLoupedeck = async () => {
+  const saveLoupedeck = async () => {
     setLoupedeckBusy(true);
-    setLoupedeckMessage(null);
+    setLoupedeckError(null);
     try {
-      const reply = await api.installLoupedeckProfile();
+      const reply = await api.saveLoupedeckProfile();
       if (reply.status) setStatus(reply.status);
-      setLoupedeckMessage(
-        reply.ok
-          ? `Done. The Groundplan profile comes up on your Loupedeck whenever Groundplan is in front.${reply.reason ? ` ${reply.reason}` : ''}`
-          : (reply.reason ?? 'Loupedeck could not be set up.'),
-      );
+      if (reply.ok && reply.files) setLoupedeckFiles(reply.files);
+      else setLoupedeckError(reply.reason ?? 'The Loupedeck profile could not be saved.');
     } finally {
       setLoupedeckBusy(false);
     }
   };
+  const appName = status?.appName ?? 'Groundplan';
 
   const copy = async (key: string) => {
     try {
@@ -134,32 +134,27 @@ export function ControlSurfaceSettings() {
       </div>
 
       <div className="control-surface-block">
-        <strong>Loupedeck CT and Loupedeck Live</strong>
+        <strong>Loupedeck Live and Loupedeck CT</strong>
         <p className="settings-note">
-          {status?.loupedeckInstalled === false
-            ? 'The Loupedeck software (Logi Options+) was not found on this computer.'
-            : status?.loupedeckProfileInstalled
-              ? 'Installed. The Groundplan profile comes up on your Loupedeck whenever Groundplan is in front.'
-              : 'One click adds a Groundplan profile that comes up whenever Groundplan is in front: plan tools on the touch keys, Undo / Redo and rotate on the knobs.'}
+          {status?.loupedeckProfileInstalled
+            ? `Installed. The ${appName} profile comes up on your Loupedeck whenever ${appName} is in front.`
+            : `Save the ${appName} profile to Downloads, then import it in the Loupedeck app: plan tools on the touch keys, Undo / Redo and rotate on the knobs, and it comes up whenever ${appName} is in front.`}
         </p>
         <div className="control-surface-actions">
-          <button
-            type="button"
-            className="btn-primary"
-            disabled={loupedeckBusy || status?.loupedeckInstalled === false}
-            onClick={() => void installLoupedeck()}
-          >
-            {loupedeckBusy
-              ? 'Setting up Loupedeck…'
-              : status?.loupedeckProfileInstalled
-                ? 'Reinstall Loupedeck profile'
-                : 'Add Groundplan profile to Loupedeck'}
+          <button type="button" className="btn-primary" disabled={loupedeckBusy} onClick={() => void saveLoupedeck()}>
+            {loupedeckBusy ? 'Saving…' : 'Set up Loupedeck'}
           </button>
         </div>
-        {loupedeckMessage && (
+        {loupedeckError && (
           <p className="settings-note" role="status">
-            {loupedeckMessage}
+            {loupedeckError}
           </p>
+        )}
+        {loupedeckFiles && (
+          <div role="status">
+            <p className="settings-note">Saved to Downloads. Now, in the Loupedeck app:</p>
+            <LoupedeckSteps appName={appName} files={loupedeckFiles} />
+          </div>
         )}
       </div>
 
