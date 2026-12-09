@@ -20504,6 +20504,21 @@ a,
   border-left: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 0 999px 999px 0;
 }
+.plan-3d-hud.plan-3d-nav {
+  left: auto;
+  right: 14px;
+  padding-left: 3px;
+}
+.plan-3d-nav .plan-3d-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.plan-3d > canvas:focus-visible {
+  outline: 2px solid #0062cc;
+  outline-offset: -2px;
+}
 .plan-3d-note {
   position: absolute;
   inset: auto 14px 60px 14px;

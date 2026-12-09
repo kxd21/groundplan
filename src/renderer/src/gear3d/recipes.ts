@@ -12,10 +12,24 @@
 
 import { UNITS_PER_INCH } from '../../../format/units.js';
 import type { Category } from '../../../inventory/classify.js';
-import { elevationCategory, nameHeight } from '../elevation-profiles.js';
+import { COLUMN_SPEAKER, LINE_ARRAY, columnSpeakerSize, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
 import { FT, IN, Kit } from './kit.js';
 
-export type GearKind = Category | 'generic';
+export type GearKind = Category | 'confidence-monitor' | 'rack' | 'stage-box' | 'mic-stand' | 'column' | 'plant' | 'generic';
+
+/** Building columns and posts in old Room Viewer plans (not column speakers). */
+const BUILDING_COLUMN = /^\s*(column|post|pillar|pilaster)\b|\b(building|structural|room|square|round)\s+(column|post|pillar)\b/i;
+const PLANT = /\bplants?\b|\btree\b(?!.*light)|\bficus\b|\bpalm\b|\bfloral\b|\bgreenery\b|\bfern\b|\btopiary\b/i;
+
+const RACK = /\brack\b|\bamp\s*rack|\bshock\s*(mount|rack)|\bgator\b|\bskb\b/i;
+const STAGE_BOX = /\bstage\s*box|\bsnake\b|\bdante\s*box|\bi\/?o\s*box|\brio\d/i;
+const MIC_STAND = /\bmic(rophone)?\s*stand|\bboom\s*stand|\bboom\b/i;
+
+/** Soft seating for stage panels and lounges. */
+const LOUNGE = /\bsofa\b|\bcouch\b|love\s*seat|\bsettee\b|\blounge\b|\bclub\s*chair|\barm\s*chair|\boversize\s*chair/i;
+
+/** Downstage / confidence monitors: floor wedges that face the stage. */
+const CONFIDENCE = /\bconfidence\b|\bdsm\b|down\s*stage\s*monitor|\bfloor\s*monitor|\bcomfort\s*monitor|\bprompter\s*monitor/i;
 
 export interface RecipeInput {
   name: string;
@@ -27,6 +41,8 @@ export interface RecipeInput {
   outline?: Array<[number, number]>;
   /** Height for flown gear when nothing else says, metres. */
   trim?: number;
+  /** Room ceiling, metres: building columns run up to it. */
+  ceiling?: number;
 }
 
 /** Height the name gives, in metres, or null. */
@@ -36,6 +52,14 @@ export function heightFromName(name: string): number | null {
 }
 
 export function gearKind(name: string): GearKind {
+  if (CONFIDENCE.test(name)) return 'confidence-monitor';
+  if (LOUNGE.test(name)) return 'chair';
+  if (BUILDING_COLUMN.test(name) && !COLUMN_SPEAKER.test(name)) return 'column';
+  if (PLANT.test(name)) return 'plant';
+  if (LINE_ARRAY.test(name) || COLUMN_SPEAKER.test(name)) return 'speaker';
+  if (STAGE_BOX.test(name)) return 'stage-box';
+  if (MIC_STAND.test(name)) return 'mic-stand';
+  if (RACK.test(name)) return 'rack';
   const c = elevationCategory(name);
   return c === 'not-drawn' ? 'generic' : c;
 }
@@ -73,7 +97,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       stairs(k, w, d, heightFromName(name) ?? 24 * IN);
       return true;
     case 'podium':
-      podium(k, w, d);
+      podium(k, w, d, name);
       return true;
     case 'screen':
       screen(k, w, d, name);
@@ -81,8 +105,22 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
     case 'flat-panel':
       flatPanel(k, w, d);
       return true;
+    case 'confidence-monitor':
+      confidenceMonitor(k, w, d);
+      return true;
+    case 'rack':
+      rackCase(k, w, d, name);
+      return true;
+    case 'stage-box':
+      stageBox(k, w, d);
+      return true;
+    case 'mic-stand':
+      micStand(k, w, d);
+      return true;
     case 'speaker':
-      speaker(k, w, d);
+      if (LINE_ARRAY.test(name)) lineArray(k, w, d, name, input.trim ?? 16 * FT);
+      else if (COLUMN_SPEAKER.test(name)) columnSpeaker(k, w, d, name);
+      else speaker(k, w, d);
       return true;
     case 'subwoofer':
       subwoofer(k, w, d);
@@ -131,6 +169,12 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
     case 'person':
       person(k);
       return true;
+    case 'column':
+      buildingColumn(k, input);
+      return true;
+    case 'plant':
+      plant(k, w, d, name);
+      return true;
     default:
       generic(k, input);
       return true;
@@ -140,6 +184,8 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
 /* ------------------------------------------------------------------ */
 
 function chair(k: Kit, w: number, d: number, name: string): void {
+  if (LOUNGE.test(name)) return lounge(k, w, d, name);
+  if (/\bstool\b|\bbar\s*chair|\bhigh\s*chair|\bcounter\s*chair/i.test(name)) return stool(k, w, d, name);
   const chiavari = /chiavari/i.test(name);
   const frame = chiavari ? 'metal:gold' : 'metal:chrome';
   const pad = /white/i.test(name) ? 'fabric:ivory' : chiavari ? 'fabric:ivory' : 'fabric:charcoal';
@@ -167,6 +213,49 @@ function chair(k: Kit, w: number, d: number, name: string): void {
       k.cushion(cw - 0.06, back - seat - 0.12, 0.05, { mat: pad, puff: 5 }),
     );
   }
+}
+
+/**
+ * Club chair or sofa, as set on stage for panels: box cushions, low arms and
+ * short chrome feet. Light upholstery unless the name says otherwise. The
+ * plan footprint is the whole piece; seats are split every 24″ or so.
+ */
+function lounge(k: Kit, w: number, d: number, name: string): void {
+  const dark = /\bblack\b|\bbrown\b|\bleather\b(?!.*white)|\bgr[ae]y\b|\bcharcoal\b/i.test(name) && !/white|ivory|cream/i.test(name);
+  const pad = dark ? 'satin:#2a2523' : 'satin:#efece6';
+  const feet = 4 * IN;
+  const seat = 17 * IN;
+  const back = 31 * IN;
+  const arm = Math.min(7 * IN, w * 0.18);
+  const arms = 24 * IN;
+  // Base and frame.
+  k.box(w, seat - feet - 0.1, d, { at: [0, feet, 0], mat: pad, r: 0.03 });
+  k.mirrorX((k) => {
+    k.box(arm, arms - feet, d, { at: [w / 2 - arm / 2, feet, 0], mat: pad, r: 0.04 });
+    k.cyl(0.015, feet, { at: [w / 2 - 0.06, 0, d / 2 - 0.06], mat: 'metal:chrome' });
+    k.cyl(0.015, feet, { at: [w / 2 - 0.06, 0, -d / 2 + 0.06], mat: 'metal:chrome' });
+  });
+  k.box(w, back - feet, 7 * IN, { at: [0, feet, -d / 2 + 3.5 * IN], mat: pad, r: 0.04 });
+  // Seat cushions.
+  const inner = w - 2 * arm;
+  const n = Math.max(1, Math.round(inner / (26 * IN)));
+  const cw = inner / n;
+  k.array(n, [cw, 0, 0], (k) => k.cushion(cw - 0.01, 0.13, d - 7 * IN - 0.02, { at: [0, seat - 0.1, 3.5 * IN], mat: pad, puff: 4 }));
+}
+
+/** Bar stool for stage panels: 30″ seat on a chrome frame with a foot ring. */
+function stool(k: Kit, w: number, d: number, name: string): void {
+  const frame = 'metal:chrome';
+  const pad = /white/i.test(name) ? 'satin:#efece6' : 'satin:#1d1d1d';
+  const seat = 30 * IN;
+  const r = Math.min(w, d) / 2 - 0.02;
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+    k.rod([sx * r * 0.9, 0, sz * r * 0.9], [sx * r * 0.55, seat - 0.04, sz * r * 0.55], 0.01, { mat: frame });
+  }
+  k.box(r * 1.5, 0.012, 0.012, { at: [0, 0.3, r * 0.75], mat: frame });
+  k.box(r * 1.5, 0.012, 0.012, { at: [0, 0.3, -r * 0.75], mat: frame });
+  k.cushion(r * 1.6, 0.07, r * 1.6, { at: [0, seat - 0.05, 0], mat: pad, puff: 5 });
+  k.group({ at: [0, seat + 0.05, -r * 0.7], rot: [-10, 0, 0] }, (k) => k.cushion(r * 1.5, 0.28, 0.05, { mat: pad, puff: 5 }));
 }
 
 /** Linen to the floor, as most event rounds are dressed. Cocktail rounds stand at 42″. */
@@ -255,20 +344,43 @@ function stairs(k: Kit, w: number, d: number, h: number): void {
   k.rod([x, rail, d / 2 - 0.05], [x, h + rail, -d / 2 + 0.05], 0.016, { mat: 'metal:silver' });
 }
 
-function podium(k: Kit, w: number, d: number): void {
+function podium(k: Kit, w: number, d: number, name = ''): void {
   const pw = w;
   const pd = d;
   const h = 46 * IN;
+  if (/acrylic|plexi|lucite|clear|glass|modern/i.test(name)) {
+    // Modern lectern: clear base plate and front panel between two brushed
+    // aluminium half-round columns, under an overhanging clear reading top.
+    const glass = 'glass:#dfe8ee';
+    const colR = Math.min(0.06, pw * 0.09);
+    k.box(pw, 0.02, pd, { mat: glass, r: 0.004 });
+    // Columns stand mid-depth on the base, as the side view shows.
+    k.mirrorX((k) => k.cyl(colR, h - 0.06, { at: [pw / 2 - colR - 0.04, 0.02, 0], mat: 'metal:aluminium' }));
+    k.box(pw - 2 * colR - 0.1, h - 0.12, 0.015, { at: [0, 0.04, colR * 0.4], mat: glass });
+    k.box(pw - 2 * colR - 0.1, 0.03, 0.03, { at: [0, 0.04, 0], mat: 'metal:aluminium' });
+    // Reading top: high edge toward the audience (+z), a lip on the low edge
+    // where the speaker stands; it overhangs the columns all round.
+    k.group({ at: [0, h - 0.04, 0], rot: [-14, 0, 0] }, (k) => {
+      k.box(pw + 0.12, 0.02, pd * 0.8, { mat: glass });
+      k.box(pw + 0.12, 0.05, 0.02, { at: [0, 0, -pd * 0.4], mat: glass });
+      k.group({ at: [0, 0.02, 0.02], rot: [0, 0, 0] }, (k) => {
+        k.box(0.32, 0.015, 0.22, { mat: 'metal:silver', r: 0.004 }); // laptop base
+        k.group({ at: [0, 0.01, 0.11], rot: [-15, 0, 0] }, (k) => k.box(0.32, 0.22, 0.008, { mat: 'satin:#3a3c40', r: 0.004 }));
+      });
+    });
+    k.cyl(0.004, 0.35, { at: [0.16, h, -0.04], mat: 'metal:black' });
+    return;
+  }
   k.box(pw, h - 0.06, pd, { mat: 'wood:walnut', r: 0.01 });
-  // Slanted reading top, high edge at the back.
-  k.group({ at: [0, h - 0.06, 0], rot: [12, 0, 0] }, (k) => k.box(pw + 0.04, 0.03, pd + 0.06, { mat: 'wood:walnut' }));
+  // Slanted reading top, high edge toward the audience (+z).
+  k.group({ at: [0, h - 0.06, 0], rot: [-12, 0, 0] }, (k) => k.box(pw + 0.04, 0.03, pd + 0.06, { mat: 'wood:walnut' }));
   k.box(pw - 0.1, h * 0.55, 0.01, { at: [0, h * 0.25, pd / 2], mat: 'satin:#3b3125' });
   // Gooseneck mic.
   k.tube(
     [
-      [0.12, h + 0.02, -0.05],
+      [0.12, h + 0.02, 0.05],
       [0.12, h + 0.2, 0.0],
-      [0.06, h + 0.3, 0.12],
+      [0.06, h + 0.3, -0.12],
     ],
     0.006,
     { mat: 'metal:black' },
@@ -307,6 +419,36 @@ function flatPanel(k: Kit, w: number, d: number): void {
   k.box(Math.min(pw * 0.6, 0.8), 0.04, Math.max(d, 0.5), { at: [0, 0, -0.06], mat: 'metal:black' });
 }
 
+/**
+ * A confidence monitor as crews set them downstage: a flat panel leaned back
+ * about 35 degrees from the floor on a low black wedge stand, the cloth-wrapped
+ * base hiding the cables. Its screen faces +z (toward the stage). The plan
+ * footprint is the panel's width by the wedge's depth.
+ */
+function confidenceMonitor(k: Kit, w: number, d: number): void {
+  const pw = Math.max(w, 0.5);
+  const ph = (pw * 9) / 16;
+  const tilt = 35; // degrees from the floor
+  const rad = (tilt * Math.PI) / 180;
+  const lift = 3 * IN; // bottom edge clear of the carpet
+  const run = ph * Math.cos(rad); // floor depth the panel covers
+  const rise = ph * Math.sin(rad);
+  const back = Math.max(d, run + 0.08) / 2;
+  // Panel: bottom edge toward the stage (+z), top edge back and up.
+  k.group({ at: [0, lift + rise / 2, back - run / 2 - 0.03], rot: [-(90 - tilt), 0, 0] }, (k) => {
+    k.box(pw, ph, 0.05, { at: [0, -ph / 2, 0], mat: 'satin:black', r: 0.006 });
+    k.box(pw - 0.03, ph - 0.03, 0.004, { at: [0, -ph / 2 + 0.015, 0.026], mat: 'screen:#2a3f63', r: 0 });
+  });
+  // Wedge stand behind the panel, wrapped in black cloth: a sloped back
+  // under the panel and an upright at the rear.
+  k.group({ at: [0, lift + rise / 2 - 0.03, back - run / 2 - 0.08], rot: [-(90 - tilt), 0, 0] }, (k) => {
+    k.box(pw * 0.86, ph * 0.94, 0.05, { at: [0, -ph * 0.47, 0], mat: 'fabric:#141414', r: 0.01 });
+  });
+  k.box(pw * 0.86, lift + rise * 0.9, 0.04, { at: [0, 0, back - run - 0.06], mat: 'fabric:#141414', r: 0.008 });
+  // Foot rail at the front lip.
+  k.box(pw * 0.92, lift, 0.05, { at: [0, 0, back - 0.03], mat: 'metal:black', r: 0.004 });
+}
+
 function speakerCabinet(k: Kit, w: number, h: number, d: number): void {
   k.box(w, h, d, { mat: 'satin:black', r: 0.012 });
   k.box(w - 0.02, h - 0.02, 0.005, { at: [0, 0.01, d / 2], mat: 'matte:#26282b', r: 0.002 });
@@ -328,6 +470,88 @@ function speaker(k: Kit, w: number, d: number): void {
   const pole = 60 * IN - ch * 0.3;
   k.tripod(pole, Math.min(1.1, Math.max(cw, cd) * 2.4));
   k.group({ at: [0, pole, 0] }, (k) => speakerCabinet(k, cw, ch, cd));
+}
+
+/**
+ * Line-array hang (Kiva style): a rigging frame at trim, boxes below it, each
+ * turned down a little more than the last so the hang curves into a J. The
+ * plan footprint is one box; its front faces +z.
+ */
+function lineArray(k: Kit, w: number, d: number, name: string, trim: number): void {
+  const u = IN / UNITS_PER_INCH;
+  const a = lineArrayHang(w / u, d / u, name, trim / u);
+  const boxH = a.boxH * u;
+  const top = a.top * u;
+  if (a.stacked) subwoofer(k, w, d);
+  // Frame and pick-up chain.
+  k.box(w + 0.04, 0.04, d + 0.04, { at: [0, top, 0], mat: 'metal:black', r: 0.004 });
+  if (!a.stacked) k.cyl(0.008, Math.max(0.3, trim + 3 * FT - top), { at: [0, top + 0.04, 0], mat: 'metal:grey' });
+  // Each box hangs from the back edge of the one above.
+  const hang = (k: Kit, i: number): void => {
+    if (i >= a.boxes) return;
+    k.group({ rot: [a.splay[i]!, 0, 0] }, (k) => {
+      k.box(w, boxH - 0.006, d, { at: [0, -boxH, 0], mat: 'satin:black', r: 0.006 });
+      k.box(w - 0.02, boxH - 0.026, 0.004, { at: [0, -boxH + 0.01, d / 2], mat: 'matte:#26282b', r: 0.002 });
+      k.mirrorX((k) => k.box(0.012, boxH * 0.9, d * 0.6, { at: [w / 2 + 0.006, -boxH * 0.95, -d * 0.1], mat: 'metal:black' }));
+      k.group({ at: [0, -boxH, 0] }, (k) => hang(k, i + 1));
+    });
+  };
+  k.group({ at: [0, top, 0] }, (k) => hang(k, 0));
+}
+
+/**
+ * Rolling shock-mount rack: moulded shell with rounded corners, rack rails and
+ * a few units showing at the front, on casters. Height from the name ("8U",
+ * or a height), else about 30″.
+ */
+function rackCase(k: Kit, w: number, d: number, name: string): void {
+  const ru = /(\d{1,2})\s*-?\s*(?:ru|u)\b/i.exec(name);
+  const h = heightFromName(name) ?? (ru ? Number(ru[1]) * 1.75 * IN + 9 * IN : 30 * IN);
+  const caster = 3.5 * IN;
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+    k.cyl(0.03, caster, { at: [sx * (w / 2 - 0.07), 0, sz * (d / 2 - 0.07)], mat: 'rubber:#222' });
+  }
+  k.box(w, h - caster, d, { at: [0, caster, 0], mat: 'satin:#18191b', r: 0.05 });
+  // Front opening, rails and units.
+  const fw = Math.min(19 * IN, w - 0.08);
+  const fh = h - caster - 0.12;
+  k.box(fw + 0.02, fh, 0.01, { at: [0, caster + 0.06, d / 2 - 0.004], mat: 'matte:#0c0c0d', r: 0 });
+  const units = Math.max(1, Math.floor(fh / (1.75 * IN * 2)));
+  k.array(units, [0, 2 * 1.75 * IN, 0], (k) => k.box(fw - 0.02, 2 * 1.75 * IN - 0.006, 0.006, { at: [0, caster + 0.07, d / 2 + 0.003], mat: 'metal:graphite', r: 0.002 }));
+  k.mirrorX((k) => k.box(0.02, 0.05, d * 0.5, { at: [w / 2 + 0.005, h * 0.6, 0], mat: 'rubber:#111', r: 0.008 }));
+}
+
+/** Stage box / snake head: a small steel box of connectors on the floor. */
+function stageBox(k: Kit, w: number, d: number): void {
+  const h = Math.min(Math.max(Math.min(w, d) * 0.6, 4 * IN), 9 * IN);
+  k.box(w, h, d, { mat: 'metal:charcoal', r: 0.006 });
+  k.box(w - 0.03, h * 0.6, 0.004, { at: [0, h * 0.2, d / 2], mat: 'matte:#111', r: 0.002 });
+  k.array(Math.max(2, Math.floor((w - 0.04) / 0.035)), [0.035, 0, 0], (k) => k.cyl(0.011, 0.01, { at: [-(w - 0.06) / 2, h * 0.5, d / 2 + 0.004], rot: [90, 0, 0], mat: 'metal:silver' }));
+}
+
+/** Boom mic stand: tripod base, 4′ mast, boom out toward the front. */
+function micStand(k: Kit, w: number, d: number): void {
+  const mast = 44 * IN;
+  k.tripod(mast, Math.min(Math.max(Math.max(w, d), 0.4), 0.7));
+  k.cyl(0.02, 0.05, { at: [0, mast - 0.02, 0], mat: 'matte:black' }); // boom clutch
+  k.rod([0, mast - 0.06, -0.3], [0, mast + 0.16, 0.5], 0.006, { mat: 'metal:black' });
+  k.group({ at: [0, mast + 0.16, 0.5], rot: [110, 0, 0] }, (k) => k.cyl(0.013, 0.17, { mat: 'metal:black' }));
+}
+
+/** Column-array PA (EVOX style): the plan footprint is the sub; a spacer pole carries the slim column. */
+function columnSpeaker(k: Kit, w: number, d: number, name: string): void {
+  const u = IN / UNITS_PER_INCH;
+  const c = columnSpeakerSize(w / u, d / u, nameHeight(name));
+  const subH = c.subH * u;
+  const colW = c.colW * u;
+  const colBottom = c.colBottom * u;
+  const colTop = c.colTop * u;
+  speakerCabinet(k, w, subH, d);
+  k.box(0.035, colBottom - subH, 0.035, { at: [0, subH, 0], mat: 'satin:black', r: 0.004 });
+  k.group({ at: [0, colBottom, 0] }, (k) => {
+    k.box(colW, colTop - colBottom, colW * 1.15, { mat: 'satin:black', r: 0.006 });
+    k.box(colW - 0.008, colTop - colBottom - 0.02, 0.004, { at: [0, 0.01, colW * 0.575], mat: 'matte:#26282b', r: 0.002 });
+  });
 }
 
 function subwoofer(k: Kit, w: number, d: number): void {
@@ -529,6 +753,53 @@ function person(k: Kit): void {
 }
 
 /** Anything else: its plan outline stood up to the height its name gives (30″ otherwise). */
+/** A building column: its plan outline (square or round) runs to the ceiling, with a base and capital. */
+function buildingColumn(k: Kit, input: RecipeInput): void {
+  const h = heightFromName(input.name) ?? input.ceiling ?? 14 * FT;
+  const outline = input.outline && input.outline.length >= 3 ? input.outline : null;
+  const round = outline ? isRoundOutline(outline) : false;
+  const r = Math.min(input.w, input.d) / 2;
+  if (round) {
+    k.cyl(r + 0.015, 0.12, { mat: 'matte:#d9d6d0' });
+    k.cyl(r, h, { mat: 'matte:#ece9e3' });
+    k.cyl(r + 0.02, 0.1, { at: [0, h - 0.1, 0], mat: 'matte:#d9d6d0' });
+  } else {
+    if (outline) k.slab(outline, h, { mat: 'matte:#ece9e3' });
+    else k.box(input.w, h, input.d, { mat: 'matte:#ece9e3', r: 0.004 });
+    k.box(input.w + 0.03, 0.12, input.d + 0.03, { mat: 'matte:#d9d6d0', r: 0.004 });
+    k.box(input.w + 0.04, 0.1, input.d + 0.04, { at: [0, h - 0.1, 0], mat: 'matte:#d9d6d0', r: 0.004 });
+  }
+}
+
+function isRoundOutline(outline: Array<[number, number]>): boolean {
+  if (outline.length < 8) return false;
+  const cx = outline.reduce((a, p) => a + p[0], 0) / outline.length;
+  const cz = outline.reduce((a, p) => a + p[1], 0) / outline.length;
+  const rs = outline.map(([x, z]) => Math.hypot(x - cx, z - cz));
+  const mean = rs.reduce((a, b) => a + b, 0) / rs.length;
+  return rs.every((x) => Math.abs(x - mean) < mean * 0.08);
+}
+
+/** Potted plant: a planter and a leafy crown sized to the plan footprint; about 5′ unless the name says. */
+function plant(k: Kit, w: number, d: number, name: string): void {
+  const span = Math.max(Math.min(w, d), 0.3);
+  const h = heightFromName(name) ?? (/\btree\b|\bficus\b|\bpalm\b/i.test(name) ? 6 * FT : 4 * FT);
+  const pot = Math.min(span * 0.55, 0.45);
+  const potH = Math.min(pot * 1.1, 0.5);
+  k.lathe([[0.001, 0], [pot * 0.42, 0], [pot * 0.5, potH], [pot * 0.46, potH], [0.001, potH - 0.02]], { mat: 'satin:#2b2b2b' });
+  k.rod([0, potH - 0.02, 0], [0, h * 0.55, 0], 0.02, { mat: 'wood:walnut' });
+  const crown = span / 2;
+  const leaf = 'matte:#3d6b3a';
+  const blobs: Array<[number, number, number, number]> = [
+    [0, h - crown * 0.8, 0, crown * 0.8],
+    [crown * 0.45, h - crown * 1.3, crown * 0.2, crown * 0.6],
+    [-crown * 0.4, h - crown * 1.2, -crown * 0.25, crown * 0.65],
+    [crown * 0.1, h - crown * 1.5, -crown * 0.45, crown * 0.55],
+    [-crown * 0.2, h - crown * 1.6, crown * 0.45, crown * 0.5],
+  ];
+  for (const [x, y, z, r] of blobs) k.sphere(r, { at: [x, Math.max(y, potH + r * 0.6) - r, z], mat: leaf, squash: 0.85 });
+}
+
 function generic(k: Kit, input: RecipeInput): void {
   const h = heightFromName(input.name) ?? 30 * IN;
   const outline = input.outline && input.outline.length >= 3 ? input.outline : null;
