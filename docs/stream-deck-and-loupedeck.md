@@ -25,7 +25,7 @@ VenueDraft quits, each deck goes back to what it showed before. The buttons
 are also in the **VenueDraft** group of the action list.
 
 The first time, Stream Deck may ask **Install Profile(s)?**. Click Install.
-(1.4.1 renamed the profiles "VenueDraft XL", "VenueDraft" and "VenueDraft
+(After 1.4.0 the profiles are named "VenueDraft XL", "VenueDraft" and "VenueDraft
 Mini"; you can delete the old "Groundplan" ones.)
 
 ### Pages that follow what you're doing
