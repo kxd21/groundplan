@@ -27,14 +27,13 @@ import { join } from 'node:path';
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../shell/control-surface.js';
 
 /**
- * Loupedeck's own device folder names for the CT and the Live (both have 12
- * touch keys, 6 knobs and 8 round buttons; the CT adds a wheel and 12 square
- * buttons). Which number is which is not documented, so both get the same
- * layout.
+ * Loupedeck's own device folder names. Loupedeck20 is the Live (seen on a real
+ * Live); Loupedeck30 is the CT. Both have 12 touch keys, 6 knobs and 8 round
+ * buttons, and the CT adds a wheel and 12 square buttons, so one layout fits both.
  */
 export const LOUPEDECK_DEVICES = {
-  Loupedeck20: 'Loupedeck',
-  Loupedeck30: 'Loupedeck',
+  Loupedeck20: 'Loupedeck Live',
+  Loupedeck30: 'Loupedeck CT',
 } as const;
 export type LoupedeckDevice = keyof typeof LOUPEDECK_DEVICES;
 
