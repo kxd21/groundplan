@@ -45,6 +45,22 @@ export function streamDeckInstalled(home: string, platform: NodeJS.Platform): bo
   return candidates.some((path) => existsSync(path));
 }
 
+/**
+ * Stream Deck names a page's folder after the page UUID: its 128 bits shifted
+ * left by 2, written as 26 base-32 digits (0-9, A-W without U), then "Z".
+ * Any other name loads as "no pages" and the whole import fails.
+ */
+export function profilePageFolder(pageId: string): string {
+  const alphabet = '0123456789ABCDEFGHIJKLMNOPQRSTVW';
+  let n = BigInt(`0x${pageId.replace(/-/g, '')}`) << 2n;
+  let out = '';
+  for (let i = 0; i < 26; i++) {
+    out = alphabet[Number(n & 31n)] + out;
+    n >>= 5n;
+  }
+  return `${out}Z`;
+}
+
 /** Stream Deck versions have four parts. */
 export function streamDeckVersion(appVersion: string): string {
   const parts = appVersion

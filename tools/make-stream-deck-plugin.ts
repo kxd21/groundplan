@@ -14,7 +14,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { dirname, join } from 'node:path';
 
 import { CONTROL_SURFACE_ACTIONS } from '../src/shell/control-surface.js';
-import { buildStreamDeckPlugin, zip } from '../src/main/stream-deck.js';
+import { buildStreamDeckPlugin, profilePageFolder, zip } from '../src/main/stream-deck.js';
 
 const root = join(__dirname, '..');
 const pluginDir = join(root, 'resources', 'stream-deck', 'com.groundplan.controls.sdPlugin');
@@ -121,7 +121,6 @@ interface ProfileLayout {
   /** Fixed ids so the generated file is the same every time. */
   profileId: string;
   pageId: string;
-  pageFolder: string;
 }
 
 const PROFILE_LAYOUTS: ProfileLayout[] = [
@@ -135,7 +134,6 @@ const PROFILE_LAYOUTS: ProfileLayout[] = [
     ],
     profileId: '6F1C2B7E-3A41-4C2D-9B6E-0D5A8E1F4C21',
     pageId: '2b0f7c9e-5d1a-4e3b-8c6f-91a4d7e2b305',
-    pageFolder: 'G7P0XL1PAGE2B0F7C9E5D1A4E3Z',
   },
   {
     name: 'Groundplan',
@@ -148,7 +146,6 @@ const PROFILE_LAYOUTS: ProfileLayout[] = [
     ],
     profileId: '9A3E5D10-7B2C-4F61-A8D4-3C7E1B9F0A52',
     pageId: '7e4d1a2b-9c3f-4b8e-a1d6-5f2c8e0b9a47',
-    pageFolder: 'G7P0SD1PAGE7E4D1A2B9C3F4B8Z',
   },
   {
     name: 'Groundplan Mini',
@@ -160,7 +157,6 @@ const PROFILE_LAYOUTS: ProfileLayout[] = [
     ],
     profileId: 'C4B2E8F1-0D6A-4E39-B7C5-2A9F1E6D3B84',
     pageId: 'd3a9e6b1-2f7c-4a0d-9e5b-8c1f4a7d2e60',
-    pageFolder: 'G7P0MN1PAGED3A9E6B12F7C4A0Z',
   },
 ];
 
@@ -208,10 +204,10 @@ function profileFile(layout: ProfileLayout): Buffer {
       }),
     },
     { name: `${root}/Profiles/`, data: empty },
-    { name: `${root}/Profiles/${layout.pageFolder}/`, data: empty },
-    { name: `${root}/Profiles/${layout.pageFolder}/Images/`, data: empty },
+    { name: `${root}/Profiles/${profilePageFolder(layout.pageId)}/`, data: empty },
+    { name: `${root}/Profiles/${profilePageFolder(layout.pageId)}/Images/`, data: empty },
     {
-      name: `${root}/Profiles/${layout.pageFolder}/manifest.json`,
+      name: `${root}/Profiles/${profilePageFolder(layout.pageId)}/manifest.json`,
       data: json({ Controllers: [{ Actions: actions, Type: 'Keypad' }], Icon: '', Name: '' }),
     },
   ]);

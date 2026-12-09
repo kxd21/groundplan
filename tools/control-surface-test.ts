@@ -30,6 +30,7 @@ import {
   buildStreamDeckPlugin,
   installedStreamDeckPluginVersion,
   installStreamDeckPluginFolder,
+  profilePageFolder,
   streamDeckVersion,
 } from '../src/main/stream-deck.js';
 
@@ -147,6 +148,9 @@ function unzip(buffer: Buffer): Map<string, Buffer> {
 }
 
 await test('bundled profiles: one per deck size, every key a Groundplan button', () => {
+  // Page folder names checked against profiles made by Elgato's own app.
+  assert.equal(profilePageFolder('61d1eb3b-6084-425d-8886-8cf121c1b061'), 'C78VMER0GH15R246HJOI3GDGC4Z');
+  assert.equal(profilePageFolder('44bbdee2-49c7-4fa1-9946-d47f3bd6e582'), '8ITTTOI9OT7Q36A6QHWJNLN5G8Z');
   const manifest = JSON.parse(readFileSync(join(pluginDir, 'manifest.json'), 'utf8'));
   assert.deepEqual(manifest.ApplicationsToMonitor, { mac: ['com.groundplan.app'], windows: ['Groundplan.exe'] });
   assert.deepEqual(
@@ -161,6 +165,8 @@ await test('bundled profiles: one per deck size, every key a Groundplan button',
     assert.equal(topManifest.InstalledByPluginUUID, 'com.groundplan.controls');
     assert.equal(topManifest.Pages.Pages.length, 1);
     const page = [...entries.keys()].find((name) => /\/Profiles\/[^/]+\/manifest\.json$/.test(name))!;
+    // Stream Deck finds the page only under its encoded folder name.
+    assert.equal(page.split('/').at(-2), profilePageFolder(topManifest.Pages.Pages[0]), profile.Name);
     const actions = JSON.parse(entries.get(page)!.toString('utf8')).Controllers[0].Actions;
     const keys = Object.values(actions) as Array<{ UUID: string }>;
     assert.ok(keys.length >= 6, profile.Name);
