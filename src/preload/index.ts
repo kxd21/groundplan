@@ -44,6 +44,8 @@ export interface PlaceMoveOverlapOptions {
   pivot?: { x: number; y: number };
   /** Duplicate only: mirror the copy and put its nearest joint on this point. */
   mirrorAt?: { x: number; y: number };
+  /** Move only: neighbouring wall corners that follow, so corners stay joined. */
+  stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
 }
 
 export interface EditReply {
