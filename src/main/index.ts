@@ -8192,6 +8192,10 @@ function seedSeatingTemplate(
           } else if (result.reason && !reasons.includes(result.reason)) reasons.push(result.reason);
         }
 
+        if (kind === 'move' && touched > 0 && options?.stretch?.length) {
+          stretchJoinedCorners(s, options.stretch, new Set(expanded), moveDx, moveDy);
+        }
+
         if (kind === 'delete' && touched > 0) {
           pruneObjectLinks(targets.map((n) => n.id));
         }
@@ -8581,6 +8585,50 @@ function seedSeatingTemplate(
     }
     return info;
   });
+
+  /**
+   * Carries the corners of neighbouring walls along with a moved wall, so the
+   * walls stay joined. Only plain free lines and polylines are stretched, and
+   * only a corner that is still where the renderer saw it; anything else is
+   * left alone rather than bent somewhere unexpected.
+   */
+  function stretchJoinedCorners(
+    s: Session,
+    ends: NonNullable<PlaceMoveOverlapOptions['stretch']>,
+    moved: Set<number>,
+    dx: number,
+    dy: number,
+  ): void {
+    const byNode = new Map<number, typeof ends>();
+    for (const end of ends) {
+      if (![end.nodeId, end.selectId, end.pointIndex, end.x, end.y].every(Number.isFinite)) continue;
+      if (moved.has(end.selectId) || moved.has(end.nodeId)) continue;
+      const list = byNode.get(end.nodeId);
+      if (list) list.push(end);
+      else byNode.set(end.nodeId, [end]);
+    }
+    for (const [nodeId, list] of byNode) {
+      const node = s.index.byId.get(nodeId);
+      if (!node || s.index.shared.has(node)) continue;
+      if (node.cls !== 'RVSegmentLine' && node.cls !== 'RVSegmentPoly') continue;
+      const primitive = s.scene.primitives.find((p) => p.nodeId === nodeId && !p.owner);
+      if (!primitive) continue;
+      const next = node.points.map((point) => ({ ...point }));
+      let changed = false;
+      for (const end of list) {
+        const i = end.pointIndex;
+        if (!Number.isInteger(i) || i < 0 || i >= next.length || i * 2 + 1 >= primitive.pts.length) continue;
+        // The scene is in plan coordinates; the node may not be. Work in the
+        // node's own frame through the offset between the two.
+        const offsetX = primitive.pts[i * 2]! - node.points[i]!.x;
+        const offsetY = primitive.pts[i * 2 + 1]! - node.points[i]!.y;
+        if (Math.hypot(primitive.pts[i * 2]! - end.x, primitive.pts[i * 2 + 1]! - end.y) > 1) continue;
+        next[i] = { x: end.x + dx - offsetX, y: end.y + dy - offsetY };
+        changed = true;
+      }
+      if (changed) setPoints(s.loaded.document, node, next);
+    }
+  }
 
   handle(
     'edit:point-move',

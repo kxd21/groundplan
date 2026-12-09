@@ -42,6 +42,8 @@ export interface PlaceMoveOverlapOptions {
    * A drape section joined at one end swings about that joint.
    */
   pivot?: { x: number; y: number };
+  /** Move only: neighbouring wall corners that follow, so corners stay joined. */
+  stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
 }
 
 export interface EditReply {

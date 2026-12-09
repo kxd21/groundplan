@@ -1,5 +1,6 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
 import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
+import type { JoinedEnd } from './wall-joins.js';
 import './update-progress.css';
 import {
   useCallback,
@@ -3598,10 +3599,12 @@ export function App() {
   );
 
   const moveSelection = useCallback(
-    async (dx: number, dy: number) => {
+    async (dx: number, dy: number, joined?: JoinedEnd[]) => {
       if (!selectedIds.length) return;
+      // Walls that met the moved one at a corner stretch to stay joined.
+      const stretch = joined?.map(({ nodeId, selectId, pointIndex, x, y }) => ({ nodeId, selectId, pointIndex, x, y }));
       applied(
-        (await api.batch('move', selectedIds, dx, dy, { allowOverlap: true })) as {
+        (await api.batch('move', selectedIds, dx, dy, { allowOverlap: true, stretch })) as {
           ok: boolean;
           reason?: string;
           doc?: Doc;

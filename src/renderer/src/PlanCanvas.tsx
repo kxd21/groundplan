@@ -49,6 +49,7 @@ import {
   type TransformFrame,
 } from './transform-handles.js';
 import { distanceToSegment, hitTest, hitTestCandidates } from './plan-hit.js';
+import { findJoinedEnds, stretchedPoints, wallBodyUnder, type JoinedEnd, type JoinPrimitive } from './wall-joins.js';
 import {
   frameToScreen,
   normalizeDegrees,
@@ -174,7 +175,11 @@ interface Props {
   /** Linked stack set for the current selection (parent + children). */
   stackSet?: Array<{ id: number; name: string; elevation: number; kind: string }> | null;
   /** Fired once a drag ends, with the total movement in logical units. */
-  onMoveSelection: (dx: number, dy: number) => void;
+  /**
+   * Commit a drag of the selection. `joined` lists corners of neighbouring
+   * walls that follow the drag, so walls that met at a corner stay joined.
+   */
+  onMoveSelection: (dx: number, dy: number, joined?: JoinedEnd[]) => void;
   /**
    * A selection drag was let go outside this window. The caller can hand the
    * items to whichever plan window is under that screen point.
@@ -585,7 +590,23 @@ export function PlanCanvas({
    * menu entirely than to get this right.
    */
   const rightPressRef = useRef<{ x: number; y: number; moved: number } | null>(null);
-  const moveRef = useRef<{ startX: number; startY: number } | null>(null);
+  const moveRef = useRef<{
+    startX: number;
+    startY: number;
+    /** What is being dragged; the selection prop can lag a render behind. */
+    ids?: number[];
+    /** Corners of neighbouring walls that follow, worked out on the first move. */
+    joined?: JoinedEnd[];
+    /** Snap targets without those neighbours, which are moving too. */
+    snapBounds?: Map<number, Bounds>;
+    snapFeats?: SnapFeatures;
+  } | null>(null);
+  /**
+   * A press with the Line tool on the body of an existing wall. It stays a
+   * click (the start of a new line) unless it drags, and then it moves that
+   * wall instead of drawing a second one over it.
+   */
+  const wallGrabRef = useRef<{ id: number; clientX: number; clientY: number; plan: PlanPoint; resolved: PlanPoint } | null>(null);
   const pointMoveRef = useRef<{
     pathNodeId: number;
     pointIndex: number;
@@ -839,6 +860,15 @@ export function PlanCanvas({
         })),
       ),
     }),
+    [prepared, visibleLayers],
+  );
+
+  /** Visible drawn geometry, for keeping wall corners joined on a drag. */
+  const joinPrimitives = useMemo<JoinPrimitive[]>(
+    () =>
+      prepared
+        .filter((item) => visibleLayers.has(item.primitive.discipline))
+        .map((item) => item.primitive),
     [prepared, visibleLayers],
   );
 
@@ -1261,18 +1291,31 @@ export function PlanCanvas({
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
+    // Neighbouring walls stretch live while a wall they meet is dragged.
+    const joinedNow = nudge ? moveRef.current?.joined : undefined;
+    const stretchByPrimitive = new Map<number, JoinedEnd[]>();
+    for (const end of joinedNow ?? []) {
+      const list = stretchByPrimitive.get(end.primitiveId);
+      if (list) list.push(end);
+      else stretchByPrimitive.set(end.primitiveId, [end]);
+    }
+
     for (const item of prepared) {
-      const p = item.primitive;
+      const stretch = nudge ? stretchByPrimitive.get(item.primitive.id) : undefined;
+      const p = stretch
+        ? { ...item.primitive, pts: stretchedPoints(item.primitive.pts, stretch, nudge!.dx, nudge!.dy) }
+        : item.primitive;
       if (!visibleLayers.has(p.discipline)) continue;
       const isSelected = selectionSet.has(p.selectId);
       const isIsolatedOut = focusSet != null && !focusSet.has(p.selectId);
       const ox = isSelected && nudge ? nudge.dx : 0;
       const oy = isSelected && nudge ? nudge.dy : 0;
       if (
-        item.maxX + ox < viewport.minX - viewportPad ||
-        item.minX + ox > viewport.maxX + viewportPad ||
-        item.maxY + oy < viewport.minY - viewportPad ||
-        item.minY + oy > viewport.maxY + viewportPad
+        !stretch &&
+        (item.maxX + ox < viewport.minX - viewportPad ||
+          item.minX + ox > viewport.maxX + viewportPad ||
+          item.maxY + oy < viewport.minY - viewportPad ||
+          item.minY + oy > viewport.maxY + viewportPad)
       ) {
         continue;
       }
@@ -2111,6 +2154,27 @@ export function PlanCanvas({
       !grabArmedSelection
     ) {
       const resolved = resolveToolPoint(e, spanFrom);
+      // Line tool, no line started, pressing the middle of a wall that is
+      // already there: hold off. A drag moves that wall; a plain click still
+      // starts a line here. Corners are left alone, because starting the next
+      // wall from the last one's corner is how a run of walls is drawn.
+      if (
+        pointerMode.mode === 'span' &&
+        pointerMode.preview === 'line' &&
+        !spanFrom &&
+        editable &&
+        !e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey
+      ) {
+        const at = toPlan(e);
+        const wall = wallBodyUnder(joinPrimitives, at, 6 / view.scale, 12 / view.scale, lockedIds);
+        if (wall != null) {
+          wallGrabRef.current = { id: wall, clientX: e.clientX, clientY: e.clientY, plan: at, resolved };
+          dragSpanRef.current = null;
+          return;
+        }
+      }
       // Pressing with a two-click tool and no start point yet also lets the
       // user drag the shape out: the release becomes the second click.
       dragSpanRef.current =
@@ -2164,7 +2228,7 @@ export function PlanCanvas({
           `${cycle.index + 1} of ${cycle.ids.length} under cursor · ${name}`,
         );
         if (editable && next.length && pointerMode.mode !== 'direct-select' && !e.shiftKey) {
-          moveRef.current = { startX: x, startY: y };
+          moveRef.current = { startX: x, startY: y, ids: next };
           setNudge({ dx: 0, dy: 0 });
         }
         return;
@@ -2186,7 +2250,7 @@ export function PlanCanvas({
         stackCycleRef.current = null;
 
         if (editable && next.length && pointerMode.mode !== 'direct-select') {
-          moveRef.current = { startX: x, startY: y };
+          moveRef.current = { startX: x, startY: y, ids: next };
           setNudge({ dx: 0, dy: 0 });
           return;
         }
@@ -2376,6 +2440,15 @@ export function PlanCanvas({
       return;
     }
 
+    const grab = wallGrabRef.current;
+    if (grab && Math.hypot(e.clientX - grab.clientX, e.clientY - grab.clientY) > DRAG_TO_DRAW_PX) {
+      wallGrabRef.current = null;
+      measureClickRef.current = null;
+      onSelect([grab.id]);
+      moveRef.current = { startX: grab.plan.x, startY: grab.plan.y, ids: [grab.id] };
+      setNudge({ dx: 0, dy: 0 });
+    }
+
     const band = marqueeRef.current;
     if (band) {
       setMarquee({ x0: band.x0, y0: band.y0, x1: plan.x, y1: plan.y });
@@ -2385,19 +2458,32 @@ export function PlanCanvas({
     const moving = moveRef.current;
     if (moving) {
       const raw = { dx: plan.x - moving.startX, dy: plan.y - moving.startY };
+      if (!moving.joined) {
+        // Worked out once per drag: which neighbouring wall corners sit on a
+        // corner of what is moving, and so follow it. Those neighbours are
+        // moving too, so they stop being snap targets for this drag.
+        const ids = new Set(moving.ids ?? selection);
+        moving.joined = findJoinedEnds(joinPrimitives, ids, lockedIds, Math.min(3 / view.scale, 60));
+        if (moving.joined.length) {
+          const neighbours = new Set(moving.joined.map((end) => end.selectId));
+          moving.snapBounds = new Map([...objectBounds].filter(([id]) => !neighbours.has(id)));
+          moving.snapFeats = { segments: snapFeatures.segments.filter((seg) => !neighbours.has(seg.owner)) };
+        }
+      }
+      const dragIds = moving.ids ?? selection;
       // Drape locks end to end before anything else is considered: a
       // section's upright landing on the next section's upright is the whole
       // point of dragging it there. Alt and Command/Control drag past.
       const joint =
         scene && objectSnap && !e.altKey && !e.metaKey && !e.ctrlKey
-          ? snapDrapeJoints(jointItems, selection, raw, view.scale)
+          ? snapDrapeJoints(jointItems, dragIds, raw, view.scale)
           : null;
       const snapped = joint
         ? { dx: joint.dx, dy: joint.dy, guides: { points: [joint.joint], joints: [joint.joint] } as SnapGuides }
         : scene
         ? applySnap(
-            objectBounds,
-            selection,
+            moving.snapBounds ?? objectBounds,
+            dragIds,
             raw,
             snapStep,
             view.scale,
@@ -2406,7 +2492,7 @@ export function PlanCanvas({
             // Hold Command (Mac) or Control (Windows) to drag past nearby
             // things without catching on them; the grid still applies.
             { shift: e.shiftKey, alt: e.altKey, smartOff: e.metaKey || e.ctrlKey },
-            snapFeatures,
+            moving.snapFeats ?? snapFeatures,
           )
         : { ...raw, guides: {} };
       scheduleNudge({ dx: snapped.dx, dy: snapped.dy }, snapped.guides);
@@ -2514,6 +2600,15 @@ export function PlanCanvas({
     // and dragged past a few pixels ends where it is let go, the same as
     // clicking the opposite corner. A press that barely moves stays a click,
     // so click-click drawing works exactly as before.
+    if (wallGrabRef.current) {
+      // Pressed on a wall with the Line tool and let go without dragging:
+      // that was an ordinary click, so it starts a line there.
+      const grab = wallGrabRef.current;
+      wallGrabRef.current = null;
+      if (pointerMode.mode === 'span' && onCanvasClick) onCanvasClick(grab.resolved);
+      return;
+    }
+
     if (dragSpanRef.current) {
       const press = dragSpanRef.current;
       dragSpanRef.current = null;
@@ -2603,6 +2698,7 @@ export function PlanCanvas({
 
     if (moveRef.current) {
       const moved = nudge;
+      const joined = moveRef.current.joined;
       moveRef.current = null;
       setNudge(null);
       setGuides({});
@@ -2614,7 +2710,7 @@ export function PlanCanvas({
         onDragOutOfWindow(e.screenX, e.screenY);
       } else if (moved && Math.hypot(moved.dx, moved.dy) * view.scale > 3) {
         // Ignore the incidental movement of an ordinary click.
-        onMoveSelection(moved.dx, moved.dy);
+        onMoveSelection(moved.dx, moved.dy, joined?.length ? joined : undefined);
       }
     }
     panRef.current = null;
