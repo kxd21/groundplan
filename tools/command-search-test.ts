@@ -9,8 +9,9 @@ const check = (name: string, got: string, want: string | RegExp) => {
   console.log(`${ok ? 'ok ' : 'FAIL'} ${name} — ${got}`);
 };
 check('"rect" finds the Rectangle tool first', first('rect'), /Rectangle/);
-check('"dark" finds Settings', first('dark'), 'Settings');
-check('"theme" finds Settings', first('theme'), 'Settings');
+check('"dark" finds the light/dark switch', first('dark'), /light and dark interface/);
+check('"theme" finds the light/dark switch', first('theme'), /light and dark interface/);
+check('"metric" finds Settings', first('metric'), 'Settings');
 check('"undo" finds Undo', first('undo'), 'Undo');
 check('"rotate" finds a rotate command', first('rotate'), /Rotate|Turn/);
 check('Windows writes ⇧⌘O as Ctrl+Shift+O', formatShortcut('⇧⌘O', 'win32'), 'Ctrl+Shift+O');
