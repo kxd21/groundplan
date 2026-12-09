@@ -1348,6 +1348,15 @@ const api = {
     status?: ControlSurfaceStatus;
   }> => ipcRenderer.invoke('control-surface:save-loupedeck-profile'),
 
+  /** Saves every deck profile into Downloads/VenueDraft deck profiles and opens that folder. */
+  saveDeckProfiles: (): Promise<{
+    ok: boolean;
+    folder?: string;
+    streamDeck?: string[];
+    loupedeck?: string[];
+    reason?: string;
+  }> => ipcRenderer.invoke('control-surface:save-deck-profiles'),
+
   /** Shows the Stream Deck plugin file in Finder / Explorer. */
   revealStreamDeckPlugin: (): Promise<{ ok: boolean; file?: string }> =>
     ipcRenderer.invoke('control-surface:reveal-stream-deck'),

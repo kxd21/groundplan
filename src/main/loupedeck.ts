@@ -462,14 +462,8 @@ function serviceApp(platform: NodeJS.Platform): string | null {
   return candidates.find((path) => existsSync(path)) ?? null;
 }
 
-/**
- * Stops Logi Plugin Service, writes the VenueDraft profile, starts the service
- * again. Returns the folders written and whether the service is back up.
- */
-export async function installLoupedeckProfile(
-  home: string,
-  platform: NodeJS.Platform,
-): Promise<{ written: string[]; restarted: boolean }> {
+/** Stops Logi Plugin Service; returns whether it was running. */
+async function stopService(platform: NodeJS.Platform): Promise<boolean> {
   const wasRunning = await serviceRunning(platform);
   if (wasRunning) {
     if (platform === 'darwin') await run('/usr/bin/pkill', ['-x', 'LogiPluginService']);
@@ -481,7 +475,10 @@ export async function installLoupedeckProfile(
       await wait(500);
     }
   }
-  const written = writeLoupedeckProfile(home, platform);
+  return wasRunning;
+}
+
+async function startService(platform: NodeJS.Platform, wasRunning: boolean): Promise<boolean> {
   // Logi Options+ usually starts the service again by itself; give it a moment.
   for (let i = 0; i < 12 && !(await serviceRunning(platform)); i++) await wait(250);
   if (!(await serviceRunning(platform))) {
@@ -489,15 +486,113 @@ export async function installLoupedeckProfile(
     if (app && platform === 'darwin') await run('/usr/bin/open', ['-g', app]);
     else if (app && platform === 'win32') spawn(app, [], { detached: true, stdio: 'ignore' }).unref();
   }
-  let restarted = false;
   for (let i = 0; i < 40; i++) {
-    if (await serviceRunning(platform)) {
-      restarted = true;
-      break;
-    }
+    if (await serviceRunning(platform)) return true;
     await wait(250);
   }
-  return { written, restarted: restarted || !wasRunning };
+  return !wasRunning;
+}
+
+/**
+ * Stops Logi Plugin Service, writes the VenueDraft profile, starts the service
+ * again. Returns the folders written and whether the service is back up.
+ */
+export async function installLoupedeckProfile(
+  home: string,
+  platform: NodeJS.Platform,
+): Promise<{ written: string[]; restarted: boolean }> {
+  const wasRunning = await stopService(platform);
+  const written = writeLoupedeckProfile(home, platform);
+  return { written, restarted: await startService(platform, wasRunning) };
+}
+
+/**
+ * What a VenueDraft profile's buttons do, page by page: two profiles with the
+ * same fingerprint have the same layout, whatever else Loupedeck re-saved.
+ */
+export function loupedeckLayoutFingerprint(profile: unknown): string {
+  type Control = { pressAction?: unknown; rotateAction?: unknown };
+  type Page = { name?: unknown; controls?: Control[] };
+  const layout = (profile as { layout?: { layoutModes?: Array<{ touchPages?: Page[]; encoderPages?: Page[] }>; roundPage?: Page } })
+    ?.layout;
+  const mode = layout?.layoutModes?.[0];
+  const pages = (list: Page[] | undefined) =>
+    (list ?? []).map((page) => (page.controls ?? []).map((c) => [c.pressAction ?? null, c.rotateAction ?? null]));
+  return JSON.stringify([pages(mode?.touchPages), pages(mode?.encoderPages), pages(layout?.roundPage ? [layout.roundPage] : [])]);
+}
+
+/**
+ * VenueDraft profiles already in Loupedeck (installed or imported, whatever
+ * folder Loupedeck gave them) whose buttons differ from this version's.
+ */
+export function outdatedLoupedeckProfiles(
+  home: string,
+  platform: NodeJS.Platform,
+): Array<{ file: string; device: LoupedeckDevice }> {
+  const dir = logiPluginServiceDir(home, platform);
+  if (!dir) return [];
+  const out: Array<{ file: string; device: LoupedeckDevice }> = [];
+  for (const device of loupedeckDevices(home, platform)) {
+    const profiles = join(dir, 'Applications', device, appId(platform), 'Profiles');
+    let names: string[] = [];
+    try {
+      names = readdirSync(profiles);
+    } catch {
+      continue;
+    }
+    const want = loupedeckLayoutFingerprint(loupedeckProfileInfo(device, platform));
+    for (const name of names) {
+      const file = join(profiles, name, 'ProfileInfo.json');
+      try {
+        const current = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+        if (loupedeckLayoutFingerprint(current) !== want) out.push({ file, device });
+      } catch {
+        // Not a profile, or unreadable: leave it alone.
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Rewrites outdated profiles in place with this version's buttons, keeping
+ * each one's own id and name so Loupedeck still knows it. The caller stops
+ * the service first (it overwrites files it has open).
+ */
+export function rewriteLoupedeckProfiles(
+  targets: Array<{ file: string; device: LoupedeckDevice }>,
+  platform: NodeJS.Platform,
+): number {
+  let count = 0;
+  for (const { file, device } of targets) {
+    try {
+      const current = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>;
+      const next = loupedeckProfileInfo(device, platform);
+      for (const keep of ['name', 'displayName', 'packageName', 'packageVersion']) {
+        if (current[keep] !== undefined) next[keep] = current[keep];
+      }
+      const temp = `${file}.venuedraft.tmp`;
+      writeFileSync(temp, JSON.stringify(next));
+      renameSync(temp, file);
+      count++;
+    } catch {
+      // Skip one we cannot rewrite; the rest still update.
+    }
+  }
+  return count;
+}
+
+/**
+ * After a VenueDraft update: bring the Loupedeck profiles the person already
+ * has up to date. Restarts Logi Plugin Service only when something changed.
+ */
+export async function refreshLoupedeckProfiles(home: string, platform: NodeJS.Platform): Promise<number> {
+  if (outdatedLoupedeckProfiles(home, platform).length === 0) return 0;
+  const wasRunning = await stopService(platform);
+  // Read again with the service stopped: it may have saved on the way out.
+  const count = rewriteLoupedeckProfiles(outdatedLoupedeckProfiles(home, platform), platform);
+  if (wasRunning) await startService(platform, wasRunning);
+  return count;
 }
 
 /**
@@ -547,9 +642,10 @@ export function saveLoupedeckPackages(
   platform: NodeJS.Platform,
   appName: string,
   icon?: Buffer,
+  allModels = false,
 ): string[] {
   mkdirSync(outDir, { recursive: true });
-  const devices = loupedeckDevices(home, platform);
+  const devices = allModels ? [] : loupedeckDevices(home, platform);
   return (devices.length ? devices : (Object.keys(LOUPEDECK_DEVICES) as LoupedeckDevice[])).map((device) => {
     const file = join(outDir, loupedeckPackageName(appName, device));
     writeFileSync(file, buildLoupedeckPackage(device, platform, icon));

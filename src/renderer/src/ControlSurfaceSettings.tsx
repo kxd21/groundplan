@@ -67,6 +67,21 @@ export function ControlSurfaceSettings() {
   };
   const appName = status?.appName ?? 'VenueDraft';
 
+  const [profiles, setProfiles] = useState<{ folder?: string; streamDeck: string[]; loupedeck: string[] } | null>(null);
+  const [profilesError, setProfilesError] = useState<string | null>(null);
+  const [profilesBusy, setProfilesBusy] = useState(false);
+  const saveProfiles = async () => {
+    setProfilesBusy(true);
+    setProfilesError(null);
+    try {
+      const reply = await api.saveDeckProfiles();
+      if (reply.ok) setProfiles({ folder: reply.folder, streamDeck: reply.streamDeck ?? [], loupedeck: reply.loupedeck ?? [] });
+      else setProfilesError(reply.reason ?? 'The deck profiles could not be saved.');
+    } finally {
+      setProfilesBusy(false);
+    }
+  };
+
   const copy = async (key: string) => {
     try {
       await navigator.clipboard.writeText(controlUrl(key));
@@ -154,6 +169,41 @@ export function ControlSurfaceSettings() {
           <div role="status">
             <p className="settings-note">Saved to Downloads. Now, in the Loupedeck app:</p>
             <LoupedeckSteps appName={appName} files={loupedeckFiles} />
+          </div>
+        )}
+      </div>
+
+      <div className="control-surface-block" aria-labelledby="deck-profiles-title">
+        <strong id="deck-profiles-title">Deck profiles</strong>
+        <p className="settings-note">
+          {appName} updates your Stream Deck and Loupedeck profiles by itself. If a deck ever loses its {appName}{' '}
+          profile, download them all here and import the one for your deck again.
+        </p>
+        <div className="control-surface-actions">
+          <button type="button" className="btn-outline" disabled={profilesBusy} onClick={() => void saveProfiles()}>
+            {profilesBusy ? 'Saving…' : 'Download deck profiles'}
+          </button>
+        </div>
+        {profilesError && (
+          <p className="settings-note" role="status">
+            {profilesError}
+          </p>
+        )}
+        {profiles && (
+          <div role="status" className="settings-note">
+            <p>Saved to Downloads, in “{appName} deck profiles”.</p>
+            <ul className="deck-profile-files">
+              {profiles.streamDeck.map((file) => (
+                <li key={file}>
+                  <b>{file}</b>: Stream Deck. Double-click it, then choose your deck.
+                </li>
+              ))}
+              {profiles.loupedeck.map((file) => (
+                <li key={file}>
+                  <b>{file}</b>: Loupedeck. In the Loupedeck app, Main Profile, then Import profile.
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
