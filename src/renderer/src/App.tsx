@@ -227,6 +227,10 @@ const LAYER_ITEM_KINDS: Record<string, string> = {
   RVLabel: 'Label',
 };
 
+/** A file class (RVSegmentRect) as a person would say it (Rectangle). */
+const itemKind = (cls: string): string =>
+  LAYER_ITEM_KINDS[cls] ?? cls.replace(/^RV/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+
 const LAYER_GROUPS: Array<{
   id: LayerGroupId;
   label: string;
@@ -1176,6 +1180,13 @@ export function App() {
   });
   const pointerMode = useMemo(() => pointerSpec(tool), [tool]);
   const toolBannerState = useMemo(() => toolBanner(tool), [tool]);
+  /**
+   * The panel's status card speaks for stamps, the hand and edit points. A
+   * drawing span or path already has its step over the plan and its keys in
+   * the options bar, so here the card keeps showing the selection instead of
+   * repeating the prompt a third time.
+   */
+  const inspectorShowsTool = tool.tool.kind !== 'select' && tool.tool.kind !== 'span' && tool.tool.kind !== 'path';
   const armedGearDescription =
     tool.tool.kind === 'stamp' && tool.tool.stamp.what === 'gear' ? tool.tool.stamp.description : null;
   const [annotationDraft, setAnnotationDraft] = useState('');
@@ -5343,7 +5354,7 @@ export function App() {
     for (const primitive of doc?.scene.primitives ?? []) {
       const items = itemsByLayer.get(primitive.discipline);
       if (!items || items.has(primitive.selectId)) continue;
-      const kind = LAYER_ITEM_KINDS[primitive.cls] ?? primitive.cls.replace(/^RV/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
+      const kind = itemKind(primitive.cls);
       const owner = primitive.owner?.trim();
       const text = primitive.text?.trim();
       const label = owner || text || kind || `Object ${primitive.selectId}`;
@@ -7584,9 +7595,26 @@ export function App() {
               </>
             ) : (
               <span className="tool-options-label">
-                {selectedIds.length
-                  ? `${selectedIds.length.toLocaleString()} selected`
-                  : 'Click to select · drag to move · Alt-click picks what is underneath'}
+                {/* The tool's own next step while one is in hand, so this
+                    bar never tells someone drawing a rectangle to "click to
+                    select". */}
+                {tool.tool.kind === 'span'
+                  ? tool.tool.span.what === 'draw'
+                    ? tool.tool.span.shape === 'line'
+                      ? 'Shift locks to 45° · ⌘/Ctrl ignores snaps · Esc stops'
+                      : 'Shift keeps it square · ⌘/Ctrl ignores snaps · Esc stops'
+                    : tool.tool.span.what === 'measure'
+                      ? 'Shift locks to 45° · Enter finishes · Backspace removes a point'
+                      : '⌘/Ctrl ignores snaps · Esc stops'
+                  : tool.tool.kind === 'path'
+                    ? 'Enter finishes · Backspace removes the last point · Esc stops'
+                    : tool.tool.kind === 'hand'
+                    ? 'Drag to pan · H or Esc to finish'
+                    : tool.tool.kind === 'direct-select'
+                      ? 'Drag an anchor, or select an item to show its anchors'
+                      : selectedIds.length
+                        ? `${selectedIds.length.toLocaleString()} selected`
+                        : 'Click to select · drag to move · Alt-click picks what is underneath'}
               </span>
             )}
             <span className="tool-options-label">Snap</span>
@@ -7988,10 +8016,10 @@ export function App() {
               <span
                 className="object-tools-count"
                 aria-live="polite"
-                title={selectedIds.length === 1 && selection ? selection.name ?? selection.cls.replace(/^RV/, '') : undefined}
+                title={selectedIds.length === 1 && selection ? selection.name ?? itemKind(selection.cls) : undefined}
               >
                 {selectedIds.length === 1 && selection
-                  ? selection.name ?? selection.cls.replace(/^RV/, '')
+                  ? selection.name ?? itemKind(selection.cls)
                   : `${selectedIds.length} selected`}
               </span>
               {/* Every group has a word on it, so the bar reads left to right
@@ -8753,7 +8781,6 @@ export function App() {
                   enterMode('canvas');
                   const { refusal } = dispatchTool({ type: 'toggle', choice: arcChoice });
                   if (refusal) notify(refusal);
-                  else showStatus('Click the two ends of the curve, then its bow, or type a radius', 4500);
                 },
               },
               {
@@ -11382,7 +11409,7 @@ export function App() {
                 </nav>
 
                 <div
-                  className={`inspector-context${tool.tool.kind !== 'select' ? ' is-tool-active' : ''}`}
+                  className={`inspector-context${inspectorShowsTool ? ' is-tool-active' : ''}`}
                   aria-live="polite"
                 >
                   <span className="inspector-context-marker" aria-hidden />
@@ -11390,13 +11417,7 @@ export function App() {
                     <strong>
                       {tool.tool.kind === 'stamp'
                         ? 'Placing'
-                        : tool.tool.kind === 'span'
-                          ? 'Drawing tool active'
-                        : tool.tool.kind === 'path'
-                            ? tool.tool.path.what === 'room'
-                              ? 'Room outline active'
-                              : 'Drawing tool active'
-                          : tool.tool.kind === 'direct-select'
+                        : tool.tool.kind === 'direct-select'
                             ? 'Edit points active'
                           : tool.tool.kind === 'hand'
                             ? 'Hand tool active'
@@ -11411,11 +11432,7 @@ export function App() {
                         ? placeTurn
                           ? `Click to place more, turned ${placeTurn}° · R turns 15° · [ ] 90°`
                           : 'Click to place more · R turns 15° · [ ] 90° · drag a placed piece to adjust it'
-                        : tool.tool.kind === 'span'
-                          ? toolBannerState?.message ?? 'Follow the prompt over the plan'
-                        : tool.tool.kind === 'path'
-                            ? toolBannerState?.message ?? 'Click around the room boundary'
-                          : tool.tool.kind === 'direct-select'
+                        : tool.tool.kind === 'direct-select'
                             ? selectedIds.length
                               ? 'Drag blue anchors on the plan or enter exact coordinates below'
                               : 'Select an item to reveal its anchors and Bézier handles'
@@ -11424,15 +11441,19 @@ export function App() {
                             : selectedIds.length
                               ? selectionScopeMeta
                                 ? `${selectedIds.length.toLocaleString()} objects will change together`
-                                : selection?.name ?? selection?.cls.replace(/^RV/, '') ?? 'Use the controls below to edit the selection'
+                                : selection?.name ?? (selection ? itemKind(selection.cls) : undefined) ?? 'Use the controls below to edit the selection'
                               : 'Select a shape on the plan to edit it here'}
                     </small>
                   </span>
-                  {(tool.tool.kind !== 'select' || selectedIds.length > 0) && (
+                  {(inspectorShowsTool || selectedIds.length > 0) && (
                     <button
                       type="button"
                       className="link-btn"
                       onClick={() => {
+                        if (!inspectorShowsTool) {
+                          setSelectedIds([]);
+                          return;
+                        }
                         if (tool.tool.kind === 'stamp') {
                           finishPlacement();
                           return;
@@ -11443,7 +11464,7 @@ export function App() {
                         if (tool.tool.kind === 'select') setSelectedIds([]);
                       }}
                     >
-                      {tool.tool.kind === 'select'
+                      {!inspectorShowsTool
                         ? 'Clear'
                         : tool.tool.kind === 'stamp'
                           ? 'Done placing'
@@ -11898,7 +11919,7 @@ export function App() {
                           return;
                         }
                         setPlaceOnParentId(selection.nodeId);
-                        setPlaceOnParentName(selection.name ?? selection.cls.replace(/^RV/, ''));
+                        setPlaceOnParentName(selection.name ?? itemKind(selection.cls));
                         showStatus(
                           `Place on: ${selection.name ?? 'item'}: insert podium, table, mic…`,
                           4500,
@@ -12393,11 +12414,11 @@ export function App() {
                     <dl className="facts selected-item-facts">
                       <div>
                         <dt>Name</dt>
-                        <dd>{selection.name ?? selection.cls.replace(/^RV/, '')}</dd>
+                        <dd>{selection.name ?? itemKind(selection.cls)}</dd>
                       </div>
                       <div>
                         <dt>Type</dt>
-                        <dd>{selection.cls.replace(/^RV/, '')}</dd>
+                        <dd>{itemKind(selection.cls)}</dd>
                       </div>
                       <div>
                         <dt>Size</dt>
@@ -13783,7 +13804,7 @@ export function App() {
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (
           <>
-            <span>{selection.name ?? selection.cls.replace(/^RV/, '')} selected</span>
+            <span>{selection.name ?? itemKind(selection.cls)} selected</span>
             <span className="status-sep" />
           </>
         )}

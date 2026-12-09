@@ -815,10 +815,18 @@
     0 0 22px rgba(255, 255, 255, 0.35);
 }
 
-.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active {
+.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active,
+.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active:hover:not(:disabled) {
   background: #1d1d1d;
   color: #fff;
   box-shadow: none;
+}
+
+/* The tool in hand: the icon follows the button's ink. refresh.css paints
+   active icons in the accent ink (white), which vanished on the white
+   dark-mode fill and on the hovered light-mode fill. */
+.app[data-theme] .editor-tool-rail .editor-tool-action.is-active svg {
+  color: inherit;
 }
 
 .app[data-theme] .editor-tool-rail .editor-rail-icon svg {
