@@ -145,3 +145,47 @@ function projectOntoSegment(
 export function wantsWallSnap(description: string): boolean {
   return /\bdoors?\b/i.test(description) || /\bopening\b/i.test(description);
 }
+
+/**
+ * The turn that sets a door from the library square to its wall, with its
+ * swing on the side Room Viewer draws it.
+ *
+ * The wall tangent alone leaves it to chance which way a door faces: it
+ * depends on which way the wall was drawn. Room Viewer's door symbols open
+ * along their own -y for an "(In)" door and +y for an "(Out)" door, and every
+ * door in its plans is set with that side toward the room. `inside` is a
+ * point in the room.
+ */
+export function doorFacingTurn(snap: WallSnap, name: string, inside: Point): number {
+  const t = snap.angle;
+  const towardRoom = Math.sin(t) * (inside.x - snap.x) - Math.cos(t) * (inside.y - snap.y);
+  const wantsRoom = /\bout\b/i.test(name) ? -1 : 1;
+  return towardRoom * wantsRoom >= 0 ? t : t + Math.PI;
+}
+
+/** A point inside the room near a wall point, or the middle of the room. */
+export function roomSideOf(room: RoomModel, snap: WallSnap): Point {
+  const nx = -Math.sin(snap.angle);
+  const ny = Math.cos(snap.angle);
+  const step = UNITS_PER_FOOT;
+  if (room.walls.length >= 3) {
+    const left = { x: snap.x + nx * step, y: snap.y + ny * step };
+    const right = { x: snap.x - nx * step, y: snap.y - ny * step };
+    const inLeft = containsPoint(room, left);
+    const inRight = containsPoint(room, right);
+    if (inLeft !== inRight) return inLeft ? left : right;
+  }
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const wall of room.walls) {
+    for (const p of [wall.start, wall.end]) {
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x);
+      maxY = Math.max(maxY, p.y);
+    }
+  }
+  return Number.isFinite(minX) ? { x: (minX + maxX) / 2, y: (minY + maxY) / 2 } : { x: snap.x + nx, y: snap.y + ny };
+}
