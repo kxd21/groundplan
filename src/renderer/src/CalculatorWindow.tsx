@@ -60,7 +60,7 @@ export function CalculatorWindow({ initialQuery }: { initialQuery: string }) {
   );
 
   useEffect(() => {
-    document.title = 'Calculator — Groundplan';
+    document.title = 'Calculator — VenueDraft';
   }, []);
 
   return (

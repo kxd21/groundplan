@@ -840,7 +840,7 @@ async function main(): Promise<void> {
    *
    * The settings record is latin-1 and the name-hunting predicate was ASCII, so
    * "Café Royal" wrote byte 0xe9 into the room-name field, the reader refused
-   * to see a name there, and `verifyPlanShape` rejected the file Groundplan had
+   * to see a name there, and `verifyPlanShape` rejected the file VenueDraft had
    * just built — with "the settings record does not hold the three names",
    * which blames the plan's shape rather than the four letters somebody typed.
    * An emoji was fine: it is not representable in latin-1 and gets substituted

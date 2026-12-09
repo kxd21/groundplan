@@ -1,7 +1,7 @@
 /**
- * The contract between Groundplan and an AI assistant the user already has.
+ * The contract between VenueDraft and an AI assistant the user already has.
  *
- * Groundplan ships no model and holds no API key. A person who wants help
+ * VenueDraft ships no model and holds no API key. A person who wants help
  * drawing brings their own assistant (Claude Desktop, ChatGPT desktop, Cursor,
  * anything that speaks MCP), switches on Settings → AI assistants, and that
  * assistant draws in the open window through the same handlers a click uses.
@@ -9,7 +9,7 @@
  *
  * This file has no Electron imports so the stdio MCP server can run from plain
  * Node (`npm run mcp:live`) as well as from inside the packaged app
- * (`Groundplan --mcp`).
+ * (`VenueDraft --mcp`).
  *
  * Units: every length an assistant sends or reads is in FEET, measured from
  * the top-left corner of the room's bounding box as it appears on screen, x to
@@ -105,7 +105,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'get_plan',
     description:
-      'Read the plan open in Groundplan: file, room size, what is on it, and object ids. ' +
+      'Read the plan open in VenueDraft: file, room size, what is on it, and object ids. ' +
       'All positions are FEET from the top-left corner of the room as seen on screen (x right, y down). ' +
       'The front of the room (stage end, where seating faces) is the BOTTOM wall, y = room depth. ' +
       'Call this first. Every edit already reports what it changed, so call it again only to look around.',
@@ -148,7 +148,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'new_plan',
     description:
-      'Start a new plan with a room already drawn, saved under Documents/Groundplan. ' +
+      'Start a new plan with a room already drawn, saved under Documents/VenueDraft. ' +
       'If the open plan has unsaved changes the user is asked first.',
     inputSchema: {
       type: 'object',
@@ -162,16 +162,16 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'open_plan',
-    description: 'Open an existing .rv4 plan file by its full path.',
-    inputSchema: { type: 'object', properties: { path: str('Full path to the .rv4 file') }, required: ['path'] },
+    description: 'Open an existing plan file (.vd, or a Room Viewer .rv4) by its full path.',
+    inputSchema: { type: 'object', properties: { path: str('Full path to the .vd or .rv4 file') }, required: ['path'] },
   },
   {
     name: 'open_plan_beside',
     description:
       'Open a second plan in its own window beside the current one (the screen splits left/right), so two plans ' +
-      'can be worked on side by side. Give a full .rv4 path, or leave it out for an empty window. Your later calls ' +
+      'can be worked on side by side. Give a full .vd or .rv4 path, or leave it out for an empty window. Your later calls ' +
       'go to the new window until you call use_window.',
-    inputSchema: { type: 'object', properties: { path: str('Full path to the .rv4 file (optional)') } },
+    inputSchema: { type: 'object', properties: { path: str('Full path to the .vd or .rv4 file (optional)') } },
   },
   {
     name: 'list_windows',
@@ -456,7 +456,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'copy_objects',
     description:
-      'Copy objects (ids from get_plan) to the clipboard that every Groundplan window shares, ready to paste into ' +
+      'Copy objects (ids from get_plan) to the clipboard that every VenueDraft window shares, ready to paste into ' +
       'this plan or another one (see use_window).',
     inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
   },
@@ -474,7 +474,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'undo',
-    description: 'Undo the last change in Groundplan, exactly like pressing Undo. Pass steps to undo several.',
+    description: 'Undo the last change in VenueDraft, exactly like pressing Undo. Pass steps to undo several.',
     inputSchema: { type: 'object', properties: { steps: num('Default 1, at most 50') } },
   },
   {
@@ -933,7 +933,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'help',
     description:
-      'How to drive Groundplan well: the coordinate system, which tool to use for which job, and a worked example of ' +
+      'How to drive VenueDraft well: the coordinate system, which tool to use for which job, and a worked example of ' +
       'building a show. Read this once before a big job.',
     inputSchema: { type: 'object', properties: {} },
   },
@@ -942,7 +942,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Save the open plan to its file on disk. Give path to save a copy somewhere else (Save As), and the window then ' +
       'edits that copy. Ask the user before saving over a plan they opened.',
-    inputSchema: { type: 'object', properties: { path: str('Full path for Save As (optional), ending .rv4') } },
+    inputSchema: { type: 'object', properties: { path: str('Full path for Save As (optional), ending .vd (or .rv4 to keep it for Room Viewer)') } },
   },
 ];
 
@@ -988,12 +988,14 @@ export function bridgeFileCandidates(): string[] {
         ? process.env.APPDATA || join(home, 'AppData', 'Roaming')
         : process.env.XDG_CONFIG_HOME || join(home, '.config');
   return [
+    join(appData, 'VenueDraft', BRIDGE_FILE_NAME),
+    // Copies updated from 1.3.x (when the app was called Groundplan) keep their data folder.
     join(appData, 'Groundplan', BRIDGE_FILE_NAME),
     join(appData, 'groundplan-development', BRIDGE_FILE_NAME),
   ];
 }
 
-/** The newest bridge file that parses, or null when Groundplan is not listening. */
+/** The newest bridge file that parses, or null when VenueDraft is not listening. */
 export function readBridgeInfo(candidates = bridgeFileCandidates()): BridgeInfo | null {
   let best: { info: BridgeInfo; mtime: number } | null = null;
   for (const path of candidates) {
@@ -1011,8 +1013,8 @@ export function readBridgeInfo(candidates = bridgeFileCandidates()): BridgeInfo 
 }
 
 export const NOT_LISTENING =
-  'Groundplan is not accepting AI assistants right now. Ask the user to open Groundplan and turn on ' +
-  'Settings → AI assistants → "Let an AI assistant on this computer draw in Groundplan", then try again.';
+  'VenueDraft is not accepting AI assistants right now. Ask the user to open VenueDraft and turn on ' +
+  'Settings → AI assistants → "Let an AI assistant on this computer draw in VenueDraft", then try again.';
 
 export const feetToUnits = (feet: unknown): number => Math.round(Number(feet) * UNITS_PER_FOOT);
 export const unitsToFeet = (units: number): number => Math.round((units / UNITS_PER_FOOT) * 100) / 100;

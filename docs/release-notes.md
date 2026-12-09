@@ -1,12 +1,12 @@
-## Groundplan __VERSION__
+## VenueDraft __VERSION__
 
-**[Download Groundplan](https://kxd21.github.io/groundplan/download/)** picks
+**[Download VenueDraft](https://kxd21.github.io/venuedraft/download/)** picks
 the right installer for your computer. Already installed? Use
 **Help → Check for Updates**.
 
-> **Mac, first launch only:** if macOS says it "could not verify" Groundplan,
+> **Mac, first launch only:** if macOS says it "could not verify" VenueDraft,
 > click **Done**, open **System Settings → Privacy & Security**, scroll to the
-> bottom and click **Open Anyway**. Groundplan is free, so we don't pay
+> bottom and click **Open Anyway**. VenueDraft is free, so we don't pay
 > Apple's $99 yearly fee that removes this warning.
 
 ### New in this build
@@ -20,7 +20,7 @@ the right installer for your computer. Already installed? Use
 - **Turn the plan view:** 90° steps, any angle, trackpad rotate, and a
   north-up reset.
 - **Stream Deck and Loupedeck buttons:** New plan, Hand tool, Quick rotate,
-  Export, New asset, Quick calculator and more. A press brings Groundplan
+  Export, New asset, Quick calculator and more. A press brings VenueDraft
   forward and runs the command.
 - **Item editing is split:** quick edits sit in the top bar, and exact numbers
   live in Properties, with ⓘ tips instead of long inline text. Dark mode loses
@@ -60,7 +60,7 @@ the right installer for your computer. Already installed? Use
 - **Open plan works again.** It could be refused with "request rejected from
   an untrusted renderer". The top bar no longer overlaps the Mac window
   buttons.
-- **Groundplan remembers the files you open,** so it doesn't ask you to pick
+- **VenueDraft remembers the files you open,** so it doesn't ask you to pick
   them again after a restart. A plan can no longer get stuck on "Opening…".
 - **Updates show their progress:** the percent downloaded, then Verify and
   Restart.
@@ -91,13 +91,13 @@ the right installer for your computer. Already installed? Use
 
 - **Settings → App → AI assistants** lets an assistant you already use
   (Claude Desktop, ChatGPT desktop, Cursor or any MCP client) draw in
-  Groundplan. There's no built-in AI and no API key, and it's off by default.
+  VenueDraft. There's no built-in AI and no API key, and it's off by default.
 - Seat caps on table layouts now drop the tables left without chairs.
 
 ### Room Viewer plans open as Room Viewer drew them
 
 - Walls draw at their real 4″ thickness, door openings cut through them, and
-  dashed lines stay dashed: Groundplan now reads each line's own pen and fill
+  dashed lines stay dashed: VenueDraft now reads each line's own pen and fill
   from .rv4/.rs4 files instead of guessing. Files still save back byte for byte.
 - Labels open at the size Room Viewer gave them, and zoom to fit keeps the
   room's dimension strings on the sheet.
@@ -198,24 +198,24 @@ the right installer for your computer. Already installed? Use
 
 ### Download page
 
-Share [kxd21.github.io/groundplan/download](https://kxd21.github.io/groundplan/download/)
+Share [kxd21.github.io/venuedraft/download](https://kxd21.github.io/venuedraft/download/)
 for an OS-detected installer button, or choose a file below.
 
 | Machine | File |
 | --- | --- |
-| Mac, Apple silicon | `Groundplan-__VERSION__-mac-arm64.dmg` |
-| Mac, Intel | `Groundplan-__VERSION__-mac-x64.dmg` |
-| Windows 10/11 | `Groundplan-Setup-__VERSION__-win-x64.exe` |
-| Windows, no admin | `Groundplan-Portable-__VERSION__-win-x64.exe` |
-| Linux (x64) | `Groundplan-__VERSION__-linux-x64.AppImage` |
+| Mac, Apple silicon | `VenueDraft-__VERSION__-mac-arm64.dmg` |
+| Mac, Intel | `VenueDraft-__VERSION__-mac-x64.dmg` |
+| Windows 10/11 | `VenueDraft-Setup-__VERSION__-win-x64.exe` |
+| Windows, no admin | `VenueDraft-Portable-__VERSION__-win-x64.exe` |
+| Linux (x64) | `VenueDraft-__VERSION__-linux-x64.AppImage` |
 
 ### First open
 
-- **macOS 15/26 and later:** open Groundplan once, click Done, then open
+- **macOS 15/26 and later:** open VenueDraft once, click Done, then open
   **System Settings → Privacy & Security**, scroll to the bottom and click
   **Open Anyway**.
-- **Why Macs warn:** Groundplan is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
-- **macOS 14 and earlier:** Control-click Groundplan → **Open** → **Open**.
+- **Why Macs warn:** VenueDraft is free, so we don't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
+- **macOS 14 and earlier:** Control-click VenueDraft → **Open** → **Open**.
 - **Windows:** SmartScreen → **More info** → **Run anyway**.
 
-Full instructions: [docs/installation.md](https://github.com/kxd21/groundplan/blob/main/docs/installation.md)
+Full instructions: [docs/installation.md](https://github.com/kxd21/venuedraft/blob/main/docs/installation.md)

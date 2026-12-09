@@ -25,7 +25,7 @@
  *                             first edge, so its points start at +70
  *     points
  *
- *   The pen colour at +44 is what Room Viewer strokes with. Groundplan used to
+ *   The pen colour at +44 is what Room Viewer strokes with. VenueDraft used to
  *   read +54, the fill, which is white on almost every object — so every line
  *   came out "white", and the renderers had to flip white to black to see
  *   anything. Door openings, which Room Viewer masks with a white-pen rect,

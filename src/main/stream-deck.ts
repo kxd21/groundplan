@@ -1,10 +1,10 @@
 /**
- * The Groundplan buttons for Elgato Stream Deck.
+ * The VenueDraft buttons for Elgato Stream Deck.
  *
  * The plugin folder ships inside the app (resources/stream-deck). Settings →
  * Stream Deck & Loupedeck zips it into a `.streamDeckPlugin` file and opens it;
  * the Stream Deck app owns that file type and installs the buttons itself, so
- * there is nothing to sign and nothing for Groundplan to copy into another
+ * there is nothing to sign and nothing for VenueDraft to copy into another
  * app's folders.
  *
  * No Electron imports: `npm run pack:stream-deck` and the tests use this too.
@@ -26,7 +26,7 @@ import {
 } from 'node:fs';
 import { basename, join, relative, sep } from 'node:path';
 
-export const STREAM_DECK_PLUGIN_FILE = 'Groundplan.streamDeckPlugin';
+export const STREAM_DECK_PLUGIN_FILE = 'VenueDraft.streamDeckPlugin';
 
 /** Whether the Stream Deck app looks installed for this user. */
 export function streamDeckInstalled(home: string, platform: NodeJS.Platform): boolean {
@@ -81,7 +81,7 @@ export function streamDeckPluginsDir(home: string, platform: NodeJS.Platform): s
   return null;
 }
 
-/** The Groundplan plugin version Stream Deck has, or null when it has none. */
+/** The VenueDraft plugin version Stream Deck has, or null when it has none. */
 export function installedStreamDeckPluginVersion(
   home: string,
   platform: NodeJS.Platform,
@@ -114,7 +114,7 @@ export function installStreamDeckPluginFolder(
   const pluginsDir = streamDeckPluginsDir(home, platform);
   if (!pluginsDir) throw new Error('Stream Deck runs on macOS and Windows only.');
   if (!existsSync(join(pluginDir, 'manifest.json'))) {
-    throw new Error(`The Stream Deck plugin is missing from this copy of Groundplan (${pluginDir}).`);
+    throw new Error(`The Stream Deck plugin is missing from this copy of VenueDraft (${pluginDir}).`);
   }
   mkdirSync(pluginsDir, { recursive: true });
   const folder = basename(pluginDir);
@@ -176,7 +176,7 @@ export async function restartStreamDeck(platform: NodeJS.Platform): Promise<bool
       if (await streamDeckRunning(platform)) await run('/usr/bin/pkill', ['-x', 'Stream Deck']);
       await wait(500);
     }
-    // -g: start it in the background; Groundplan stays in front.
+    // -g: start it in the background; VenueDraft stays in front.
     await run('/usr/bin/open', ['-g', '-b', STREAM_DECK_BUNDLE_ID]);
   } else if (platform === 'win32') {
     if (await streamDeckRunning(platform)) {
@@ -210,12 +210,12 @@ function listFiles(dir: string): string[] {
 }
 
 /**
- * Zips the `.sdPlugin` folder into `outDir/Groundplan.streamDeckPlugin`, with
- * the plugin version set to the app's so a newer Groundplan updates the buttons.
+ * Zips the `.sdPlugin` folder into `outDir/VenueDraft.streamDeckPlugin`, with
+ * the plugin version set to the app's so a newer VenueDraft updates the buttons.
  */
 export async function buildStreamDeckPlugin(pluginDir: string, outDir: string, appVersion: string): Promise<string> {
   if (!existsSync(join(pluginDir, 'manifest.json'))) {
-    throw new Error(`The Stream Deck plugin is missing from this copy of Groundplan (${pluginDir}).`);
+    throw new Error(`The Stream Deck plugin is missing from this copy of VenueDraft (${pluginDir}).`);
   }
   const folder = basename(pluginDir);
   const entries: ZipEntry[] = listFiles(pluginDir).map((file) => {

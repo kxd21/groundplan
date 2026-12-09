@@ -4,7 +4,7 @@
   (Libraries/Defaults/Inventories/*.xml from Inventory and Equipment List →
   New Inventory from File).
 
-  Element map (primary shape Groundplan accepts):
+  Element map (primary shape VenueDraft accepts):
     Inventory                     root
       InventoryInfo
         Name / Vendor / Notes     inventory metadata

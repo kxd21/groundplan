@@ -2,8 +2,8 @@
 /**
  * Live MCP server for a checkout: `npm run mcp:live`.
  *
- * Same server the packaged app runs with `Groundplan --mcp`. It forwards every
- * tool call to the Groundplan window that is open, so the app must be running
+ * Same server the packaged app runs with `VenueDraft --mcp`. It forwards every
+ * tool call to the VenueDraft window that is open, so the app must be running
  * with Settings → AI assistants switched on.
  */
 import { runMcpStdio } from '../src/agent/mcp-stdio.js';

@@ -89,7 +89,7 @@ await test('anything else is refused', () => {
 
 await test('argv: Windows and Linux hand the link over on the command line', () => {
   assert.equal(
-    controlUrlFromArgv(['C:\\Groundplan\\Groundplan.exe', '--allow-file-access', 'groundplan://run/save']),
+    controlUrlFromArgv(['C:\\VenueDraft\\VenueDraft.exe', '--allow-file-access', 'groundplan://run/save']),
     'groundplan://run/save',
   );
   assert.equal(controlUrlFromArgv(['/usr/bin/groundplan', '/plans/a.rv4']), null);
@@ -154,12 +154,12 @@ function unzip(buffer: Buffer): Map<string, Buffer> {
   return out;
 }
 
-await test('bundled profiles: one per deck size, every key a Groundplan button', () => {
+await test('bundled profiles: one per deck size, every key a VenueDraft button', () => {
   // Page folder names checked against profiles made by Elgato's own app.
   assert.equal(profilePageFolder('61d1eb3b-6084-425d-8886-8cf121c1b061'), 'C78VMER0GH15R246HJOI3GDGC4Z');
   assert.equal(profilePageFolder('44bbdee2-49c7-4fa1-9946-d47f3bd6e582'), '8ITTTOI9OT7Q36A6QHWJNLN5G8Z');
   const manifest = JSON.parse(readFileSync(join(pluginDir, 'manifest.json'), 'utf8'));
-  assert.deepEqual(manifest.ApplicationsToMonitor, { mac: ['com.groundplan.app'], windows: ['Groundplan.exe'] });
+  assert.deepEqual(manifest.ApplicationsToMonitor, { mac: ['com.groundplan.app'], windows: ['VenueDraft.exe', 'Groundplan.exe'] });
   assert.deepEqual(
     manifest.Profiles.map((profile: { DeviceType: number }) => profile.DeviceType).sort(),
     [0, 1, 2],
@@ -210,7 +210,7 @@ await test('one-click install copies the plugin into Stream Deck and stamps the 
   }
 });
 
-await test('Loupedeck: the Groundplan app profile is written for each CT / Live, every button a Groundplan link', () => {
+await test('Loupedeck: the VenueDraft app profile is written for each CT / Live, every button a VenueDraft link', () => {
   const home = mkdtempSync(join(tmpdir(), 'gp-ld-home-'));
   try {
     assert.equal(loupedeckInstalled(home, 'darwin'), false);
@@ -411,7 +411,7 @@ async function waitFor(check: () => boolean, what: string, ms = 5000): Promise<v
 }
 
 async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
-  await test(`plugin process (${label}): keys open Groundplan links, a failed open alerts the key`, async () => {
+  await test(`plugin process (${label}): keys open VenueDraft links, a failed open alerts the key`, async () => {
     const bin = mkdtempSync(join(tmpdir(), 'gp-sd-bin-'));
     const log = join(bin, 'opened.txt');
     writeFileSync(log, '');
@@ -469,10 +469,10 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
         [{ event: 'showAlert', context: 'k4' }],
       );
 
-      // Groundplan starts: the XL shows the Groundplan profile; the pedal has none.
+      // VenueDraft starts: the XL shows the VenueDraft profile; the pedal has none.
       const switches = () => deck.received.filter((m) => m.event === 'switchToProfile');
       deck.send({ event: 'applicationDidLaunch', payload: { application: 'com.groundplan.app' } });
-      await waitFor(() => switches().length === 1, 'switch to the Groundplan profile');
+      await waitFor(() => switches().length === 1, 'switch to the VenueDraft profile');
       assert.deepEqual(switches()[0], {
         event: 'switchToProfile',
         context: 'TEST-UUID',
@@ -481,7 +481,7 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
       });
       // Our button showing on the XL confirms the profile: no retry for it.
       deck.send({ event: 'willAppear', action: 'com.groundplan.controls.hand', context: 'x1', device: 'XL-1', payload: {} });
-      // A Mini plugged in while Groundplan runs gets its profile too.
+      // A Mini plugged in while VenueDraft runs gets its profile too.
       deck.send({ event: 'deviceDidConnect', device: 'MINI-1', deviceInfo: { type: 1 } });
       await waitFor(() => switches().length === 2, 'switch the new Mini');
       assert.deepEqual(switches()[1].payload, { profile: 'profiles/Groundplan Mini' });
@@ -490,7 +490,7 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
       assert.deepEqual([switches()[2].device, switches()[2].payload], ['MINI-1', { profile: 'profiles/Groundplan Mini' }]);
       await new Promise((done) => setTimeout(done, 600));
       assert.equal(switches().length, 3, 'the confirmed XL is not switched again');
-      // Groundplan quits: both go back to what they showed before.
+      // VenueDraft quits: both go back to what they showed before.
       deck.send({ event: 'applicationDidTerminate', payload: { application: 'com.groundplan.app' } });
       await waitFor(() => switches().length === 5, 'switch back');
       assert.deepEqual(

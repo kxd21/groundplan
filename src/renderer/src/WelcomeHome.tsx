@@ -149,7 +149,7 @@ export default function WelcomeHome({
   return (
     <div className="welcome-home">
       <aside className="welcome-nav" aria-label="Home actions">
-        <div className="welcome-nav-brand"><Mark size={24} /><span><strong>Groundplan</strong><small>Production planning</small></span></div>
+        <div className="welcome-nav-brand"><Mark size={24} /><span><strong>VenueDraft</strong><small>Production planning</small></span></div>
         <button className="welcome-new" onClick={onNewPlan}><IconPlus size={16} /> New plan</button>
         <button onClick={onOpenPlan}><IconFile size={15} /> Open plan</button>
         <button onClick={onOpenFolder}><IconFolder size={15} /> Browse a folder</button>
@@ -164,7 +164,7 @@ export default function WelcomeHome({
         {onOpenGuide && <button onClick={onOpenGuide}><IconPointer size={15} /> Learn to draw a plan</button>}
         <button onClick={onOpenShortcuts}><IconHelp size={15} /> Shortcuts & tips</button>
         <button onClick={onOpenSettings}><IconEdit size={15} /> Settings</button>
-        <p>Open native Room Viewer files directly. Groundplan never converts your original plan format.</p>
+        <p>Open native Room Viewer files directly. VenueDraft never converts your original plan format.</p>
       </aside>
 
       <main className="welcome-content">
@@ -175,7 +175,7 @@ export default function WelcomeHome({
 
         <section
           className="welcome-feature"
-          aria-label="Groundplan feature tips"
+          aria-label="VenueDraft feature tips"
           aria-live="polite"
           onPointerEnter={() => setPaused(true)}
           onPointerLeave={() => setPaused(false)}
@@ -241,7 +241,7 @@ export default function WelcomeHome({
         </section>
 
         <section className="welcome-section welcome-folders">
-          <header><span><h2>Plan folders</h2><small>Virtual filing: files stay on disk, Groundplan only tracks membership</small></span><button onClick={() => onOpenFolderWorkspace()}>Open Folder Workspace</button></header>
+          <header><span><h2>Plan folders</h2><small>Virtual filing: files stay on disk, VenueDraft only tracks membership</small></span><button onClick={() => onOpenFolderWorkspace()}>Open Folder Workspace</button></header>
           <div className="welcome-folder-grid">
             {featuredFolders.map((folder) => {
               const planCount = folders?.plans.filter((plan) => plan.folderId === folder.id).length ?? 0;

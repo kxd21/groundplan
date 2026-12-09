@@ -1,5 +1,5 @@
 /**
- * Turns Room Viewer shape libraries into a Groundplan inventory pack.
+ * Turns Room Viewer shape libraries into a VenueDraft inventory pack.
  *
  *   npx tsx tools/build-library-pack.ts --libraries <folder> --out <pack folder>
  *

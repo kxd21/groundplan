@@ -4,10 +4,10 @@
  *
  *   npm run make:stream-deck            rewrite resources/stream-deck/…
  *   npm run make:stream-deck -- --check fail if the committed files are stale
- *   npm run pack:stream-deck            also zip Groundplan.streamDeckPlugin into release/
+ *   npm run pack:stream-deck            also zip VenueDraft.streamDeckPlugin into release/
  *
  * Art follows the app: black keys, white line icons, the accent blue only as a
- * thin mark so a Groundplan key is recognisable among other apps' keys.
+ * thin mark so a VenueDraft key is recognisable among other apps' keys.
  */
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -102,8 +102,8 @@ function keyImage(d: string[]): string {
 }
 
 /**
- * Ready-made "Groundplan" profiles, one per Stream Deck size. The plugin
- * switches the deck to the one that fits when Groundplan starts, and back
+ * Ready-made "VenueDraft" profiles, one per Stream Deck size. The plugin
+ * switches the deck to the one that fits when VenueDraft starts, and back
  * when it quits. People can still rearrange the keys (not read-only).
  *
  * Format copied from profiles Elgato's own plugins bundle (Stream Deck 6.5+:
@@ -123,6 +123,9 @@ interface ProfileLayout {
   pageId: string;
 }
 
+// Profile names keep the app's old name (Groundplan, before 1.4): Stream Deck
+// files profiles by name, so a new name would import a second copy of each on
+// decks that already have them, behind another "Install Profile(s)" prompt.
 const PROFILE_LAYOUTS: ProfileLayout[] = [
   {
     name: 'Groundplan XL',
@@ -217,12 +220,12 @@ function manifest(): Record<string, unknown> {
   return {
     $schema: 'https://schemas.elgato.com/streamdeck/plugins/manifest.json',
     UUID: 'com.groundplan.controls',
-    Name: 'Groundplan',
+    Name: 'VenueDraft',
     Version: '1.0.0.0',
-    Author: 'Groundplan',
+    Author: 'VenueDraft',
     Description:
-      'Shortcut buttons for Groundplan event floor plans: new plan, hand tool, quick rotate, export, new asset, quick calculator and more.',
-    Category: 'Groundplan',
+      'Shortcut buttons for VenueDraft event floor plans: new plan, hand tool, quick rotate, export, new asset, quick calculator and more.',
+    Category: 'VenueDraft',
     CategoryIcon: 'imgs/plugin/category',
     Icon: 'imgs/plugin/icon',
     CodePath: 'bin/plugin.js',
@@ -233,9 +236,10 @@ function manifest(): Record<string, unknown> {
       { Platform: 'mac', MinimumVersion: '12' },
       { Platform: 'windows', MinimumVersion: '10' },
     ],
-    // Stream Deck tells the plugin when Groundplan starts and quits, so it can
-    // bring up the Groundplan profile.
-    ApplicationsToMonitor: { mac: ['com.groundplan.app'], windows: ['Groundplan.exe'] },
+    // Stream Deck tells the plugin when VenueDraft starts and quits, so it can
+    // bring up the VenueDraft profile.
+    // Groundplan.exe is the program name before 1.4, for copies not yet updated.
+    ApplicationsToMonitor: { mac: ['com.groundplan.app'], windows: ['VenueDraft.exe', 'Groundplan.exe'] },
     Profiles: PROFILE_LAYOUTS.map((layout) => ({
       Name: `profiles/${layout.name}`,
       DeviceType: layout.deviceType,

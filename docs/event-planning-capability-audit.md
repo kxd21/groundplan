@@ -1,6 +1,6 @@
-# Groundplan → professional event-room planning: capability audit and plan
+# VenueDraft → professional event-room planning: capability audit and plan
 
-Audited 2026-07-29 against `/Users/princedavidthompson/Groundplan`.
+Audited 2026-07-29 against `/Users/princedavidthompson/VenueDraft`.
 
 **Verified** = read out of the file, cited. **Assumed** = judgement, flagged as such.
 
@@ -8,7 +8,7 @@ Audited 2026-07-29 against `/Users/princedavidthompson/Groundplan`.
 
 ## 1. The finding that explains everything else
 
-Groundplan cannot create anything. It can only **clone something that already exists in
+VenueDraft cannot create anything. It can only **clone something that already exists in
 the open file and rewrite parts of it**.
 
 This is stated in the source, not inferred:
@@ -120,7 +120,7 @@ Riverbend Hall.groundplan.json     ← room model, wall segments, curves, seatin
 - Precedent already in the codebase: `${planPath}.groundplan-data.json` (schedule fields).
 
 **How it stays honest.** The companion stores a checksum of the `.rv4` it describes. If the
-plan is edited elsewhere, Groundplan notices the mismatch and offers to re-derive rather than
+plan is edited elsewhere, VenueDraft notices the mismatch and offers to re-derive rather than
 trusting stale parameters. This is the one real weakness of the approach and it needs to be
 built in from the start, not bolted on.
 

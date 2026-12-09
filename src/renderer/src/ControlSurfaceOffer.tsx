@@ -4,7 +4,7 @@ const api = window.groundplan;
 
 type Status = Awaited<ReturnType<typeof api.controlSurfaceStatus>>;
 
-/** Which decks this computer has that still lack the Groundplan setup. */
+/** Which decks this computer has that still lack the VenueDraft setup. */
 function needsSetup(status: Status): { streamDeck: boolean; loupedeck: boolean } {
   return {
     streamDeck: status.streamDeckInstalled && !status.pluginInstalled,
@@ -14,8 +14,8 @@ function needsSetup(status: Status): { streamDeck: boolean; loupedeck: boolean }
 
 /**
  * A bottom-corner card when Stream Deck or Loupedeck software is on this
- * computer but the Groundplan buttons are not: one click sets up both (the
- * buttons and a Groundplan profile that comes up with Groundplan). "Not now"
+ * computer but the VenueDraft buttons are not: one click sets up both (the
+ * buttons and a VenueDraft profile that comes up with VenueDraft). "Not now"
  * puts it away for good; Settings → App keeps the same buttons.
  */
 export function ControlSurfaceOffer() {
@@ -62,7 +62,7 @@ export function ControlSurfaceOffer() {
         lines.push(
           reply.ok
             ? reply.restarted
-              ? 'Stream Deck: the Groundplan profile comes up whenever Groundplan is open.'
+              ? 'Stream Deck: the VenueDraft profile comes up whenever VenueDraft is open.'
               : 'Stream Deck: installed. Open the Stream Deck app to load the buttons.'
             : `Stream Deck: ${reply.reason ?? 'could not be set up.'}`,
         );
@@ -71,7 +71,7 @@ export function ControlSurfaceOffer() {
         const reply = await api.installLoupedeckProfile();
         lines.push(
           reply.ok
-            ? `Loupedeck: the Groundplan profile comes up whenever Groundplan is in front.${reply.restarted ? '' : ` ${reply.reason ?? ''}`}`
+            ? `Loupedeck: the VenueDraft profile comes up whenever VenueDraft is in front.${reply.restarted ? '' : ` ${reply.reason ?? ''}`}`
             : `Loupedeck: ${reply.reason ?? 'could not be set up.'}`,
         );
       }
@@ -92,8 +92,8 @@ export function ControlSurfaceOffer() {
       ) : (
         <>
           <p>
-            Add Groundplan buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick calculator and more. A
-            Groundplan profile comes up on your {names} whenever Groundplan is open.
+            Add VenueDraft buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick calculator and more. A
+            VenueDraft profile comes up on your {names} whenever VenueDraft is open.
             {need.streamDeck ? ' Stream Deck restarts once.' : ''}
           </p>
           <div className="control-surface-offer-actions">

@@ -18,7 +18,7 @@
  * Code outside the bundle (a dev tool, a preload script) can do the same
  * through `window.groundplanDrawAssist.register(...)`.
  *
- * Groundplan ships no AI and holds no API key: users bring their own
+ * VenueDraft ships no AI and holds no API key: users bring their own
  * assistant through Settings → AI assistants (a local MCP bridge). This
  * registry stays for an in-renderer assistant should one ever be wanted; by
  * default the built-in one below maps plain requests ("dimension the room",

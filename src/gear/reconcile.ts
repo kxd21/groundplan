@@ -1,7 +1,7 @@
 /**
  * Comparing the gear list against the drawing.
  *
- * Groundplan holds both halves of a job — what was ordered and what was drawn —
+ * VenueDraft holds both halves of a job — what was ordered and what was drawn —
  * which nothing else in this workflow does. That makes one question answerable
  * that otherwise gets answered on the loading dock: does the plan match the
  * pull?

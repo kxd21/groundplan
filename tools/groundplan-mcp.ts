@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Thin MCP server for Groundplan layout recipes (stdio JSON-RPC).
+ * Thin MCP server for VenueDraft layout recipes (stdio JSON-RPC).
  *
  *   npx tsx tools/groundplan-mcp.ts
  *

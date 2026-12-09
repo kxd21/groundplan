@@ -177,7 +177,7 @@ for (const name of files) {
     }
     if (label) {
       relabelAttempted++;
-      const text = 'Groundplan edit test';
+      const text = 'VenueDraft edit test';
       const result = relabelNode(doc, label, text);
       if (!result.ok) {
         refusals.push(`relabel: ${result.reason}`);

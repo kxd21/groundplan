@@ -130,6 +130,6 @@ jobs:
           sed "s/__VERSION__/${VERSION}/g" docs/release-notes.md > "$NOTES_FILE"
 
           gh release create "$TAG" \
-            --title "Groundplan ${VERSION}" \
+            --title "VenueDraft ${VERSION}" \
             --notes-file "$NOTES_FILE" \
             publish/*

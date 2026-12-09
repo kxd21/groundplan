@@ -15,7 +15,7 @@
     plan it opens arrives through an open/save panel.
   - print: plans are printed to PDF through Chromium's print pipeline.
 
-  There is deliberately no network entitlement. Groundplan talks to no server,
+  There is deliberately no network entitlement. VenueDraft talks to no server,
   and the update check is a user-initiated download rather than a background
   service, so nothing here should widen if that stays true.
 -->

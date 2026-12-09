@@ -2,12 +2,12 @@
  * Buttons for hardware control surfaces: Elgato Stream Deck, Loupedeck, Logi
  * MX Creative Console, Razer Stream Controller, X-keys, Bitfocus Companion…
  *
- * Every one of those can open a link, so Groundplan registers the
+ * Every one of those can open a link, so VenueDraft registers the
  * `groundplan://` link type and each button is one link:
  *
  *     groundplan://run/new-plan
  *
- * Pressing it brings Groundplan forward (launching it if needed) and runs the
+ * Pressing it brings VenueDraft forward (launching it if needed) and runs the
  * same command as the menu or ⌘K. Nothing to sign in to, no port, no token.
  *
  * A web page can also ask the browser to open a `groundplan://` link (the
@@ -21,7 +21,16 @@
 
 import type { CommandId } from './command-ids.js';
 
+/**
+ * The scheme buttons are generated with. It predates the rename to VenueDraft
+ * and stays, because Stream Deck and Loupedeck profiles people already have
+ * press `groundplan://` links.
+ */
 export const CONTROL_URL_SCHEME = 'groundplan';
+/** `venuedraft://run/<key>` works too, for buttons people make by hand. */
+export const VENUEDRAFT_URL_SCHEME = 'venuedraft';
+/** Every scheme this app registers and answers. */
+export const CONTROL_URL_SCHEMES: readonly string[] = [CONTROL_URL_SCHEME, VENUEDRAFT_URL_SCHEME];
 
 export interface ControlSurfaceAction {
   /** Stable button key: the last part of the link and of the Stream Deck action UUID. */
@@ -71,7 +80,7 @@ export function controlActionByKey(key: string): ControlSurfaceAction | undefine
  */
 export function parseControlUrl(raw: unknown): ControlSurfaceAction | null {
   if (typeof raw !== 'string' || raw.length > 200) return null;
-  const match = /^groundplan:\/{0,3}run\/([a-z0-9-]+)\/?(?:[?#].*)?$/i.exec(raw.trim());
+  const match = /^(?:groundplan|venuedraft):\/{0,3}run\/([a-z0-9-]+)\/?(?:[?#].*)?$/i.exec(raw.trim());
   if (!match) return null;
   return controlActionByKey(match[1].toLowerCase()) ?? null;
 }
@@ -79,7 +88,9 @@ export function parseControlUrl(raw: unknown): ControlSurfaceAction | null {
 /** The first `groundplan://` link in a command line (Windows and Linux pass it this way). */
 export function controlUrlFromArgv(argv: readonly string[]): string | null {
   for (const arg of argv) {
-    if (typeof arg === 'string' && arg.toLowerCase().startsWith(`${CONTROL_URL_SCHEME}:`)) return arg;
+    if (typeof arg !== 'string') continue;
+    const lower = arg.toLowerCase();
+    if (CONTROL_URL_SCHEMES.some((scheme) => lower.startsWith(`${scheme}:`))) return arg;
   }
   return null;
 }

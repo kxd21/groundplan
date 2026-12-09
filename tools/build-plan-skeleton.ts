@@ -1,7 +1,7 @@
 /**
  * Generates `src/format/plan-skeleton-bytes.ts` from the plan corpus.
  *
- * Groundplan used to assemble a new plan out of whatever containers seemed
+ * VenueDraft used to assemble a new plan out of whatever containers seemed
  * plausible, and nothing could tell it it was wrong: `verifyWritable` proves a
  * document is *self-consistent*, which is a property of our parser, not a
  * property of the format. The only evidence for "this is a Room Viewer plan" is
@@ -415,7 +415,7 @@ export const OLE_PREAMBLE = ${buf(OLE_PREAMBLE)};
 
 /**
  * A container's list header, at body +20: list version, a flag, a reserved
- * word. Groundplan used to write \`1, 0, 0\` here; every one of the
+ * word. VenueDraft used to write \`1, 0, 0\` here; every one of the
  * ${listHeader.modal.total.toLocaleString()} containers measured writes \`0, 1, 0\`. The parser reads
  * neither word, which is why nothing caught it.
  */

@@ -1,7 +1,7 @@
 /**
  * The dimension types a floor plan needs beyond a straight measurement.
  *
- * Groundplan could already draw a linear dimension and keep it attached to the
+ * VenueDraft could already draw a linear dimension and keep it attached to the
  * objects it measures (`main/dimension-associations.ts`). What it could not do
  * is dimension anything curved — and a room with a bowed back wall is dimensioned
  * by its radius, not by the straight line across the bay.

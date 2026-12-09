@@ -4,7 +4,7 @@
  *   npm run test:ui-stress-setup
  *
  * Or against an already-running CDP session:
- *   GROUNDPLAN_E2E_SAVE_PATH=~/Downloads/Groundplan-setup-stress.rv4 \
+ *   GROUNDPLAN_E2E_SAVE_PATH=~/Downloads/VenueDraft-setup-stress.rv4 \
  *     npm run dev -- -- --remote-debugging-port=9222
  *   node tools/ui-stress-room-setup.mjs
  *
@@ -24,7 +24,7 @@ import { DEFAULT_CDP, connectCdp, sleep, waitForCdpPage } from './ui-cdp.mjs';
 const AUDIT = path.join('docs', 'audit');
 const SAVE_PATH =
   process.env.GROUNDPLAN_E2E_SAVE_PATH ||
-  path.join(process.env.HOME || '', 'Downloads', 'Groundplan-setup-stress.rv4');
+  path.join(process.env.HOME || '', 'Downloads', 'VenueDraft-setup-stress.rv4');
 const CDP = process.env.GROUNDPLAN_CDP || DEFAULT_CDP;
 
 /** The headcount this whole test follows. */

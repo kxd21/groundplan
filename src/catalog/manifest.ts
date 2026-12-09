@@ -162,7 +162,7 @@ export function planUpdate(input: PlanInput): UpdatePlan {
     return {
       ...base,
       blocked: true,
-      reason: `catalog ${manifest.catalogVersion} needs a newer version of Groundplan`,
+      reason: `catalog ${manifest.catalogVersion} needs a newer version of VenueDraft`,
     };
   }
 
@@ -170,7 +170,7 @@ export function planUpdate(input: PlanInput): UpdatePlan {
     return {
       ...base,
       blocked: true,
-      reason: `catalog ${manifest.catalogVersion} requires Groundplan ${manifest.minAppVersion} or newer`,
+      reason: `catalog ${manifest.catalogVersion} requires VenueDraft ${manifest.minAppVersion} or newer`,
     };
   }
 

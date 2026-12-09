@@ -120,8 +120,8 @@ const html = `<!doctype html>
 <body>
   <div class="install">
     <div class="step-label">1 &middot; Install</div>
-    <div class="headline">Drag Groundplan to Applications</div>
-    <div class="install-sub">Then open Groundplan from Applications.</div>
+    <div class="headline">Drag VenueDraft to Applications</div>
+    <div class="install-sub">Then open VenueDraft from Applications.</div>
     <svg class="arrow" viewBox="0 0 124 20" fill="none">
       <path d="M2 10 H108" stroke="#aeaeb2" stroke-width="2" stroke-linecap="round" stroke-dasharray="6 6"/>
       <path d="M104 4 L114 10 L104 16" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -130,9 +130,9 @@ const html = `<!doctype html>
 
   <div class="gate">
     <div class="step-label">2 &middot; First open, one time only</div>
-    <div class="gate-headline">If macOS says it &ldquo;could not verify&rdquo; Groundplan</div>
+    <div class="gate-headline">If macOS says it &ldquo;could not verify&rdquo; VenueDraft</div>
     <div class="gate-sub">
-      That's expected. Groundplan is free, so we don't pay Apple's $99 yearly fee that removes this warning.
+      That's expected. VenueDraft is free, so we don't pay Apple's $99 yearly fee that removes this warning.
     </div>
     <div class="card">
       <ol>
@@ -141,9 +141,9 @@ const html = `<!doctype html>
         <li><span>3</span><div>Click <b>Open Anyway</b>, enter your password, then click <b>Open Anyway</b> again.</div></li>
       </ol>
     </div>
-    <div class="older">macOS 14 or earlier: <b>Control-click</b> Groundplan in Applications, choose <b>Open</b>, then <b>Open</b>.</div>
+    <div class="older">macOS 14 or earlier: <b>Control-click</b> VenueDraft in Applications, choose <b>Open</b>, then <b>Open</b>.</div>
     <div class="footnote">
-      Groundplan ${VERSION} &nbsp;&middot;&nbsp; Help: <strong>kxd21.github.io/groundplan/download</strong>
+      VenueDraft ${VERSION} &nbsp;&middot;&nbsp; Help: <strong>kxd21.github.io/venuedraft/download</strong>
     </div>
   </div>
 </body></html>`;

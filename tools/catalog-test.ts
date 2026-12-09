@@ -225,7 +225,7 @@ check('a downgrade is refused', downgrade.kind === 'none' && !!downgrade.reason)
 
 const tooOldApp = plan({ appVersion: '0.9.0' });
 check('an app that is too old is blocked', tooOldApp.blocked === true);
-check('the block explains that the app must be updated', /requires Groundplan/.test(tooOldApp.reason ?? ''));
+check('the block explains that the app must be updated', /requires VenueDraft/.test(tooOldApp.reason ?? ''));
 
 const unsignedPlan = planUpdate({
   manifest: base,

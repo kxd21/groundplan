@@ -633,7 +633,7 @@ writeFileSync(
       exportedAt: addedAt,
       itemCount: inventory.items.length,
       assetCount,
-      label: `Groundplan starter equipment (${catalog.meta.version})`,
+      label: `VenueDraft starter equipment (${catalog.meta.version})`,
     },
     null,
     2,

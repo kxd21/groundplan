@@ -1347,7 +1347,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 ? 'Every field here is optional. Nothing is created until the final review.'
                 : step === 'room'
                   ? 'Room geometry stays fully editable after creation.'
-                  : 'Creates an autosaved plan in Documents/Groundplan.'}
+                  : 'Creates an autosaved plan in Documents/VenueDraft.'}
             </span>
           </div>
           {step === 'start' ? (

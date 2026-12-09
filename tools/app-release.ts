@@ -9,8 +9,8 @@
  *   npm run dist:mac && npm run dist:win
  *   npx tsx tools/app-release.ts --version 1.3.2
  *   gh release create app-v1.3.2 -R kxd21/groundplan-catalog \
- *     --title "Groundplan 1.3.2" dist-app/app-manifest.json dist-app/*.zip \
- *     release/Groundplan-Setup-1.3.2-win-x64.exe
+ *     --title "VenueDraft 1.3.2" dist-app/app-manifest.json dist-app/*.zip \
+ *     release/VenueDraft-Setup-1.3.2-win-x64.exe
  *
  * Pass --minimum-version X.Y.Z to force every installed copy older than X.Y.Z
  * onto this release (Update Now or Quit, no Later). --required is shorthand for
@@ -71,7 +71,7 @@ function packMac(appPath: string, key: string, label: string): void {
     console.log(`  ${label.padEnd(14)} not built, skipped`);
     return;
   }
-  const archive = join(outDir, `Groundplan-${version}-${label}.zip`);
+  const archive = join(outDir, `VenueDraft-${version}-${label}.zip`);
   execFileSync('/usr/bin/ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appPath, archive]);
   const bytes = statSync(archive).size;
   packages[key] = {
@@ -82,8 +82,8 @@ function packMac(appPath: string, key: string, label: string): void {
   console.log(`  ${label.padEnd(14)} ${(bytes / 1024 / 1024).toFixed(1)} MB`);
 }
 
-packMac(join(releaseDir, 'mac-arm64', 'Groundplan.app'), 'darwin-arm64', 'mac-arm64');
-packMac(join(releaseDir, 'mac', 'Groundplan.app'), 'darwin-x64', 'mac-x64');
+packMac(join(releaseDir, 'mac-arm64', 'VenueDraft.app'), 'darwin-arm64', 'mac-arm64');
+packMac(join(releaseDir, 'mac', 'VenueDraft.app'), 'darwin-x64', 'mac-x64');
 
 /**
  * Finds the Windows installer by shape rather than by exact name.
@@ -153,5 +153,5 @@ console.log(`  required    ${minimumVersion ? `every copy older than ${minimumVe
 console.log(`  signed      ${manifest.signature.slice(0, 16)}…`);
 console.log(`  written to  ${outDir}/`);
 console.log(`\nAttach to a release with:`);
-console.log(`  gh release create app-v${version} --title "Groundplan ${version}" \\`);
+console.log(`  gh release create app-v${version} --title "VenueDraft ${version}" \\`);
 console.log(`    ${outDir}/app-manifest.json ${outDir}/*.zip${windowsArtifact ? ` \\\n    ${JSON.stringify(windowsArtifact)}` : ''}`);

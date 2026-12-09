@@ -563,7 +563,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
   ]);
 
   const ui = async (op: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
-    if (!ctx.ui) throw new Error('this needs the Groundplan window');
+    if (!ctx.ui) throw new Error('this needs the VenueDraft window');
     return ((await ctx.ui(op, args)) ?? {}) as Record<string, unknown>;
   };
 
@@ -602,7 +602,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'get_plan_image': {
           if (args.what === 'window' || !ctx.ui || !ctx.rasterize) {
             const png = await ctx.capturePng();
-            if (!png) return { ok: false, reason: 'the Groundplan window is not showing' };
+            if (!png) return { ok: false, reason: 'the VenueDraft window is not showing' };
             return { ok: true, imagePng: png.toString('base64'), result: { ok: true, what: 'window' } };
           }
           const session = needPlan();
@@ -960,7 +960,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
 
         case 'export_plan': {
           const session = needPlan();
-          if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the Groundplan app');
+          if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
           const format = String(args.format ?? '');
           if (!['pdf', 'svg', 'dxf', 'png', 'csv'].includes(format)) throw new Error('format must be pdf, svg, dxf, png or csv');
           const path = ctx.outputPath(args.path, format);
@@ -1014,7 +1014,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'run_command': {
           const id = typeof args.id === 'string' ? args.id.trim() : '';
           if (!id || id === 'list') return { ok: true, result: { commands: ctx.commands?.() ?? [] } };
-          if (!ctx.runCommand) throw new Error('commands need the Groundplan window');
+          if (!ctx.runCommand) throw new Error('commands need the VenueDraft window');
           const reply = await ctx.runCommand(id);
           return reply.ok ? { ok: true, result: { ok: true, ran: id } } : { ok: false, reason: reply.reason ?? 'refused' };
         }
@@ -1422,8 +1422,9 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'save_plan': {
           needPlan();
           if (typeof args.path === 'string' && args.path.trim()) {
-            if (!ctx.savePlanAs || !ctx.outputPath) throw new Error('Save As needs the Groundplan app');
-            const target = ctx.outputPath(args.path, 'rv4');
+            if (!ctx.savePlanAs || !ctx.outputPath) throw new Error('Save As needs the VenueDraft app');
+            // .vd is VenueDraft's own type; a path ending .rv4 saves for Room Viewer.
+            const target = ctx.outputPath(args.path, /\.rv4\s*$/i.test(args.path) ? 'rv4' : 'vd');
             const reply = await ctx.savePlanAs(target);
             if (!reply.ok) return { ok: false, reason: reply.reason ?? 'the plan could not be saved there' };
             return { ok: true, result: { ok: true, file: reply.path ?? target, note: 'The window now edits this copy.' } };

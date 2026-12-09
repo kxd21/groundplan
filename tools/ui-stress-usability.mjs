@@ -44,7 +44,7 @@ async function ensureApp() {
     console.log('CDP already up —', CDP);
     return null;
   }
-  console.log('Starting Groundplan with CDP…');
+  console.log('Starting VenueDraft with CDP…');
   const child = spawn('npm', ['run', 'dev', '--', '--', `--remote-debugging-port=${PORT}`], {
     cwd: ROOT,
     env: {

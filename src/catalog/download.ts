@@ -96,7 +96,7 @@ export async function downloadPackage(options: DownloadOptions): Promise<Downloa
     start = size;
   }
 
-  const headers: Record<string, string> = { 'user-agent': 'Groundplan' };
+  const headers: Record<string, string> = { 'user-agent': 'VenueDraft' };
   if (start > 0) headers.range = `bytes=${start}-`;
 
   let response: IncomingMessage;
@@ -159,7 +159,7 @@ export async function downloadPackage(options: DownloadOptions): Promise<Downloa
 /** Fetches a small document — the manifest — straight into memory. */
 export async function fetchJson<T>(url: string, signal?: AbortSignal): Promise<T | null> {
   try {
-    const response = await request(url, { 'user-agent': 'Groundplan' }, 5);
+    const response = await request(url, { 'user-agent': 'VenueDraft' }, 5);
     const chunks: Buffer[] = [];
     return await new Promise<T | null>((resolve) => {
       const abort = (): void => {

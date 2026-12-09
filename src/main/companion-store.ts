@@ -87,7 +87,7 @@ export async function loadCompanion(
     return {
       ...deriveFresh(),
       damaged: true,
-      reason: 'The Groundplan data file beside this plan is damaged. It has been left untouched.',
+      reason: 'The VenueDraft data file beside this plan is damaged. It has been left untouched.',
     };
   }
 
@@ -97,7 +97,7 @@ export async function loadCompanion(
       ...deriveFresh(),
       damaged: true,
       reason:
-        'The Groundplan data file beside this plan was written by a different version. It has been left untouched.',
+        'The VenueDraft data file beside this plan was written by a different version. It has been left untouched.',
     };
   }
 
@@ -134,7 +134,7 @@ export async function saveCompanion(
 /**
  * Removes the companion.
  *
- * Only ever in response to an explicit request — "forget the Groundplan data
+ * Only ever in response to an explicit request — "forget the VenueDraft data
  * for this plan" — because the plan is fully usable without it and the data is
  * not recoverable from the `.rv4`.
  */

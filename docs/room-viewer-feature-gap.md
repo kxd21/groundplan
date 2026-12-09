@@ -1,4 +1,4 @@
-# What Room Viewer does that Groundplan does not
+# What Room Viewer does that VenueDraft does not
 
 Compiled 2026-07-30 from screenshots of the original application. Everything
 below is read off those screens — no guessing at features that were not visible.
@@ -13,7 +13,7 @@ did the application do?". These are not the same list, and this one is longer.
 
 ## 1. Event Room Data — the dialog the whole app turns on
 
-One modal, four tabs. It is where a plan is actually specified, and Groundplan
+One modal, four tabs. It is where a plan is actually specified, and VenueDraft
 has no equivalent: the same settings are scattered across a side panel with
 different names, and several do not exist at all.
 
@@ -24,7 +24,7 @@ different names, and several do not exist at all.
 | Room Name | ❌ | No room naming in the UI |
 | Dimensions L × W × **H** | 🟡 | Width and depth only. **Ceiling height is not enterable** |
 | Seating Style (7 radio) | ✅ | 12 styles, superset |
-| **Chair Type** — named catalogue (`Standard 18"x18"`) | ❌ | Groundplan lists whatever the plan already contains |
+| **Chair Type** — named catalogue (`Standard 18"x18"`) | ❌ | VenueDraft lists whatever the plan already contains |
 | **Table Type** — named catalogue (`Round 60"`, `6'x30"`) | ❌ | Same |
 | **Chairs/Table** | 🟡 | In the engine; not in the UI |
 | **Total Seats** readout | ✅ | Live preview |
@@ -66,7 +66,7 @@ Not captured in the screenshots. Unknown contents — do not assume.
 
 ## 2. Shape Editor Wizard
 
-A guided three-page editor for defining a shape. Groundplan can *synthesize* a
+A guided three-page editor for defining a shape. VenueDraft can *synthesize* a
 shape (`createShape`) and *describe* one (`ItemSpec`) but has no wizard, and is
 missing several of the properties outright.
 
@@ -124,7 +124,7 @@ with and without drape.
 | Capability | State |
 | --- | --- |
 | A named product catalogue | 🟡 Inventory exists, but it is *this company's* stock, not a standard catalogue |
-| **Front / Rear / Side view variants of one item** | ❌ | Groundplan has one symbol per item |
+| **Front / Rear / Side view variants of one item** | ❌ | VenueDraft has one symbol per item |
 | **Screen and Projector Combo** — place the pair, already matched | ❌ | The pairing *maths* exists; placing them as a unit does not |
 | Menu organised by discipline | 🟡 Categories exist; not this tree |
 
@@ -203,7 +203,7 @@ Chairs:102  Tables:17   Aisles: Center:0.00 Side:3.21 Wing:0.00
 Front:8.00  Front Wall:0.00  Rear:45.20  Horz:0.00
 ```
 
-Groundplan shows the file path and the zoom level. The live counts and the
+VenueDraft shows the file path and the zoom level. The live counts and the
 resolved aisle values are not displayed anywhere.
 
 ---

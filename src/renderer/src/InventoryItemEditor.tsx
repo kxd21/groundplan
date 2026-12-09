@@ -498,7 +498,7 @@ export default function InventoryItemEditor({
               <span>Icon</span>
             </div>
             <p className="hint">
-              Upload a top-down photo or datasheet drawing. Groundplan traces an outline for the plan,
+              Upload a top-down photo or datasheet drawing. VenueDraft traces an outline for the plan,
               and keeps a small photo preview for the inventory list.
             </p>
             <div className="actions-row">

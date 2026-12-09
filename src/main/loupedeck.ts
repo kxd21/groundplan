@@ -1,5 +1,5 @@
 /**
- * The Groundplan profile for Loupedeck CT and Loupedeck Live.
+ * The VenueDraft profile for Loupedeck CT and Loupedeck Live.
  *
  * Loupedeck's software (now Logi Plugin Service, part of Logi Options+) keeps
  * one folder per app it has a profile for:
@@ -10,8 +10,8 @@
  *         Profiles/<32 hex>/metadata/LoupedeckPackage.yaml
  *
  * It switches to an app's profile by itself whenever that app is in front,
- * so writing this folder is all it takes for the Groundplan layout to come up
- * with Groundplan. Each button is a macro that opens a `groundplan://run/…`
+ * so writing this folder is all it takes for the VenueDraft layout to come up
+ * with VenueDraft. Each button is a macro that opens a `groundplan://run/…`
  * link, the same as the Stream Deck keys; nothing to build or sign.
  *
  * The format was read from profiles the Loupedeck app itself wrote (6.x).
@@ -90,7 +90,7 @@ function appId(platform: NodeJS.Platform): string {
   return platform === 'win32' ? LOUPEDECK_WINDOWS_APP_ID : LOUPEDECK_MAC_APP_ID;
 }
 
-/** Whether every Loupedeck CT / Live seen here has the Groundplan profile. */
+/** Whether every Loupedeck CT / Live seen here has the VenueDraft profile. */
 export function loupedeckProfileInstalled(home: string, platform: NodeJS.Platform): boolean {
   const dir = logiPluginServiceDir(home, platform);
   if (!dir) return false;
@@ -159,7 +159,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
     name: '0A47524F554E44504C414E0000000000',
     displayName: '___GROUP___',
     description: '',
-    groupName: 'Groundplan',
+    groupName: 'VenueDraft',
     superGroupName: '@macro',
     supportedOs: 'All',
     supportedModes: ['main'],
@@ -188,7 +188,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
             name: adjustmentName(knob.turn[0]),
             displayName: KNOB_TITLES[knob.turn[0]] ?? knob.turn[0],
             description: '',
-            groupName: 'Groundplan',
+            groupName: 'VenueDraft',
             superGroupName: '@Macro',
             supportedOs: 'All',
             supportedModes: ['main'],
@@ -225,12 +225,12 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
         actions: null,
         dynamicButtonPages: null,
         dynamicEncoderPages: null,
-        touchPages: [page(PAGE_IDS.touch, 'Groundplan', LOUPEDECK_TOUCH_KEYS.map(button))],
+        touchPages: [page(PAGE_IDS.touch, 'VenueDraft', LOUPEDECK_TOUCH_KEYS.map(button))],
         encoderPages: [
           {
             $type: 'Loupedeck.Service.ProfileLayoutEncoderPage, LoupedeckService',
             name: PAGE_IDS.encoder,
-            displayName: 'Groundplan',
+            displayName: 'VenueDraft',
             description: null,
             controls: LOUPEDECK_KNOBS.map((knob) => ({
               $type: 'Loupedeck.Service.ProfileLayoutEncoder, LoupedeckService',
@@ -262,7 +262,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
           {
             $type: 'Loupedeck.Service.ProfileLayoutWorkspace20, LoupedeckService',
             name: PAGE_IDS.workspace,
-            displayName: 'Groundplan',
+            displayName: 'VenueDraft',
             description: '',
             touchPageNames: [PAGE_IDS.touch],
             encoderPageNames: [PAGE_IDS.encoder],
@@ -281,7 +281,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
     $type: 'Loupedeck.Service.ApplicationProfile, LoupedeckService',
     name: PROFILE_ID,
     profileFlags: 'None',
-    displayName: 'Groundplan',
+    displayName: 'VenueDraft',
     description: null,
     deviceType: device,
     applicationName: appId(platform),
@@ -311,12 +311,12 @@ export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: Node
   return {
     $type: 'Loupedeck.Service.SupportedApplicationInfo, LoupedeckService',
     name: id,
-    displayName: 'Groundplan',
+    displayName: 'VenueDraft',
     description: null,
     deviceType: device,
     nativePluginName: null,
     hasNativePlugin: false,
-    processOrBundleName: platform === 'win32' ? 'Groundplan' : LOUPEDECK_MAC_APP_ID,
+    processOrBundleName: platform === 'win32' ? 'VenueDraft' : LOUPEDECK_MAC_APP_ID,
     modes: [
       { $type: 'Loupedeck.Service.ApplicationMode, LoupedeckService', name: 'main', parentModeName: null, displayName: 'Main' },
     ],
@@ -327,10 +327,10 @@ export function loupedeckApplicationInfo(device: LoupedeckDevice, platform: Node
 
 const PACKAGE_YAML = `type: Profile5
 name: ${PACKAGE_ID}
-displayName: Groundplan
+displayName: VenueDraft
 version: 1.0.0.0
 description: ''
-author: Groundplan
+author: VenueDraft
 copyright: ''
 license: ''
 licenseUrl: ''
@@ -344,7 +344,7 @@ icon256x256: ''
 `;
 
 /**
- * Writes the Groundplan app profile for each Loupedeck CT / Live. Call with
+ * Writes the VenueDraft app profile for each Loupedeck CT / Live. Call with
  * Logi Plugin Service stopped. Returns the app folders written.
  */
 export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform): string[] {
@@ -403,7 +403,7 @@ function serviceApp(platform: NodeJS.Platform): string | null {
 }
 
 /**
- * Stops Logi Plugin Service, writes the Groundplan profile, starts the service
+ * Stops Logi Plugin Service, writes the VenueDraft profile, starts the service
  * again. Returns the folders written and whether the service is back up.
  */
 export async function installLoupedeckProfile(

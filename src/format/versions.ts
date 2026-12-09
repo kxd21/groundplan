@@ -1,7 +1,7 @@
 /**
  * Comparing two versions of a plan.
  *
- * Groundplan has always had crash recovery and a bounded undo stack, and
+ * VenueDraft has always had crash recovery and a bounded undo stack, and
  * neither answers the question a revision conversation actually asks: what
  * changed between the layout the client signed off and the one going to the
  * floor. Undo is a way back, not a record — it does not survive closing the

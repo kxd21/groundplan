@@ -79,9 +79,9 @@ async function freePort() {
   console.error(
     `\nui gate: something is already serving CDP on ${PORT}.\n` +
       (owners ? `  process ${owners.split('\n').join(', ')}\n` : '') +
-      '  This is usually a Groundplan left running from an earlier session, and\n' +
+      '  This is usually a VenueDraft left running from an earlier session, and\n' +
       '  driving it would test whatever state it happens to be in.\n\n' +
-      `  Close it — pkill -f "Groundplan/node_modules/electron" — and run again,\n` +
+      `  Close it — pkill -f "VenueDraft/node_modules/electron" — and run again,\n` +
       '  or set GROUNDPLAN_REUSE_CDP=1 to drive it deliberately.',
   );
   process.exit(2);
@@ -110,7 +110,7 @@ async function main() {
   let app = null;
 
   if (!reused) {
-    console.log(`· launching Groundplan with CDP on ${PORT}`);
+    console.log(`· launching VenueDraft with CDP on ${PORT}`);
     const electronArgs = [`--remote-debugging-port=${PORT}`];
     if (process.env.CI && process.platform === 'linux') {
       electronArgs.push('--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage');

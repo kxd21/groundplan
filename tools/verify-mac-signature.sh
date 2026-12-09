@@ -13,8 +13,8 @@
 # read the authority line, which is why that is printed rather than summarised.
 set -uo pipefail
 
-APP="${1:-release/mac-arm64/Groundplan.app}"
-[ -d "$APP" ] || APP="release/mac/Groundplan.app"
+APP="${1:-release/mac-arm64/VenueDraft.app}"
+[ -d "$APP" ] || APP="release/mac/VenueDraft.app"
 
 if [ ! -d "$APP" ]; then
   echo "No built app found. Run a dist:mac build first." >&2

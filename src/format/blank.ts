@@ -4,7 +4,7 @@
  * Until objects could be synthesized this was not possible at all. Every
  * operation in the app worked by cloning something the open file already
  * contained, so a file with nothing in it was a file nothing could be done to —
- * which is why Groundplan could only ever open a plan somebody else had drawn.
+ * which is why VenueDraft could only ever open a plan somebody else had drawn.
  *
  * What a plan *is* lives in `plan-skeleton.ts`, which measured it off the
  * corpus. This file is what remains once that knowledge moved out: the room

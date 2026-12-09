@@ -73,7 +73,7 @@ console.log('\n-- A. Welcome → Create blank --');
 record(
   'welcome:home visible',
   await ev(
-    `document.body.innerText.includes('What are you planning') || /Groundplan$/.test(document.title)`,
+    `document.body.innerText.includes('What are you planning') || /VenueDraft$/.test(document.title)`,
   ),
 );
 

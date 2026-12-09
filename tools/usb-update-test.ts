@@ -61,7 +61,7 @@ function writeRelease(
   const folder = join(dir, name);
   mkdirSync(folder, { recursive: true });
 
-  const archive = `Groundplan-${version}-mac-arm64.zip`;
+  const archive = `VenueDraft-${version}-mac-arm64.zip`;
   const payload = options.bytes ?? Buffer.from(`pretend archive for ${version}`);
   writeFileSync(join(folder, archive), payload);
 
@@ -102,7 +102,7 @@ async function main(): Promise<void> {
       const release = writeRelease('foreign', '9.9.9', { key: 'foreign' });
       const { source, reason } = await readUsbSource(release.folder);
       check('a release signed with someone else\'s key is refused', !source);
-      check('and the refusal says why, in plain words', !!reason && reason.includes('not signed by Groundplan'), reason);
+      check('and the refusal says why, in plain words', !!reason && reason.includes('not signed by VenueDraft'), reason);
     }
 
     {
@@ -199,7 +199,7 @@ async function main(): Promise<void> {
       check('specifically for not matching its signature', !!staged.reason && staged.reason.includes('signature'), staged.reason);
       check(
         'and the bad copy is not left in staging',
-        !existsSync(join(staging, `Groundplan-99.0.0-mac-arm64.zip`)),
+        !existsSync(join(staging, `VenueDraft-99.0.0-mac-arm64.zip`)),
       );
     }
 

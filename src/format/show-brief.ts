@@ -1,7 +1,7 @@
 /**
  * The show, described once.
  *
- * Groundplan already knew four things about a job — venue, event, date and
+ * VenueDraft already knew four things about a job — venue, event, date and
  * contact — and kept them in the legacy file's trailer, which is where the
  * original editor put them and where the title block still reads them from.
  * Four fields is enough to label a drawing and nothing like enough to build

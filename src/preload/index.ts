@@ -115,21 +115,21 @@ export interface UpdateProgressEvent {
 
 export interface ControlSurfaceStatus {
   streamDeckInstalled: boolean;
-  /** Groundplan's plugin is in Stream Deck's Plugins folder. */
+  /** VenueDraft's plugin is in Stream Deck's Plugins folder. */
   pluginInstalled: boolean;
-  /** …and it is the one this Groundplan ships. */
+  /** …and it is the one this VenueDraft ships. */
   pluginCurrent: boolean;
   linksRegistered: boolean;
   /** Loupedeck / Logi Plugin Service software is on this computer. */
   loupedeckInstalled: boolean;
-  /** The Groundplan app profile is there for every Loupedeck CT / Live seen. */
+  /** The VenueDraft app profile is there for every Loupedeck CT / Live seen. */
   loupedeckProfileInstalled: boolean;
   platform: string;
 }
 
 const api = {
   openFileDialog: (): Promise<OpenResult | null> => ipcRenderer.invoke('dialog:open-file'),
-  /** Creates a plan, optionally autosaves to Documents/Groundplan, and opens it. */
+  /** Creates a plan, optionally autosaves to Documents/VenueDraft, and opens it. */
   newPlan: (options: {
     name?: string;
     width?: number;
@@ -140,7 +140,7 @@ const api = {
     /** Empty-sheet fit bounds for custom room tracing (no walls drawn). */
     sheetSize?: { width: number; depth: number };
     autoDimensions?: boolean;
-    /** Skip the Save dialog and write under Documents/Groundplan. */
+    /** Skip the Save dialog and write under Documents/VenueDraft. */
     autosave?: boolean;
     identity?: { date?: string; venue?: string; event?: string; contact?: string };
   }): Promise<{ ok: boolean; cancelled?: boolean; reason?: string; doc?: OpenResult }> =>
@@ -1266,8 +1266,10 @@ const api = {
 
   /** Settings → Stream Deck & Loupedeck. */
   controlSurfaceStatus: (): Promise<ControlSurfaceStatus> => ipcRenderer.invoke('control-surface:status'),
+  /** Whether to show the one-time "Groundplan is now VenueDraft" screen. */
+  renameNotice: (): Promise<{ show: boolean }> => ipcRenderer.invoke('app:rename-notice'),
 
-  /** Copies the Groundplan plugin into Stream Deck and restarts Stream Deck. */
+  /** Copies the VenueDraft plugin into Stream Deck and restarts Stream Deck. */
   installStreamDeckButtons: (): Promise<{
     ok: boolean;
     restarted?: boolean;
@@ -1276,7 +1278,7 @@ const api = {
     status?: ControlSurfaceStatus;
   }> => ipcRenderer.invoke('control-surface:install-stream-deck'),
 
-  /** Writes the Groundplan profile for Loupedeck CT / Live and restarts its service. */
+  /** Writes the VenueDraft profile for Loupedeck CT / Live and restarts its service. */
   installLoupedeckProfile: (): Promise<{
     ok: boolean;
     restarted?: boolean;

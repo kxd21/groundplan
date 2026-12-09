@@ -1,11 +1,11 @@
 {
   "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
   "UUID": "com.groundplan.controls",
-  "Name": "Groundplan",
+  "Name": "VenueDraft",
   "Version": "1.0.0.0",
-  "Author": "Groundplan",
-  "Description": "Shortcut buttons for Groundplan event floor plans: new plan, hand tool, quick rotate, export, new asset, quick calculator and more.",
-  "Category": "Groundplan",
+  "Author": "VenueDraft",
+  "Description": "Shortcut buttons for VenueDraft event floor plans: new plan, hand tool, quick rotate, export, new asset, quick calculator and more.",
+  "Category": "VenueDraft",
   "CategoryIcon": "imgs/plugin/category",
   "Icon": "imgs/plugin/icon",
   "CodePath": "bin/plugin.js",
@@ -31,6 +31,7 @@
       "com.groundplan.app"
     ],
     "windows": [
+      "VenueDraft.exe",
       "Groundplan.exe"
     ]
   },

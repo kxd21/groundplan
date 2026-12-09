@@ -1,7 +1,7 @@
 /**
  * External drives: USB sticks, SanDisk SSDs, card readers, network shares.
  *
- * Show files often live on a drive that is not always plugged in. Groundplan
+ * Show files often live on a drive that is not always plugged in. VenueDraft
  * used to treat "I can't stat that file" as "that file is gone", so a recent
  * plan on an unplugged drive fell out of Recents for good, and "Clean up
  * missing" in Plan folders removed it. Nothing told the user the drive was the
@@ -97,8 +97,8 @@ export function unavailableMessage(path: string, reason: Unavailable): string {
       return name ? `Connect ${name} to open this plan` : 'Its drive is not connected';
     case 'blocked':
       return process.platform === 'darwin'
-        ? `macOS is blocking Groundplan from ${name ?? 'this location'}. Allow it in System Settings > Privacy & Security > Files & Folders.`
-        : `Groundplan is not allowed to read ${name ?? 'this location'}.`;
+        ? `macOS is blocking VenueDraft from ${name ?? 'this location'}. Allow it in System Settings > Privacy & Security > Files & Folders.`
+        : `VenueDraft is not allowed to read ${name ?? 'this location'}.`;
     default:
       return 'Original file missing';
   }

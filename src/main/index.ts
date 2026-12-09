@@ -19,12 +19,13 @@ import {
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
 import { join, dirname, basename, extname, isAbsolute } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
-import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync, renameSync, unlinkSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import { COMMAND_LIST, isCommandId, type CommandId } from '../shell/command-ids.js';
 import {
   CONTROL_URL_SCHEME,
+  CONTROL_URL_SCHEMES,
   controlUrlFromArgv,
   parseControlUrl,
 } from '../shell/control-surface.js';
@@ -59,6 +60,8 @@ import {
   disconnectApp,
   FIRST_PROMPT,
   pairingStates,
+  repairStalePairings,
+  SERVER_NAME as PAIRING_SERVER_NAME,
   setupInstructions,
   type PairingTargetId,
 } from './agent-pairing.js';
@@ -182,6 +185,15 @@ import {
 } from './overlap-check.js';
 import { Session, type SideStateHooks } from './session.js';
 import { canonicalPath, pathIdentity, samePath } from './paths.js';
+import {
+  LEGACY_APP_NAME,
+  legacyBundleRenameTarget,
+  planBaseName,
+  resolvePlansFolder,
+  resolveUserDataDir,
+  VD_EXTENSION,
+  vdFileName,
+} from './brand.js';
 import { printPlanToPdf, SCALES, type PrintRequest } from './print.js';
 import { scheduleToCsv, scheduleSummaryCsv, entryKey, type Schedule } from '../format/schedule.js';
 import { importGearPdf } from '../gear/import-pdf.js';
@@ -406,10 +418,10 @@ import {
 import { getDefaultShapeCatalog, type ShapeCatalog } from '../format/shape-catalog.js';
 
 /**
- * `Groundplan --mcp`: run as the stdio MCP server an AI assistant launches.
+ * `VenueDraft --mcp`: run as the stdio MCP server an AI assistant launches.
  *
  * No window, no single-instance lock, no dock icon. The process only relays
- * tool calls to the Groundplan the user already has open (see agent-bridge).
+ * tool calls to the VenueDraft the user already has open (see agent-bridge).
  * stdout carries the protocol, so stray logging goes to stderr.
  */
 const MCP_MODE = process.argv.includes('--mcp');
@@ -429,7 +441,7 @@ if (MCP_MODE) {
  */
 const isSidecar = (name: string): boolean => name.startsWith('._');
 
-const PLAN_EXTENSIONS = ['.rv4', '.rs4', '.se4', '.ds4', '.rsd'];
+const PLAN_EXTENSIONS = [VD_EXTENSION, '.rv4', '.rs4', '.se4', '.ds4', '.rsd'];
 const LIBRARY_EXTENSIONS = ['.add', '.stk', '.lib'];
 const GEAR_EXTENSIONS = ['.pdf', '.json'];
 const ALL_EXTENSIONS = [...PLAN_EXTENSIONS, ...LIBRARY_EXTENSIONS];
@@ -474,9 +486,9 @@ const grantDirectory = (path: string): string => {
  *
  * They used to live only in memory, so after relaunching, a file or folder the
  * user had already picked (a plan in a Plan folder, a linked background image,
- * a browsed folder) was refused with "not selected in Groundplan" and the user
+ * a browsed folder) was refused with "not selected in VenueDraft" and the user
  * was sent back to a file picker: "it asks for access every time". The list
- * holds only paths the user chose through Groundplan itself, so the renderer
+ * holds only paths the user chose through VenueDraft itself, so the renderer
  * still cannot name an arbitrary file.
  */
 const MAX_SAVED_GRANTS = 500;
@@ -587,7 +599,7 @@ const requireGrantedPath = (path: unknown, extensions?: readonly string[]): stri
   if (!granted && e2ePathAllowed(candidate) && existsSync(candidate)) {
     granted = grantPath(candidate);
   }
-  if (!granted) throw new Error('that file was not selected in Groundplan');
+  if (!granted) throw new Error('that file was not selected in VenueDraft');
   if (extensions && !extensions.includes(extname(granted).toLowerCase())) {
     // `.gear.json` reports ext `.json` — also accept when the full suffix matches.
     const lower = granted.toLowerCase();
@@ -605,7 +617,7 @@ const requireGrantedDirectory = (path: unknown): string => {
   if (!granted && e2ePathAllowed(candidate)) {
     granted = grantDirectory(candidate);
   }
-  if (!granted) throw new Error('that folder was not selected in Groundplan');
+  if (!granted) throw new Error('that folder was not selected in VenueDraft');
   return granted;
 };
 
@@ -951,7 +963,7 @@ function dispatchOpenPath(path: string): void {
     mainWindow.webContents.send('menu:open-path', granted);
     return;
   }
-  // Groundplan edits one document at a time, so the latest explicit OS request
+  // VenueDraft edits one document at a time, so the latest explicit OS request
   // is the one the newly ready window should present.
   pendingOpenPath = granted;
 }
@@ -1011,7 +1023,7 @@ function catalogFor(planPath: string): Catalog | null {
 /** The document currently active. Other open plans are represented by renderer tabs. */
 let session: Session | null = null;
 /**
- * True when the plan file reached disk but a Groundplan sidecar (companion,
+ * True when the plan file reached disk but a VenueDraft sidecar (companion,
  * dimensions, object links, or schedule) did not. Treated as dirty for
  * discard/quit so that data is not silently lost.
  */
@@ -1633,7 +1645,7 @@ let activeGearRecoveryId: string | null = null;
 
 // --- plan windows ----------------------------------------------------------
 //
-// Groundplan can show two (or more) plans side by side, each in its own
+// VenueDraft can show two (or more) plans side by side, each in its own
 // window and each fully editable with its own Undo. The editing code below was
 // written for one open document held in module state (`session`, the object
 // links, the dimension associations, the plan model...). Rather than thread a
@@ -2045,7 +2057,7 @@ function refuseIfOpenElsewhere(path: string): void {
   if (!elsewhere) return;
   if (elsewhere.window.isMinimized()) elsewhere.window.restore();
   elsewhere.window.focus();
-  throw new Error('that plan is already open in another Groundplan window');
+  throw new Error('that plan is already open in another VenueDraft window');
 }
 
 async function openPath(path: string): Promise<OpenResult> {
@@ -2245,7 +2257,7 @@ function handle(
 ): void {
   const wrapped = async (event: Electron.IpcMainInvokeEvent, ...args: unknown[]): Promise<unknown> => {
     try {
-      // Only Groundplan's own plan windows may call in. Compared by
+      // Only VenueDraft's own plan windows may call in. Compared by
       // webContents id, so a fresh wrapper for the same page still counts.
       const ctx = planContextFor(event.sender);
       if (!ctx) {
@@ -2272,7 +2284,7 @@ function handle(
 /**
  * Tool calls from the user's own AI assistant, run through the window's handlers.
  *
- * Groundplan has no model and no API key; this only answers an assistant the
+ * VenueDraft has no model and no API key; this only answers an assistant the
  * user connected themselves, and only while Settings → AI assistants is on.
  */
 /**
@@ -2290,7 +2302,7 @@ const agentUiWaits = new Map<string, (reply: BridgeCallReply) => void>();
 /** Asks the target window about state only it holds (layers, selection, view, sheet). */
 function agentUiRequest(op: string, args: Record<string, unknown>): Promise<unknown> {
   const target = agentTargetWindow();
-  if (!target) return Promise.reject(new Error('Groundplan has no window open'));
+  if (!target) return Promise.reject(new Error('VenueDraft has no window open'));
   const id = randomUUID();
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -2359,7 +2371,7 @@ const agentToolDispatch = createAgentDispatcher({
   invoke: async (channel, ...args) => {
     const handler = ipcHandlers.get(channel);
     const target = agentTargetWindow();
-    if (!handler || !target) throw new Error('Groundplan has no window open');
+    if (!handler || !target) throw new Error('VenueDraft has no window open');
     return handler({ sender: target.webContents } as Electron.IpcMainInvokeEvent, ...args);
   },
   session: () => session,
@@ -2416,7 +2428,7 @@ const agentToolDispatch = createAgentDispatcher({
   runCommand: async (id) => {
     if (!isCommandId(id)) return { ok: false, reason: `unknown command "${id}"; run_command with id "list" shows them all` };
     const target = agentTargetWindow();
-    if (!target) return { ok: false, reason: 'Groundplan has no window open' };
+    if (!target) return { ok: false, reason: 'VenueDraft has no window open' };
     return runCommandInWindow(target, id);
   },
   openPlan: async (path) => {
@@ -2569,7 +2581,7 @@ async function pdfAgentRequest(tool: string, args: Record<string, unknown>): Pro
   const size = statSync(path).size;
   if (size > 60 * 1024 * 1024) return { ok: false, reason: 'that PDF is larger than 60 MB' };
   const target = agentWindowContext()?.window ?? mainWindow;
-  if (!target || target.isDestroyed()) return { ok: false, reason: 'Groundplan has no window open' };
+  if (!target || target.isDestroyed()) return { ok: false, reason: 'VenueDraft has no window open' };
   const bytes = await readFile(path);
   const id = randomUUID();
   return new Promise<BridgeCallReply>((resolve) => {
@@ -2608,6 +2620,50 @@ async function syncAgentBridge(): Promise<void> {
 }
 
 /** What Settings shows: whether it is listening, and how to connect an assistant. */
+/**
+ * Points AI apps paired with an earlier copy (1.3.x "groundplan", or an app
+ * that has since moved) at this one, so they keep working after the update to
+ * VenueDraft without the person pairing again. Installed copies only, and only
+ * apps that already had an entry.
+ */
+/**
+ * Windows: the 1.3.x installer made "Groundplan" shortcuts to Groundplan.exe.
+ * Updating replaces that program with VenueDraft.exe and adds VenueDraft
+ * shortcuts, so an old shortcut that now points at nothing is removed. One
+ * that still points at a program that exists is left alone.
+ */
+function removeDeadLegacyShortcuts(): void {
+  if (process.platform !== 'win32' || !app.isPackaged || MCP_MODE) return;
+  const folders = [
+    app.getPath('desktop'),
+    join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+  ];
+  for (const folder of folders) {
+    const link = join(folder, 'Groundplan.lnk');
+    try {
+      if (!existsSync(link)) continue;
+      const target = shell.readShortcutLink(link).target;
+      if (target && !existsSync(target)) unlinkSync(link);
+    } catch {
+      // Unreadable or in use: leave it.
+    }
+  }
+}
+
+async function repairAssistantPairings(): Promise<void> {
+  if (!app.isPackaged || MCP_MODE || e2eAutomationEnabled()) return;
+  try {
+    const info = agentConnectionInfo();
+    const repaired = await repairStalePairings(
+      { platform: process.platform, home: app.getPath('home'), appData: process.env.APPDATA },
+      { command: info.command, args: info.args },
+    );
+    if (repaired.length) console.log(`Updated the VenueDraft connection in: ${repaired.join(', ')}`);
+  } catch (err) {
+    console.warn('Could not update AI assistant pairings:', err);
+  }
+}
+
 function agentConnectionInfo() {
   const packaged = app.isPackaged;
   // A checkout runs the same server under tsx rather than a second Electron.
@@ -2618,7 +2674,7 @@ function agentConnectionInfo() {
     ...agentBridgeStatus(),
     command,
     args,
-    mcpConfig: { mcpServers: { groundplan: { command, args } } },
+    mcpConfig: { mcpServers: { [PAIRING_SERVER_NAME]: { command, args } } },
   };
 }
 
@@ -2702,6 +2758,30 @@ function applyEdit(
   }
 }
 
+/**
+ * Save As from a plan (.vd or .rv4) offers VenueDraft's own .vd first, named
+ * "VD.<plan>", and still offers .rv4 for Room Viewer. Rooms, shapes and the
+ * other Room Viewer types keep their own type.
+ */
+function saveAsUsesVd(source: string): boolean {
+  const extension = extname(source).toLowerCase();
+  return extension === VD_EXTENSION || extension === '.rv4' || !extension;
+}
+
+function saveAsDefaultPath(source: string): string {
+  return saveAsUsesVd(source) ? join(dirname(source), vdFileName(source)) : source;
+}
+
+function saveAsFilters(source: string): Electron.FileFilter[] {
+  if (!saveAsUsesVd(source)) {
+    return [{ name: 'Room Viewer file', extensions: [extname(source).slice(1)] }];
+  }
+  return [
+    { name: 'VenueDraft plan', extensions: ['vd'] },
+    { name: 'Room Viewer plan (opens in Room Viewer)', extensions: ['rv4'] },
+  ];
+}
+
 interface SavePlanResult {
   ok: boolean;
   reason?: string;
@@ -2725,8 +2805,8 @@ async function savePlanDocumentCore(saveAs: boolean, explicitTarget?: string): P
   } else if (saveAs) {
     const result = await dialog.showSaveDialog({
       title: 'Save plan as',
-      defaultPath: source,
-      filters: [{ name: 'Room Viewer plan', extensions: [extname(source).slice(1) || 'rv4'] }],
+      defaultPath: saveAsDefaultPath(source),
+      filters: saveAsFilters(source),
     });
     if (result.canceled || !result.filePath) return { ok: false, cancelled: true };
     target = grantPath(result.filePath);
@@ -2751,7 +2831,7 @@ async function savePlanDocumentCore(saveAs: boolean, explicitTarget?: string): P
           ok: false,
           conflict: true,
           reason:
-            'This plan changed outside Groundplan. Reopen it to use the newer file, or choose Save As to keep both versions.',
+            'This plan changed outside VenueDraft. Reopen it to use the newer file, or choose Save As to keep both versions.',
         };
       }
     } catch (error) {
@@ -2759,7 +2839,7 @@ async function savePlanDocumentCore(saveAs: boolean, explicitTarget?: string): P
         return {
           ok: false,
           conflict: true,
-          reason: 'This plan was moved or deleted outside Groundplan. Use Save As to choose a safe location.',
+          reason: 'This plan was moved or deleted outside VenueDraft. Use Save As to choose a safe location.',
         };
       }
       return { ok: false, reason: `could not verify the current plan revision: ${String(error)}` };
@@ -2872,7 +2952,7 @@ async function savePlanDocumentCore(saveAs: boolean, explicitTarget?: string): P
   } catch (error) {
     sidecarsOk = false;
     addWarning(
-      `Its Groundplan data could not be saved: ${String(error)} Save again when the folder is writable so room and seating data are not lost.`,
+      `Its VenueDraft data could not be saved: ${String(error)} Save again when the folder is writable so room and seating data are not lost.`,
     );
   }
   try {
@@ -2966,7 +3046,7 @@ async function saveGearDocumentCore(saveAs: boolean): Promise<SaveGearResult> {
       const result = await dialog.showSaveDialog({
         title: 'Save gear list',
         defaultPath: suggested,
-        filters: [{ name: 'Groundplan gear list', extensions: ['gear.json'] }],
+        filters: [{ name: 'VenueDraft gear list', extensions: ['gear.json'] }],
       });
       if (result.canceled || !result.filePath) return { ok: false, cancelled: true };
       let chosen = result.filePath;
@@ -2988,7 +3068,7 @@ async function saveGearDocumentCore(saveAs: boolean): Promise<SaveGearResult> {
           ok: false,
           conflict: true,
           reason:
-            'This gear list changed outside Groundplan. Reopen it to use the newer file, or choose Save As to keep both versions.',
+            'This gear list changed outside VenueDraft. Reopen it to use the newer file, or choose Save As to keep both versions.',
         };
       }
     } catch (error) {
@@ -2996,7 +3076,7 @@ async function saveGearDocumentCore(saveAs: boolean): Promise<SaveGearResult> {
         return {
           ok: false,
           conflict: true,
-          reason: 'This gear list was moved or deleted outside Groundplan. Use Save As to choose a safe location.',
+          reason: 'This gear list was moved or deleted outside VenueDraft. Use Save As to choose a safe location.',
         };
       }
       return { ok: false, reason: `could not verify the current gear-list revision: ${String(error)}` };
@@ -3052,7 +3132,7 @@ async function saveGearDocument(saveAs: boolean): Promise<SaveGearResult> {
 async function showSaveFailure(result: { reason?: string; conflict?: boolean }): Promise<void> {
   const options: Electron.MessageBoxOptions = {
     type: result.conflict ? 'warning' : 'error',
-    title: result.conflict ? 'Plan changed outside Groundplan' : 'Could not save',
+    title: result.conflict ? 'Plan changed outside VenueDraft' : 'Could not save',
     message: result.reason ?? 'The document could not be saved.',
     buttons: ['OK'],
     defaultId: 0,
@@ -3307,9 +3387,9 @@ async function confirmSaveBeforeUpdate(latestVersion: string): Promise<boolean> 
   const options: Electron.MessageBoxOptions = {
     type: 'warning',
     title: 'Save before updating',
-    message: `Save ${work} before updating to Groundplan ${latestVersion}?`,
+    message: `Save ${work} before updating to VenueDraft ${latestVersion}?`,
     detail:
-      'Groundplan will restart to finish installing. Saving keeps your latest edits; updating without saving discards them.',
+      'VenueDraft will restart to finish installing. Saving keeps your latest edits; updating without saving discards them.',
     buttons: ['Save and update', 'Update without saving', 'Cancel'],
     defaultId: 0,
     cancelId: 2,
@@ -3346,7 +3426,7 @@ async function chooseUpdateSchedule(latestVersion: string): Promise<boolean> {
   const options: Electron.MessageBoxOptions = {
     type: 'question',
     title: 'Schedule update',
-    message: `When should Groundplan ask about version ${latestVersion}?`,
+    message: `When should VenueDraft ask about version ${latestVersion}?`,
     detail: 'You can still update sooner from Help → Check for Updates…',
     buttons: [...labels, 'Cancel'],
     defaultId: 0,
@@ -3365,7 +3445,7 @@ async function chooseUpdateSchedule(latestVersion: string): Promise<boolean> {
   await dialog.showMessageBox({
     type: 'info',
     message: 'Update scheduled',
-    detail: `Groundplan will remind you about version ${latestVersion} around ${formatReminderTime(picked.at)}.`,
+    detail: `VenueDraft will remind you about version ${latestVersion} around ${formatReminderTime(picked.at)}.`,
     buttons: ['OK'],
   });
   return true;
@@ -3435,7 +3515,7 @@ async function installStagedAppUpdate(
     await dialog.showMessageBox({
       type: 'error',
       message: 'The update could not be installed',
-      detail: `${installed.reason ?? 'Unknown problem.'}\n\nGroundplan ${currentVersion} is unchanged.`,
+      detail: `${installed.reason ?? 'Unknown problem.'}\n\nVenueDraft ${currentVersion} is unchanged.`,
       buttons: ['OK'],
     });
   }
@@ -3468,7 +3548,7 @@ async function runAppUpdate(interactive: boolean, options: { requiredOnly?: bool
       if (interactive) {
         await dialog.showMessageBox({
           type: 'info',
-          message: plan.reason === 'the application is up to date' ? 'Groundplan is up to date' : 'No update available',
+          message: plan.reason === 'the application is up to date' ? 'VenueDraft is up to date' : 'No update available',
           detail:
             plan.reason === 'the application is up to date'
               ? `You are running version ${plan.currentVersion}.`
@@ -3489,12 +3569,12 @@ async function runAppUpdate(interactive: boolean, options: { requiredOnly?: bool
         const forced = await dialog.showMessageBox({
           type: 'warning',
           title: 'Update required',
-          message: `Groundplan ${latestVersion} is a required update`,
+          message: `VenueDraft ${latestVersion} is a required update`,
           detail:
             `${plan.notes ? `${plan.notes}\n\n` : ''}` +
             `You are on ${plan.currentVersion}, which can no longer be used. Download size: ${size}.\n\n` +
             'Choose Update Now to install and restart. You can save open work first.',
-          buttons: ['Update Now', 'Quit Groundplan'],
+          buttons: ['Update Now', 'Quit VenueDraft'],
           defaultId: 0,
           cancelId: 1,
           noLink: true,
@@ -3519,7 +3599,7 @@ async function runAppUpdate(interactive: boolean, options: { requiredOnly?: bool
       const answer = await dialog.showMessageBox({
         type: 'info',
         title: 'Update available',
-        message: `Groundplan ${latestVersion} is available`,
+        message: `VenueDraft ${latestVersion} is available`,
         detail:
           `${plan.notes ? `${plan.notes}\n\n` : ''}` +
           `You are on ${plan.currentVersion}. Download size: ${size}.\n\n` +
@@ -3560,7 +3640,7 @@ async function runAppUpdate(interactive: boolean, options: { requiredOnly?: bool
       await dialog.showMessageBox({
         type: 'error',
         message: 'The update could not be downloaded',
-        detail: `${staged.reason ?? 'The download did not finish.'}\n\nGroundplan ${plan.currentVersion} is unchanged and still works.`,
+        detail: `${staged.reason ?? 'The download did not finish.'}\n\nVenueDraft ${plan.currentVersion} is unchanged and still works.`,
         buttons: ['OK'],
       });
       return;
@@ -3628,7 +3708,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
       await dialog.showMessageBox({
         type: 'info',
         message: 'The equipment catalog could not be checked',
-        detail: 'Groundplan is offline, or the catalog host is unreachable. The catalog you already have is unchanged.',
+        detail: 'VenueDraft is offline, or the catalog host is unreachable. The catalog you already have is unchanged.',
         buttons: ['OK'],
       });
     }
@@ -3737,7 +3817,7 @@ async function runAppRevert(): Promise<void> {
           record
             ? `This note describes going from ${record.from} to ${record.to}, and you are running ` +
               `${app.getVersion()}. Only the most recent update can be undone.`
-            : 'Groundplan has not updated itself on this computer, so there is no earlier version to return to.',
+            : 'VenueDraft has not updated itself on this computer, so there is no earlier version to return to.',
         buttons: ['OK'],
       });
       return;
@@ -3753,8 +3833,8 @@ async function runAppRevert(): Promise<void> {
     if (!plan.available) {
       await dialog.showMessageBox({
         type: 'error',
-        message: `Groundplan ${target} could not be prepared`,
-        detail: `${plan.reason ?? 'Unknown problem.'}\n\nGroundplan ${app.getVersion()} is unchanged and still works.`,
+        message: `VenueDraft ${target} could not be prepared`,
+        detail: `${plan.reason ?? 'Unknown problem.'}\n\nVenueDraft ${app.getVersion()} is unchanged and still works.`,
         buttons: ['OK'],
       });
       return;
@@ -3764,13 +3844,13 @@ async function runAppRevert(): Promise<void> {
     const answer = await dialog.showMessageBox({
       type: 'warning',
       title: 'Go back a version',
-      message: `Replace Groundplan ${app.getVersion()} with ${target}?`,
+      message: `Replace VenueDraft ${app.getVersion()} with ${target}?`,
       detail:
         `${size} will be downloaded and checked against its signature before anything is replaced. ` +
-        `Groundplan will restart into ${target}.\n\n` +
+        `VenueDraft will restart into ${target}.\n\n` +
         'Your plans, gear lists and inventory are not touched — they live outside the application. ' +
         `A plan saved by ${app.getVersion()} still opens in ${target}.\n\n` +
-        `Groundplan will offer ${plan.currentVersion} again the next time it checks for updates.`,
+        `VenueDraft will offer ${plan.currentVersion} again the next time it checks for updates.`,
       buttons: [`Install ${target}`, 'Cancel'],
       defaultId: 1,
       cancelId: 1,
@@ -3797,8 +3877,8 @@ async function runAppRevert(): Promise<void> {
       sendUpdateProgress({ kind: 'app', phase: 'failed', version, message: staged.reason });
       await dialog.showMessageBox({
         type: 'error',
-        message: `Groundplan ${target} could not be downloaded`,
-        detail: `${staged.reason ?? 'The download did not finish.'}\n\nGroundplan ${app.getVersion()} is unchanged and still works.`,
+        message: `VenueDraft ${target} could not be downloaded`,
+        detail: `${staged.reason ?? 'The download did not finish.'}\n\nVenueDraft ${app.getVersion()} is unchanged and still works.`,
         buttons: ['OK'],
       });
       return;
@@ -3818,8 +3898,8 @@ async function runAppRevert(): Promise<void> {
       closeConfirmed = false;
       await dialog.showMessageBox({
         type: 'error',
-        message: `Groundplan ${target} could not be installed`,
-        detail: `${installed.reason ?? 'Unknown problem.'}\n\nGroundplan ${app.getVersion()} is unchanged.`,
+        message: `VenueDraft ${target} could not be installed`,
+        detail: `${installed.reason ?? 'Unknown problem.'}\n\nVenueDraft ${app.getVersion()} is unchanged.`,
         buttons: ['OK'],
       });
     }
@@ -3840,7 +3920,7 @@ async function runAppRevert(): Promise<void> {
 async function runUsbUpdate(): Promise<void> {
   const picked = await dialog.showOpenDialog(mainWindow!, {
     title: 'Install update from USB',
-    message: 'Choose the Groundplan release folder on the drive',
+    message: 'Choose the VenueDraft release folder on the drive',
     properties: ['openDirectory'],
     buttonLabel: 'Use this folder',
   });
@@ -3855,7 +3935,7 @@ async function runUsbUpdate(): Promise<void> {
   if (!source) {
     await dialog.showMessageBox({
       type: 'error',
-      message: 'That folder does not hold a Groundplan update',
+      message: 'That folder does not hold a VenueDraft update',
       detail: reason ?? 'Unknown problem.',
       buttons: ['OK'],
     });
@@ -3882,10 +3962,10 @@ async function runUsbUpdate(): Promise<void> {
   const size = plan.package ? `${(plan.package.bytes / 1024 / 1024).toFixed(1)} MB` : 'unknown size';
   const answer = await dialog.showMessageBox({
     type: 'info',
-    message: `Install Groundplan ${latestVersion} from this drive?`,
+    message: `Install VenueDraft ${latestVersion} from this drive?`,
     detail:
       `${plan.notes ? `${plan.notes}\n\n` : ''}You are on ${plan.currentVersion}. ${size} will be copied off the drive ` +
-      `and checked against its signature before anything is replaced.\n\nGroundplan will restart to finish installing.`,
+      `and checked against its signature before anything is replaced.\n\nVenueDraft will restart to finish installing.`,
     buttons: ['Install', 'Cancel'],
     defaultId: 0,
     cancelId: 1,
@@ -3906,7 +3986,7 @@ async function runUsbUpdate(): Promise<void> {
     await dialog.showMessageBox({
       type: 'error',
       message: 'The update could not be installed',
-      detail: `${staged.reason ?? 'The copy did not finish.'}\n\nGroundplan ${plan.currentVersion} is unchanged and still works.`,
+      detail: `${staged.reason ?? 'The copy did not finish.'}\n\nVenueDraft ${plan.currentVersion} is unchanged and still works.`,
       buttons: ['OK'],
     });
     return;
@@ -3947,7 +4027,7 @@ function runCommandInWindow(
 /**
  * Stream Deck / Loupedeck buttons arrive as `groundplan://run/<key>` links.
  *
- * A press while Groundplan is starting (the button launched it) waits here
+ * A press while VenueDraft is starting (the button launched it) waits here
  * until the window's renderer is listening, then runs. Only the latest press
  * is kept: three presses of New Plan during a cold start mean one new plan.
  */
@@ -3958,7 +4038,7 @@ let controlLinksRegistered = false;
 function handleControlUrl(url: string): void {
   const action = parseControlUrl(url);
   if (!action) {
-    console.warn(`Ignoring unknown Groundplan link: ${url.slice(0, 120)}`);
+    console.warn(`Ignoring unknown VenueDraft link: ${url.slice(0, 120)}`);
     return;
   }
   pendingControlCommand = action.command;
@@ -3999,7 +4079,7 @@ function controlSurfaceStatus() {
 }
 
 /**
- * After a Groundplan update, refresh the Stream Deck plugin the person already
+ * After a VenueDraft update, refresh the Stream Deck plugin the person already
  * installed. Files only: Stream Deck picks the new copy up the next time it
  * starts, so nobody's deck restarts under them.
  */
@@ -4161,7 +4241,7 @@ function planWindowOptions(bounds?: Electron.Rectangle): Electron.BrowserWindowC
     minWidth: 940,
     minHeight: 600,
     backgroundColor: '#141414',
-    title: 'Groundplan',
+    title: 'VenueDraft',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -4322,7 +4402,7 @@ function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void
     ...options,
     minWidth: 340,
     minHeight: 420,
-    title: 'Calculator — Groundplan',
+    title: 'Calculator — VenueDraft',
     titleBarStyle: 'default',
     backgroundColor: theme === 'light' ? '#ffffff' : '#141414',
   });
@@ -4338,7 +4418,7 @@ function openCalculatorWindow(anchor: BrowserWindow | null, query: string): void
   hardenAndLoad(win, `calculator?${query}`);
 }
 
-/** Locks a Groundplan window to its own page and loads the renderer into it. */
+/** Locks a VenueDraft window to its own page and loads the renderer into it. */
 function hardenAndLoad(win: BrowserWindow, hash?: string): void {
   win.webContents.setWindowOpenHandler(({ url }) => {
     try {
@@ -4397,7 +4477,7 @@ function buildMenu(): void {
     ...(isMac
       ? [
           {
-            label: 'Groundplan',
+            label: 'VenueDraft',
             submenu: [
               { role: 'about' as const },
               { type: 'separator' as const },
@@ -4659,7 +4739,7 @@ function buildMenu(): void {
           label: 'Ask AI to Draw…',
           click: () => focusedPlanWindow()?.webContents.send('menu:ai-draw'),
         },
-        // On a Mac these three live in the Groundplan menu, where macOS apps
+        // On a Mac these three live in the VenueDraft menu, where macOS apps
         // keep them; Windows has no app menu, so Help carries them there.
         ...(isMac
           ? []
@@ -4686,8 +4766,16 @@ function buildMenu(): void {
  */
 // Keep menus, notifications, and the Windows taskbar product-branded even
 // when the app is launched through the generic Electron executable in dev.
-app.setName('Groundplan');
+app.setName('VenueDraft');
 if (process.platform === 'win32') app.setAppUserModelId('com.groundplan.app');
+
+if (app.isPackaged) {
+  // The app was called Groundplan until 1.4, and Electron names the data folder
+  // after the app. Copies updated from 1.3.x keep using their Groundplan folder
+  // (settings, inventory, recent plans, AI pairing) rather than starting empty.
+  // Nothing is moved, so going back a version still finds everything.
+  app.setPath('userData', resolveUserDataDir(app.getPath('appData')));
+}
 
 if (!app.isPackaged) {
   // A development preview must not read or rewrite the installed app's
@@ -4730,14 +4818,46 @@ if (!gotTheLock) {
 function registerControlLinks(): void {
   if (MCP_MODE || !app.isPackaged) return;
   try {
-    controlLinksRegistered =
-      app.isDefaultProtocolClient(CONTROL_URL_SCHEME) || app.setAsDefaultProtocolClient(CONTROL_URL_SCHEME);
+    // groundplan:// is what existing Stream Deck / Loupedeck profiles press;
+    // venuedraft:// is the new name. Both run the same allow-listed commands.
+    for (const scheme of CONTROL_URL_SCHEMES) {
+      const ok = app.isDefaultProtocolClient(scheme) || app.setAsDefaultProtocolClient(scheme);
+      if (scheme === CONTROL_URL_SCHEME) controlLinksRegistered = ok;
+    }
   } catch (err) {
     console.warn('Could not register groundplan:// links:', err);
   }
 }
 
+/**
+ * First launch after a 1.3.x copy updated itself: the old updater put this
+ * app where Groundplan.app was, so the bundle still carries the old name in
+ * Finder and Launchpad. Rename it to VenueDraft.app and start again from
+ * there. Returns true when this process is about to exit for that.
+ *
+ * Any failure (a read-only or translocated location, a VenueDraft.app already
+ * beside it) leaves the app where it is and carries on; it still works.
+ */
+function renameLegacyMacBundle(): boolean {
+  if (process.platform !== 'darwin' || !app.isPackaged || MCP_MODE || e2eAutomationEnabled()) return false;
+  const bundle = dirname(dirname(dirname(process.execPath)));
+  const target = legacyBundleRenameTarget(bundle);
+  if (!target) return false;
+  try {
+    renameSync(bundle, target);
+  } catch (err) {
+    console.warn(`Could not rename ${bundle} to ${target}:`, err);
+    return false;
+  }
+  // A plan double-clicked to start the app rides along to the new launch.
+  const args = pendingOpenPath ? [pendingOpenPath] : [];
+  app.relaunch({ execPath: join(target, 'Contents', 'MacOS', basename(process.execPath)), args });
+  app.exit(0);
+  return true;
+}
+
 if (!MCP_MODE) app.whenReady().then(async () => {
+  if (renameLegacyMacBundle()) return;
   // Before anything can open a plan: chairs and tables Room Viewer draws from
   // its libraries have no outline in the plan itself.
   try {
@@ -4848,7 +4968,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       title: 'Open a Room Viewer plan',
       properties: ['openFile'],
       filters: [
-        { name: 'Room Viewer plans', extensions: PLAN_EXTENSIONS.map((e) => e.slice(1)) },
+        { name: 'VenueDraft and Room Viewer plans', extensions: PLAN_EXTENSIONS.map((e) => e.slice(1)) },
         { name: 'Shape libraries', extensions: LIBRARY_EXTENSIONS.map((e) => e.slice(1)) },
         { name: 'All files', extensions: ['*'] },
       ],
@@ -4929,7 +5049,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       defaultPath: session?.path ? dirname(session.path) : undefined,
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: 'Room Viewer plans', extensions: PLAN_EXTENSIONS.map((extension) => extension.slice(1)) },
+        { name: 'VenueDraft and Room Viewer plans', extensions: PLAN_EXTENSIONS.map((extension) => extension.slice(1)) },
         { name: 'All files', extensions: ['*'] },
       ],
     });
@@ -5046,7 +5166,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
             title: 'Open a plan beside this one',
             properties: ['openFile'],
             filters: [
-              { name: 'Room Viewer plans', extensions: PLAN_EXTENSIONS.map((e) => e.slice(1)) },
+              { name: 'VenueDraft and Room Viewer plans', extensions: PLAN_EXTENSIONS.map((e) => e.slice(1)) },
               { name: 'All files', extensions: ['*'] },
             ],
           })
@@ -5147,8 +5267,8 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     dirty?: boolean;
   }) => {
     if (!mainWindow) return;
-    const name = state?.name?.trim().slice(0, 240) || 'Groundplan';
-    mainWindow.setTitle(name === 'Groundplan' ? name : `${name} — Groundplan`);
+    const name = state?.name?.trim().slice(0, 240) || 'VenueDraft';
+    mainWindow.setTitle(name === 'VenueDraft' ? name : `${name} — VenueDraft`);
     if (process.platform === 'darwin') {
       mainWindow.setDocumentEdited(!!state.dirty);
       const represented =
@@ -5571,7 +5691,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     });
     if (result.canceled || !result.filePaths[0]) return { ok: false, cancelled: true };
     const parent = grantDirectory(result.filePaths[0]);
-    const destination = join(parent, `Groundplan-inventory-${stampForPack()}`);
+    const destination = join(parent, `VenueDraft-inventory-${stampForPack()}`);
     const exported = await exportInventoryPack(inventoryFile, inventory, destination);
     return exported;
   });
@@ -5633,7 +5753,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         if (harvestCancelled) return;
         const full = join(dir, entry.name);
         if (entry.isDirectory()) await walk(full, depth + 1);
-        else if (/\.(rv4|rs4|se4)$/i.test(entry.name) && !isSidecar(entry.name)) plans.push(full);
+        else if (/\.(vd|rv4|rs4|se4)$/i.test(entry.name) && !isSidecar(entry.name)) plans.push(full);
       }
     };
     let added = 0;
@@ -5719,12 +5839,12 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       filters: [
         {
           name: 'Gear list, spreadsheet, Spotlight inventory or shapes',
-          extensions: ['pdf', 'csv', 'xml', 'rv4', 'rs4', 'se4', 'add', 'stk', 'lib', 'dxf'],
+          extensions: ['pdf', 'csv', 'xml', 'vd', 'rv4', 'rs4', 'se4', 'add', 'stk', 'lib', 'dxf'],
         },
         { name: 'Gear list PDF', extensions: ['pdf'] },
         { name: 'CSV', extensions: ['csv'] },
         { name: 'Vectorworks Spotlight inventory', extensions: ['xml'] },
-        { name: 'Plans and shape libraries', extensions: ['rv4', 'rs4', 'se4', 'add', 'stk', 'lib'] },
+        { name: 'Plans and shape libraries', extensions: ['vd', 'rv4', 'rs4', 'se4', 'add', 'stk', 'lib'] },
         { name: 'Symbol library exported as DXF (Vectorworks, AutoCAD)', extensions: ['dxf'] },
       ],
     });
@@ -5737,7 +5857,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       const lower = source.toLowerCase();
 
       // A plan or shape inventory contributes real symbols, not just names.
-      if (/\.(rv4|rs4|se4|add|stk|lib)$/.test(lower)) {
+      if (/\.(vd|rv4|rs4|se4|add|stk|lib)$/.test(lower)) {
         const shapes = listSymbols(loadBuffer(await readFile(source), source).document);
         const summary = mergeItems(
           inventory,
@@ -6340,7 +6460,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     const result = await dialog.showOpenDialog({
       title: 'Open a gear list',
       properties: ['openFile'],
-      filters: [{ name: 'Groundplan gear list', extensions: ['json'] }],
+      filters: [{ name: 'VenueDraft gear list', extensions: ['json'] }],
     });
     if (result.canceled || !result.filePaths[0]) return null;
     if (!(await confirmDiscard('gear'))) return null;
@@ -7617,11 +7737,12 @@ function seedSeatingTemplate(
     }
     try {
       const dir = dirname(sourcePath);
-      const base = basename(sourcePath, '.rv4');
-      let target = join(dir, `${base} copy.rv4`);
+      const extension = extname(sourcePath) || VD_EXTENSION;
+      const base = basename(sourcePath, extension);
+      let target = join(dir, `${base} copy${extension}`);
       let n = 2;
       while (existsSync(target)) {
-        target = join(dir, `${base} copy ${n}.rv4`);
+        target = join(dir, `${base} copy ${n}${extension}`);
         n += 1;
       }
       copyFileSync(sourcePath, target);
@@ -8119,29 +8240,24 @@ function seedSeatingTemplate(
     }
 
     const safeBase = (roomName || 'Untitled plan').replace(/[\\/:*?"<>|]/g, '-').trim() || 'Untitled plan';
-    const suggested = `${safeBase}.rv4`;
+    const suggested = vdFileName(safeBase);
     let targetPath: string | undefined;
     if (e2eSavePath) {
       targetPath = e2eSavePath;
     } else if (options?.autosave) {
-      const folder = join(app.getPath('documents'), 'Groundplan');
+      const folder = resolvePlansFolder(app.getPath('documents'));
       await mkdir(folder, { recursive: true });
       let candidate = join(folder, suggested);
       if (existsSync(candidate)) {
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-        candidate = join(folder, `${safeBase} ${stamp}.rv4`);
+        candidate = join(folder, vdFileName(`${planBaseName(safeBase)} ${stamp}`));
       }
       targetPath = candidate;
     } else {
       const picked = await dialog.showSaveDialog(mainWindow!, {
         title: 'Save new plan',
         defaultPath: suggested,
-        filters: [
-          {
-            name: 'Room Viewer plan',
-            extensions: PLAN_EXTENSIONS.map((extension) => extension.slice(1)),
-          },
-        ],
+        filters: saveAsFilters(suggested),
       });
       if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true };
       targetPath = picked.filePath;
@@ -9315,10 +9431,17 @@ function seedSeatingTemplate(
   });
 
   handle('control-surface:status', async () => controlSurfaceStatus());
+  // Only people who used the app as Groundplan (their data folder still has
+  // that name) see the rename screen, once. Not under UI automation.
+  handle('app:rename-notice', async () => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    const legacyUser = basename(app.getPath('userData')) === LEGACY_APP_NAME;
+    return { show: legacyUser && !settings.notices.renameSeen && !e2eAutomationEnabled() };
+  });
 
   /**
    * One click: copy the plugin into Stream Deck's Plugins folder and restart
-   * Stream Deck so it loads the buttons and the Groundplan profile. Without
+   * Stream Deck so it loads the buttons and the VenueDraft profile. Without
    * the Stream Deck app, hand the person the plugin file instead.
    */
   handle('control-surface:install-stream-deck', async () => {
@@ -9351,8 +9474,8 @@ function seedSeatingTemplate(
   });
 
   /**
-   * One click: write the Groundplan app profile for Loupedeck CT / Live. Its
-   * service switches to it whenever Groundplan is in front.
+   * One click: write the VenueDraft app profile for Loupedeck CT / Live. Its
+   * service switches to it whenever VenueDraft is in front.
    */
   handle('control-surface:install-loupedeck', async () => {
     const home = app.getPath('home');
@@ -9368,7 +9491,7 @@ function seedSeatingTemplate(
         ok: written.length > 0,
         restarted,
         devices: written.map((path) => LOUPEDECK_DEVICES[basename(dirname(path)) as keyof typeof LOUPEDECK_DEVICES]),
-        reason: restarted ? undefined : 'Open Logi Options+ (or the Loupedeck app) to load the Groundplan profile.',
+        reason: restarted ? undefined : 'Open Logi Options+ (or the Loupedeck app) to load the VenueDraft profile.',
         status: controlSurfaceStatus(),
       };
     } catch (err) {
@@ -9605,6 +9728,8 @@ function seedSeatingTemplate(
   createWindow();
   startupWindowCreated = true;
   void syncAgentBridge();
+  void repairAssistantPairings();
+  removeDeadLegacyShortcuts();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -9614,7 +9739,7 @@ function seedSeatingTemplate(
 /**
  * Quit on SIGUSR2 without the unsaved-changes prompt, keeping the work.
  *
- * `pkill -USR2 -x Groundplan` is how scripts (the Mac reinstall script, an
+ * `pkill -USR2 -x VenueDraft` is how scripts (the Mac reinstall script, an
  * assistant driving the app) ask it to stop. A normal quit, or SIGTERM, which
  * Electron turns into a normal quit before Node sees it, shows the modal
  * "Save changes?" prompt and waits for a click; a force quit then lost the

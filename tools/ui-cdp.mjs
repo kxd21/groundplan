@@ -1,5 +1,5 @@
 /**
- * Shared CDP helpers for Groundplan UI stress / click-through tools.
+ * Shared CDP helpers for VenueDraft UI stress / click-through tools.
  *
  *   import { connectCdp, sleep } from './ui-cdp.mjs'
  */
@@ -273,7 +273,7 @@ export async function connectCdp(options = {}) {
       if (!view) return null;
       return {
         x: cr.x + ${xFt} * ${unitsPerFoot} * view.scale + view.offsetX,
-        // Groundplan plan Y grows upward; canvas screen Y grows downward.
+        // VenueDraft plan Y grows upward; canvas screen Y grows downward.
         y: cr.y - ${yFt} * ${unitsPerFoot} * view.scale + view.offsetY,
       };
     })()`);

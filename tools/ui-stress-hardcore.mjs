@@ -19,7 +19,7 @@ import { DEFAULT_CDP, connectCdp, sleep, waitForCdpPage } from './ui-cdp.mjs';
 const AUDIT = path.join('docs', 'audit');
 const SAVE_PATH =
   process.env.GROUNDPLAN_E2E_SAVE_PATH ||
-  path.join(process.env.HOME || '', 'Downloads', 'Groundplan-hardcore.rv4');
+  path.join(process.env.HOME || '', 'Downloads', 'VenueDraft-hardcore.rv4');
 const CDP = process.env.GROUNDPLAN_CDP || DEFAULT_CDP;
 const TARGET = 900;
 const SHOW = 'Hardcore Summit 2026';

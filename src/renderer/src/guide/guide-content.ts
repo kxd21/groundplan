@@ -65,7 +65,7 @@ export const QUICK_DRAW_STEPS: GuideStep[] = [
     tips: [
       'Leave "Dimension the room automatically" ticked to get wall lengths for free.',
       'Choose Empty room on the last page to draw everything yourself.',
-      'Have the venue PDF open beside Groundplan so you can read sizes off it.',
+      'Have the venue PDF open beside VenueDraft so you can read sizes off it.',
     ],
     shortcut: '⌘N',
     action: { kind: 'command', id: 'plan.new' },
@@ -230,7 +230,7 @@ export const TOOL_TOUR: ToolTourGroup[] = [
   {
     id: 'view',
     title: 'View and output',
-    blurb: 'Getting around, and getting the plan out of Groundplan.',
+    blurb: 'Getting around, and getting the plan out of VenueDraft.',
     tools: [
       { id: 'fit', name: 'Zoom to fit', what: 'Show the whole plan. Pinch or ⌘-scroll to zoom.', shortcut: '0', action: { kind: 'command', id: 'view.fit' } },
       { id: 'grid', name: 'Grid and Snap', what: 'Show the grid, and make clicks land on it.', shortcut: 'G', action: { kind: 'command', id: 'view.grid' } },

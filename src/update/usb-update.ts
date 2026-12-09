@@ -18,8 +18,8 @@
  *
  *   GROUNDPLAN/
  *     app-manifest.json          signed
- *     Groundplan-1.1.0-mac-arm64.zip
- *     Groundplan-Setup-1.1.0-win-x64.exe
+ *     VenueDraft-1.1.0-mac-arm64.zip
+ *     VenueDraft-Setup-1.1.0-win-x64.exe
  *     README.txt
  */
 
@@ -80,8 +80,8 @@ export async function readUsbSource(folder: string): Promise<{ source?: UsbSourc
   if (!verifyManifest(manifest)) {
     return {
       reason:
-        'That update is not signed by Groundplan. It has been refused. ' +
-        'Only use a stick prepared from a Groundplan release.',
+        'That update is not signed by VenueDraft. It has been refused. ' +
+        'Only use a stick prepared from a VenueDraft release.',
     };
   }
 

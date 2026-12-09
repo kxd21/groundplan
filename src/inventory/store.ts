@@ -166,10 +166,10 @@ export function migrateInventory(value: unknown): {
 } {
   const payload = record(value);
   if (!payload || !FORMATS.includes(payload.format as (typeof FORMATS)[number])) {
-    throw new Error('not a Groundplan inventory file');
+    throw new Error('not a VenueDraft inventory file');
   }
   if (payload.version !== 1 && payload.version !== 2 && payload.version !== 3) {
-    throw new Error(`unsupported Groundplan inventory version ${String(payload.version)}`);
+    throw new Error(`unsupported VenueDraft inventory version ${String(payload.version)}`);
   }
   if (!Array.isArray(payload.items)) throw new Error('inventory items are not an array');
 

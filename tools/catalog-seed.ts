@@ -32,7 +32,7 @@ function arg(name: string, fallback: string): string {
 
 const inventoryPath = arg(
   'inventory',
-  join(homedir(), 'Library/Application Support/Groundplan/inventory.json'),
+  join(homedir(), 'Library/Application Support/VenueDraft/inventory.json'),
 );
 const outPath = arg('out', 'catalog/products.json');
 

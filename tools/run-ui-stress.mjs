@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Launch Groundplan for UI stress testing, then run the complex-show harness.
+ * Launch VenueDraft for UI stress testing, then run the complex-show harness.
  *
  *   npm run test:ui-stress
  *
@@ -50,20 +50,20 @@ async function main() {
   if (!keep && (await cdpUp())) {
     console.log('Stopping existing CDP session for a clean E2E launch…');
     spawn('pkill', ['-f', 'electron-vite'], { stdio: 'ignore' });
-    spawn('pkill', ['-f', 'Groundplan/node_modules/electron/dist/Electron'], { stdio: 'ignore' });
+    spawn('pkill', ['-f', 'VenueDraft/node_modules/electron/dist/Electron'], { stdio: 'ignore' });
     spawn('pkill', ['-f', 'remote-debugging-port=9222'], { stdio: 'ignore' });
     for (let i = 0; i < 25; i++) {
       await sleep(400);
       if (!(await cdpUp())) break;
     }
     if (await cdpUp()) {
-      console.error('Could not free CDP port 9222 — kill Groundplan manually, then retry');
+      console.error('Could not free CDP port 9222 — kill VenueDraft manually, then retry');
       process.exit(2);
     }
   }
 
   if (!(await cdpUp())) {
-    console.log('Starting Groundplan with CDP + E2E save path…');
+    console.log('Starting VenueDraft with CDP + E2E save path…');
     console.log('  SAVE', SAVE);
     console.log('  CDP ', CDP);
     child = spawn('npm', ['run', 'dev', '--', '--', `--remote-debugging-port=${PORT}`], {

@@ -79,16 +79,16 @@ async function captureShareCard(win) {
     .steps div { padding-top: 12px; border-top: 1px solid #dce2e9; }
   </style>
   <body>
-    <div class="brand"><span class="mark">GP</span>Groundplan</div>
+    <div class="brand"><span class="mark">GP</span>VenueDraft</div>
     <h1>Build the room.<br>Plan the show.</h1>
     <p>A modern workspace for event rooms, seating, stages, equipment, and show readiness.</p>
     <div class="chips"><span class="chip">macOS</span><span class="chip">Windows</span><span class="chip">Linux</span><span class="chip">Opens native .rv4</span></div>
-    <div class="url">kxd21.github.io/groundplan/download</div>
+    <div class="url">kxd21.github.io/venuedraft/download</div>
     <div class="card-copy">
       <div class="label">Latest release</div>
-      <strong>Groundplan ${VERSION}</strong>
+      <strong>VenueDraft ${VERSION}</strong>
       <span>One link detects the computer and chooses the installer.</span>
-      <div class="download">Download Groundplan</div>
+      <div class="download">Download VenueDraft</div>
       <div class="steps"><div>1 &nbsp;Download</div><div>2 &nbsp;Install</div><div>3 &nbsp;Start planning</div></div>
     </div>
   </body>`;

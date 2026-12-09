@@ -1,11 +1,11 @@
-# Installing Groundplan
+# Installing VenueDraft
 
-Groundplan opens legacy event floor plans (`.rv4` and friends) on Windows and
+VenueDraft opens legacy event floor plans (`.rv4` and friends) on Windows and
 macOS. The original editor is not needed and does not have to be installed.
 
-**Prefer the [download page](https://kxd21.github.io/groundplan/download/)** — it
+**Prefer the [download page](https://kxd21.github.io/venuedraft/download/)** — it
 detects your computer and offers one primary installer. Or pick a file from
-[GitHub Releases](https://github.com/kxd21/groundplan/releases/latest).
+[GitHub Releases](https://github.com/kxd21/venuedraft/releases/latest).
 
 ---
 
@@ -13,11 +13,11 @@ detects your computer and offers one primary installer. Or pick a file from
 
 | Your machine | File |
 | --- | --- |
-| Mac, Apple silicon (M1 and later) | `Groundplan-<version>-mac-arm64.dmg` |
-| Mac, Intel | `Groundplan-<version>-mac-x64.dmg` |
-| Windows 10 or 11 | `Groundplan-Setup-<version>-win-x64.exe` |
-| Windows, no admin rights | `Groundplan-Portable-<version>-win-x64.exe` |
-| Linux (x64) | `Groundplan-<version>-linux-x64.AppImage` |
+| Mac, Apple silicon (M1 and later) | `VenueDraft-<version>-mac-arm64.dmg` |
+| Mac, Intel | `VenueDraft-<version>-mac-x64.dmg` |
+| Windows 10 or 11 | `VenueDraft-Setup-<version>-win-x64.exe` |
+| Windows, no admin rights | `VenueDraft-Portable-<version>-win-x64.exe` |
+| Linux (x64) | `VenueDraft-<version>-linux-x64.AppImage` |
 
 To check which Mac you have: **Apple menu → About This Mac**. "Apple M1", "M2",
 "M3" or "M4" means arm64. Downloading the wrong one is not harmful — it just
@@ -27,19 +27,19 @@ will not open.
 
 ## macOS
 
-1. Open the `.dmg` and drag **Groundplan** into **Applications**.
+1. Open the `.dmg` and drag **VenueDraft** into **Applications**.
 2. Eject the disk image.
-3. Open Groundplan from Applications.
+3. Open VenueDraft from Applications.
 
 ### The first open needs one extra step
 
-macOS will refuse to open Groundplan the first time, with a message like
-**"Apple could not verify 'Groundplan' is free of malware that may harm your
+macOS will refuse to open VenueDraft the first time, with a message like
+**"Apple could not verify 'VenueDraft' is free of malware that may harm your
 Mac or compromise your privacy."**
 
-This is expected, and it is not a warning about Groundplan specifically. Apple
+This is expected, and it is not a warning about VenueDraft specifically. Apple
 shows it for any app that has not been through their paid notarisation service.
-Groundplan is free, so the developer doesn't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
+VenueDraft is free, so the developer doesn't pay Apple's yearly developer subscription ($99 a year) that would make this warning go away.
 So the message appears for every copy, and you approve it once.
 
 **You approve the app once. It opens normally forever after.**
@@ -51,24 +51,24 @@ macOS 15. Check with **Apple menu → About This Mac**.
 
 Control-clicking no longer works on these versions. Use System Settings:
 
-1. Double-click **Groundplan**. A dialog says it cannot be opened. Click
+1. Double-click **VenueDraft**. A dialog says it cannot be opened. Click
    **Done**.
 2. Open **System Settings → Privacy & Security**.
 3. **Scroll to the bottom**, to the **Security** section. You will see
-   *"Groundplan" was blocked to protect your Mac.*
+   *"VenueDraft" was blocked to protect your Mac.*
 4. Click **Open Anyway**.
 5. Authenticate with Touch ID or your password.
 6. A final dialog appears. Click **Open Anyway** again.
 
-Groundplan opens, and opens directly from then on.
+VenueDraft opens, and opens directly from then on.
 
 > The Security section only shows the message for about an hour after the app
-> was blocked. If it is not there, double-click Groundplan again and go
+> was blocked. If it is not there, double-click VenueDraft again and go
 > straight back to Privacy & Security.
 
 #### macOS 14 (Sonoma) and earlier
 
-1. **Control-click** (or right-click) **Groundplan** in Applications.
+1. **Control-click** (or right-click) **VenueDraft** in Applications.
 2. Choose **Open**.
 3. Click **Open** in the dialog.
 
@@ -81,7 +81,7 @@ macOS shows this for a downloaded app whose quarantine flag it cannot resolve �
 usually after the file was moved between machines. Remove the flag:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/Groundplan.app
+xattr -dr com.apple.quarantine /Applications/VenueDraft.app
 ```
 
 Then open the app normally.
@@ -98,7 +98,7 @@ build **is** signed — ad-hoc, which is what lets it run on Apple silicon at al
 
 ## Windows
 
-1. Run `Groundplan-Setup-<version>.exe`.
+1. Run `VenueDraft-Setup-<version>.exe`.
 2. Choose **Just me** unless you want every user on the machine to have it.
 3. Finish, and launch from the Start menu.
 
@@ -117,8 +117,8 @@ equipment inventory are still saved to your user profile.
 2. Make it executable and run it:
 
 ```bash
-chmod +x Groundplan-<version>-linux-x64.AppImage
-./Groundplan-<version>-linux-x64.AppImage
+chmod +x VenueDraft-<version>-linux-x64.AppImage
+./VenueDraft-<version>-linux-x64.AppImage
 ```
 
 On some distributions you may need FUSE support for AppImages. If the file will
@@ -132,7 +132,7 @@ Ubuntu), or extract it with `--appimage-extract` and run the binary inside.
 
 ## Opening your first plan
 
-**File → Open**, then pick a plan. Groundplan reads:
+**File → Open**, then pick a plan. VenueDraft reads:
 
 | Extension | What it is |
 | --- | --- |
@@ -141,7 +141,7 @@ Ubuntu), or extract it with `--appimage-extract` and run the binary inside.
 | `.add`, `.stk`, `.lib` | Symbol libraries |
 | `.rsd` | A single shape |
 
-**Plans open read-only unless Groundplan can prove it understands them.** Before
+**Plans open read-only unless VenueDraft can prove it understands them.** Before
 a file can be saved it must re-serialize to exactly the bytes it was read from.
 A plan that fails that check opens normally, and everything except saving works —
 you can view, measure, print and export it. This holds for all but one file in a
@@ -152,7 +152,7 @@ fully understand is a file it will not risk writing over.
 
 ## Where your data lives
 
-Groundplan never writes into your plans without being asked, and it keeps its
+VenueDraft never writes into your plans without being asked, and it keeps its
 own data in two places.
 
 **Beside each plan**, as ordinary files you can copy, back up and delete:
@@ -169,25 +169,25 @@ follow it**, so move them together.
 
 **In your user profile**, the equipment inventory and settings:
 
-- macOS — `~/Library/Application Support/Groundplan/`
-- Windows — `%APPDATA%\Groundplan\`
-- Linux — `~/.config/Groundplan/`
+- macOS — `~/Library/Application Support/VenueDraft/`
+- Windows — `%APPDATA%\VenueDraft\`
+- Linux — `~/.config/VenueDraft/`
 
 ---
 
 ## Keeping files compatible with the original editor
 
-Everything Groundplan writes is ordinary legacy geometry, so a plan it has
+Everything VenueDraft writes is ordinary legacy geometry, so a plan it has
 edited still opens in the original editor. Two things are worth knowing:
 
 - **The original editor does not read the companion files.** A room, a seating
   plan or a stage build is drawn into the `.rv4` as walls, chairs and deck
   outlines, which it shows normally — but the parameters behind them live in the
   companion, so editing the plan there and coming back means
-  Groundplan can no longer match its saved settings to the drawing. It notices
+  VenueDraft can no longer match its saved settings to the drawing. It notices
   and tells you, rather than applying settings that no longer describe the file.
 
-- **Layers are a Groundplan idea.** Hiding a layer changes what you see and what
+- **Layers are a VenueDraft idea.** Hiding a layer changes what you see and what
   prints; it does not remove anything from the file. A hidden layer is still
   there when the plan is opened elsewhere.
 
@@ -195,7 +195,7 @@ edited still opens in the original editor. Two things are worth knowing:
 
 ## Updating
 
-Groundplan checks for updates on start and installs them in the background. Each
+VenueDraft checks for updates on start and installs them in the background. Each
 update is signed, and one with a signature that does not verify is discarded
 rather than installed. **Help → Check for Updates** forces a check.
 
@@ -209,13 +209,13 @@ updater downloads the signed Setup `.exe` and runs it silently. The **Portable**
 Machines in back-of-house offices and convention centre basements often have no
 usable network, so a release also travels on a USB stick.
 
-**To install one:** plug the stick in, open Groundplan, and choose
+**To install one:** plug the stick in, open VenueDraft, and choose
 **Help → Install Update from USB…**, then pick the release folder (or just the
 drive — it will find the folder). It copies the update off the stick, checks it,
 and restarts.
 
 **It is checked exactly like a downloaded one.** The manifest must carry a
-signature from Groundplan's key, and the archive must match the hash that signed
+signature from VenueDraft's key, and the archive must match the hash that signed
 manifest names. A stick someone hands you is therefore no more dangerous than a
 web server — both have to clear the same two gates. Editing any file in the
 folder will cause the update to be refused, which is the point.
@@ -228,7 +228,7 @@ npm run usb -- --version 1.1.0 --out /Volumes/YOUR_USB/GROUNDPLAN
 ```
 
 That writes one folder holding the signed manifest, the self-update packages,
-and the installers for a machine that has never had Groundplan on it — so the
+and the installers for a machine that has never had VenueDraft on it — so the
 same stick serves both "update mine" and "put it on this laptop". A `README.txt`
 in the folder explains which to use.
 
@@ -236,8 +236,8 @@ in the folder explains which to use.
 
 ## Uninstalling
 
-- **macOS** — drag Groundplan from Applications to the Bin.
-- **Windows** — Settings → Apps → Groundplan → Uninstall, or delete the
+- **macOS** — drag VenueDraft from Applications to the Bin.
+- **Windows** — Settings → Apps → VenueDraft → Uninstall, or delete the
   portable `.exe`.
 - **Linux** — delete the AppImage.
 
@@ -257,6 +257,6 @@ what kind of file was opened and how many objects were read.
 read-only?** reports which part of the file could not be accounted for.
 
 **Text or dimensions look wrong after editing elsewhere.** If a plan was saved
-in the original editor since Groundplan last wrote it, the companion data no longer
-lines up. Groundplan says so on open and offers to work out the room again from
+in the original editor since VenueDraft last wrote it, the companion data no longer
+lines up. VenueDraft says so on open and offers to work out the room again from
 the drawing.
