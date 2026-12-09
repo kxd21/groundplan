@@ -11,6 +11,25 @@ interface AgentStatus {
   mcpConfig: unknown;
 }
 
+interface PairingApp {
+  id: string;
+  label: string;
+  file: string;
+  installed: boolean;
+  connected: boolean;
+  stale: boolean;
+  finish: string;
+}
+
+interface Pairing {
+  apps: PairingApp[];
+  instructions: string;
+  claudeCode: string;
+  firstPrompt: string;
+}
+
+type PairingReply = { ok: true; file: string; finish: string } | { ok: false; reason: string };
+
 interface Props {
   enabled: boolean;
   onChange: (enabled: boolean) => void;
@@ -26,7 +45,48 @@ interface Props {
  */
 export function AiAssistantSettings({ enabled, onChange }: Props) {
   const [status, setStatus] = useState<AgentStatus | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [pairing, setPairing] = useState<Pairing | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const loadPairing = () =>
+    void api
+      .agentPairing()
+      .then((value) => setPairing(value as Pairing))
+      .catch(() => undefined);
+  useEffect(loadPairing, [enabled]);
+
+  const copyText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      window.setTimeout(() => setCopied((now) => (now === key ? null : now)), 1600);
+    } catch {
+      setCopied(null);
+    }
+  };
+
+  const pair = async (app: PairingApp, connect: boolean) => {
+    setBusy(app.id);
+    setNotice(null);
+    try {
+      const reply = (await (connect ? api.agentConnectApp(app.id) : api.agentDisconnectApp(app.id))) as PairingReply;
+      if (reply.ok) {
+        setNotice({
+          text: connect
+            ? `${app.label} is connected. ${reply.finish} Then ask it: “${pairing?.firstPrompt ?? 'Call help, then get_plan.'}”`
+            : `Groundplan was removed from ${app.label}. ${reply.finish}`,
+        });
+        if (connect && !enabled) onChange(true);
+      } else {
+        setNotice({ text: reply.reason, error: true });
+      }
+    } finally {
+      setBusy(null);
+      loadPairing();
+    }
+  };
 
   useEffect(() => {
     let live = true;
@@ -46,15 +106,6 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
 
   const config = status ? JSON.stringify(status.mcpConfig, null, 2) : '';
 
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(config);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   return (
     <section className="settings-card" aria-labelledby="ai-assistants-title">
@@ -74,24 +125,78 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
           </span>
         </label>
       </div>
-      {enabled && status && (
-        <div className="ai-assistant-connect">
+      <div className="ai-assistant-connect">
+        <p className="settings-note">
+          <strong>Connect in one click.</strong> Groundplan adds itself to the app’s tool settings and leaves everything
+          else there as it was. Then restart that app.
+        </p>
+        <ul className="ai-pairing-list" aria-label="AI apps on this computer">
+          {(pairing?.apps ?? []).map((app) => (
+            <li key={app.id} className="settings-actions-row">
+              <span>
+                <strong>{app.label}</strong>
+                <small>
+                  {app.connected
+                    ? 'Connected'
+                    : app.stale
+                      ? 'Set up for another copy of Groundplan. Connect again to point it here.'
+                      : app.installed
+                        ? 'Not connected'
+                        : 'Not found on this computer'}
+                </small>
+              </span>
+              {app.connected ? (
+                <button type="button" disabled={busy != null} onClick={() => void pair(app, false)}>
+                  Disconnect
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={app.installed ? 'primary' : undefined}
+                  disabled={busy != null}
+                  title={app.file}
+                  onClick={() => void pair(app, true)}
+                >
+                  {busy === app.id ? 'Connecting…' : `Connect ${app.label.split(' /')[0]}`}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        {notice && (
+          <p className={`settings-note${notice.error ? ' is-dependency-warning' : ''}`} role="status">
+            {notice.text}
+          </p>
+        )}
+        {enabled && status && (
           <p className="settings-note" role="status">
-            {status.listening ? 'Ready for your assistant.' : 'Not listening yet. Try turning the switch off and on.'}
+            {status.listening ? 'Groundplan is ready for your assistant.' : 'Not listening yet. Try turning the switch off and on.'}
           </p>
-          <p className="settings-note">
-            Add this to your assistant’s MCP settings (in Claude Desktop: Settings → Developer → Edit Config), then
-            restart the assistant and ask it something like “draw a 132 by 69 foot ballroom with banquet rounds for
-            200”.
-          </p>
-          <pre className="ai-assistant-config" aria-label="MCP configuration">{config}</pre>
-          <div className="settings-actions-row">
-            <button type="button" onClick={() => void copy()}>
-              {copied ? 'Copied' : 'Copy configuration'}
-            </button>
-          </div>
+        )}
+        <p className="settings-note">
+          <strong>Another assistant, or want it to set itself up?</strong> Copy these instructions and paste them into
+          your AI. They have the exact command for this copy of Groundplan.
+        </p>
+        <div className="settings-actions-row">
+          <button type="button" disabled={!pairing} onClick={() => pairing && void copyText('instructions', pairing.instructions)}>
+            {copied === 'instructions' ? 'Copied' : 'Copy instructions for my AI'}
+          </button>
+          <button type="button" disabled={!pairing} onClick={() => pairing && void copyText('claude-code', pairing.claudeCode)}>
+            {copied === 'claude-code' ? 'Copied' : 'Copy Claude Code command'}
+          </button>
+          <button type="button" disabled={!config} onClick={() => void copyText('config', config)}>
+            {copied === 'config' ? 'Copied' : 'Copy configuration'}
+          </button>
         </div>
-      )}
+        {pairing && (
+          <p className="settings-note">
+            Once connected, start with: “{pairing.firstPrompt}”{' '}
+            <button type="button" className="link" onClick={() => void copyText('first', pairing.firstPrompt)}>
+              {copied === 'first' ? 'Copied' : 'Copy'}
+            </button>
+          </p>
+        )}
+      </div>
     </section>
   );
 }
