@@ -6,6 +6,8 @@ import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from 
 import type { JoinedEnd } from './wall-joins.js';
 import './update-progress.css';
 import {
+  lazy,
+  Suspense,
   useCallback,
   useReducer,
   useEffect,
@@ -27,6 +29,8 @@ import { GearPalette } from './GearPalette.js';
 import { InventoryView, type InventoryState } from './InventoryView.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
+// The 3D view brings three.js with it; load it only when someone opens 3D.
+const Plan3DView = lazy(() => import('./Plan3DView.js').then((m) => ({ default: m.Plan3DView })));
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
 import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
@@ -6749,6 +6753,10 @@ export function App() {
           setPlanView('side');
           showStatus('Side elevation', 2200);
           return;
+        case 'view.3d':
+          setPlanView('3d');
+          showStatus('3D view · drag to orbit, double-click to fit', 2600);
+          return;
         case 'view.panels':
           setChrome((current) => (current === 'normal' ? 'hidden' : 'normal'));
           return;
@@ -8142,8 +8150,8 @@ export function App() {
             </div>
 
             <div className="seg ribbon-group plan-view-controls" aria-label="Plan view controls">
-              <div className="seg tabs plan-view-mode" role="radiogroup" aria-label="Top, front, or side view">
-                {(['top', 'front', 'side'] as const).map((view) => (
+              <div className="seg tabs plan-view-mode" role="radiogroup" aria-label="Top, front, side, or 3D view">
+                {(['top', 'front', 'side', '3d'] as const).map((view) => (
                   <button
                     key={view}
                     type="button"
@@ -9608,7 +9616,7 @@ export function App() {
                     <AddPanel
                       items={addPanelItems}
                       recentNames={recentInventory.map((row) => row.name)}
-                      planView={planView}
+                      planView={planView === '3d' ? 'top' : planView}
                       query={paletteQuery}
                       onQuery={setPaletteQuery}
                       category={addCategory}
@@ -10122,9 +10130,25 @@ export function App() {
                   </button>
                 </div>
               )}
-              {planView !== 'top' && doc ? (
+              {planView === '3d' && doc ? (
+                <Suspense fallback={<div className="plan-3d" aria-busy="true" />}>
+                  <Plan3DView
+                    scene={doc.scene}
+                    ceiling={roomCeilingHeight}
+                    paper={paper}
+                    selectedIds={selectedIds}
+                    onSelect={setSelectedIds}
+                  />
+                </Suspense>
+              ) : planView !== 'top' && doc ? (
                 <ElevationCanvas
-                  planView={planView}
+                  planView={planView as 'front' | 'side'}
+                  paper={paper}
+                  room={
+                    doc.scene.roomExtent
+                      ? { ...doc.scene.roomExtent, ceiling: roomCeilingHeight }
+                      : null
+                  }
                   selectedIds={selectedIds}
                   units={unitSystem}
                   onSelect={setSelectedIds}

@@ -1,18 +1,30 @@
 /**
- * Simplified Front / Side elevation viewport.
+ * Front / Side view, drawn as a CAD section through the room.
  *
  * Horizontal position follows plan X (front) or plan Y (side). Vertical is
- * elevation above the floor. Missing elevation drawings fall back to a
- * rectangular silhouette at least 36″ tall.
+ * height above the finished floor. The room is cut: walls at each end are
+ * solid poché, the floor and ceiling slabs are stippled like concrete, level
+ * marks (▽) give the floor and ceiling heights, and a dimension line under the
+ * floor gives the room's length. Gear is drawn as line art (see
+ * elevation-profiles.ts): chairs with legs and backs, speakers on tripods with
+ * woofer and tweeter, screens on their frames, consoles on tables. Nearer gear
+ * hides gear behind it.
+ *
+ * Scroll to zoom, drag to pan, double-click to fit, click to select.
  */
 
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
-import { UNITS_PER_INCH, type UnitSystem } from '../../format/units.js';
+import { UNITS_PER_INCH, formatLength, type UnitSystem } from '../../format/units.js';
+import { elevationCategory, elevationProfile, nameHeight, type Profile } from './elevation-profiles.js';
 import { elevationAxis } from './plan-view.js';
 
-const MIN_SILHOUETTE_HEIGHT = 36 * UNITS_PER_INCH;
-const PAD = 28;
+const IN = UNITS_PER_INCH;
+const FT = 12 * IN;
+const WALL = 8 * IN;
+const SLAB = 8 * IN;
+const PAD = 24;
+const FONT = '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
 
 export interface ElevationItem {
   id: number;
@@ -27,8 +39,18 @@ export interface ElevationItem {
 export interface ElevationInventoryHint {
   name: string;
   view?: string | null;
-  /** Optional path / polygon data for a future elevation stroke; unused in MVP. */
+  /** Optional path / polygon data for a future elevation stroke; unused. */
   outline?: unknown;
+}
+
+/** The room the section cuts through, in plan units. */
+export interface ElevationRoom {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  /** Ceiling height; 0 or missing when the plan does not say. */
+  ceiling?: number;
 }
 
 interface Props {
@@ -38,6 +60,9 @@ interface Props {
   units: UnitSystem;
   onSelect: (ids: number[]) => void;
   inventory?: ElevationInventoryHint[];
+  room?: ElevationRoom | null;
+  /** White drawing sheet (as the plan uses in light mode or on paper). */
+  paper?: boolean;
 }
 
 interface ViewBox {
@@ -46,92 +71,118 @@ interface ViewBox {
   offsetY: number;
 }
 
-interface Silhouette {
+interface Placed {
   id: number;
   name: string;
   left: number;
   bottom: number;
-  width: number;
-  height: number;
+  depth: number;
+  profile: Profile;
   selected: boolean;
+}
+
+interface Section {
+  start: number;
+  end: number;
+  ceiling: number;
+  ceilingKnown: boolean;
 }
 
 /**
  * How tall an item stands, when its name says so: the third figure of
- * "Stage 24' x 12' x 24\"". Anything else gets the default silhouette.
+ * "Stage 24' x 12' x 24\"".
  *
- * `ElevationItem.height` is the plan DEPTH, not a height. Using it for the
- * silhouette drew a 24x12ft stage twelve feet tall and a 30ft cable run as a
- * 30ft tower in Front and Side views.
+ * `ElevationItem.height` is the plan DEPTH, not a height.
  */
 export function standingHeight(name: string): number | null {
-  const match = name.match(
-    /\d+(?:\.\d+)?\s*(?:['’]|ft|["”]|in)?\s*[xX×]\s*\d+(?:\.\d+)?\s*(?:['’]|ft|["”]|in)?\s*[xX×]\s*(\d+(?:\.\d+)?)\s*(['’]|ft|feet|["”]|in)?/,
-  );
-  if (!match) return null;
-  const n = Number(match[1]);
-  if (!(n > 0)) return null;
-  const unit = match[2];
-  const inches = unit === '"' || unit === '”' || unit === 'in';
-  return inches ? n * UNITS_PER_INCH : n * 12 * UNITS_PER_INCH;
+  return nameHeight(name);
 }
 
-function silhouettesFor(
+function placeItems(
   items: ElevationItem[],
   planView: 'front' | 'side',
   selected: ReadonlySet<number>,
-): Silhouette[] {
+  trimHeight: number,
+): Placed[] {
   const axis = elevationAxis(planView);
-  return items.map((item) => {
+  // Gear standing on a stage sits on its deck, not on the floor.
+  const decks = items
+    .filter((item) => elevationCategory(item.name) === 'riser')
+    .map((item) => ({
+      id: item.id,
+      x0: item.x - item.width / 2,
+      x1: item.x + item.width / 2,
+      y0: item.y - item.height / 2,
+      y1: item.y + item.height / 2,
+      top: nameHeight(item.name) ?? 24 * IN,
+    }));
+  const deckUnder = (item: ElevationItem): number => {
+    let top = 0;
+    for (const d of decks) {
+      if (d.id === item.id) continue;
+      if (item.x > d.x0 && item.x < d.x1 && item.y > d.y0 && item.y < d.y1) top = Math.max(top, d.top);
+    }
+    return top;
+  };
+  const placed = items.map((item) => {
     const along = axis === 'y' ? item.y : item.x;
-    // Front: width along X. Side: plan depth (height) along Y.
-    const span = axis === 'y' ? Math.max(item.height, UNITS_PER_INCH) : Math.max(item.width, UNITS_PER_INCH);
-    const elev = item.elevation != null && Number.isFinite(item.elevation) ? item.elevation : 0;
-    // The name's own height when it gives one; otherwise a 36″ silhouette.
-    const body = standingHeight(item.name) ?? MIN_SILHOUETTE_HEIGHT;
+    const span = Math.max(axis === 'y' ? item.height : item.width, IN);
+    const across = Math.max(axis === 'y' ? item.width : item.height, IN);
+    const given = item.elevation != null && Number.isFinite(item.elevation) ? item.elevation : 0;
+    const category = elevationCategory(item.name);
+    const onDeck = category === 'riser' || category === 'stairs' || category === 'truss' ? 0 : deckUnder(item);
+    const elev = given || onDeck;
     return {
       id: item.id,
       name: item.name,
       left: along - span / 2,
       bottom: elev,
-      width: span,
-      height: body,
+      // Front: the viewer stands at the bottom of the plan, so the top of the
+      // plan is farthest. Side: the viewer stands at the right.
+      depth: axis === 'y' ? -item.x : item.y,
+      profile: elevationProfile({ name: item.name, span, across, facing: planView, trimHeight }),
       selected: selected.has(item.id),
     };
   });
+  // Farthest first, so nearer gear paints over it.
+  placed.sort((a, b) => a.depth - b.depth);
+  return placed;
 }
 
-function fitView(boxes: Silhouette[], cssW: number, cssH: number): ViewBox {
-  if (boxes.length === 0 || cssW <= 0 || cssH <= 0) {
-    return { scale: 0.05, offsetX: cssW / 2, offsetY: cssH * 0.7 };
+function sectionFor(placed: Placed[], room: ElevationRoom | null | undefined, planView: 'front' | 'side'): Section {
+  const axis = elevationAxis(planView);
+  let lo = Infinity;
+  let hi = -Infinity;
+  let tallest = 0;
+  for (const p of placed) {
+    lo = Math.min(lo, p.left + p.profile.minX);
+    hi = Math.max(hi, p.left + p.profile.maxX);
+    if (p.profile.category !== 'truss') tallest = Math.max(tallest, p.bottom + p.profile.height);
   }
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = 0;
-  let maxY = MIN_SILHOUETTE_HEIGHT;
-  for (const box of boxes) {
-    minX = Math.min(minX, box.left);
-    maxX = Math.max(maxX, box.left + box.width);
-    minY = Math.min(minY, box.bottom);
-    maxY = Math.max(maxY, box.bottom + box.height);
+  let start = room ? (axis === 'y' ? room.minY : room.minX) : lo - 4 * FT;
+  let end = room ? (axis === 'y' ? room.maxY : room.maxX) : hi + 4 * FT;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end - start < 4 * FT) {
+    start = 0;
+    end = 40 * FT;
   }
-  const worldW = Math.max(maxX - minX, UNITS_PER_INCH * 12);
-  const worldH = Math.max(maxY - minY, UNITS_PER_INCH * 12);
-  const scale = Math.min((cssW - PAD * 2) / worldW, (cssH - PAD * 2) / worldH);
-  const midX = (minX + maxX) / 2;
-  const midY = (minY + maxY) / 2;
+  const known = !!room?.ceiling && room.ceiling > 0;
+  const ceiling = known ? room!.ceiling! : Math.max(12 * FT, Math.ceil((tallest + 2 * FT) / FT) * FT);
+  return { start, end, ceiling, ceilingKnown: known };
+}
+
+function fitView(section: Section, cssW: number, cssH: number): ViewBox {
+  // Room for level marks at the sides and the dimension and title below.
+  const side = 150;
+  const below = 90;
+  const x0 = section.start - WALL;
+  const x1 = section.end + WALL;
+  const y0 = -SLAB;
+  const y1 = section.ceiling + SLAB;
+  const scale = Math.min((cssW - (PAD + side) * 2) / (x1 - x0), (cssH - PAD * 2 - below) / (y1 - y0));
   return {
     scale,
-    offsetX: cssW / 2 - midX * scale,
-    // World Y up → screen Y down; ground near the lower third.
-    offsetY: cssH / 2 + midY * scale,
-  };
-}
-
-function worldToScreen(x: number, y: number, view: ViewBox): { x: number; y: number } {
-  return {
-    x: x * view.scale + view.offsetX,
-    y: -y * view.scale + view.offsetY,
+    offsetX: cssW / 2 - ((x0 + x1) / 2) * scale,
+    offsetY: (cssH - below) / 2 + ((y0 + y1) / 2) * scale,
   };
 }
 
@@ -140,34 +191,93 @@ function readCssVar(el: HTMLElement, name: string, fallback: string): string {
   return value || fallback;
 }
 
-function hitTest(boxes: Silhouette[], worldX: number, worldY: number): number | null {
-  // Topmost (highest elevation top) wins on overlap.
-  let best: Silhouette | null = null;
-  for (const box of boxes) {
-    if (
-      worldX >= box.left &&
-      worldX <= box.left + box.width &&
-      worldY >= box.bottom &&
-      worldY <= box.bottom + box.height
-    ) {
-      if (!best || box.bottom + box.height >= best.bottom + best.height) best = box;
-    }
-  }
-  return best?.id ?? null;
+function bbox(p: Placed) {
+  return {
+    x0: p.left + p.profile.minX,
+    x1: p.left + p.profile.maxX,
+    y0: p.bottom,
+    y1: p.bottom + p.profile.height,
+  };
 }
 
-export function ElevationCanvas({
-  items,
-  planView,
-  selectedIds,
-  units: _units,
-  onSelect,
-}: Props) {
+function hitTest(placed: Placed[], worldX: number, worldY: number): number | null {
+  // Nearest (drawn last) wins; prefer the smallest box among equals.
+  for (let i = placed.length - 1; i >= 0; i--) {
+    const b = bbox(placed[i]!);
+    if (worldX >= b.x0 && worldX <= b.x1 && worldY >= b.y0 && worldY <= b.y1) return placed[i]!.id;
+  }
+  return null;
+}
+
+/** Cheap stable hash for the stipple. */
+function hash(a: number, b: number): number {
+  let h = (a * 374761393 + b * 668265263) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function stipple(
+  ctx: CanvasRenderingContext2D,
+  view: ViewBox,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  ink: string,
+) {
+  // Dots on a world grid, so they stay put while panning.
+  const step = Math.max(2 * IN, Math.ceil(6 / view.scale / IN) * IN);
+  ctx.save();
+  const s0 = toScreen(x0, y1, view);
+  const s1 = toScreen(x1, y0, view);
+  ctx.beginPath();
+  ctx.rect(s0.x, s0.y, s1.x - s0.x, s1.y - s0.y);
+  ctx.clip();
+  ctx.fillStyle = ink;
+  ctx.strokeStyle = ink;
+  ctx.lineWidth = 0.6;
+  const gx0 = Math.floor(x0 / step);
+  const gx1 = Math.ceil(x1 / step);
+  const gy0 = Math.floor(y0 / step);
+  const gy1 = Math.ceil(y1 / step);
+  if ((gx1 - gx0) * (gy1 - gy0) > 60000) {
+    ctx.restore();
+    return;
+  }
+  for (let gx = gx0; gx < gx1; gx++) {
+    for (let gy = gy0; gy < gy1; gy++) {
+      const r = hash(gx, gy);
+      const wx = (gx + hash(gy, gx)) * step;
+      const wy = (gy + r) * step;
+      const p = toScreen(wx, wy, view);
+      if (r < 0.06) {
+        // The odd aggregate triangle, as in a concrete section.
+        const t = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - t);
+        ctx.lineTo(p.x + t, p.y + t);
+        ctx.lineTo(p.x - t, p.y + t);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (r < 0.7) {
+        ctx.fillRect(p.x, p.y, 0.9, 0.9);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function toScreen(x: number, y: number, view: ViewBox): { x: number; y: number } {
+  return { x: x * view.scale + view.offsetX, y: -y * view.scale + view.offsetY };
+}
+
+export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewRef = useRef<ViewBox>({ scale: 0.05, offsetX: 0, offsetY: 0 });
-  const boxesRef = useRef<Silhouette[]>([]);
+  const placedRef = useRef<Placed[]>([]);
   const fittedRef = useRef(false);
+  const dragRef = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; shift: boolean } | null>(null);
 
   const paint = useCallback(() => {
     const canvas = canvasRef.current;
@@ -184,86 +294,265 @@ export function ElevationCanvas({
       canvas.style.height = `${cssH}px`;
     }
 
-    const selected = new Set(selectedIds);
-    const boxes = silhouettesFor(items, planView, selected);
-    boxesRef.current = boxes;
+    // Flown truss hangs two feet under the ceiling (or at 16′ if lower).
+    const ceilingGuess = room?.ceiling && room.ceiling > 0 ? room.ceiling : 0;
+    const trim = ceilingGuess > 0 ? Math.min(16 * FT, ceilingGuess - 2 * FT) : 16 * FT;
+    let placed = placeItems(items, planView, new Set(selectedIds), trim);
+    const section = sectionFor(placed, room, planView);
+    // Flown truss belongs under the ceiling we ended up with.
+    const fitTrim = Math.min(16 * FT, section.ceiling - 2 * FT);
+    if (fitTrim < trim && placed.some((p) => p.profile.category === 'truss')) {
+      placed = placeItems(items, planView, new Set(selectedIds), fitTrim);
+    }
+    placedRef.current = placed;
 
     if (!fittedRef.current) {
-      viewRef.current = fitView(boxes, cssW, cssH);
+      viewRef.current = fitView(section, cssW, cssH);
       fittedRef.current = true;
     }
-
     const view = viewRef.current;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const bg = readCssVar(wrap, '--bg', '#0b0b0b');
-    const surface = readCssVar(wrap, '--surface', '#121212');
-    const ink = readCssVar(wrap, '--ink', '#eeeeee');
-    const ink3 = readCssVar(wrap, '--ink-3', '#7c7c7c');
-    const line = readCssVar(wrap, '--line-strong', 'rgba(255,255,255,0.13)');
-    const soft = readCssVar(wrap, '--accent-soft', 'rgba(77,148,255,0.16)');
-    const danger = readCssVar(wrap, '--danger', '#ff6b6b');
+    // Same sheet colours as the plan, so switching views does not flash.
+    const sheet = paper ? '#fbfbfb' : '#030303';
+    const ink = paper ? '#1b1b1b' : '#ececec';
+    const ink2 = paper ? '#555555' : '#a8a8a8';
+    const ink3 = paper ? '#8a8a8a' : '#6e6e6e';
+    const accent = readCssVar(wrap, '--accent', paper ? '#0062cc' : '#0a84ff');
 
-    ctx.fillStyle = bg;
+    ctx.fillStyle = sheet;
     ctx.fillRect(0, 0, cssW, cssH);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
 
-    // Ground line at world y = 0.
-    const ground = worldToScreen(0, 0, view);
-    ctx.strokeStyle = line;
+    const S = (x: number, y: number) => toScreen(x, y, view);
+    const px = (u: number) => u * view.scale;
+    const { start, end, ceiling } = section;
+
+    // ── Slabs ─────────────────────────────────────────────────────────
+    const slab = (y0: number, y1: number) => {
+      const a = S(start - WALL, y1);
+      const b = S(end + WALL, y0);
+      ctx.fillStyle = sheet;
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      stipple(ctx, view, start - WALL, y0, end + WALL, y1, ink3);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    };
+    slab(-SLAB, 0);
+    slab(ceiling, ceiling + SLAB);
+    // Ground beyond the walls.
+    ctx.strokeStyle = ink3;
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(0, ground.y);
-    ctx.lineTo(cssW, ground.y);
+    const g0 = S(start - WALL - 5 * FT, -SLAB);
+    const g1 = S(end + WALL + 5 * FT, -SLAB);
+    ctx.moveTo(g0.x, g0.y);
+    ctx.lineTo(g1.x, g1.y);
     ctx.stroke();
 
-    // Floor wash below ground.
-    ctx.fillStyle = surface;
-    ctx.globalAlpha = 0.55;
-    ctx.fillRect(0, ground.y, cssW, cssH - ground.y);
-    ctx.globalAlpha = 1;
+    // ── Cut walls (solid poché) ───────────────────────────────────────
+    ctx.fillStyle = ink;
+    for (const wx of [start - WALL, end]) {
+      const a = S(wx, ceiling + SLAB);
+      const b = S(wx + WALL, -SLAB);
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
 
-    ctx.fillStyle = ink3;
-    ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-    ctx.fillText('0', 8, ground.y - 6);
-
-    for (const box of boxes) {
-      const tl = worldToScreen(box.left, box.bottom + box.height, view);
-      const br = worldToScreen(box.left + box.width, box.bottom, view);
-      const x = tl.x;
-      const y = tl.y;
-      const w = Math.max(1, br.x - tl.x);
-      const h = Math.max(1, br.y - tl.y);
-
-      ctx.fillStyle = box.selected ? soft : surface;
-      ctx.strokeStyle = box.selected ? danger : ink3;
-      ctx.lineWidth = box.selected ? 2 : 1;
-      ctx.fillRect(x, y, w, h);
-      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-
-      if (w > 28 && h > 14) {
-        ctx.fillStyle = ink;
-        ctx.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif';
-        const label = box.name.replace(/\s*\((FV-SV|FV|SV|RV|R)\)\s*$/i, '');
-        ctx.save();
+    // ── Gear ─────────────────────────────────────────────────────────
+    for (const p of placed) {
+      const color = p.selected ? accent : ink;
+      for (const op of p.profile.ops) {
         ctx.beginPath();
-        ctx.rect(x + 2, y + 2, w - 4, h - 4);
-        ctx.clip();
-        ctx.fillText(label, x + 4, y + 12);
-        ctx.restore();
+        if (op.k === 'circle') {
+          const c = S(p.left + op.cx, p.bottom + op.cy);
+          ctx.arc(c.x, c.y, Math.max(0.5, px(op.r)), 0, Math.PI * 2);
+        } else {
+          for (let i = 0; i + 1 < op.pts.length; i += 2) {
+            const q = S(p.left + op.pts[i]!, p.bottom + op.pts[i + 1]!);
+            if (i === 0) ctx.moveTo(q.x, q.y);
+            else ctx.lineTo(q.x, q.y);
+          }
+          if (op.k === 'shape') ctx.closePath();
+        }
+        const fill = op.k === 'line' ? undefined : op.fill;
+        if (fill) {
+          ctx.fillStyle = fill === 'ink' ? color : sheet;
+          ctx.fill();
+        }
+        const isThin = (op.k === 'line' || op.k === 'circle') && op.thin;
+        ctx.strokeStyle = isThin && !p.selected ? ink2 : color;
+        ctx.lineWidth = isThin ? 0.6 : p.selected ? 1.6 : 1;
+        ctx.stroke();
       }
     }
-  }, [items, planView, selectedIds]);
 
+    // ── Annotation ───────────────────────────────────────────────────
+    ctx.font = `11px ${FONT}`;
+    ctx.textBaseline = 'alphabetic';
+    const level = (y: number, label: string, side: 1 | -1) => {
+      const wx = side > 0 ? end + WALL : start - WALL;
+      const a = S(wx, y);
+      const len = Math.min(90, Math.max(50, px(5 * FT)));
+      const x2 = a.x + side * len;
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(a.x + side * 4, a.y);
+      ctx.lineTo(x2, a.y);
+      ctx.stroke();
+      // ▽ with its tip on the level line.
+      const tx = a.x + side * (len - 14);
+      ctx.beginPath();
+      ctx.moveTo(tx, a.y);
+      ctx.lineTo(tx - 5, a.y - 8);
+      ctx.lineTo(tx + 5, a.y - 8);
+      ctx.closePath();
+      ctx.fillStyle = sheet;
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(tx, a.y);
+      ctx.lineTo(tx + 5, a.y - 8);
+      ctx.lineTo(tx, a.y - 8);
+      ctx.closePath();
+      ctx.fillStyle = ink;
+      ctx.fill();
+      ctx.fillStyle = ink;
+      ctx.textAlign = side > 0 ? 'left' : 'right';
+      ctx.fillText(label, tx + side * 9, a.y - 4);
+    };
+    const signed = (v: number) => (v === 0 ? `±${formatLength(0, units)}` : `+${formatLength(v, units)}`);
+    level(0, `${signed(0)} FFL`, 1);
+    level(ceiling, `${signed(ceiling)} CLG${section.ceilingKnown ? '' : ' (est.)'}`, 1);
+    level(0, signed(0), -1);
+    level(ceiling, signed(ceiling), -1);
+
+    // Overall dimension under the floor, with architectural ticks.
+    const dimY = -SLAB - 28 / view.scale;
+    const d0 = S(start, dimY);
+    const d1 = S(end, dimY);
+    ctx.strokeStyle = ink2;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    for (const wx of [start, end]) {
+      const top = S(wx, -SLAB - 4 / view.scale);
+      const bot = S(wx, dimY - 6 / view.scale);
+      ctx.moveTo(top.x, top.y);
+      ctx.lineTo(bot.x, bot.y);
+    }
+    ctx.moveTo(d0.x - 8, d0.y);
+    ctx.lineTo(d1.x + 8, d1.y);
+    for (const d of [d0, d1]) {
+      ctx.moveTo(d.x - 4, d.y + 4);
+      ctx.lineTo(d.x + 4, d.y - 4);
+    }
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'center';
+    ctx.fillText(formatLength(end - start, units), (d0.x + d1.x) / 2, d0.y - 4);
+
+    // Ceiling height, dimensioned up the left wall.
+    const hx = S(start - WALL, 0).x - 40;
+    const h0 = S(0, 0).y;
+    const h1 = S(0, ceiling).y;
+    ctx.beginPath();
+    ctx.moveTo(hx, h0 + 8);
+    ctx.lineTo(hx, h1 - 8);
+    for (const hy of [h0, h1]) {
+      ctx.moveTo(hx - 4, hy + 4);
+      ctx.lineTo(hx + 4, hy - 4);
+    }
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(hx - 5, (h0 + h1) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText(formatLength(ceiling, units), 0, 0);
+    ctx.restore();
+
+    // Title, underlined, with a scale bar.
+    const titleY = S(0, -SLAB).y + 62;
+    const titleX = (d0.x + d1.x) / 2;
+    const title = planView === 'front' ? 'FRONT ELEVATION' : 'SIDE ELEVATION';
+    ctx.font = `600 13px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(title, titleX, titleY);
+    const tw = ctx.measureText(title).width;
+    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = ink;
+    ctx.beginPath();
+    ctx.moveTo(titleX - tw / 2, titleY + 4);
+    ctx.lineTo(titleX + tw / 2, titleY + 4);
+    ctx.stroke();
+    ctx.lineWidth = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(titleX - tw / 2, titleY + 7);
+    ctx.lineTo(titleX + tw / 2, titleY + 7);
+    ctx.stroke();
+    // Scale bar: 0 to 10 ft (or 0 to 2 m) in alternating blocks.
+    const metric = units === 'metric';
+    const barLen = metric ? 2000 / 25.4 * IN : 10 * FT;
+    const blocks = metric ? 4 : 5;
+    const bx = titleX + tw / 2 + 24;
+    const bw = px(barLen);
+    if (bw > 40) {
+      for (let i = 0; i < blocks; i++) {
+        ctx.fillStyle = i % 2 ? sheet : ink;
+        ctx.fillRect(bx + (bw / blocks) * i, titleY - 8, bw / blocks, 4);
+      }
+      ctx.strokeRect(bx, titleY - 8, bw, 4);
+      ctx.font = `10px ${FONT}`;
+      ctx.fillStyle = ink3;
+      ctx.textAlign = 'left';
+      ctx.fillText('0', bx - 2, titleY + 6);
+      ctx.textAlign = 'right';
+      ctx.fillText(metric ? '2 m' : `10'`, bx + bw + 2, titleY + 6);
+    }
+
+    // Selected gear: name and height.
+    ctx.font = `11px ${FONT}`;
+    for (const p of placed) {
+      if (!p.selected) continue;
+      const b = bbox(p);
+      const top = S(b.x0, b.y1);
+      const right = S(b.x1, b.y0);
+      ctx.strokeStyle = accent;
+      ctx.fillStyle = accent;
+      ctx.lineWidth = 0.8;
+      // Height dimension on the right.
+      const x = right.x + 8;
+      ctx.beginPath();
+      ctx.moveTo(x, right.y);
+      ctx.lineTo(x, top.y);
+      for (const y of [right.y, top.y]) {
+        ctx.moveTo(x - 3, y + 3);
+        ctx.lineTo(x + 3, y - 3);
+      }
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.fillText(formatLength(b.y1 - b.y0, units), x + 5, (right.y + top.y) / 2 + 4);
+      const label = p.name.replace(/\s*\((FV-SV|FV|SV|RV|R)\)\s*$/i, '');
+      ctx.textAlign = 'center';
+      ctx.fillText(label, (top.x + right.x) / 2, top.y - 6);
+    }
+  }, [items, planView, selectedIds, room, units, paper]);
+
+  // Refit only when the view or the room itself changes: the parent rebuilds
+  // `room` and `items` on every render, and a refit then would undo zooming.
+  const roomKey = room ? `${room.minX},${room.minY},${room.maxX},${room.maxY},${room.ceiling ?? 0}` : '';
+  const paintRef = useRef(paint);
+  paintRef.current = paint;
   useEffect(() => {
     fittedRef.current = false;
-    paint();
-  }, [items, planView, paint]);
+    paintRef.current();
+  }, [planView, roomKey]);
 
   useEffect(() => {
     paint();
-  }, [paint, selectedIds]);
+  }, [paint, selectedIds, items]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -276,22 +565,82 @@ export function ElevationCanvas({
     return () => ro.disconnect();
   }, [paint]);
 
-  const onPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLCanvasElement>) => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
+  // Repaint when the theme changes (sheet and ink come from CSS variables).
+  useEffect(() => {
+    const root = document.documentElement;
+    if (typeof MutationObserver === 'undefined') return;
+    const mo = new MutationObserver(() => paint());
+    mo.observe(root, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    return () => mo.disconnect();
+  }, [paint]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const sx = event.clientX - rect.left;
       const sy = event.clientY - rect.top;
       const view = viewRef.current;
-      const worldX = (sx - view.offsetX) / view.scale;
-      const worldY = -(sy - view.offsetY) / view.scale;
-      const id = hitTest(boxesRef.current, worldX, worldY);
+      const factor = Math.exp(-event.deltaY * 0.0015);
+      const scale = Math.min(Math.max(view.scale * factor, 0.002), 5);
+      const k = scale / view.scale;
+      viewRef.current = {
+        scale,
+        offsetX: sx - (sx - view.offsetX) * k,
+        offsetY: sy - (sy - view.offsetY) * k,
+      };
+      paint();
+    };
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    return () => canvas.removeEventListener('wheel', onWheel);
+  }, [paint]);
+
+  const onPointerDown = useCallback((event: ReactPointerEvent<HTMLCanvasElement>) => {
+    const view = viewRef.current;
+    dragRef.current = {
+      x: event.clientX,
+      y: event.clientY,
+      ox: view.offsetX,
+      oy: view.offsetY,
+      moved: false,
+      shift: event.shiftKey || event.metaKey || event.ctrlKey,
+    };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }, []);
+
+  const onPointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      const dx = event.clientX - drag.x;
+      const dy = event.clientY - drag.y;
+      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      drag.moved = true;
+      viewRef.current = { ...viewRef.current, offsetX: drag.ox + dx, offsetY: drag.oy + dy };
+      paint();
+    },
+    [paint],
+  );
+
+  const onPointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLCanvasElement>) => {
+      const drag = dragRef.current;
+      dragRef.current = null;
+      if (!drag || drag.moved) return;
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      const view = viewRef.current;
+      const worldX = (event.clientX - rect.left - view.offsetX) / view.scale;
+      const worldY = -(event.clientY - rect.top - view.offsetY) / view.scale;
+      const id = hitTest(placedRef.current, worldX, worldY);
       if (id == null) {
-        onSelect([]);
+        if (!drag.shift) onSelect([]);
         return;
       }
-      if (event.shiftKey || event.metaKey || event.ctrlKey) {
+      if (drag.shift) {
         const next = new Set(selectedIds);
         if (next.has(id)) next.delete(id);
         else next.add(id);
@@ -303,6 +652,11 @@ export function ElevationCanvas({
     [onSelect, selectedIds],
   );
 
+  const onDoubleClick = useCallback(() => {
+    fittedRef.current = false;
+    paint();
+  }, [paint]);
+
   return (
     <div
       ref={wrapRef}
@@ -311,7 +665,14 @@ export function ElevationCanvas({
       aria-label={`${planView} elevation`}
       style={{ position: 'relative', width: '100%', height: '100%', minHeight: 160, overflow: 'hidden' }}
     >
-      <canvas ref={canvasRef} onPointerDown={onPointerDown} style={{ display: 'block' }} />
+      <canvas
+        ref={canvasRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onDoubleClick={onDoubleClick}
+        style={{ display: 'block', cursor: 'default', touchAction: 'none' }}
+      />
     </div>
   );
 }
