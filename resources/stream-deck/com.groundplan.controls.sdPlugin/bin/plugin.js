@@ -19,6 +19,21 @@ const crypto = require('node:crypto');
 const net = require('node:net');
 
 const ACTION_PREFIX = 'com.groundplan.controls.';
+
+/** A short log beside the plugin (logs/plugin.log), for when a key seems to do nothing. */
+function log(line) {
+  try {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const dir = path.join(__dirname, '..', 'logs');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, 'plugin.log');
+    if (fs.existsSync(file) && fs.statSync(file).size > 256 * 1024) fs.renameSync(file, `${file}.1`);
+    fs.appendFileSync(file, `${new Date().toISOString()} ${line}\n`);
+  } catch {
+    // Logging must never stop a key from working.
+  }
+}
 const KEY_PATTERN = /^[a-z0-9-]+$/;
 
 /** `-port 28196 -pluginUUID X -registerEvent registerPlugin -info {...}` */
@@ -221,18 +236,50 @@ function profilesByDeviceType() {
  * Groundplan quits. Stream Deck reports the launch and quit because the
  * manifest lists Groundplan under ApplicationsToMonitor.
  */
-function createProfileSwitcher(send, pluginUUID, info, profiles) {
+function createProfileSwitcher(send, pluginUUID, info, profiles, timing = {}) {
   /** device id → device type */
   const devices = new Map();
   for (const device of (info && info.devices) || []) devices.set(device.id, device.type);
   let groundplanRunning = false;
   const switched = new Set();
 
+  // The first switch imports the bundled profile into Stream Deck. Right after
+  // Stream Deck starts, its profile manager is busy and drops the import
+  // ("Another operation is already in progress"), and two decks importing at
+  // once collide the same way. So: wait for start-up to settle, then one
+  // switch at a time, spaced out.
+  const startDelay = timing.startDelay ?? 6000;
+  const spacing = timing.spacing ?? 2500;
+  const queue = [];
+  let readyAt = Date.now() + startDelay;
+  let timer = null;
+  const pump = () => {
+    timer = null;
+    if (!queue.length) return;
+    const wait = readyAt - Date.now();
+    if (wait > 0) {
+      timer = setTimeout(pump, wait);
+      return;
+    }
+    const next = queue.shift();
+    log(`switchToProfile ${next.device} ${next.payload.profile ?? '(previous)'}`);
+    send(next);
+    readyAt = Date.now() + spacing;
+    if (queue.length) timer = setTimeout(pump, spacing);
+  };
+  const enqueue = (message) => {
+    // A newer request for the same deck replaces one still waiting.
+    const waiting = queue.findIndex((queued) => queued.device === message.device);
+    if (waiting >= 0) queue.splice(waiting, 1);
+    queue.push(message);
+    if (!timer) pump();
+  };
+
   const show = (device) => {
     const profile = profiles.get(devices.get(device));
     if (!profile || switched.has(device)) return;
     switched.add(device);
-    send({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile } });
+    enqueue({ event: 'switchToProfile', context: pluginUUID, device, payload: { profile } });
   };
 
   return {
@@ -247,14 +294,16 @@ function createProfileSwitcher(send, pluginUUID, info, profiles) {
           switched.delete(message.device);
           return true;
         case 'applicationDidLaunch':
+          log('Groundplan started');
           groundplanRunning = true;
           for (const device of devices.keys()) show(device);
           return true;
         case 'applicationDidTerminate':
+          log('Groundplan quit');
           groundplanRunning = false;
           for (const device of switched) {
             // No profile: Stream Deck goes back to the one shown before.
-            send({ event: 'switchToProfile', context: pluginUUID, device, payload: {} });
+            enqueue({ event: 'switchToProfile', context: pluginUUID, device, payload: {} });
           }
           switched.clear();
           return true;
@@ -284,10 +333,13 @@ function main(argv) {
     args.pluginUUID,
     info,
     profilesByDeviceType(),
+    // Tests run the plugin with short delays.
+    process.env.GROUNDPLAN_SD_FAST ? { startDelay: 50, spacing: 50 } : {},
   );
 
   const socket = connectSocket(port, {
     open() {
+      log(`connected to Stream Deck; devices ${JSON.stringify(((info && info.devices) || []).map((d) => [d.id, d.type]))}`);
       socket.send(JSON.stringify({ event: args.registerEvent, uuid: args.pluginUUID }));
     },
     message(text) {
@@ -302,6 +354,7 @@ function main(argv) {
       const url = linkForAction(message.action);
       if (!url) return;
       openLink(url, (ok) => {
+        log(`${message.event} ${url} ${ok ? 'opened' : 'FAILED'}`);
         if (ok) return;
         // Groundplan missing, or this copy never registered its links: say so
         // on the key, and let the Stream Deck app try the link itself.

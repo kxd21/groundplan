@@ -345,7 +345,7 @@ async function pluginRound(label: string, nodeFlags: string[]): Promise<void> {
           ],
         }),
       ],
-      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, stdio: ['ignore', 'pipe', 'pipe'] },
+      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, GROUNDPLAN_SD_FAST: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
     );
     let stderr = '';
     child.stderr!.on('data', (chunk) => (stderr += chunk));

@@ -106,7 +106,11 @@ export function installStreamDeckPluginFolder(
   const staging = join(pluginsDir, `.${folder}.installing`);
   rmSync(staging, { recursive: true, force: true });
   // dereference: inside an app bundle, never copy a link that points back into it.
-  cpSync(pluginDir, staging, { recursive: true, dereference: true });
+  cpSync(pluginDir, staging, {
+    recursive: true,
+    dereference: true,
+    filter: (source) => basename(source) !== 'logs' && basename(source) !== '.DS_Store',
+  });
   for (const file of listFiles(staging)) {
     try {
       chmodSync(file, file.endsWith('.js') ? 0o755 : 0o644);
@@ -180,7 +184,8 @@ export async function restartStreamDeck(platform: NodeJS.Platform): Promise<bool
 function listFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir).sort()) {
-    if (entry === '.DS_Store' || entry === 'Thumbs.db') continue;
+    // logs/: what a plugin run (or its test) wrote beside itself; never shipped.
+    if (entry === '.DS_Store' || entry === 'Thumbs.db' || entry === 'logs') continue;
     const full = join(dir, entry);
     if (statSync(full).isDirectory()) out.push(...listFiles(full));
     else out.push(full);
