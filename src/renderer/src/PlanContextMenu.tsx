@@ -60,6 +60,12 @@ interface Props {
   onClose: () => void;
   /** Read out by screen readers and used by automation to find the menu. */
   label?: string;
+  /**
+   * The toolbar button that opened the menu, when it was a button. A click on
+   * it is left to the button (which toggles the menu shut) instead of closing
+   * the menu here first and letting the same click open it again.
+   */
+  anchorEl?: HTMLElement | null;
 }
 
 const MARGIN = 8;
@@ -344,7 +350,7 @@ function MenuPanel({ entries, anchor, depth, label, onClose, onBack, autoFocus }
   );
 }
 
-export default function PlanContextMenu({ at, items, onClose, label = 'Plan actions' }: Props) {
+export default function PlanContextMenu({ at, items, onClose, label = 'Plan actions', anchorEl }: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -358,6 +364,7 @@ export default function PlanContextMenu({ at, items, onClose, label = 'Plan acti
     const onDown = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest?.('.plan-context-menu')) return;
+      if (anchorEl && target && anchorEl.contains(target)) return;
       onClose();
     };
     window.addEventListener('keydown', onKey, true);
@@ -370,7 +377,7 @@ export default function PlanContextMenu({ at, items, onClose, label = 'Plan acti
       window.removeEventListener('resize', onClose);
       window.removeEventListener('blur', onClose);
     };
-  }, [onClose]);
+  }, [onClose, anchorEl]);
 
   if (!items.some(isItem)) return null;
 

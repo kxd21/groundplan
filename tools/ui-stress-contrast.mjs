@@ -277,7 +277,12 @@ const surfaces = [
   { id: 'plan-chrome', open: null },
   // The rail is icon-only, so its buttons are found by accessible name.
   { id: 'layouts', open: { aria: 'Show Setup', root: '.editor-workspace-actions' } },
-  { id: 'properties', open: { aria: 'Properties', root: '.editor-workspace-actions' } },
+  // The inspector toggle moved from the rail to the title bar's right edge.
+  // Opened only if it is closed: the button toggles, and its name says which.
+  {
+    id: 'properties',
+    open: { eval: `(() => { document.querySelector('button[aria-label="Show inspector"]')?.click(); return true; })()` },
+  },
   { id: 'files', open: { aria: 'Files', root: '.editor-workspace-actions' } },
   // Direct tools no longer open a wrapper panel; audit the rail's armed state.
   { id: 'tools', open: { aria: 'Line' } },

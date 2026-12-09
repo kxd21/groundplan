@@ -8,6 +8,12 @@ export interface EditorRailAction {
   active?: boolean;
   disabled?: boolean;
   shortcut?: string;
+  /**
+   * The section this entry belongs to. A new group starts a new section: a
+   * small heading when names are shown, a thin rule when the rail is icons
+   * only. Grouping is what keeps twenty buttons scannable.
+   */
+  group?: string;
   /** Optional split-button secondary (e.g. Room → Room layout). */
   secondary?: {
     label: string;
@@ -101,14 +107,36 @@ export default function EditorToolRail({ workspaces, tools }: Props) {
     );
   };
 
+  /** Entries with a heading (or a rule) wherever the group changes. */
+  const grouped = (items: EditorRailAction[], compact: boolean) => {
+    const out: ReactNode[] = [];
+    let current: string | undefined;
+    items.forEach((item, index) => {
+      if (item.group && item.group !== current) {
+        out.push(
+          <div
+            key={`group-${item.group}`}
+            className={`editor-rail-group${index === 0 ? ' is-first' : ''}`}
+            role="presentation"
+          >
+            <span className="editor-rail-group-label">{item.group}</span>
+          </div>,
+        );
+        current = item.group;
+      }
+      out.push(action(item, compact));
+    });
+    return out;
+  };
+
   return (
     <aside className={`editor-tool-rail${labelled ? ' is-labelled' : ''}`} aria-label="Plan editor">
       <div className="editor-tool-actions" role="toolbar" aria-label="Canvas tools">
-        {tools.map((item) => action(item, true))}
+        {grouped(tools, true)}
       </div>
       <div className="editor-rail-divider" />
       <nav className="editor-workspace-actions" aria-label="Plan workspaces">
-        {workspaces.map((item) => action(item))}
+        {grouped(workspaces, false)}
       </nav>
       <button
         type="button"

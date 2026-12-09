@@ -95,7 +95,6 @@ import {
   IconLayers,
   IconLock,
   IconMagnet,
-  IconMoon,
   IconMore,
   IconPaste,
   IconPlus,
@@ -111,7 +110,6 @@ import {
   IconSidebarRight,
   IconStageDeck,
   IconStar,
-  IconSun,
   IconText,
   IconTrash,
   IconUndo,
@@ -1044,10 +1042,17 @@ export function App() {
      four controls that a user touches once a session but that sat in the strip
      permanently, and were the first things pushed off the right edge on a
      narrow window. All four are also on ⌘K and the application menu. */
-  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
-  const [moreMenuPos, setMoreMenuPos] = useState<{ top: number; right: number } | null>(null);
-  const moreMenuRef = useRef<HTMLDivElement | null>(null);
+  /**
+   * The View and More menus on the top bar. Both are the same styled menu as
+   * the right-click one, so every menu in the app reads and behaves alike.
+   */
+  const [toolbarMenu, setToolbarMenu] = useState<{
+    kind: 'view' | 'more';
+    at: { x: number; y: number };
+    anchor: HTMLElement;
+  } | null>(null);
   const moreMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const viewMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [backgroundOpen, setBackgroundOpen] = useState(false);
   /** Two-point site-plan calibrate: collect plan points, then scale underlay. */
   const [bgCalibratePoints, setBgCalibratePoints] = useState<Array<{ x: number; y: number }> | null>(
@@ -1381,42 +1386,6 @@ export function App() {
       window.removeEventListener('resize', place);
     };
   }, [createMenuOpen]);
-
-  useEffect(() => {
-    if (!moreMenuOpen) {
-      setMoreMenuPos(null);
-      return;
-    }
-    const place = () => {
-      const button = moreMenuButtonRef.current;
-      if (!button) return;
-      const rect = button.getBoundingClientRect();
-      if (rect.width <= 0 && rect.height <= 0) return;
-      setMoreMenuPos({
-        top: Math.round(rect.bottom + 6),
-        right: Math.max(8, Math.round(window.innerWidth - rect.right)),
-      });
-    };
-    place();
-    const onPointerDown = (event: PointerEvent) => {
-      const root = moreMenuRef.current;
-      const button = moreMenuButtonRef.current;
-      const target = event.target as Node;
-      if (root?.contains(target) || button?.contains(target)) return;
-      setMoreMenuOpen(false);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMoreMenuOpen(false);
-    };
-    window.addEventListener('pointerdown', onPointerDown, true);
-    window.addEventListener('keydown', onKey, true);
-    window.addEventListener('resize', place);
-    return () => {
-      window.removeEventListener('pointerdown', onPointerDown, true);
-      window.removeEventListener('keydown', onKey, true);
-      window.removeEventListener('resize', place);
-    };
-  }, [moreMenuOpen]);
 
   useEffect(() => {
     localStorage.setItem('groundplan:appearance', appearance);
@@ -6199,6 +6168,96 @@ export function App() {
     return entries;
   };
 
+  /** Opens (or, on a second click, closes) a top-bar menu under its button. */
+  const toggleToolbarMenu = (kind: 'view' | 'more', button: HTMLElement | null) => {
+    if (!button) return;
+    setToolbarMenu((open) => {
+      if (open?.kind === kind) return null;
+      const rect = button.getBoundingClientRect();
+      // View opens from its left edge; More sits at the window edge, so it
+      // opens leftward from its right edge (the menu flips when it would clip).
+      return {
+        kind,
+        at: { x: Math.round(kind === 'more' ? rect.right : rect.left), y: Math.round(rect.bottom + 6) },
+        anchor: button,
+      };
+    });
+  };
+
+  /**
+   * The View menu: what the plan shows. It replaces five unlabelled icon
+   * toggles (sheet, site plan, grid, stack markers, sightlines) that sat in a
+   * row on the top bar; each is here by name, with its tick and its key.
+   */
+  const viewMenuItems = (): PlanMenuEntry[] => [
+    { id: 'show-heading', heading: 'Show on plan' },
+    { id: 'grid', label: 'Grid', shortcut: hint('view.grid'), checked: showGrid, onSelect: () => runCommand('view.grid') },
+    { id: 'stack', label: 'Stack markers', checked: showStackPeek, onSelect: () => runCommand('view.stack') },
+    { id: 'sight', label: 'Sightline grades on seats', checked: showSightlineMarkers, onSelect: () => runCommand('view.sight') },
+    { id: 'labels-level', label: 'Keep labels level when turned', checked: levelLabels, onSelect: () => runCommand('view.labels-level') },
+    { id: 'sep-sheet', separator: true },
+    { id: 'sheet-heading', heading: 'Sheet' },
+    { id: 'sheet-paper', label: 'Paper', checked: paper, onSelect: () => setPaper(true) },
+    { id: 'sheet-dark', label: 'Dark', checked: !paper, onSelect: () => setPaper(false) },
+    {
+      id: 'site-plan',
+      label: planBackground ? 'Site plan underlay…' : 'Add a site plan or CAD drawing…',
+      checked: !!planBackground?.visible,
+      onSelect: () => setBackgroundOpen(true),
+    },
+    { id: 'sep-zoom', separator: true },
+    { id: 'fit', label: 'Zoom to fit', shortcut: hint('view.fit'), onSelect: () => runCommand('view.fit') },
+    {
+      id: 'turn-view',
+      label: 'Turn view',
+      disabled: planView !== 'top',
+      submenu: [
+        { id: 'turn-left', label: 'Turn left 90°', shortcut: hint('view.rotate-left'), onSelect: () => runCommand('view.rotate-left') },
+        { id: 'turn-right', label: 'Turn right 90°', shortcut: hint('view.rotate-right'), onSelect: () => runCommand('view.rotate-right') },
+        {
+          id: 'turn-reset',
+          label: 'North up',
+          shortcut: hint('view.rotate-reset'),
+          disabled: viewRotation === 0,
+          onSelect: () => runCommand('view.rotate-reset'),
+        },
+      ],
+    },
+    { id: 'sep-chrome', separator: true },
+    { id: 'panels', label: 'Hide panels', shortcut: hint('view.panels'), onSelect: () => runCommand('view.panels') },
+    { id: 'present', label: 'Present', shortcut: hint('view.present'), onSelect: () => runCommand('view.present') },
+  ];
+
+  /**
+   * The More menu: the file, export and app actions that have no button of
+   * their own. Grouped under headings so it reads at a glance; the two
+   * entries that both opened Settings are one entry now.
+   */
+  const moreMenuItems = (): PlanMenuEntry[] => {
+    const onPlan = view === 'plan' && !!doc;
+    return [
+      { id: 'file-heading', heading: 'File' },
+      { id: 'open-folder', label: 'Open folder…', shortcut: hint('plan.open-folder'), disabled: busy, onSelect: () => openFolder() },
+      { id: 'import-pdf', label: 'Build plan from PDF…', disabled: busy, onSelect: () => runCommand('plan.import-pdf') },
+      ...(onPlan
+        ? ([
+            { id: 'save-as', label: 'Save as…', shortcut: hint('plan.save-as'), onSelect: () => runCommand('plan.save-as') },
+            { id: 'sep-export', separator: true },
+            { id: 'export-heading', heading: 'Export' },
+            { id: 'print', label: 'Print to PDF…', shortcut: hint('plan.print'), onSelect: () => setPrintOpen(true) },
+            { id: 'svg', label: 'Export as SVG…', shortcut: hint('plan.export-svg'), onSelect: () => exportSvg() },
+            { id: 'dxf', label: 'Export as DXF for CAD…', shortcut: hint('plan.export-dxf'), onSelect: () => void exportDxf() },
+          ] as PlanMenuEntry[])
+        : []),
+      { id: 'sep-app', separator: true },
+      { id: 'app-heading', heading: 'Groundplan' },
+      { id: 'appearance', label: 'Dark interface', checked: darkMode, shortcut: hint('view.appearance'), onSelect: () => setAppearance(darkMode ? 'light' : 'dark') },
+      { id: 'settings', label: 'Settings…', shortcut: hint('settings.open'), onSelect: () => setSettingsOpen(true) },
+      { id: 'shortcuts', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => void runCommand('help.shortcuts') },
+      { id: 'guide', label: 'Guide: draw a diagram', onSelect: () => runCommand('guide.open') },
+    ];
+  };
+
   const planMenuItems = (menu: {
     plan: { x: number; y: number };
     stack: Array<{ id: number; name: string }>;
@@ -7831,6 +7890,30 @@ export function App() {
                 Export
               </button>
             )}
+            {/* The inspector's show/hide sits at the right edge of the title
+                bar, mirroring the library toggle at the left edge — the way
+                Finder, Xcode and Keynote place their sidebar buttons. It used
+                to be a "Properties" entry in the tool rail, where it read as
+                a fourth copy of the inspector's own Properties tab. */}
+            {view === 'plan' && doc && !welcomeMode && (
+              <button
+                type="button"
+                className="titlebar-sidebar-toggle is-right"
+                aria-label={inspectorShown ? 'Hide inspector' : 'Show inspector'}
+                aria-pressed={inspectorShown}
+                data-tooltip={inspectorShown ? 'Hide properties and layers' : 'Show properties and layers'}
+                onClick={() => {
+                  if (inspectorShown) {
+                    setRightPanel(false);
+                    if (workspace.mode === 'inspect') runCommand('mode.none');
+                  } else {
+                    setRightPanel(true);
+                  }
+                }}
+              >
+                <IconSidebarRight size={16} />
+              </button>
+            )}
           </div>
         </div>
 
@@ -8082,91 +8165,23 @@ export function App() {
                   had run out of room — "More" was being cut off at the window
                   edge to keep a second Fit button. It is still on the zoom
                   control, still on the command palette, and still on ⌘0. */}
+              {/* Sheet, site plan, grid, stack markers and sightlines used to be
+                  five unlabelled icons here. They are one named menu now, with
+                  a tick beside whatever is on; the keys still work as before. */}
               <button
-                className="icon-btn ribbon-action"
-                onClick={() => setPaper((p) => !p)}
+                ref={viewMenuButtonRef}
+                type="button"
+                className={`ribbon-menu-button${toolbarMenu?.kind === 'view' ? ' is-on' : ''}`}
+                onClick={() => toggleToolbarMenu('view', viewMenuButtonRef.current)}
                 disabled={!doc}
-                data-tooltip={paper ? 'Switch to dark sheet' : 'Switch to paper sheet'}
-                aria-label={paper ? 'Use dark plan sheet' : 'Use light plan sheet'}
+                data-tooltip="Grid, markers, sheet colour, site plan and view turning"
+                aria-label="View options"
+                aria-haspopup="menu"
+                aria-expanded={toolbarMenu?.kind === 'view'}
               >
-                {paper ? <IconMoon /> : <IconSun />}
-                <span>Sheet</span>
-              </button>
-              <button
-                className={`icon-btn ribbon-action${planBackground?.visible ? ' is-on' : ''}`}
-                onClick={() => setBackgroundOpen(true)}
-                disabled={!doc}
-                data-tooltip={planBackground ? 'Open Background Studio: align and scale the site plan' : 'Open Background Studio: site plan, CAD PDF, or image underlay'}
-                aria-label={planBackground ? 'Open Background Studio' : 'Upload a site plan or CAD drawing'}
-                aria-pressed={!!planBackground?.visible}
-              >
-                <IconFile />
-                <span>Site</span>
-              </button>
-              <button
-                className={`icon-btn ribbon-action${showGrid ? ' is-on' : ''}`}
-                onClick={() => void toggleGrid()}
-                disabled={!doc}
-                data-tooltip={
-                  showGrid
-                    ? `Hide grid (G) · ${shortcut('G')} groups`
-                    : `Show grid (G) · ${shortcut('G')} groups`
-                }
-                aria-label={showGrid ? 'Hide grid' : 'Show grid'}
-                aria-pressed={showGrid}
-              >
-                <IconGrid />
-                <span>Grid</span>
-              </button>
-              <button
-                className={`icon-btn ribbon-action${showStackPeek ? ' is-on' : ''}`}
-                onClick={() => {
-                  const next = !showStackPeek;
-                  setShowStackPeek(next);
-                  void api
-                    .settingsPatch({ drawing: { showStackPeek: next } })
-                    .catch(() => undefined);
-                }}
-                disabled={!doc}
-                data-tooltip={
-                  showStackPeek
-                    ? 'Hide stack hover card and numbered markers'
-                    : 'Show stack hover card and numbered markers'
-                }
-                aria-label={
-                  showStackPeek
-                    ? 'Hide stack markers'
-                    : 'Show stack markers'
-                }
-                aria-pressed={showStackPeek}
-              >
-                <IconLayers />
-                <span>Stack</span>
-              </button>
-              <button
-                className={`icon-btn ribbon-action${showSightlineMarkers ? ' is-on' : ''}`}
-                onClick={() => {
-                  const next = !showSightlineMarkers;
-                  setShowSightlineMarkers(next);
-                  void api
-                    .settingsPatch({ drawing: { showSightlineMarkers: next } })
-                    .catch(() => undefined);
-                }}
-                disabled={!doc}
-                data-tooltip={
-                  showSightlineMarkers
-                    ? 'Hide A/V sightline grades on seats'
-                    : 'Show A/V sightline grades on seats'
-                }
-                aria-label={
-                  showSightlineMarkers
-                    ? 'Hide sightline grades'
-                    : 'Show sightline grades'
-                }
-                aria-pressed={showSightlineMarkers}
-              >
-                <IconEye />
-                <span>Sight</span>
+                <IconEye size={14} />
+                <span>View</span>
+                <IconChevronDown size={11} />
               </button>
             </div>
 
@@ -8649,126 +8664,16 @@ export function App() {
           <button
             ref={moreMenuButtonRef}
             type="button"
-            className={`icon-btn ribbon-action${moreMenuOpen ? ' is-on' : ''}`}
-            onClick={() => setMoreMenuOpen((open) => !open)}
-            data-tooltip="Folder, appearance, settings, and shortcuts"
+            className={`icon-btn ribbon-action${toolbarMenu?.kind === 'more' ? ' is-on' : ''}`}
+            onClick={() => toggleToolbarMenu('more', moreMenuButtonRef.current)}
+            data-tooltip="File, export, appearance, settings and shortcuts"
             aria-label="More"
             aria-haspopup="menu"
-            aria-expanded={moreMenuOpen}
+            aria-expanded={toolbarMenu?.kind === 'more'}
           >
             <IconMore />
             <span>More</span>
           </button>
-          {moreMenuOpen &&
-            moreMenuPos &&
-            createPortal(
-              <div
-                ref={moreMenuRef}
-                className="ribbon-create-menu ribbon-more-menu"
-                role="menu"
-                aria-label="More"
-                style={{ top: moreMenuPos.top, right: moreMenuPos.right }}
-              >
-                <button
-                  type="button"
-                  role="menuitem"
-                  disabled={busy}
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    openFolder();
-                  }}
-                >
-                  <span>Open folder…</span>
-                  <kbd>{shortcut('O', true)}</kbd>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    setAppearance(darkMode ? 'light' : 'dark');
-                  }}
-                >
-                  <span>{darkMode ? 'Light interface' : 'Dark interface'}</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    setSettingsOpen(true);
-                  }}
-                >
-                  <span>Settings…</span>
-                </button>
-                {/* Everything the second row used to hold that is not about a
-                    selection. SVG and DXF were two unlabelled icons there; here
-                    they are named, and next to the Print they belong with. */}
-                {view === 'plan' && (
-                  <>
-                    <div className="ribbon-menu-divider" role="separator" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!doc}
-                      onClick={() => {
-                        setMoreMenuOpen(false);
-                        setPrintOpen(true);
-                      }}
-                    >
-                      <span>Print to PDF…</span>
-                      <kbd>{shortcut('P')}</kbd>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!doc}
-                      onClick={() => {
-                        setMoreMenuOpen(false);
-                        exportSvg();
-                      }}
-                    >
-                      <span>Export as SVG…</span>
-                      <kbd>{shortcut('E')}</kbd>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!doc}
-                      onClick={() => {
-                        setMoreMenuOpen(false);
-                        void exportDxf();
-                      }}
-                    >
-                      <span>Export as DXF…</span>
-                    </button>
-                    <div className="ribbon-menu-divider" role="separator" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMoreMenuOpen(false);
-                        setSettingsOpen(true);
-                      }}
-                    >
-                      <span>Advanced drawing settings…</span>
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMoreMenuOpen(false);
-                    void runCommand('help.shortcuts');
-                  }}
-                >
-                  <span>Keyboard shortcuts</span>
-                  <kbd>?</kbd>
-                </button>
-              </div>,
-              document.body,
-            )}
         </div>
 
         </div>
@@ -8899,22 +8804,20 @@ export function App() {
           <EditorToolRail
             workspaces={[
               {
-                id: 'files',
-                label: 'Files',
-                icon: <IconFolder size={17} />,
-                active: workspace.mode === 'browse',
-                onClick: () => runCommand(workspace.mode === 'browse' ? 'mode.none' : 'mode.browse'),
-              },
-              {
-                id: 'assets',
-                label: 'Assets',
-                icon: <IconPlus size={17} />,
-                active: workspace.mode === 'place',
-                disabled: !doc.editable,
-                onClick: () => runCommand(workspace.mode === 'place' ? 'mode.none' : 'mode.place'),
+                id: 'layouts',
+                group: 'Plan',
+                label: 'Show Setup',
+                icon: <IconGrid size={17} />,
+                active: workspace.mode === 'setup',
+                // Reachable without a room: the brief is what you write BEFORE
+                // there is anything to draw, and gating it behind a room is
+                // what made the headcount a throwaway value in New Plan.
+                disabled: false,
+                onClick: () => runCommand(workspace.mode === 'setup' ? 'mode.none' : 'mode.setup'),
               },
               {
                 id: 'room-workspace',
+                group: 'Plan',
                 label: 'Room',
                 icon: <IconRoomOutline size={17} />,
                 active: workspace.mode === 'room-layout' || wallsEditArmed,
@@ -8939,6 +8842,7 @@ export function App() {
               },
               {
                 id: 'stage-workspace',
+                group: 'Plan',
                 label: 'Stage',
                 icon: <IconStageDeck size={17} />,
                 active: buildStageOpen,
@@ -8947,6 +8851,7 @@ export function App() {
               },
               {
                 id: 'seating-workspace',
+                group: 'Plan',
                 label: 'Seating',
                 icon: <IconChair size={17} />,
                 active: seatingOpen,
@@ -8954,40 +8859,34 @@ export function App() {
                 onClick: () => openOverlay('seating'),
               },
               {
-                id: 'layouts',
-                label: 'Show Setup',
-                icon: <IconGrid size={17} />,
-                active: workspace.mode === 'setup',
-                // Reachable without a room: the brief is what you write BEFORE
-                // there is anything to draw, and gating it behind a room is
-                // what made the headcount a throwaway value in New Plan.
-                disabled: false,
-                onClick: () => runCommand(workspace.mode === 'setup' ? 'mode.none' : 'mode.setup'),
+                id: 'assets',
+                group: 'Library',
+                label: 'Assets',
+                icon: <IconPlus size={17} />,
+                active: workspace.mode === 'place',
+                disabled: !doc.editable,
+                onClick: () => runCommand(workspace.mode === 'place' ? 'mode.none' : 'mode.place'),
+              },
+              {
+                id: 'files',
+                group: 'Library',
+                label: 'Files',
+                icon: <IconFolder size={17} />,
+                active: workspace.mode === 'browse',
+                onClick: () => runCommand(workspace.mode === 'browse' ? 'mode.none' : 'mode.browse'),
               },
               {
                 id: 'draw',
-                label: 'Draw',
+                group: 'More',
+                label: 'All tools',
                 icon: <IconDrawLine size={17} />,
                 active: workspace.mode === 'draw',
                 disabled: !doc.editable,
                 onClick: () => runCommand(workspace.mode === 'draw' ? 'mode.none' : 'mode.draw'),
               },
               {
-                id: 'properties',
-                label: 'Properties',
-                icon: <IconSidebarRight size={17} />,
-                active: inspectorShown,
-                onClick: () => {
-                  if (inspectorShown) {
-                    setRightPanel(false);
-                    if (workspace.mode === 'inspect') runCommand('mode.none');
-                  } else {
-                    setRightPanel(true);
-                  }
-                },
-              },
-              {
                 id: 'calculator',
+                group: 'More',
                 label: 'Calculate',
                 icon: <IconCalculator size={17} />,
                 active: calculatorOpen,
@@ -9050,6 +8949,7 @@ export function App() {
                 ] as const
               ).map(([shape, label, key, Icon]) => ({
                 id: shape,
+                group: 'Draw',
                 label,
                 shortcut: key,
                 icon: <Icon size={16} />,
@@ -9087,7 +8987,22 @@ export function App() {
                 },
               },
               {
+                id: 'dimension',
+                group: 'Draw',
+                label: 'Dimension',
+                shortcut: 'D',
+                icon: <IconDimension size={16} />,
+                active: isPressed(tool, DIMENSION),
+                disabled: !canCreateDimension,
+                onClick: () => {
+                  enterMode('canvas');
+                  setLastCommandId('tool.dimension');
+                  toggleDimension();
+                },
+              },
+              {
                 id: 'power-cable',
+                group: 'Systems',
                 label: 'Power run',
                 icon: <IconCablePower size={16} />,
                 active: isPressed(tool, powerCableChoice),
@@ -9121,19 +9036,6 @@ export function App() {
                   const { refusal } = dispatchTool({ type: 'pick', choice: avPairChoice });
                   if (refusal) notify(refusal);
                   else showStatus('Click where the screen should sit; projector and throw follow', 5000);
-                },
-              },
-              {
-                id: 'dimension',
-                label: 'Dimension',
-                shortcut: 'D',
-                icon: <IconDimension size={16} />,
-                active: isPressed(tool, DIMENSION),
-                disabled: !canCreateDimension,
-                onClick: () => {
-                  enterMode('canvas');
-                  setLastCommandId('tool.dimension');
-                  toggleDimension();
                 },
               },
             ]}
@@ -11738,6 +11640,11 @@ export function App() {
                   ))}
                 </nav>
 
+                {/* Only when it has something to say: a tool at work or a
+                    selection. With nothing selected it repeated "Nothing
+                    selected" above every tab, Layers and Room included, and
+                    the Properties tab already says so in its own words. */}
+                {(inspectorShowsTool || selectedIds.length > 0) && (
                 <div
                   className={`inspector-context${inspectorShowsTool ? ' is-tool-active' : ''}`}
                   aria-live="polite"
@@ -11802,6 +11709,7 @@ export function App() {
                     </button>
                   )}
                 </div>
+                )}
               </div>
 
               {inspectorTab === 'properties' && (
@@ -13588,17 +13496,6 @@ export function App() {
 
               {inspectorTab === 'layers' && (
                 <>
-              <div className="section background-layer-section">
-                <BackgroundLayerPanel
-                  background={planBackground}
-                  extent={doc.scene.roomExtent ?? doc.scene.extent}
-                  units={unitSystem}
-                  onPreview={setPlanBackground}
-                  onCommit={(background, message) => void commitPlanBackground(background, message)}
-                  onError={notify}
-                  planHasContent={planHasDrawnContent}
-                />
-              </div>
               <div className="section layer-manager">
                 {/* Two stat tiles used to sit under this heading, in a 60px
                     banner. The first ("5/5 Visible layers") repeated the
@@ -13957,6 +13854,17 @@ export function App() {
                   )}
                 </div>
               </div>
+              <div className="section background-layer-section is-below-layers">
+                <BackgroundLayerPanel
+                  background={planBackground}
+                  extent={doc.scene.roomExtent ?? doc.scene.extent}
+                  units={unitSystem}
+                  onPreview={setPlanBackground}
+                  onCommit={(background, message) => void commitPlanBackground(background, message)}
+                  onError={notify}
+                  planHasContent={planHasDrawnContent}
+                />
+              </div>
 
                 </>
               )}
@@ -13986,6 +13894,15 @@ export function App() {
             onClose={closeContextMenu}
             label={contextMenu.kind === 'layer' ? 'Layer actions' : 'Plan actions'}
             items={contextMenu.kind === 'layer' ? layerMenuItems(contextMenu.layerId) : planMenuItems(contextMenu)}
+          />
+        )}
+        {toolbarMenu && (
+          <PlanContextMenu
+            at={toolbarMenu.at}
+            anchorEl={toolbarMenu.anchor}
+            onClose={() => setToolbarMenu(null)}
+            label={toolbarMenu.kind === 'view' ? 'View' : 'More'}
+            items={toolbarMenu.kind === 'view' ? viewMenuItems() : moreMenuItems()}
           />
         )}
 

@@ -4402,7 +4402,6 @@ function buildMenu(): void {
           accelerator: 'CmdOrCtrl+N',
           click: () => focusedPlanWindow()?.webContents.send('menu:new'),
         },
-        { type: 'separator' },
         {
           label: 'Open Plan…',
           accelerator: 'CmdOrCtrl+O',
@@ -4412,10 +4411,6 @@ function buildMenu(): void {
           label: 'Open Folder…',
           accelerator: 'CmdOrCtrl+Shift+O',
           click: () => focusedPlanWindow()?.webContents.send('menu:open-folder'),
-        },
-        {
-          label: 'Build Plan from PDF…',
-          click: () => focusedPlanWindow()?.webContents.send('menu:import-pdf'),
         },
         { type: 'separator' },
         {
@@ -4440,20 +4435,38 @@ function buildMenu(): void {
           click: () => focusedPlanWindow()?.webContents.send('menu:save-as'),
         },
         { type: 'separator' },
+        // Import and Export are submenus, the way Keynote and Vectorworks
+        // group them, so File reads as a short list of verbs. Every entry and
+        // every shortcut is unchanged; submenu accelerators fire as before.
         {
-          label: 'Print to PDF…',
-          accelerator: 'CmdOrCtrl+P',
-          click: () => focusedPlanWindow()?.webContents.send('menu:print'),
+          label: 'Import',
+          submenu: [
+            {
+              label: 'Build Plan from PDF…',
+              click: () => focusedPlanWindow()?.webContents.send('menu:import-pdf'),
+            },
+          ],
         },
         {
-          label: 'Export DXF for CAD…',
-          accelerator: 'CmdOrCtrl+Shift+D',
-          click: () => focusedPlanWindow()?.webContents.send('menu:export-dxf'),
-        },
-        {
-          label: 'Export SVG…',
-          accelerator: 'CmdOrCtrl+E',
-          click: () => focusedPlanWindow()?.webContents.send('menu:export-svg'),
+          label: 'Export',
+          submenu: [
+            {
+              label: 'Print to PDF…',
+              accelerator: 'CmdOrCtrl+P',
+              click: () => focusedPlanWindow()?.webContents.send('menu:print'),
+            },
+            { type: 'separator' },
+            {
+              label: 'DXF for CAD…',
+              accelerator: 'CmdOrCtrl+Shift+D',
+              click: () => focusedPlanWindow()?.webContents.send('menu:export-dxf'),
+            },
+            {
+              label: 'SVG…',
+              accelerator: 'CmdOrCtrl+E',
+              click: () => focusedPlanWindow()?.webContents.send('menu:export-svg'),
+            },
+          ],
         },
         { type: 'separator' },
         ...(isMac
@@ -4533,6 +4546,12 @@ function buildMenu(): void {
           label: 'Build a Stage…',
           click: () => focusedPlanWindow()?.webContents.send('menu:build-stage'),
         },
+        { type: 'separator' },
+        // Was in View, but it refreshes what this menu inserts.
+        {
+          label: 'Reload Gear and Shapes',
+          click: () => focusedPlanWindow()?.webContents.send('menu:reload-gear'),
+        },
       ],
     },
     {
@@ -4542,30 +4561,32 @@ function buildMenu(): void {
         // The plan window handles these keys itself (Option changes the
         // character a Mac types), so the menu only shows them.
         {
-          label: 'Turn View Left 90°',
-          accelerator: 'Alt+[',
-          registerAccelerator: false,
-          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-left'),
-        },
-        {
-          label: 'Turn View Right 90°',
-          accelerator: 'Alt+]',
-          registerAccelerator: false,
-          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-right'),
-        },
-        {
-          label: 'Reset View to North Up',
-          accelerator: 'Alt+0',
-          registerAccelerator: false,
-          click: () => focusedPlanWindow()?.webContents.send('menu:rotate-reset'),
-        },
-        {
-          label: 'Keep Labels Level When Turned',
-          click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
-        },
-        {
-          label: 'Reload Gear and Shapes',
-          click: () => focusedPlanWindow()?.webContents.send('menu:reload-gear'),
+          label: 'Turn View',
+          submenu: [
+            {
+              label: 'Turn Left 90°',
+              accelerator: 'Alt+[',
+              registerAccelerator: false,
+              click: () => focusedPlanWindow()?.webContents.send('menu:rotate-left'),
+            },
+            {
+              label: 'Turn Right 90°',
+              accelerator: 'Alt+]',
+              registerAccelerator: false,
+              click: () => focusedPlanWindow()?.webContents.send('menu:rotate-right'),
+            },
+            {
+              label: 'North Up',
+              accelerator: 'Alt+0',
+              registerAccelerator: false,
+              click: () => focusedPlanWindow()?.webContents.send('menu:rotate-reset'),
+            },
+            { type: 'separator' },
+            {
+              label: 'Keep Labels Level When Turned',
+              click: () => focusedPlanWindow()?.webContents.send('menu:labels-level'),
+            },
+          ],
         },
         { type: 'separator' },
         {
@@ -4575,7 +4596,7 @@ function buildMenu(): void {
             { label: 'Assets', click: () => focusedPlanWindow()?.webContents.send('menu:mode-place') },
             { label: 'Properties', click: () => focusedPlanWindow()?.webContents.send('menu:mode-inspect') },
             { label: 'Show Setup', click: () => focusedPlanWindow()?.webContents.send('menu:mode-setup') },
-            { label: 'All Canvas Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
+            { label: 'All Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
           ],
         },
         ...(!app.isPackaged
@@ -4610,10 +4631,16 @@ function buildMenu(): void {
           label: 'Ask AI to Draw…',
           click: () => focusedPlanWindow()?.webContents.send('menu:ai-draw'),
         },
-        { type: 'separator' },
-        { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
-        { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
-        { label: 'Go Back a Version…', click: () => void runAppRevert() },
+        // On a Mac these three live in the Groundplan menu, where macOS apps
+        // keep them; Windows has no app menu, so Help carries them there.
+        ...(isMac
+          ? []
+          : [
+              { type: 'separator' as const },
+              { label: 'Check for Updates…', click: () => void runAppUpdate(true) },
+              { label: 'Install Update from USB…', click: () => void runUsbUpdate() },
+              { label: 'Go Back a Version…', click: () => void runAppRevert() },
+            ]),
       ],
     },
   ];
