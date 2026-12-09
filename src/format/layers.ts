@@ -55,7 +55,12 @@ export const DEFAULT_LAYERS: Array<Omit<LayerDefinition, 'id'> & { id: string; m
   { id: 'power', name: 'Power & data', visible: true, locked: false, order: 55, printed: true, match: /\b(cable|feeder|distro|power|signal|dmx|soca|data|network|switch|ethernet)\b/i },
   { id: 'drape', name: 'Drape and scenic', visible: true, locked: false, order: 60, printed: true, match: /\b(drape|pipe|masking|scenic|backdrop)\b/i },
   { id: 'catering', name: 'Catering', visible: true, locked: false, order: 70, printed: true, match: /\b(buffet|bar|catering|service|beverage)\b/i },
-  { id: 'annotation', name: 'Annotation', visible: true, locked: false, order: 100, printed: true },
+  // Measurements and text are separate so either can be hidden or locked on
+  // its own: a clean sheet of notes without the dimension strings, or the
+  // dimensions without the notes. The text layer keeps the old `annotation`
+  // id so anything that already names it still means the plan's notes.
+  { id: 'measurements', name: 'Measurements', visible: true, locked: false, order: 95, printed: true },
+  { id: 'annotation', name: 'Text', visible: true, locked: false, order: 100, printed: true },
 ];
 
 /** A fresh set of layers with nothing assigned. */
@@ -130,9 +135,10 @@ export function suggestLayer(name: string): string {
 export function disciplineFor(
   primitiveLayer: 'walls' | 'furniture' | 'annotation' | 'region' | 'other',
   owner?: string,
+  type?: string,
 ): string {
   if (primitiveLayer === 'walls' || primitiveLayer === 'region') return 'architecture';
-  if (primitiveLayer === 'annotation') return 'annotation';
+  if (primitiveLayer === 'annotation') return type === 'dimension' ? 'measurements' : 'annotation';
   if (owner) return suggestLayer(owner);
   // Free geometry with no owner is scenery until somebody says otherwise: it is
   // drawn linework rather than equipment, and filing it under seating would put
