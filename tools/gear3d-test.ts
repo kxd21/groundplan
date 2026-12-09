@@ -7,7 +7,10 @@
 import assert from 'node:assert/strict';
 
 import type { Scene, ScenePrimitive } from '../src/format/scene.js';
+import * as THREE from 'three';
+
 import { Kit } from '../src/renderer/src/gear3d/kit.js';
+import { isMouseWheel, orbitBy, panBy, zoomAt } from '../src/renderer/src/plan3d-nav.js';
 import { chainDrape, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
 import { buildGear, drapeSection, drapeScreen, gearKind } from '../src/renderer/src/gear3d/recipes.js';
 
@@ -43,6 +46,21 @@ const names = [
   'Ladder 8\'',
   'Technician',
   'Mystery Crate 30" x 30" x 48"',
+  // From Prince's photos (Dec 9).
+  'Confidence Monitor 55"',
+  'RCF EVOX 12',
+  'Kiva II x6',
+  'Kiva x8 stacked',
+  'QSC K12',
+  'Shock Rack 8U',
+  'Stage Box 32ch',
+  'Mic Stand Boom',
+  'Acrylic Podium',
+  'White Lounge Chair',
+  'Oversize Chair',
+  'Bar Stool',
+  'Column',
+  'Plant/Tree',
 ];
 for (const name of names) {
   const k = new Kit();
@@ -50,7 +68,7 @@ for (const name of names) {
   assert.ok(ok, `${name} builds`);
   const model = k.build();
   assert.ok(model.pieces.length > 0, `${name} has parts`);
-  assert.ok(model.box.max.y > 0.05 && model.box.max.y < 7, `${name} height ${model.box.max.y.toFixed(2)} m`);
+  assert.ok(model.box.max.y > 0.05 && model.box.max.y < 8, `${name} height ${model.box.max.y.toFixed(2)} m`);
   assert.ok(model.box.min.y > -0.05, `${name} stands on the floor`);
 }
 // To scale: gear that stands on its plan footprint fills that footprint
@@ -215,6 +233,151 @@ assert.equal(throwRatio('Projector'), 1.5);
   drapeSection(k, 3, 4, [{ x0: 0.5, x1: 2.5, bottom: 1.5, top: 3 }], { start: true, end: true });
   drapeScreen(k, 2, 1.5, 3);
   assert.ok(k.build().pieces.length > 2);
+}
+
+// Names from old plans and the photos find their recipes; building columns
+// are not column speakers.
+{
+  const kinds: Array<[string, string]> = [
+    ['Confidence Monitor 55"', 'confidence-monitor'],
+    ['DSM 65', 'confidence-monitor'],
+    ['RCF EVOX 12', 'speaker'],
+    ['Kiva II x6', 'speaker'],
+    ['Column', 'column'],
+    ['Post', 'column'],
+    ['Column Array Speaker', 'speaker'],
+    ['Plant/Tree', 'plant'],
+    ['Oversize Chair', 'chair'],
+    ['White Sofa', 'chair'],
+    ['Stage Box 32ch', 'stage-box'],
+    ['Amp Rack', 'rack'],
+    ['Mic Stand Boom', 'mic-stand'],
+  ];
+  for (const [name, kind] of kinds) assert.equal(gearKind(name), kind, name);
+  const m = (inches: number) => inches * 0.0254;
+  // EVOX 12 stands about 7′ to the top of its column.
+  const evox = new Kit();
+  buildGear(evox, { name: 'RCF EVOX 12', w: m(15), d: m(20) });
+  assert.ok(Math.abs(evox.build().box.max.y - m(83)) < m(2), 'EVOX column tops out near 83″');
+  // A flown Kiva hang tops out at trim, its frame clear of the floor.
+  const kiva = new Kit();
+  buildGear(kiva, { name: 'Kiva II x6', w: m(21), d: m(13), trim: m(16 * 12) });
+  const kb = kiva.build().box;
+  assert.ok(kb.min.y > m(8 * 12), 'Kiva hangs above head height');
+  // A building column runs to the ceiling.
+  const col = new Kit();
+  buildGear(col, { name: 'Column', w: m(24), d: m(24), ceiling: m(14 * 12) });
+  assert.ok(Math.abs(col.build().box.max.y - m(14 * 12)) < m(1), 'column meets the ceiling');
+  // A confidence monitor is a low wedge.
+  const dsm = new Kit();
+  buildGear(dsm, { name: 'Confidence Monitor', w: m(48), d: m(30) });
+  assert.ok(dsm.build().box.max.y < m(24), 'confidence monitor stays low');
+}
+
+// Old Room Viewer rooms drawn as plain lines: a closed outline is walls, a line
+// across it is an air wall, and a narrow drawn object (a truss leg drawn as
+// two rails) stays on the floor.
+{
+  let id = 1;
+  const line = (pts: number[]): ScenePrimitive => ({ id: id++, type: 'line', pts, layer: 'other' }) as unknown as ScenePrimitive;
+  const W = 60 * FT;
+  const H = 40 * FT;
+  const prims: ScenePrimitive[] = [
+    line([0, 0, W, 0]),
+    line([W, 0, W, H]),
+    line([W, H, 0, H]),
+    line([0, H, 0, 0]),
+    line([30 * FT, 0, 30 * FT, H]), // air wall between two salons
+    // A 1′-wide leg drawn inside the room, its rails capped at both ends.
+    line([10 * FT, 10 * FT, 10 * FT, 22 * FT]),
+    line([11 * FT, 10 * FT, 11 * FT, 22 * FT]),
+    line([10 * FT, 10 * FT, 11 * FT, 10 * FT]),
+    line([10 * FT, 22 * FT, 11 * FT, 22 * FT]),
+  ];
+  const scene: Scene = {
+    primitives: prims,
+    extent: { minX: 0, minY: 0, maxX: W, maxY: H },
+    roomExtent: { minX: 0, minY: 0, maxX: W, maxY: H },
+    counts: {},
+    inventory: [],
+  };
+  const room = readRoom(scene);
+  assert.equal(room.walls.length, 4, `outline is four walls (got ${room.walls.length})`);
+  assert.equal(room.partitions.length, 1, 'the air wall is a partition');
+  assert.equal(room.floorLines.length, 4, 'the narrow leg stays on the floor');
+}
+
+// Panel chairs on a riser face the audience; a confidence monitor faces the stage.
+{
+  let id = 1;
+  const prims: ScenePrimitive[] = [];
+  const rect = (owner: string, cx: number, cy: number, w: number, d: number) =>
+    prims.push({
+      id: id,
+      nodeId: id,
+      selectId: id++,
+      type: 'polygon',
+      pts: [cx - w / 2, cy - d / 2, cx + w / 2, cy - d / 2, cx + w / 2, cy + d / 2, cx - w / 2, cy + d / 2],
+      color: 0,
+      cls: 'RVShape',
+      layer: 'furniture',
+      discipline: 'Staging',
+      owner,
+    } as ScenePrimitive);
+  rect('Stage 24\' x 8\' x 24"', 30 * FT, 10 * FT, 24 * FT, 8 * FT);
+  rect('White Lounge Chair', 28 * FT, 10 * FT, 32 * IN, 32 * IN);
+  rect('Confidence Monitor', 30 * FT, 16 * FT, 48 * IN, 30 * IN);
+  for (let i = 0; i < 6; i++) rect('Standard 18"x18"', (24 + 2 * i) * FT, 30 * FT, 18 * IN, 18 * IN);
+  const scene: Scene = {
+    primitives: prims,
+    extent: { minX: 0, minY: 0, maxX: 60 * FT, maxY: 40 * FT },
+    roomExtent: { minX: 0, minY: 0, maxX: 60 * FT, maxY: 40 * FT },
+    counts: {},
+    inventory: [],
+  };
+  const room = readRoom(scene);
+  const lounge = room.items.find((it) => it.name === 'White Lounge Chair')!;
+  assert.ok(Math.sin(lounge.facing) > 0.99, 'panel chair faces the audience (down the plan)');
+  const dsm = room.items.find((it) => it.kind === 'confidence-monitor')!;
+  assert.ok(Math.sin(dsm.facing) < -0.99, 'confidence monitor faces the stage (up the plan)');
+  for (const c of room.items.filter((it) => it.name.startsWith('Standard'))) assert.ok(Math.sin(c.facing) < -0.9, 'audience chairs face the stage');
+}
+
+// 3D navigation: trackpad scrolls are told apart from wheel notches, and
+// zooming keeps the spot under the pointer where it was.
+{
+  assert.ok(isMouseWheel({ deltaMode: 0, deltaX: 0, deltaY: 100 }), 'wheel notch of 100');
+  assert.ok(isMouseWheel({ deltaMode: 1, deltaX: 0, deltaY: 3 }), 'wheel in lines');
+  assert.ok(!isMouseWheel({ deltaMode: 0, deltaX: 0, deltaY: 4.5 }), 'trackpad scroll');
+  assert.ok(!isMouseWheel({ deltaMode: 0, deltaX: 12, deltaY: 100 }), 'trackpad diagonal');
+
+  const camera = new THREE.PerspectiveCamera(40, 1.6, 0.05, 2000);
+  camera.position.set(0, 10, 12);
+  const controls = { target: new THREE.Vector3(0, 0, 0), minDistance: 0.6, maxDistance: Infinity, minPolarAngle: 0, maxPolarAngle: Math.PI * 0.495 };
+  camera.lookAt(controls.target);
+  camera.updateMatrixWorld();
+  const nav = { camera, controls: controls as never, request: () => {} };
+  const ndc = new THREE.Vector2(0.4, -0.3);
+  const ground = (c: THREE.PerspectiveCamera) => {
+    c.updateMatrixWorld();
+    const r = new THREE.Raycaster();
+    r.setFromCamera(ndc, c);
+    return r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3())!;
+  };
+  const before = ground(camera);
+  const d0 = camera.position.distanceTo(controls.target);
+  zoomAt(nav, 0.7, ndc);
+  assert.ok(Math.abs(camera.position.distanceTo(controls.target) - d0 * 0.7) < 1e-6, 'zoomed in by the factor');
+  assert.ok(ground(camera).distanceTo(before) < 1e-6, 'the spot under the pointer stays put');
+  // A pan moves camera and target together.
+  const off = camera.position.clone().sub(controls.target);
+  panBy(nav, 120, 0, 800);
+  assert.ok(camera.position.clone().sub(controls.target).distanceTo(off) < 1e-9, 'pan keeps the angle');
+  assert.ok(controls.target.length() > 0.1, 'pan moved the target');
+  // Turning keeps the distance and stays above the floor.
+  orbitBy(nav, 1, 2);
+  assert.ok(Math.abs(camera.position.distanceTo(controls.target) - d0 * 0.7) < 1e-6);
+  assert.ok(camera.position.y > controls.target.y);
 }
 
 console.log('gear3d tests passed');

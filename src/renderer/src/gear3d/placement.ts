@@ -41,6 +41,8 @@ export interface Wall3D {
   thickness: number;
   /** Door gaps along the wall, as fractions 0..1 from (x0, y0). */
   gaps: Array<[number, number]>;
+  /** Unit normal toward the outside of the room, when the plan shows it. */
+  out?: [number, number];
 }
 
 /** A hole cut in a drape run for a screen, measured along the run. */
@@ -69,6 +71,10 @@ export interface DrapeRun {
 
 export interface Room3D {
   walls: Wall3D[];
+  /** Air walls and partitions inside the room (see readArchitecture). */
+  partitions: Wall3D[];
+  /** Loose drawing that stays on the floor. */
+  floorLines: Array<[P, P]>;
   items: Item3D[];
   /** Pipe and drape, joined into runs (their sections are not in `items`). */
   drapes: DrapeRun[];
@@ -106,8 +112,16 @@ export function convexHull(points: P[]): P[] {
   return lower.concat(upper);
 }
 
+export interface Rect {
+  cx: number;
+  cy: number;
+  angle: number;
+  len: number;
+  wid: number;
+}
+
 /** Smallest-area rectangle around the points: centre, size along `angle` and across it. */
-export function minAreaRect(points: P[]): { cx: number; cy: number; angle: number; len: number; wid: number } {
+export function minAreaRect(points: P[]): Rect {
   const hull = convexHull(points);
   if (hull.length < 3) {
     const xs = points.map((p) => p[0]);
@@ -156,29 +170,187 @@ function pointsOf(prim: ScenePrimitive): P[] {
   return out;
 }
 
+/** A cubic Bezier chain [p0, c1, c2, p1, c1, c2, p2, …] as points along it. */
+function flattenBezier(pts: P[]): P[] {
+  if (pts.length < 4) return pts;
+  const out: P[] = [pts[0]!];
+  for (let i = 0; i + 3 < pts.length; i += 3) {
+    const [a, b, c, d] = [pts[i]!, pts[i + 1]!, pts[i + 2]!, pts[i + 3]!];
+    const steps = Math.max(4, Math.min(24, Math.round(Math.hypot(d[0] - a[0], d[1] - a[1]) / 120)));
+    for (let k = 1; k <= steps; k++) {
+      const t = k / steps;
+      const u = 1 - t;
+      out.push([
+        u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0],
+        u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1],
+      ]);
+    }
+  }
+  return out;
+}
+
+type Seg = [P, P];
+
+export function segmentsOf(prim: ScenePrimitive): Seg[] {
+  let pts = pointsOf(prim);
+  if (prim.type === 'bezier') pts = flattenBezier(pts);
+  const closed = prim.type === 'polygon';
+  const out: Seg[] = [];
+  for (let i = 0; i + 1 < pts.length + (closed ? 1 : 0); i++) {
+    const a = pts[i]!;
+    const b = pts[(i + 1) % pts.length]!;
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) >= 1) out.push([a, b]);
+  }
+  return out;
+}
+
+/** Distance along the ray from `o` in direction `d` to the nearest segment, or Infinity. */
+function rayHit(o: P, d: P, segs: Seg[], skip: Seg | null): number {
+  let best = Infinity;
+  for (const s of segs) {
+    if (s === skip) continue;
+    const [a, b] = s;
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const den = d[0] * ey - d[1] * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((a[0] - o[0]) * ey - (a[1] - o[1]) * ex) / den;
+    const u = ((a[0] - o[0]) * d[1] - (a[1] - o[1]) * d[0]) / den;
+    if (t > 0.5 && u >= -1e-6 && u <= 1 + 1e-6 && t < best) best = t;
+  }
+  return best;
+}
+
+/** True when a point lies outside the drawn room: rays from it escape in several directions. */
+export function outside(p: P, segs: Seg[], skip: Seg | null): boolean {
+  let escapes = 0;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.11;
+    if (rayHit(p, [Math.cos(a), Math.sin(a)], segs, skip) === Infinity) escapes++;
+  }
+  return escapes >= 3;
+}
+
 /**
- * Room walls: wall-layer lines that belong to no placed item. `doors` are
- * outlines of placed door items; they open gaps too.
+ * True when the space beside a line is room-sized: half the rays leaving the
+ * line on that side run at least 4 ft before they hit another. The inside of a drawn object (a truss
+ * leg, a table outline) is narrow; a room or a salon is not.
  */
-function readWalls(scene: Scene, doorItems: P[][]): Wall3D[] {
+export function roomy(p: P, away: P, segs: Seg[]): boolean {
+  // Only rays heading away from the line being tested (along `away`).
+  const hits: number[] = [];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.11;
+    const d: P = [Math.cos(a), Math.sin(a)];
+    if (d[0] * away[0] + d[1] * away[1] <= 0.05) continue;
+    hits.push(rayHit(p, d, segs, null));
+  }
+  hits.sort((x, y) => x - y);
+  return hits[Math.floor(hits.length / 2)]! >= 480;
+}
+
+export interface Architecture {
+  walls: Wall3D[];
+  /** Lines inside the room: air walls and partitions, drawn see-through. */
+  partitions: Wall3D[];
+  /** Small or stray drawing on no item: drawn as lines on the floor. */
+  floorLines: Seg[];
+}
+
+/**
+ * Room walls. New plans draw them on the walls layer with a 4″ pen. Room
+ * Viewer's own plans (.rs4 and most older .rv4) draw the room as plain
+ * hairline lines and arcs on no layer in particular, so those are sorted
+ * here: a line with the outside of the room on one side is a wall (arcs make
+ * curved walls), a line with room on both sides is an air wall or partition,
+ * and small closed shapes and lines out in the open stay on the floor.
+ * `doorItems` are outlines of placed door items; they open gaps.
+ */
+export function readArchitecture(scene: Scene, doorItems: P[][]): Architecture {
   const walls: Wall3D[] = [];
+  const partitions: Wall3D[] = [];
+  const floorLines: Seg[] = [];
   const doors: P[][] = [...doorItems];
+  const loose: Seg[] = [];
+  const groups: Seg[][] = [];
   for (const prim of scene.primitives) {
-    if (prim.layer !== 'walls' || prim.owner) continue;
+    if (prim.owner || prim.layer === 'annotation' || prim.layer === 'furniture') continue;
     if (prim.type === 'text' || prim.type === 'dimension') continue;
-    const pts = pointsOf(prim);
-    if (prim.paperInk) {
-      doors.push(pts);
+    if (prim.layer === 'walls') {
+      if (prim.paperInk) {
+        doors.push(pointsOf(prim));
+        continue;
+      }
+      const thickness = Math.max(prim.penWidth ?? DEFAULT_WALL, 10);
+      for (const [a, b] of segmentsOf(prim)) walls.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], thickness, gaps: [] });
       continue;
     }
-    const closed = prim.type === 'polygon';
-    const thickness = Math.max(prim.penWidth ?? DEFAULT_WALL, 10);
-    for (let i = 0; i + 1 < pts.length + (closed ? 1 : 0); i++) {
-      const a = pts[i]!;
-      const b = pts[(i + 1) % pts.length]!;
-      if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 1) continue;
-      walls.push({ x0: a[0], y0: a[1], x1: b[0], y1: b[1], thickness, gaps: [] });
+    if (prim.layer === 'region') continue;
+    const segs = segmentsOf(prim);
+    if (segs.length) groups.push(segs);
+  }
+
+  // Group loose drawing into clusters that touch end to end (within a foot).
+  // A small cluster on its own (a chandelier circle, a taped mark) is not
+  // architecture; neither is a line with a free end (a leader to a note).
+  const TOUCH = 120;
+  const wallSegs: Seg[] = walls.map((w) => [[w.x0, w.y0], [w.x1, w.y1]] as Seg);
+  const distToSeg = (p: P, [a, b]: Seg) => {
+    const ex = b[0] - a[0];
+    const ey = b[1] - a[1];
+    const l2 = ex * ex + ey * ey || 1;
+    const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l2));
+    return Math.hypot(p[0] - a[0] - ex * t, p[1] - a[1] - ey * t);
+  };
+  const ends = (g: Seg[]): P[] => [g[0]![0], g[g.length - 1]![1]];
+  const touches = (p: P, segs: Seg[]) => segs.some((s) => distToSeg(p, s) <= TOUCH);
+  const parent = groups.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  for (let i = 0; i < groups.length; i++) {
+    for (let j = i + 1; j < groups.length; j++) {
+      if (ends(groups[i]!).some((p) => touches(p, groups[j]!)) || ends(groups[j]!).some((p) => touches(p, groups[i]!))) parent[find(i)] = find(j);
     }
+  }
+  const clusters = new Map<number, number[]>();
+  groups.forEach((_, i) => clusters.set(find(i), [...(clusters.get(find(i)) ?? []), i]));
+  for (const members of clusters.values()) {
+    const segs = members.flatMap((i) => groups[i]!);
+    const xs = segs.flatMap(([a, b]) => [a[0], b[0]]);
+    const ys = segs.flatMap(([a, b]) => [a[1], b[1]]);
+    const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+    const onWalls = members.some((i) => ends(groups[i]!).some((p) => touches(p, wallSegs)));
+    if (!onWalls && size < 20 * 120 && members.length < 6) {
+      floorLines.push(...segs);
+      continue;
+    }
+    for (const i of members) {
+      const g = groups[i]!;
+      const others = [...wallSegs, ...members.filter((j) => j !== i).flatMap((j) => groups[j]!)];
+      const closed = Math.hypot(g[0]![0][0] - g[g.length - 1]![1][0], g[0]![0][1] - g[g.length - 1]![1][1]) < 1;
+      // A free end (touching nothing) means a leader line or a sketch stroke.
+      if (!closed && !ends(g).every((p) => touches(p, others))) floorLines.push(...g);
+      else loose.push(...g);
+    }
+  }
+  const all: Seg[] = [...walls.map((w) => [[w.x0, w.y0], [w.x1, w.y1]] as Seg), ...loose];
+  for (const seg of loose) {
+    const [a, b] = seg;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const nx = -(b[1] - a[1]) / len;
+    const ny = (b[0] - a[0]) / len;
+    const m: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const step = 60; // 6 in
+    // Test a point 6″ either side; the line itself counts as a hit for both.
+    // A side is room when it is enclosed and room-sized; the narrow inside
+    // of a drawn object (a truss leg drawn as lines) does not count.
+    const pl: P = [m[0] + nx * step, m[1] + ny * step];
+    const pr: P = [m[0] - nx * step, m[1] - ny * step];
+    const left = !outside(pl, all, null) && roomy(pl, [nx, ny], all);
+    const right = !outside(pr, all, null) && roomy(pr, [-nx, -ny], all);
+    const wall = { x0: a[0], y0: a[1], x1: b[0], y1: b[1], thickness: DEFAULT_WALL, gaps: [] as Array<[number, number]> };
+    if (left && right) partitions.push({ ...wall, thickness: 20 });
+    else if (left || right) walls.push({ ...wall, out: left ? [-nx, -ny] : [nx, ny] });
+    else floorLines.push(seg);
   }
   // A door is a white rectangle laid over a wall: where it crosses, open a gap.
   for (const door of doors) {
@@ -195,7 +367,7 @@ function readWalls(scene: Scene, doorItems: P[][]): Wall3D[] {
       for (const [px, py] of door) {
         const t = (px - wall.x0) * ux + (py - wall.y0) * uy;
         const off = Math.abs(-(px - wall.x0) * uy + (py - wall.y0) * ux);
-        if (off <= wall.thickness * 1.5 + 4) near = true;
+        if (off <= wall.thickness * 1.5 + 4 && t > -wall.thickness && t < len + wall.thickness) near = true;
         t0 = Math.min(t0, t);
         t1 = Math.max(t1, t);
       }
@@ -206,7 +378,7 @@ function readWalls(scene: Scene, doorItems: P[][]): Wall3D[] {
       if (b - a > 0.002 && (t1 - t0) > 60 && (t1 - t0) < len * 0.98 && b > 0 && a < 1) wall.gaps.push([a, b]);
     }
   }
-  return walls;
+  return { walls, partitions, floorLines };
 }
 
 /** Groups primitives into placed items, the way the Front/Side views do. */
@@ -255,11 +427,11 @@ function circleCentres(item: RawItem): P[] {
 }
 
 const FACES_AUDIENCE = new Set<GearKind>(['riser', 'stairs', 'screen', 'flat-panel', 'speaker', 'subwoofer', 'podium', 'moving-light', 'par-light', 'ellipsoidal', 'light-tree']);
-const FACES_STAGE = new Set<GearKind>(['camera', 'projector', 'mixer', 'lighting-console']);
+const FACES_STAGE = new Set<GearKind>(['confidence-monitor', 'camera', 'projector', 'mixer', 'lighting-console']);
 
 export function readRoom(scene: Scene): Room3D {
   const raw = readItems(scene);
-  const walls = readWalls(
+  const { walls, partitions, floorLines } = readArchitecture(
     scene,
     raw.filter((r) => gearKind(r.name) === 'door').map((r) => r.pts),
   );
@@ -282,7 +454,19 @@ export function readRoom(scene: Scene): Room3D {
   const tables = shaped.filter((s) => s.kind === 'table-round' || s.kind === 'table-rect');
   const stageLike = shaped.filter((s) => s.kind === 'riser' || s.kind === 'screen' || s.kind === 'podium');
   const stage = centroid(stageLike.filter((s) => s.kind === 'riser').length ? stageLike.filter((s) => s.kind === 'riser') : stageLike);
-  const audience = centroid(shaped.filter((s) => s.kind === 'chair' || s.kind === 'table-round'));
+  // Chairs on a riser are panel seats: they face the audience, and they are
+  // not part of it.
+  const decks = shaped.filter((s) => s.kind === 'riser');
+  const onDeck = (r: Rect): boolean =>
+    decks.some((d) => {
+      const dx = r.cx - d.rect.cx;
+      const dy = r.cy - d.rect.cy;
+      const c = Math.cos(d.rect.angle);
+      const sn = Math.sin(d.rect.angle);
+      return Math.abs(dx * c + dy * sn) <= d.rect.len / 2 && Math.abs(-dx * sn + dy * c) <= d.rect.wid / 2;
+    });
+  const panel = new Set(shaped.filter((s) => s.kind === 'chair' && onDeck(s.rect)).map((s) => s.id));
+  const audience = centroid(shaped.filter((s) => (s.kind === 'chair' && !panel.has(s.id)) || s.kind === 'table-round'));
 
   let minX = Infinity;
   let minY = Infinity;
@@ -294,7 +478,7 @@ export function readRoom(scene: Scene): Room3D {
     if (x > maxX) maxX = x;
     if (y > maxY) maxY = y;
   };
-  for (const w of walls) {
+  for (const w of [...walls, ...partitions]) {
     grow(w.x0, w.y0);
     grow(w.x1, w.y1);
   }
@@ -307,7 +491,9 @@ export function readRoom(scene: Scene): Room3D {
   const items: Item3D[] = shaped.map((s) => {
     const { rect } = s;
     let target: P | null = null;
-    if (s.kind === 'chair') {
+    if (s.kind === 'chair' && panel.has(s.id)) {
+      target = audience ?? roomMid;
+    } else if (s.kind === 'chair') {
       // The nearest table within 3 ft of the chair's edge, else the stage.
       let best = Infinity;
       for (const t of tables) {
@@ -368,7 +554,7 @@ export function readRoom(scene: Scene): Room3D {
     maxY = 1200;
   }
   const drapes = buildDrapeRuns(raw.filter((r) => gearKind(r.name) === 'drape'), items, audience ?? roomMid);
-  return { walls, items: items.filter((it) => it.kind !== 'drape'), drapes, minX, minY, maxX, maxY, stage, audience };
+  return { walls, partitions, floorLines, items: items.filter((it) => it.kind !== 'drape'), drapes, minX, minY, maxX, maxY, stage, audience };
 }
 
 

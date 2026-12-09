@@ -256,6 +256,43 @@ export function elevationCategory(name: string): Category {
   return category;
 }
 
+/** Column-array PA (RCF EVOX and the like): a sub with a slim column on a spacer pole. */
+export const COLUMN_SPEAKER = /\bevox\b|\bcolumn\s*(array|speaker|pa)\b|\bl1\b|\bmaui\b|\bcbt\b|\bstick\s*speaker/i;
+
+/**
+ * Sizes of a column-array PA, in plan units (tenths of an inch), from its plan
+ * footprint (the sub). Defaults follow an EVOX 12: about 7′ to the top of a
+ * 38″ column, sub 26″ tall.
+ */
+export function columnSpeakerSize(span: number, across: number, given?: number | null): { subH: number; colW: number; colBottom: number; colTop: number } {
+  const big = Math.max(span, across);
+  const subH = Math.min(Math.max(big * 1.35, 18 * IN), 28 * IN);
+  const colW = Math.min(Math.max(Math.min(span, across) * 0.28, 3.5 * IN), 5 * IN);
+  const colTop = given ?? 83 * IN;
+  const colBottom = Math.max(subH + 10 * IN, colTop - 38 * IN);
+  return { subH, colW, colBottom, colTop };
+}
+
+/** Line-array PA (L-Acoustics Kiva, K2, Kara, VTX…): a curved hang of flat boxes. */
+export const LINE_ARRAY = /\bkiva\b|\bkara\b|\bk[123]\b|\bvtx\b|\bleopard\b|\bhdl\b|line\s*array/i;
+
+/**
+ * A line-array hang, in plan units, from its plan footprint (one box) and the
+ * name. Box count from "x 8", "(8)" or "8 box"; else 6. Flown with the rigging
+ * frame at trim unless the name says it is ground-stacked. Each box splays a
+ * little more than the one above, so the hang curves into a J.
+ */
+export function lineArrayHang(span: number, across: number, name: string, trim: number): { boxes: number; boxH: number; boxD: number; top: number; splay: number[]; stacked: boolean } {
+  const m = /(?:\bx\s*|\(|\b)(\d{1,2})\s*(?:\)|\s*(?:box|boxes|cab|cabs|elements?|deep)\b)/i.exec(name) ?? /\bx\s*(\d{1,2})\b/i.exec(name);
+  const boxes = m ? Math.min(Math.max(Number(m[1]), 1), 24) : 6;
+  const boxD = Math.min(span, across);
+  const boxH = Math.max(Math.max(span, across) * 0.42, 8 * IN);
+  const stacked = /\bstack(ed)?\b|\bground\b|\bon\s*sub/i.test(name);
+  const top = stacked ? 30 * IN + boxes * boxH : Math.max(trim, boxes * boxH + 8 * FT);
+  const splay = Array.from({ length: boxes }, (_, i) => Math.min(1 + i * 1.2, 10));
+  return { boxes, boxH, boxD, top, splay, stacked };
+}
+
 /** Wide and tall line-art of one item. */
 export function elevationProfile(input: ProfileInput): Profile {
   const { name, facing } = input;
@@ -367,6 +404,49 @@ export function elevationProfile(input: ProfileInput): Profile {
       break;
     }
     case 'speaker': {
+      if (LINE_ARRAY.test(name)) {
+        const a = lineArrayHang(span, across, name, input.trimHeight ?? 16 * FT);
+        let y = a.top;
+        if (!a.stacked) ops.push(thin(mid, Math.min(a.top + 3 * FT, (input.trimHeight ?? a.top) + 3 * FT), mid, a.top)); // motor chain
+        if (a.stacked) ops.push(...speakerBox(0, span, 0, 30 * IN, facing, true));
+        if (facing === 'front') {
+          ops.push(rect(mid - span / 2 - 1 * IN, y, mid + span / 2 + 1 * IN, y + 2 * IN, 'sheet')); // rigging frame
+          for (let i = 0; i < a.boxes; i++) {
+            ops.push(rect(0, y - a.boxH, span, y, 'sheet'), rect(0.75 * IN, y - a.boxH + 0.75 * IN, span - 0.75 * IN, y - 0.75 * IN));
+            y -= a.boxH;
+          }
+        } else {
+          // Side: each box turned down a little more, the stack curling back.
+          let x = mid;
+          let angle = 0;
+          ops.push(rect(x - a.boxD / 2 - 1 * IN, y, x + a.boxD / 2 + 1 * IN, y + 2 * IN, 'sheet'));
+          for (let i = 0; i < a.boxes; i++) {
+            angle += (a.splay[i]! * Math.PI) / 180;
+            const c = Math.cos(angle);
+            const sn = Math.sin(angle);
+            const hx = a.boxD / 2;
+            const pts = [
+              [x - hx, y],
+              [x + hx * 0.85, y],
+              [x + hx * 0.85 + a.boxH * sn, y - a.boxH * c],
+              [x - hx + a.boxH * sn, y - a.boxH * c],
+            ];
+            ops.push({ k: 'shape', fill: 'sheet', pts: pts.flat() });
+            x += a.boxH * sn;
+            y -= a.boxH * c;
+          }
+        }
+        break;
+      }
+      if (COLUMN_SPEAKER.test(name)) {
+        const c = columnSpeakerSize(span, across, given);
+        ops.push(...speakerBox(0, span, 0, c.subH, facing, true));
+        ops.push(rect(mid - 0.75 * IN, c.subH, mid + 0.75 * IN, c.colBottom, 'sheet')); // spacer pole
+        const cw = facing === 'front' ? c.colW : c.colW * 1.2;
+        ops.push(rect(mid - cw / 2, c.colBottom, mid + cw / 2, c.colTop, 'sheet'));
+        for (let y = c.colBottom + 2 * IN; y < c.colTop - 1 * IN; y += 3 * IN) ops.push(thin(mid - cw / 2 + 0.5 * IN, y, mid + cw / 2 - 0.5 * IN, y));
+        break;
+      }
       const w = Math.min(span, 24 * IN);
       const h = given ?? Math.max(w * 1.6, 20 * IN);
       const bottom = 60 * IN - h * 0.3;

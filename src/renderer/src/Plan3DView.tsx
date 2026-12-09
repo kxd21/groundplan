@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { attachNav, orbitBy, presetDirection, zoomAt, type ViewPreset } from './plan3d-nav.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import type { Scene } from '../../format/scene.js';
@@ -68,7 +69,7 @@ function modelKey(it: Item3D): string {
   return `${it.kind}|${it.name}|${r(it.w)}|${r(it.d)}`;
 }
 
-function buildModel(it: Item3D, trim: number): BuiltModel | null {
+function buildModel(it: Item3D, trim: number, ceiling: number): BuiltModel | null {
   const kit = new Kit();
   const phi = facingAngle(it);
   const c = Math.cos(phi);
@@ -78,6 +79,7 @@ function buildModel(it: Item3D, trim: number): BuiltModel | null {
     w: it.w * M,
     d: it.d * M,
     trim,
+    ceiling,
     // Outline in the item's own frame (undo the facing turn).
     outline: it.outline.map(([x, y]) => {
       const wx = x * M;
@@ -138,7 +140,7 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
   disposables.push(wallMat, capMat);
   const walls: Built['walls'] = [];
   const doorHead = Math.min(8 * FT, ceiling - 0.2);
-  const addWallPiece = (ax: number, az: number, bx: number, bz: number, t: number, y0: number, y1: number, cuttable: boolean) => {
+  const addWallPiece = (ax: number, az: number, bx: number, bz: number, t: number, y0: number, y1: number, cuttable: boolean, outside?: [number, number]) => {
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.01 || y1 - y0 < 0.01) return;
     const geo = new THREE.BoxGeometry(len + (y0 === 0 ? t : 0), 1, t);
@@ -155,9 +157,12 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
     scene.add(mesh);
     if (cuttable) {
       const mid = new THREE.Vector3((ax + bx) / 2, 0, (az + bz) / 2);
-      // Outward normal: away from the room centre.
+      // Outward normal: the side the plan shows as outside, else away from
+      // the room centre.
       const n = new THREE.Vector3(-(bz - az), 0, bx - ax).normalize();
-      if (n.dot(new THREE.Vector3(mid.x - cx, 0, mid.z - cz)) < 0) n.negate();
+      if (outside) {
+        if (n.x * outside[0] + n.z * outside[1] < 0) n.negate();
+      } else if (n.dot(new THREE.Vector3(mid.x - cx, 0, mid.z - cz)) < 0) n.negate();
       walls.push({ mesh, mid, out: n });
     }
   };
@@ -171,11 +176,83 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
     let from = 0;
     const at = (f: number): [number, number] => [ax + (bx - ax) * f, az + (bz - az) * f];
     for (const [g0, g1] of gaps) {
-      if (g0 > from) addWallPiece(...at(from), ...at(g0), t, 0, ceiling, true);
-      addWallPiece(...at(g0), ...at(g1), t, doorHead, ceiling, true);
+      if (g0 > from) addWallPiece(...at(from), ...at(g0), t, 0, ceiling, true, w.out);
+      addWallPiece(...at(g0), ...at(g1), t, doorHead, ceiling, true, w.out);
       from = Math.max(from, g1);
     }
-    if (from < 1) addWallPiece(...at(from), ...at(1), t, 0, ceiling, true);
+    if (from < 1) addWallPiece(...at(from), ...at(1), t, 0, ceiling, true, w.out);
+  }
+
+  // Air walls and partitions from old plans. One that tables, chairs or a
+  // stage are set across is open (stacked away): only its ceiling track
+  // shows. A closed one is a see-through panel, so it marks where the room
+  // divides without hiding what is behind it.
+  if (room.partitions.length > 0) {
+    const glass = new THREE.MeshStandardMaterial({
+      color: paper ? '#9aa4ad' : '#c9d2da',
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.18,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const edge = new THREE.LineBasicMaterial({ color: paper ? '#5b636b' : '#aab3bb' });
+    const track = new THREE.MeshStandardMaterial({ color: paper ? '#55595e' : '#8b9096', roughness: 0.6, metalness: 0.3 });
+    disposables.push(glass, edge, track);
+    const blockers = room.items.filter((it) => it.kind !== 'door' && it.kind !== 'drape' && it.kind !== 'drape-upright');
+    const crossed = (p: Room3D['partitions'][number]): boolean => {
+      for (let i = 1; i < 20; i++) {
+        const t = i / 20;
+        const x = p.x0 + (p.x1 - p.x0) * t;
+        const y = p.y0 + (p.y1 - p.y0) * t;
+        if (blockers.some((it) => insideRect(it, x, y))) return true;
+      }
+      return false;
+    };
+    for (const p of room.partitions) {
+      const ax = p.x0 * M;
+      const az = p.y0 * M;
+      const bx = p.x1 * M;
+      const bz = p.y1 * M;
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.01) continue;
+      const at = new THREE.Vector3((ax + bx) / 2, 0, (az + bz) / 2);
+      const turn = -Math.atan2(bz - az, bx - ax);
+      // Ceiling track, always.
+      const tg = new THREE.BoxGeometry(len, 0.08, 0.12);
+      tg.translate(0, ceiling - 0.04, 0);
+      const tm = new THREE.Mesh(tg, track);
+      tm.position.copy(at);
+      tm.rotation.y = turn;
+      scene.add(tm);
+      disposables.push(tg);
+      if (crossed(p)) continue;
+      const geo = new THREE.BoxGeometry(len, ceiling - 0.08, Math.max(p.thickness * M, 0.02));
+      geo.translate(0, (ceiling - 0.08) / 2, 0);
+      const mesh = new THREE.Mesh(geo, glass);
+      mesh.position.copy(at);
+      mesh.rotation.y = turn;
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      const eg = new THREE.EdgesGeometry(geo);
+      const lines = new THREE.LineSegments(eg, edge);
+      lines.position.copy(mesh.position);
+      lines.rotation.copy(mesh.rotation);
+      scene.add(lines);
+      disposables.push(geo, eg);
+    }
+  }
+
+  // Loose drawing (leader lines, chandelier circles, soffit outlines) stays
+  // on the floor as thin lines, like the 2D plan.
+  if (room.floorLines.length > 0) {
+    const pts: number[] = [];
+    for (const [a, b] of room.floorLines) pts.push(a[0] * M, 0.004, a[1] * M, b[0] * M, 0.004, b[1] * M);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const mat = new THREE.LineBasicMaterial({ color: paper ? '#3a3a3a' : '#e6e6e6', transparent: true, opacity: 0.55 });
+    scene.add(new THREE.LineSegments(geo, mat));
+    disposables.push(geo, mat);
   }
 
   // Items.
@@ -205,7 +282,7 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
   const one = new THREE.Vector3(1, 1, 1);
   for (const list of groups.values()) {
     const first = list[0]!;
-    const model = buildModel(first, trim);
+    const model = buildModel(first, trim, ceiling);
     if (!model) continue;
     for (const piece of model.pieces) {
       disposables.push(piece.geometry);
@@ -366,6 +443,8 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     selection: THREE.Box3Helper[];
     request: () => void;
     fit: () => void;
+    view: (preset: ViewPreset) => void;
+    nudge: (yaw: number, zoom: number) => void;
   } | null>(null);
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
@@ -389,6 +468,10 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // The room does not move while you look around it: draw the shadows once
+    // per change instead of every frame, which keeps panning smooth.
+    renderer.shadowMap.autoUpdate = false;
+    const fullRatio = Math.min(window.devicePixelRatio || 1, 2);
     const pmrem = new THREE.PMREMGenerator(renderer);
     const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
@@ -396,8 +479,13 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 2000);
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.12;
+    controls.dampingFactor = 0.2;
     controls.screenSpacePanning = true;
+    controls.rotateSpeed = 0.8;
+    controls.panSpeed = 1.2;
+    // Right-drag pans, as do Space- and Shift-drag; left-drag turns.
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+    controls.keys = { LEFT: '', UP: '', RIGHT: '', BOTTOM: '' };
     controls.maxPolarAngle = Math.PI * 0.495;
     controls.minDistance = 0.6;
 
@@ -406,6 +494,10 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     let frame = 0;
     let settle = 0;
     let drawing = false;
+    // While the view moves, a slow frame drops to 1x resolution; the sharp
+    // frame comes back when it rests.
+    let gesture = false;
+    let slow = false;
     const draw = () => {
       frame = 0;
       const st = stateRef.current;
@@ -413,9 +505,20 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       drawing = true;
       const moving = controls.update();
       drawing = false;
-      updateWalls(st.built, camera, wallModeRef.current);
+      if (updateWalls(st.built, camera, wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
+      const t0 = performance.now();
       renderer.render(st.built.scene, camera);
-      if (moving || settle-- > 0) frame = requestAnimationFrame(draw);
+      const took = performance.now() - t0;
+      if ((gesture || moving) && took > 14 && !slow && fullRatio > 1) {
+        slow = true;
+        renderer.setPixelRatio(1);
+      }
+      if (moving || gesture || settle-- > 0) frame = requestAnimationFrame(draw);
+      else if (slow) {
+        slow = false;
+        renderer.setPixelRatio(fullRatio);
+        frame = requestAnimationFrame(draw);
+      }
     };
     const request = () => {
       // The controls report their own easing as a change; that must not
@@ -424,6 +527,12 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       if (!frame) frame = requestAnimationFrame(draw);
     };
     controls.addEventListener('change', request);
+    const moving = (on: boolean) => {
+      gesture = on;
+      request();
+    };
+    controls.addEventListener('start', () => moving(true));
+    controls.addEventListener('end', () => moving(false));
 
     const fit = () => {
       const st = stateRef.current;
@@ -445,6 +554,25 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       request();
     };
 
+    // Preset views keep the current target and distance.
+    const view = (preset: ViewPreset) => {
+      const st = stateRef.current;
+      if (!st?.built) return;
+      const dist = camera.position.distanceTo(controls.target);
+      const dir = presetDirection(preset, st.built.viewFrom);
+      camera.position.copy(controls.target).addScaledVector(dir, dist);
+      camera.lookAt(controls.target);
+      controls.update();
+      request();
+    };
+    const nudge = (yaw: number, zoom: number) => {
+      if (yaw) orbitBy({ camera, controls, request }, yaw, 0);
+      if (zoom) zoomAt({ camera, controls, request }, zoom, null);
+      controls.update();
+      request();
+    };
+    const detachNav = attachNav(canvas, { camera, controls, request, moving }, () => stateRef.current?.fit());
+
     const resize = () => {
       const w = Math.max(1, wrap.clientWidth);
       const h = Math.max(1, wrap.clientHeight);
@@ -456,12 +584,13 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
 
-    stateRef.current = { renderer, camera, controls, env, built: null, selection: [], request, fit };
+    stateRef.current = { renderer, camera, controls, env, built: null, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
     if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = { camera, controls, request };
     resize();
     return () => {
       ro.disconnect();
+      detachNav();
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       stateRef.current?.built?.dispose();
@@ -482,6 +611,13 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     built.scene.environmentIntensity = 0.35;
     built.scene.background = new THREE.Color(paper ? '#f4f4f2' : '#0b0b0c');
     addLights(built.scene, built.bounds);
+    // Nothing in the room moves on its own: skip the per-frame matrix work.
+    built.scene.traverse((o) => {
+      o.updateMatrix();
+      o.matrixAutoUpdate = false;
+    });
+    built.scene.updateMatrixWorld(true);
+    st.renderer.shadowMap.needsUpdate = true;
     st.built?.dispose();
     st.built = built;
     st.selection = [];
@@ -510,6 +646,7 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       (helper.material as THREE.LineBasicMaterial).depthTest = false;
       helper.renderOrder = 10;
       st.built.scene.add(helper);
+      helper.updateMatrixWorld(true);
       st.selection.push(helper);
     }
     st.request();
@@ -525,7 +662,10 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     <div className="plan-3d" ref={wrapRef} role="application" aria-label="3D view of the plan">
       <canvas
         ref={canvasRef}
+        tabIndex={0}
+        aria-label="3D view. Two-finger scroll pans, pinch zooms, Shift or Option scroll turns. Arrow keys pan, Shift+arrows turn, plus and minus zoom, 0 fits."
         onPointerDown={(e) => {
+          (e.target as HTMLCanvasElement).focus({ preventScroll: true });
           down.current = { x: e.clientX, y: e.clientY };
         }}
         onPointerUp={(e) => {
@@ -583,15 +723,44 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
             {label}
           </button>
         ))}
-        <button type="button" className="plan-3d-fit" onClick={() => stateRef.current?.fit()} title="Fit the room (double-click)">
+        <button type="button" className="plan-3d-fit" onClick={() => stateRef.current?.fit()} title="Fit the room (double-click, or 0)">
           Fit
         </button>
+      </div>
+      <div className="plan-3d-hud plan-3d-nav" role="toolbar" aria-label="Move the 3D view">
+        <button type="button" title="Turn left (Shift+Left)" aria-label="Turn left" onClick={() => stateRef.current?.nudge(Math.PI / 8, 0)}>
+          ⟲
+        </button>
+        <button type="button" title="Turn right (Shift+Right)" aria-label="Turn right" onClick={() => stateRef.current?.nudge(-Math.PI / 8, 0)}>
+          ⟳
+        </button>
+        <button type="button" title="Zoom out (-)" aria-label="Zoom out" onClick={() => stateRef.current?.nudge(0, 1.25)}>
+          −
+        </button>
+        <button type="button" title="Zoom in (+)" aria-label="Zoom in" onClick={() => stateRef.current?.nudge(0, 0.8)}>
+          +
+        </button>
+        <span className="plan-3d-sep" aria-hidden="true" />
+        {(
+          [
+            ['front', 'Front', 'From the audience'],
+            ['top', 'Top', 'Straight down'],
+            ['left', 'Left', 'From the left side'],
+            ['right', 'Right', 'From the right side'],
+          ] as const
+        ).map(([preset, label, title]) => (
+          <button key={preset} type="button" title={title} onClick={() => stateRef.current?.view(preset)}>
+            {label}
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
-function updateWalls(built: Built, camera: THREE.PerspectiveCamera, mode: WallMode): void {
+/** Raises or lowers walls for the camera. Returns true when any changed. */
+function updateWalls(built: Built, camera: THREE.PerspectiveCamera, mode: WallMode): boolean {
+  let changed = false;
   for (const w of built.walls) {
     const full = w.mesh.userData.fullHeight as number;
     const base = w.mesh.userData.base as number;
@@ -602,9 +771,19 @@ function updateWalls(built: Built, camera: THREE.PerspectiveCamera, mode: WallMo
     }
     if (base > 0) {
       // A door header: hidden when its wall is cut.
-      w.mesh.visible = !low;
+      if (w.mesh.visible === low) {
+        w.mesh.visible = !low;
+        changed = true;
+      }
       continue;
     }
-    w.mesh.scale.y = low ? Math.min(LOW_WALL, full) : full;
+    const y = low ? Math.min(LOW_WALL, full) : full;
+    if (w.mesh.scale.y !== y) {
+      w.mesh.scale.y = y;
+      w.mesh.updateMatrix();
+      w.mesh.updateMatrixWorld();
+      changed = true;
+    }
   }
+  return changed;
 }
