@@ -1,0 +1,179 @@
+/*
+ * Menus and side panels, round 3 (Dec 2026).
+ *
+ * Prince asked for every menu and side panel to be rethought: fewer
+ * crowded rows, clearer groups, nicer to look at, and nothing taken away.
+ * Everything here regroups or restyles; no capability is removed. Kept in its
+ * own file, loaded after shell.css, so it layers over the shell cleanly.
+ */
+
+/* ── Tool rail: sections ──────────────────────────────────────────────── */
+
+/* Icons only: a short rule between sections. */
+.app[data-theme] .editor-tool-rail .editor-rail-group {
+  flex: none;
+  width: 18px;
+  height: 1px;
+  margin: 5px 0;
+  background: var(--sh-line);
+}
+.app[data-theme] .editor-tool-rail .editor-rail-group.is-first {
+  display: none;
+}
+.app[data-theme] .editor-tool-rail .editor-rail-group-label {
+  display: none;
+}
+
+/* With names: a quiet sentence-case heading, Apple sidebar style. */
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-group {
+  display: block;
+  width: auto;
+  height: auto;
+  margin: 5px 0 1px;
+  padding: 0 9px;
+  background: none;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-group.is-first {
+  margin-top: 1px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-group-label {
+  display: block;
+  color: var(--sh-ink-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 14px;
+}
+.app[data-theme='light'] .editor-tool-rail.is-labelled .editor-rail-group-label {
+  color: #6e6e6e;
+}
+.app[data-theme='dark'] .editor-tool-rail.is-labelled .editor-rail-group-label {
+  color: #9a9a9a;
+}
+
+/* Sections carry the structure now, so rows can sit a little tighter and
+   twenty-one of them still fit a 900px window without scrolling. */
+.app[data-theme] .editor-tool-rail.is-labelled :is(.editor-tool-actions, .editor-workspace-actions) {
+  gap: 1px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled :is(.editor-tool-actions, .editor-workspace-actions) > button,
+.app[data-theme] .editor-tool-rail.is-labelled .editor-workspace-split,
+.app[data-theme] .editor-tool-rail.is-labelled .editor-workspace-split > button:first-child {
+  height: 26px;
+  min-height: 26px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-toggle {
+  height: 22px;
+  margin-top: 4px;
+}
+.app[data-theme] .editor-tool-rail.is-labelled .editor-rail-divider {
+  margin: 6px 0 0;
+}
+
+/* ── Title bar: inspector toggle on the right edge ───────────────────── */
+
+.app[data-theme] .titlebar-sidebar-toggle.is-right {
+  margin-left: 2px;
+}
+
+/* ── Top bar: the View menu button ───────────────────────────────────── */
+
+.app[data-theme] .ribbon-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  min-height: 26px;
+  padding: 0 7px 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.app[data-theme] .ribbon-menu-button > span {
+  display: inline;
+}
+.app[data-theme] .ribbon-menu-button svg {
+  flex: none;
+  color: inherit;
+}
+.app[data-theme] .ribbon-menu-button svg:last-child {
+  opacity: 0.7;
+}
+.app[data-theme] .ribbon-menu-button:hover:not(:disabled),
+.app[data-theme] .ribbon-menu-button.is-on {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+.app[data-theme] .ribbon-menu-button:disabled {
+  opacity: 0.45;
+}
+
+/* ── Inspector, Layers tab: the background underlay as one row ──────── */
+
+/* It sits under the layer list now (an underlay is the bottom layer), and
+   with no image it is a single line with an Add button, not a card. */
+.app[data-theme] .background-layer-section.is-below-layers {
+  border-top: 1px solid var(--sh-line);
+  border-bottom: 0;
+}
+.app[data-theme] .background-layer-card.is-empty-row {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--dk-row, var(--sh-fill-1, transparent));
+  box-shadow: none;
+}
+.app[data-theme] .background-layer-card.is-empty-row header {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+}
+.app[data-theme] .background-layer-card.is-empty-row .background-layer-icon {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--sh-ink-3);
+}
+.app[data-theme] .background-layer-card.is-empty-row .background-layer-title strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.app[data-theme] .background-layer-card.is-empty-row .background-layer-title small {
+  font-size: 11px;
+}
+.app[data-theme] .background-add-inline {
+  height: 24px;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--sh-line);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--sh-ink);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.app[data-theme] .background-add-inline:hover:not(:disabled) {
+  background: var(--sh-fill-2);
+  color: var(--sh-ink);
+}
+
+/* ── Show Setup docked panel ─────────────────────────────────────────── */
+
+/* Its cards are sized to the panel; a stray horizontal scrollbar under them
+   only ever scrolled a few pixels of padding. */
+.app[data-theme] .create-dialog-sheet.is-docked .create-dialog-body {
+  overflow-x: hidden;
+}
