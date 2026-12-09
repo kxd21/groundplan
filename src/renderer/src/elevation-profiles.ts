@@ -773,8 +773,24 @@ export function elevationProfile(input: ProfileInput): Profile {
       ops.push(rect(mid - 4 * IN, h, mid + 4 * IN, h + 2 * IN, 'sheet'));
       break;
     }
-    case 'door':
+    case 'door': {
+      // Seen square-on (a door in the far wall): frame, leaves, push bars.
+      // Edge-on (a door in a side wall) there is nothing to draw.
+      if (span < 24 * IN) break;
+      const h = 84 * IN;
+      const trim = 2 * IN;
+      ops.push(rect(-trim, 0, span + trim, h + trim, 'sheet'));
+      ops.push(rect(0, 0, span, h));
+      const leaves = span > 50 * IN ? 2 : 1;
+      const lw = span / leaves;
+      for (let i = 0; i < leaves; i++) {
+        const x0 = i * lw;
+        ops.push(thin(x0 + 1 * IN, 1 * IN, x0 + lw - 1 * IN, 1 * IN, x0 + lw - 1 * IN, h - 1 * IN, x0 + 1 * IN, h - 1 * IN, x0 + 1 * IN, 1 * IN));
+        ops.push(thin(x0 + lw * 0.12, 40 * IN, x0 + lw * 0.88, 40 * IN)); // push bar
+      }
+      if (leaves === 2) ops.push(line(span / 2, 0, span / 2, h));
       break;
+    }
     default: {
       cat = 'generic';
       const h = given ?? 36 * IN;

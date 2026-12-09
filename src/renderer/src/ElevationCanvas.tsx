@@ -267,6 +267,18 @@ function stipple(
   ctx.restore();
 }
 
+/** Blend two #rrggbb colours; t = 0 gives a, t = 1 gives b. */
+function mixHex(a: string, b: string, t: number): string {
+  const pa = /^#([0-9a-f]{6})$/i.exec(a);
+  const pb = /^#([0-9a-f]{6})$/i.exec(b);
+  if (!pa || !pb) return a;
+  const na = parseInt(pa[1]!, 16);
+  const nb = parseInt(pb[1]!, 16);
+  const ch = (n: number, sh: number) => (n >> sh) & 255;
+  const out = [16, 8, 0].map((sh) => Math.round(ch(na, sh) + (ch(nb, sh) - ch(na, sh)) * t));
+  return `#${out.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
 function toScreen(x: number, y: number, view: ViewBox): { x: number; y: number } {
   return { x: x * view.scale + view.offsetX, y: -y * view.scale + view.offsetY };
 }
@@ -304,6 +316,19 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     if (fitTrim < trim && placed.some((p) => p.profile.category === 'truss')) {
       placed = placeItems(items, planView, new Set(selectedIds), fitTrim);
     }
+    // Doors in the side walls are seen edge-on in this view: the cut walls
+    // already show them, and a square-on door there would float outside.
+    placed = placed.filter((p) => {
+      if (p.profile.category !== 'door') return true;
+      const centre = p.left + (p.profile.minX + p.profile.maxX) / 2;
+      if (centre < section.start + 3 * FT || centre > section.end - 3 * FT) return false;
+      // Doors in the wall nearest the viewer are cut away with that wall.
+      if (room) {
+        const nearWall = planView === 'side' ? -room.minX : room.maxY;
+        if (p.depth > nearWall - 3 * FT) return false;
+      }
+      return true;
+    });
     placedRef.current = placed;
 
     if (!fittedRef.current) {
@@ -354,6 +379,25 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     ctx.lineTo(g1.x, g1.y);
     ctx.stroke();
 
+    // ── The far wall, seen beyond the cut ─────────────────────────────
+    // A faint tone and a skirting line give the room a back plane, so the
+    // gear in front of it reads as standing in space.
+    {
+      const a = S(start, ceiling);
+      const b = S(end, 0);
+      ctx.fillStyle = mixHex(sheet, ink, 0.035);
+      ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      const sk = S(start, 6 * IN).y;
+      ctx.strokeStyle = ink3;
+      ctx.globalAlpha = 0.5;
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(a.x, sk);
+      ctx.lineTo(b.x, sk);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
     // ── Cut walls (solid poché) ───────────────────────────────────────
     ctx.fillStyle = ink;
     for (const wx of [start - WALL, end]) {
@@ -375,7 +419,12 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     for (const p of placed) {
       const color = p.selected ? accent : ink;
       const near = depthRange > 2 * FT ? (p.depth - farthest) / depthRange : 1;
-      ctx.globalAlpha = p.selected ? 1 : 0.38 + 0.62 * near;
+      // Atmospheric perspective, as a drafter would ink it: near gear in
+      // full-weight ink, far gear in fine, faint line with a slightly toned
+      // fill so it sits back behind what is in front of it.
+      ctx.globalAlpha = p.selected ? 1 : 0.22 + 0.78 * near;
+      const weight = 0.55 + 0.95 * near;
+      const tone = mixHex(sheet, ink, (1 - near) * 0.07);
       for (const op of p.profile.ops) {
         ctx.beginPath();
         if (op.k === 'circle') {
@@ -394,13 +443,26 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
           // Fills stay opaque so nearer gear still hides what is behind it.
           const alpha = ctx.globalAlpha;
           ctx.globalAlpha = 1;
-          ctx.fillStyle = fill === 'ink' ? color : sheet;
+          ctx.fillStyle = fill === 'ink' ? color : tone;
           ctx.fill();
           ctx.globalAlpha = alpha;
         }
         const isThin = (op.k === 'line' || op.k === 'circle') && op.thin;
         ctx.strokeStyle = isThin && !p.selected ? ink2 : color;
-        ctx.lineWidth = isThin ? 0.6 : p.selected ? 1.6 : 1;
+        ctx.lineWidth = isThin ? 0.35 + 0.35 * near : p.selected ? 1.8 : weight;
+        ctx.stroke();
+      }
+      // A short heavy contact line where near gear meets the floor or deck,
+      // so it reads as standing in front of what is behind it.
+      if (near > 0.55 && p.profile.ops.length > 0 && p.profile.category !== 'truss') {
+        const b = bbox(p);
+        const l = S(b.x0, p.bottom);
+        const r = S(b.x1, p.bottom);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = weight + 0.8;
+        ctx.beginPath();
+        ctx.moveTo(l.x, l.y);
+        ctx.lineTo(r.x, r.y);
         ctx.stroke();
       }
     }
