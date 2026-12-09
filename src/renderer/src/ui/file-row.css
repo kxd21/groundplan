@@ -1,0 +1,231 @@
+/* File rows (ui/FileRow.tsx): outlined rounded cards with a file-type icon,
+ * a bold name, a muted "Type · size" line and a ghost … button. The
+ * selectors start at :root so the older .file-list button rules, which
+ * every list in the side rail inherits, don't restyle the row's buttons. */
+
+:root {
+  --vd-file-line: rgba(255, 255, 255, 0.12);
+  --vd-file-line-hover: rgba(255, 255, 255, 0.22);
+  --vd-file-bg: transparent;
+  --vd-file-bg-hover: rgba(255, 255, 255, 0.04);
+  --vd-file-bg-active: rgba(255, 255, 255, 0.08);
+  --vd-file-ink: #f2f2f2;
+  --vd-file-ink-2: #a1a1a6;
+  --vd-file-media: rgba(255, 255, 255, 0.08);
+}
+
+:root[data-theme='light'],
+.app[data-theme='light'] {
+  --vd-file-line: rgba(0, 0, 0, 0.1);
+  --vd-file-line-hover: rgba(0, 0, 0, 0.2);
+  --vd-file-bg-hover: rgba(0, 0, 0, 0.025);
+  --vd-file-bg-active: rgba(0, 0, 0, 0.05);
+  --vd-file-ink: #1d1d1f;
+  --vd-file-ink-2: #6e6e73;
+  --vd-file-media: rgba(0, 0, 0, 0.05);
+}
+
+/* Inside the window the app's own theme wins, even if <html> lags behind. */
+.app[data-theme='dark'] {
+  --vd-file-line: rgba(255, 255, 255, 0.12);
+  --vd-file-line-hover: rgba(255, 255, 255, 0.22);
+  --vd-file-bg: transparent;
+  --vd-file-bg-hover: rgba(255, 255, 255, 0.04);
+  --vd-file-bg-active: rgba(255, 255, 255, 0.08);
+  --vd-file-ink: #f2f2f2;
+  --vd-file-ink-2: #a1a1a6;
+  --vd-file-media: rgba(255, 255, 255, 0.08);
+}
+
+:root .vd-file-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: 0 0 6px;
+  padding: 0 6px 0 0;
+  color: var(--vd-file-ink);
+  background: var(--vd-file-bg);
+  border: 1px solid var(--vd-file-line);
+  border-radius: 10px;
+  transition:
+    background-color var(--vd-dur-fast, 120ms) ease,
+    border-color var(--vd-dur-fast, 120ms) ease;
+}
+
+:root .vd-file-row:hover,
+:root .vd-file-row.is-menu-open {
+  background: var(--vd-file-bg-hover);
+  border-color: var(--vd-file-line-hover);
+}
+
+:root .vd-file-row.is-active {
+  background: var(--vd-file-bg-active);
+  border-color: var(--vd-pick-accent, #0a84ff);
+}
+
+:root .vd-file-row.is-unavailable {
+  border-style: dashed;
+}
+
+:root .vd-file-row > button.vd-file-open {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 4px 8px 8px;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+:root .vd-file-row > button.vd-file-open:hover:not(:disabled) {
+  background: transparent;
+}
+
+:root .vd-file-row > button.vd-file-open:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+:root .vd-file-row > button.vd-file-open:focus-visible {
+  outline: 2px solid var(--vd-pick-accent, #0a84ff);
+  outline-offset: -1px;
+}
+
+:root .vd-file-row .vd-file-media {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  color: var(--vd-file-ink);
+  background: var(--vd-file-media);
+  border: 1px solid var(--vd-file-line);
+  border-radius: 8px;
+}
+
+:root .vd-file-row .vd-file-media svg {
+  width: 16px;
+  height: 16px;
+}
+
+:root .vd-file-row .vd-file-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+:root .vd-file-row .vd-file-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:root .vd-file-row .vd-file-description {
+  display: block;
+  overflow: hidden;
+  color: var(--vd-file-ink-2);
+  font-size: 11.5px;
+  line-height: 15px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:root .vd-file-row .vd-file-description > * {
+  display: inline;
+}
+
+:root .vd-file-row .vd-file-description > :first-child:not(:only-child)[class] {
+  margin-right: 5px;
+}
+
+:root .vd-file-row .vd-file-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
+:root button.vd-file-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  color: var(--vd-file-ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0.75;
+  transition:
+    background-color var(--vd-dur-fast, 120ms) ease,
+    color var(--vd-dur-fast, 120ms) ease,
+    opacity var(--vd-dur-fast, 120ms) ease;
+}
+
+:root .vd-file-row:hover button.vd-file-more,
+:root .vd-file-row button.vd-file-more:focus-visible,
+:root .vd-file-row button.vd-file-more[aria-expanded='true'] {
+  opacity: 1;
+}
+
+:root button.vd-file-more:hover,
+:root button.vd-file-more[aria-expanded='true'] {
+  color: var(--vd-file-ink);
+  background: var(--vd-glide-bg, rgba(127, 127, 127, 0.14));
+}
+
+:root button.vd-file-more:focus-visible {
+  outline: 2px solid var(--vd-pick-accent, #0a84ff);
+  outline-offset: 0;
+}
+
+/* Lists that hold file rows drop their old per-row chrome. */
+:root li:has(> .vd-file-row) {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* The welcome page's cards keep their preview; the … sits in the corner. */
+:root .welcome-recent-card-wrap {
+  position: relative;
+}
+
+:root .welcome-recent-card-wrap > button.vd-file-more {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  background: var(--vd-pick-surface, rgba(30, 30, 30, 0.9));
+  border: 1px solid var(--vd-file-line);
+  opacity: 0;
+}
+
+:root .welcome-recent-card-wrap:hover > button.vd-file-more,
+:root .welcome-recent-card-wrap > button.vd-file-more:focus-visible,
+:root .welcome-recent-card-wrap > button.vd-file-more[aria-expanded='true'] {
+  opacity: 1;
+}

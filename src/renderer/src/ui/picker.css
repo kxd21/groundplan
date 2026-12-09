@@ -1,0 +1,477 @@
+/* Dropdown picker (ui/Select.tsx), button groups with a gliding highlight
+ * (ui/glide.ts), and the shared motion tokens. Loaded after the other sheets.
+ *
+ * Look: a soft pill trigger whose value swaps with a blur-and-slide; a
+ * frosted list of rows with an optional icon, a name and a muted one-line
+ * description, a check on the chosen row, and a soft highlight under the
+ * pointer. Black and white, theme-aware (the list is portaled to <body>, so it
+ * reads :root[data-theme] like the right-click menu does). */
+
+:root {
+  --vd-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --vd-ease-spring: cubic-bezier(0.34, 1.36, 0.64, 1);
+  --vd-dur-fast: 120ms;
+  --vd-dur: 200ms;
+  --vd-dur-slow: 280ms;
+  --vd-blur-soft: 4px;
+
+  --vd-pick-surface: rgba(28, 28, 30, 0.94);
+  --vd-pick-line: rgba(255, 255, 255, 0.12);
+  --vd-pick-ink: #f2f2f2;
+  --vd-pick-ink-2: #a1a1a6;
+  --vd-pick-hover: rgba(255, 255, 255, 0.08);
+  --vd-pick-selected: rgba(255, 255, 255, 0.12);
+  --vd-pick-accent: #0a84ff;
+  --vd-pick-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+:root[data-theme='light'],
+.app[data-theme='light'] {
+  --vd-pick-surface: rgba(255, 255, 255, 0.97);
+  --vd-pick-line: rgba(0, 0, 0, 0.12);
+  --vd-pick-ink: #1d1d1f;
+  --vd-pick-ink-2: #6e6e73;
+  --vd-pick-hover: rgba(0, 0, 0, 0.05);
+  --vd-pick-selected: rgba(0, 0, 0, 0.08);
+  --vd-pick-accent: #0062cc;
+  --vd-pick-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.16);
+}
+
+/* Inside the window the app's own theme wins, even if <html> lags behind. */
+.app[data-theme='dark'] {
+  --vd-pick-surface: rgba(28, 28, 30, 0.94);
+  --vd-pick-line: rgba(255, 255, 255, 0.12);
+  --vd-pick-ink: #f2f2f2;
+  --vd-pick-ink-2: #a1a1a6;
+  --vd-pick-hover: rgba(255, 255, 255, 0.08);
+  --vd-pick-selected: rgba(255, 255, 255, 0.12);
+  --vd-pick-accent: #0a84ff;
+  --vd-pick-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 16px 40px rgba(0, 0, 0, 0.5);
+  --vd-glide-bg: rgba(255, 255, 255, 0.1);
+}
+
+/* ---- Trigger ------------------------------------------------------------ */
+
+/* The real select keeps its size, border, background and focus ring from
+ * wherever it sits; only its own text and arrow give way to the face. */
+select.vd-select {
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-text-fill-color: transparent !important;
+  text-shadow: none !important;
+  background-image: none !important;
+  cursor: pointer;
+  border-radius: 8px;
+  transition:
+    background-color var(--vd-dur-fast) ease,
+    border-color var(--vd-dur-fast) ease,
+    box-shadow var(--vd-dur-fast) ease;
+}
+
+select.vd-select:disabled {
+  cursor: default;
+}
+
+select.vd-select.is-open {
+  border-color: var(--vd-pick-accent) !important;
+}
+
+select.vd-select option,
+select.vd-select optgroup {
+  -webkit-text-fill-color: initial;
+}
+
+.vd-select-face {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 0 8px 0 10px;
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  pointer-events: none;
+}
+
+.vd-select-face.is-disabled {
+  opacity: 0.45;
+}
+
+.vd-select-face-slot {
+  position: relative;
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+}
+
+.vd-select-face-value {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vd-select-face-value.is-entering {
+  animation: vd-swap-in var(--vd-dur) var(--vd-ease-out) both;
+}
+
+.vd-select-face-value.is-leaving {
+  animation: vd-swap-out var(--vd-dur-fast) ease-in both;
+}
+
+.vd-select-face-label {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vd-select-face-value > :not(.vd-select-face-label) {
+  display: inline-flex;
+  flex: none;
+}
+
+.vd-select-chevron {
+  flex: none;
+  opacity: 0.6;
+  transition: transform var(--vd-dur) var(--vd-ease-spring);
+}
+
+select.vd-select.is-open + .vd-select-face .vd-select-chevron {
+  transform: rotate(180deg);
+}
+
+@keyframes vd-swap-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+    filter: blur(var(--vd-blur-soft));
+  }
+}
+
+@keyframes vd-swap-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+    filter: blur(var(--vd-blur-soft));
+  }
+}
+
+/* ---- List --------------------------------------------------------------- */
+
+.vd-picker {
+  position: fixed;
+  z-index: 420;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 5px;
+  color: var(--vd-pick-ink);
+  font-family: inherit;
+  font-size: 13px;
+  background: var(--vd-pick-surface);
+  border: 1px solid var(--vd-pick-line);
+  border-radius: 12px;
+  box-shadow: var(--vd-pick-shadow);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  outline: none;
+  transform-origin: top center;
+  animation: vd-pop-in var(--vd-dur-slow) var(--vd-ease-spring) both;
+  scrollbar-width: thin;
+}
+
+.vd-picker.is-up {
+  transform-origin: bottom center;
+  animation-name: vd-pop-in-up;
+}
+
+.vd-picker-heading {
+  padding: 8px 10px 4px;
+  color: var(--vd-pick-ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.vd-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+  padding: 5px 8px 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  user-select: none;
+  animation: vd-row-in var(--vd-dur-slow) var(--vd-ease-out) both;
+  transition: background-color var(--vd-dur-fast) ease;
+}
+
+.vd-picker.has-descriptions .vd-picker-row {
+  min-height: 40px;
+  padding-block: 7px;
+}
+
+.vd-picker-row.is-selected {
+  background: var(--vd-pick-selected);
+}
+
+.vd-picker-row.is-active {
+  background: var(--vd-pick-hover);
+}
+
+.vd-picker-row.is-selected.is-active {
+  background: var(--vd-pick-selected);
+  box-shadow: inset 0 0 0 1px var(--vd-pick-line);
+}
+
+.vd-picker-row.is-disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.vd-picker-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  color: var(--vd-pick-ink);
+  border: 1px solid var(--vd-pick-line);
+  border-radius: 6px;
+}
+
+.vd-picker-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+.vd-picker-icon .vd-picker-swatch {
+  width: 11px;
+  height: 11px;
+}
+
+.vd-picker-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vd-picker-name {
+  overflow: hidden;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vd-picker-description {
+  margin-top: 1px;
+  overflow: hidden;
+  color: var(--vd-pick-ink-2);
+  font-size: 11.5px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vd-picker-check {
+  flex: none;
+  color: var(--vd-pick-accent);
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--vd-dur-fast) ease,
+    transform var(--vd-dur) var(--vd-ease-spring);
+}
+
+.vd-picker-row.is-selected .vd-picker-check {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes vd-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+    filter: blur(2px);
+  }
+}
+
+@keyframes vd-pop-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+    filter: blur(2px);
+  }
+}
+
+@keyframes vd-row-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vd-picker,
+  .vd-picker-row,
+  .vd-select-face-value.is-entering,
+  .vd-select-face-value.is-leaving {
+    animation-duration: 1ms !important;
+  }
+}
+
+/* ---- Button groups: one highlight that glides (ui/glide.ts) ------------- */
+
+:root {
+  --vd-glide-bg: rgba(255, 255, 255, 0.1);
+}
+
+:root[data-theme='light'],
+.app[data-theme='light'] {
+  --vd-glide-bg: rgba(0, 0, 0, 0.06);
+}
+
+:where(
+    .seg,
+    .tool-options-seg,
+    .inspector-tabs,
+    .panel-tabs,
+    .equipment-source-tabs,
+    .seating-settings-tabs,
+    .object-tools-group,
+    .print-orientation,
+    .calc-spread-mode,
+    .view-turn
+  ) {
+  /* :where keeps this at zero specificity, so a sticky or absolute group
+   * keeps its own position. */
+  position: relative;
+  isolation: isolate;
+}
+
+:is(
+    .seg,
+    .tool-options-seg,
+    .inspector-tabs,
+    .panel-tabs,
+    .equipment-source-tabs,
+    .seating-settings-tabs,
+    .object-tools-group,
+    .print-orientation,
+    .calc-spread-mode,
+    .view-turn
+  )::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--glide-w, 0);
+  height: var(--glide-h, 0);
+  border-radius: var(--glide-r, 8px);
+  background: var(--vd-glide-bg);
+  opacity: 0;
+  transform: translate(var(--glide-x, 0), var(--glide-y, 0)) scale(0.96);
+  pointer-events: none;
+  transition:
+    transform var(--vd-dur-slow) var(--vd-ease-spring),
+    width var(--vd-dur-slow) var(--vd-ease-spring),
+    height var(--vd-dur-slow) var(--vd-ease-spring),
+    opacity var(--vd-dur-fast) ease;
+}
+
+[data-glide]::before {
+  opacity: 1;
+  transform: translate(var(--glide-x, 0), var(--glide-y, 0));
+}
+
+[data-glide-jump]::before {
+  transition: opacity var(--vd-dur-fast) ease;
+}
+
+/* The glide is the hover now; buttons that are not the chosen one stop
+ * painting their own hover so the two don't stack. */
+[data-glide] > :is(button, [role='tab'], [role='radio']):not(.active):not(.is-active):not(.on):not([aria-selected='true']):not([aria-checked='true']):not([aria-pressed='true']):hover {
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-glide] > :is(button, [role='tab'], [role='radio']) {
+  transition:
+    color var(--vd-dur-fast) ease,
+    background-color var(--vd-dur) var(--vd-ease-out),
+    box-shadow var(--vd-dur) var(--vd-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.seg, .tool-options-seg, .inspector-tabs, .panel-tabs, .equipment-source-tabs, .seating-settings-tabs, .object-tools-group, .print-orientation, .calc-spread-mode, .view-turn)::before {
+    transition: opacity var(--vd-dur-fast) ease;
+  }
+}
+
+/* ---- Menus (View, More, right-click) share the picker's look ------------- */
+/* Same frosted panel, rounded rows, a soft highlight instead of a solid blue
+ * bar, a springy open and rows that settle in one after another. Structure
+ * (sections, shortcuts, ▸ submenus, ticks) is unchanged. */
+
+.plan-context-menu {
+  --cm-hover: var(--vd-pick-hover);
+  --cm-hover-ink: var(--vd-pick-ink);
+  padding: 5px;
+  background: var(--vd-pick-surface);
+  border-color: var(--vd-pick-line);
+  border-radius: 12px;
+  box-shadow: var(--vd-pick-shadow);
+  transform-origin: top left;
+  animation: vd-pop-in var(--vd-dur-slow) var(--vd-ease-spring) both;
+}
+
+.plan-context-menu button {
+  min-height: 26px;
+  border-radius: 7px;
+  animation: vd-row-in var(--vd-dur-slow) var(--vd-ease-out) both;
+  transition: background-color var(--vd-dur-fast) ease;
+}
+
+.plan-context-menu > :nth-child(2) { animation-delay: 12ms; }
+.plan-context-menu > :nth-child(3) { animation-delay: 24ms; }
+.plan-context-menu > :nth-child(4) { animation-delay: 36ms; }
+.plan-context-menu > :nth-child(5) { animation-delay: 48ms; }
+.plan-context-menu > :nth-child(6) { animation-delay: 60ms; }
+.plan-context-menu > :nth-child(7) { animation-delay: 72ms; }
+.plan-context-menu > :nth-child(n + 8) { animation-delay: 84ms; }
+
+.plan-context-menu button:hover:not(:disabled),
+.plan-context-menu button:focus-visible,
+.plan-context-menu button:focus,
+.plan-context-menu button.is-open {
+  color: var(--vd-pick-ink);
+  background: var(--vd-pick-hover);
+}
+
+.plan-context-menu button:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--vd-pick-line);
+}
+
+.plan-context-menu button.is-danger:hover:not(:disabled),
+.plan-context-menu button.is-danger:focus {
+  color: var(--cm-danger);
+  background: color-mix(in srgb, var(--cm-danger) 14%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-context-menu,
+  .plan-context-menu button {
+    animation-duration: 1ms !important;
+  }
+}

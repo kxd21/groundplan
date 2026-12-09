@@ -7,6 +7,10 @@ import './styles.css';
 import './refresh.css';
 import './shell.css';
 import './menus-panels.css';
+import './ui/picker.css';
+import { installGlide } from './ui/glide.js';
+
+installGlide();
 
 const container = document.getElementById('root');
 if (!container) throw new Error('root element missing');

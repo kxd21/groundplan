@@ -29,6 +29,7 @@ import { constrainRoomCorner, type CustomRoomAngleLock } from './custom-room.js'
 import { IconDrawEllipse, IconDrawPolygon, IconDrawRect, IconPlus } from './icons.js';
 import SheetHeader from './SheetHeader.js';
 import { TraceDialog } from './TraceDialog.js';
+import { Select } from './ui/Select.js';
 
 const api = window.groundplan;
 
@@ -981,7 +982,7 @@ export default function ShapeEditorWizard({
                 ) : null}
                 <div className="field">
                   <label htmlFor="shape-cat">Category</label>
-                  <select
+                  <Select
                     id="shape-cat"
                     value={category}
                     onChange={(e) => setCategory(e.target.value as Category)}
@@ -992,7 +993,7 @@ export default function ShapeEditorWizard({
                         {CATEGORY_LABELS[c]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
                 <div className="field">
                   <label htmlFor="shape-name">Name</label>

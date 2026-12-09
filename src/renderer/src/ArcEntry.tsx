@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 
 import { bulgeFromEntry, describeArc, type CurveEntry } from '../../format/curve.js';
 import { formatLength, parseLength, type UnitSystem } from '../../format/units.js';
+import { Select } from './ui/Select.js';
 
 interface Props {
   start: { x: number; y: number };
@@ -65,13 +66,13 @@ export default function ArcEntry({ start, end, units, onPlace }: Props) {
       }}
     >
       <span className="arc-entry-chord">Chord {formatLength(chord, units)}</span>
-      <select aria-label="Size the curve by" value={method} onChange={(event) => setMethod(event.target.value as CurveEntry)}>
+      <Select aria-label="Size the curve by" value={method} onChange={(event) => setMethod(event.target.value as CurveEntry)}>
         {METHODS.map(([id, label]) => (
           <option key={id} value={id}>
             {label}
           </option>
         ))}
-      </select>
+      </Select>
       <input
         aria-label="Curve size"
         aria-invalid={invalid}
@@ -81,10 +82,10 @@ export default function ArcEntry({ start, end, units, onPlace }: Props) {
         onChange={(event) => setText(event.target.value)}
         autoFocus
       />
-      <select aria-label="Bow direction" value={String(side)} onChange={(event) => setSide(Number(event.target.value) as 1 | -1)}>
+      <Select aria-label="Bow direction" value={String(side)} onChange={(event) => setSide(Number(event.target.value) as 1 | -1)}>
         <option value="1">Bow {words.right}</option>
         <option value="-1">Bow {words.left}</option>
-      </select>
+      </Select>
       {method === 'radius' && (
         <label>
           <input type="checkbox" checked={major} onChange={(event) => setMajor(event.target.checked)} /> Long way

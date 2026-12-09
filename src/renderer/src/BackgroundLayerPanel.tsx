@@ -17,6 +17,7 @@ import {
 } from './icons.js';
 import { BACKGROUND_FILE_ACCEPT, prepareBackgroundFile } from './background-prepare.js';
 import { SnappySlider } from './SnappySlider.js';
+import { Select } from './ui/Select.js';
 
 interface Props {
   background: PlanBackground | null;
@@ -466,7 +467,7 @@ export default function BackgroundLayerPanel({
               <header><strong>Appearance</strong><small>Make the plot readable over the image.</small></header>
               <label className="background-select-row">
                 <span>Blend mode</span>
-                <select
+                <Select
                   value={background.blendMode}
                   onChange={(event) => {
                     const next = { ...background, blendMode: event.target.value as PlanBackground['blendMode'] };
@@ -474,12 +475,12 @@ export default function BackgroundLayerPanel({
                     onCommit(next);
                   }}
                 >
-                  <option value="normal">Normal</option>
-                  <option value="multiply">Multiply</option>
-                  <option value="screen">Screen</option>
-                  <option value="darken">Darken</option>
-                  <option value="lighten">Lighten</option>
-                </select>
+                  <option value="normal" data-description="The image as it is">Normal</option>
+                  <option value="multiply" data-description="White drops out; lines show through the plan">Multiply</option>
+                  <option value="screen" data-description="Black drops out; good on a dark sheet">Screen</option>
+                  <option value="darken" data-description="Keeps whichever is darker">Darken</option>
+                  <option value="lighten" data-description="Keeps whichever is lighter">Lighten</option>
+                </Select>
               </label>
               <div className="background-adjustments">
                 {([

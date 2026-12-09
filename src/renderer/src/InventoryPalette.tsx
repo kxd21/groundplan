@@ -5,6 +5,7 @@ import { IconEdit, IconFit, IconPlus, IconSearch, IconTrash, IconDuplicate, Icon
 import type { InventoryState } from './InventoryView.js';
 import InventoryItemEditor from './InventoryItemEditor.js';
 import { TraceDialog } from './TraceDialog.js';
+import { Select } from './ui/Select.js';
 
 const api = window.groundplan;
 const PAGE_SIZE = 120;
@@ -377,7 +378,7 @@ export function InventoryPalette({
       </div>
 
       <div className="palette-filter">
-        <select value={category ?? ''} onChange={(e) => onCategory(e.target.value || null)}>
+        <Select value={category ?? ''} onChange={(e) => onCategory(e.target.value || null)}>
           <option value="">All categories</option>
           {inventory?.groups.map((group) => (
             <optgroup key={group.layer} label={group.label}>
@@ -388,7 +389,7 @@ export function InventoryPalette({
               ))}
             </optgroup>
           ))}
-        </select>
+        </Select>
       </div>
 
       <ul className="file-list palette">
