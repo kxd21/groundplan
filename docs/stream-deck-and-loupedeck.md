@@ -8,20 +8,41 @@ place gear, export DXF, open plan and search.
 A button press brings Groundplan to the front, or starts it if it isn't running,
 and runs the same command as the menu or ⌘K.
 
+## Set up in one click
+
+When Groundplan starts and finds the Stream Deck app or the Loupedeck software
+(Logi Options+) without the Groundplan buttons, a card in the bottom corner
+offers **Set up**. The same buttons are in **Settings → App → Stream Deck &
+Loupedeck**. No marketplace is involved.
+
 ## Elgato Stream Deck
 
-1. In Groundplan, open **Settings → App → Stream Deck & Loupedeck**.
-2. Click **Add buttons to Stream Deck**. The Stream Deck app opens the plugin and installs it.
-3. In the Stream Deck app, find the **Groundplan** group in the action list and drag the buttons onto keys.
+**Add buttons to Stream Deck** copies the Groundplan plugin into Stream Deck's
+Plugins folder and restarts Stream Deck once. The plugin brings its own
+profiles for the XL (2 × 8), the regular 15-key deck and the Mini. When
+Groundplan starts, each deck switches to its Groundplan profile, and when
+Groundplan quits, each deck goes back to what it showed before. The buttons
+are also in the **Groundplan** group of the action list.
 
-To install it on another computer, use **Show plugin file** and copy
-`Groundplan.streamDeckPlugin`. On the other computer, double-click it.
+The first time, Stream Deck may ask **Install Profile(s)?**. Click Install.
 
-The plugin is plain Node and has no dependencies. It needs Stream Deck 6.5 or
-later, on macOS 12+ or Windows 10+. It never connects to the network. A key
-press only asks the operating system to open a `groundplan://` link.
+To install on another computer by hand, use **Show plugin file** and
+double-click `Groundplan.streamDeckPlugin` there. The plugin is plain Node with
+no dependencies, needs Stream Deck 6.6 or later, and never uses the network.
 
-## Loupedeck, Logi Options+, Razer Stream Controller and others
+## Loupedeck CT and Loupedeck Live
+
+**Add Groundplan profile to Loupedeck** writes an app profile tied to
+Groundplan, so the Loupedeck software switches to it whenever Groundplan is in
+front. It restarts the Logi Plugin Service once.
+
+- 12 touch keys: New plan, Open plan, Save, Export / Hand, Select, Place gear,
+  Quick calc / Rotate left, Rotate, Undo, Redo.
+- Knobs: 1 turns through Undo / Redo and pressing it zooms to fit; 2 rotates
+  and pressing it opens search; 3 and 4 presses are New asset and Export DXF.
+- Round buttons: the starter set. The CT's square buttons are left free.
+
+## Other panels (Logi Options+, Razer, X-keys, Companion…)
 
 Each button is a link:
 
@@ -34,10 +55,9 @@ Each button is a link:
 | New asset | `groundplan://run/new-asset` |
 | Quick calculator | `groundplan://run/calculator` |
 
-In Loupedeck, create a **Custom action** of type **Run**, paste the link and drag
-the action onto a button. Any app that can open a link or a URL works the same
-way: Bitfocus Companion, X-keys, Keyboard Maestro, Shortcuts and AutoHotkey.
-Settings lists every link with a Copy button.
+Make an action that opens a link (in Loupedeck, a **Custom action** of type
+**Run**), paste the link and put it on a button. Settings lists every link with
+a Copy button.
 
 ## How it works (for developers)
 
@@ -61,3 +81,15 @@ Settings lists every link with a Copy button.
   - checks that the committed plugin matches the button list, and checks the zip;
   - runs `plugin.js` against a stand-in Stream Deck WebSocket server, on both the
     plugin's own WebSocket client (Node 20) and Node's built-in one.
+- `src/main/stream-deck.ts` installs the plugin folder and restarts Stream
+  Deck. Bundled profile pages must sit in a folder named after the page UUID
+  in Stream Deck's base-32 form (`profilePageFolder`); any other name fails
+  the import with "no pages in umbrella".
+- The plugin switches one deck at a time, 6 s after Stream Deck starts, and
+  retries each deck until one of its buttons appears there (`willAppear`):
+  right after start-up, and while the one-time "Install Profile(s)" prompt is
+  open, Stream Deck drops switches.
+- `src/main/loupedeck.ts` writes
+  `LogiPluginService/Applications/<Loupedeck20|Loupedeck30>/com.groundplan.app/`
+  (`groundplan` on Windows) with the service stopped. Each button is a macro
+  `$@Generic___@ExecuteApplication___groundplan://run/<key>`.

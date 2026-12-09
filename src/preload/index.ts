@@ -113,6 +113,20 @@ export interface UpdateProgressEvent {
   message?: string;
 }
 
+export interface ControlSurfaceStatus {
+  streamDeckInstalled: boolean;
+  /** Groundplan's plugin is in Stream Deck's Plugins folder. */
+  pluginInstalled: boolean;
+  /** …and it is the one this Groundplan ships. */
+  pluginCurrent: boolean;
+  linksRegistered: boolean;
+  /** Loupedeck / Logi Plugin Service software is on this computer. */
+  loupedeckInstalled: boolean;
+  /** The Groundplan app profile is there for every Loupedeck CT / Live seen. */
+  loupedeckProfileInstalled: boolean;
+  platform: string;
+}
+
 const api = {
   openFileDialog: (): Promise<OpenResult | null> => ipcRenderer.invoke('dialog:open-file'),
   /** Creates a plan, optionally autosaves to Documents/Groundplan, and opens it. */
@@ -1251,15 +1265,25 @@ const api = {
   },
 
   /** Settings → Stream Deck & Loupedeck. */
-  controlSurfaceStatus: (): Promise<{
-    streamDeckInstalled: boolean;
-    linksRegistered: boolean;
-    platform: string;
-  }> => ipcRenderer.invoke('control-surface:status'),
+  controlSurfaceStatus: (): Promise<ControlSurfaceStatus> => ipcRenderer.invoke('control-surface:status'),
 
-  /** Builds the Stream Deck plugin file and hands it to the Stream Deck app. */
-  installStreamDeckButtons: (): Promise<{ ok: boolean; file?: string; reason?: string }> =>
-    ipcRenderer.invoke('control-surface:install-stream-deck'),
+  /** Copies the Groundplan plugin into Stream Deck and restarts Stream Deck. */
+  installStreamDeckButtons: (): Promise<{
+    ok: boolean;
+    restarted?: boolean;
+    file?: string;
+    reason?: string;
+    status?: ControlSurfaceStatus;
+  }> => ipcRenderer.invoke('control-surface:install-stream-deck'),
+
+  /** Writes the Groundplan profile for Loupedeck CT / Live and restarts its service. */
+  installLoupedeckProfile: (): Promise<{
+    ok: boolean;
+    restarted?: boolean;
+    devices?: string[];
+    reason?: string;
+    status?: ControlSurfaceStatus;
+  }> => ipcRenderer.invoke('control-surface:install-loupedeck'),
 
   /** Shows the Stream Deck plugin file in Finder / Explorer. */
   revealStreamDeckPlugin: (): Promise<{ ok: boolean; file?: string }> =>

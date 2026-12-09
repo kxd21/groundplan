@@ -11,7 +11,7 @@
   "CodePath": "bin/plugin.js",
   "SDKVersion": 2,
   "Software": {
-    "MinimumVersion": "6.5"
+    "MinimumVersion": "6.6"
   },
   "Nodejs": {
     "Version": "20"
@@ -24,6 +24,37 @@
     {
       "Platform": "windows",
       "MinimumVersion": "10"
+    }
+  ],
+  "ApplicationsToMonitor": {
+    "mac": [
+      "com.groundplan.app"
+    ],
+    "windows": [
+      "Groundplan.exe"
+    ]
+  },
+  "Profiles": [
+    {
+      "Name": "profiles/Groundplan XL",
+      "DeviceType": 2,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": true,
+      "AutoInstall": true
+    },
+    {
+      "Name": "profiles/Groundplan",
+      "DeviceType": 0,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": true,
+      "AutoInstall": true
+    },
+    {
+      "Name": "profiles/Groundplan Mini",
+      "DeviceType": 1,
+      "Readonly": false,
+      "DontAutoSwitchWhenInstalled": true,
+      "AutoInstall": true
     }
   ],
   "Actions": [

@@ -1,4 +1,5 @@
 import { UpdateProgressCard } from './UpdateProgressCard.js';
+import { ControlSurfaceOffer } from './ControlSurfaceOffer.js';
 import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
 import type { JoinedEnd } from './wall-joins.js';
 import './update-progress.css';
@@ -7179,6 +7180,7 @@ export function App() {
       )}
 
       <UpdateProgressCard subscribe={api.onUpdateProgress} />
+      <ControlSurfaceOffer />
       <GuidePanel
         open={guideOpen}
         tab={guideTab}

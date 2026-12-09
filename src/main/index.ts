@@ -28,7 +28,15 @@ import {
   controlUrlFromArgv,
   parseControlUrl,
 } from '../shell/control-surface.js';
-import { buildStreamDeckPlugin, streamDeckInstalled } from './stream-deck.js';
+import {
+  buildStreamDeckPlugin,
+  installedStreamDeckPluginVersion,
+  installStreamDeckPluginFolder,
+  restartStreamDeck,
+  streamDeckInstalled,
+  streamDeckVersion,
+} from './stream-deck.js';
+import { installLoupedeckProfile, LOUPEDECK_DEVICES, loupedeckInstalled, loupedeckProfileInstalled } from './loupedeck.js';
 
 // Electron shows a modal for every main-process uncaughtException. EPIPE from a
 // closed stdout/stderr is harmless — hide that dialog if one still slips through.
@@ -2039,6 +2047,7 @@ function isSafeIpcValue(value: unknown, depth = 0): boolean {
 const RESULT_CHANNELS = new Set([
   'control-surface:install-stream-deck',
   'control-surface:reveal-stream-deck',
+  'control-surface:install-loupedeck',
   'recovery:dismiss',
   'plan-folders:create',
   'plan-folders:rename',
@@ -3888,6 +3897,37 @@ function flushPendingControlCommand(): void {
   });
 }
 
+/** What Settings and the first-run offer need to know about Stream Deck. */
+function controlSurfaceStatus() {
+  const home = app.getPath('home');
+  const installedVersion = installedStreamDeckPluginVersion(home, process.platform);
+  return {
+    streamDeckInstalled: streamDeckInstalled(home, process.platform),
+    pluginInstalled: installedVersion !== null,
+    pluginCurrent: installedVersion === streamDeckVersion(app.getVersion()),
+    linksRegistered: controlLinksRegistered,
+    loupedeckInstalled: loupedeckInstalled(home, process.platform),
+    loupedeckProfileInstalled: loupedeckProfileInstalled(home, process.platform),
+    platform: process.platform,
+  };
+}
+
+/**
+ * After a Groundplan update, refresh the Stream Deck plugin the person already
+ * installed. Files only: Stream Deck picks the new copy up the next time it
+ * starts, so nobody's deck restarts under them.
+ */
+function refreshInstalledStreamDeckPlugin(): void {
+  if (!app.isPackaged) return;
+  const status = controlSurfaceStatus();
+  if (!status.pluginInstalled || status.pluginCurrent) return;
+  try {
+    installStreamDeckPluginFolder(streamDeckPluginSource(), app.getPath('home'), process.platform, app.getVersion());
+  } catch (err) {
+    console.warn('Could not update the Stream Deck plugin:', err);
+  }
+}
+
 /** Where the Stream Deck plugin folder ships: resources/ in a package, the repo in development. */
 function streamDeckPluginSource(): string {
   const name = 'com.groundplan.controls.sdPlugin';
@@ -4596,6 +4636,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
   recoveryRoot = join(app.getPath('userData'), 'recovery');
   loadSavedGrants(join(app.getPath('userData'), 'file-access.json'));
   registerControlLinks();
+  refreshInstalledStreamDeckPlugin();
   // Launched by a button press (Windows, Linux): run it once the window is up.
   const startupLink = controlUrlFromArgv(process.argv);
   if (startupLink) handleControlUrl(startupLink);
@@ -9147,35 +9188,63 @@ function seedSeatingTemplate(
     flushPendingControlCommand();
   });
 
-  handle('control-surface:status', async () => ({
-    streamDeckInstalled: streamDeckInstalled(app.getPath('home'), process.platform),
-    linksRegistered: controlLinksRegistered,
-    platform: process.platform,
-  }));
+  handle('control-surface:status', async () => controlSurfaceStatus());
 
+  /**
+   * One click: copy the plugin into Stream Deck's Plugins folder and restart
+   * Stream Deck so it loads the buttons and the Groundplan profile. Without
+   * the Stream Deck app, hand the person the plugin file instead.
+   */
   handle('control-surface:install-stream-deck', async () => {
+    const home = app.getPath('home');
     try {
-      const file = await buildStreamDeckPlugin(
-        streamDeckPluginSource(),
-        join(app.getPath('userData'), 'stream-deck'),
-        app.getVersion(),
-      );
-      if (!streamDeckInstalled(app.getPath('home'), process.platform)) {
+      if (!streamDeckInstalled(home, process.platform)) {
+        const file = await buildStreamDeckPlugin(
+          streamDeckPluginSource(),
+          join(app.getPath('userData'), 'stream-deck'),
+          app.getVersion(),
+        );
         shell.showItemInFolder(file);
         return {
           ok: false,
           file,
-          reason: 'The Stream Deck app is not installed on this computer. Install it from elgato.com, then double-click this file.',
+          reason: 'The Stream Deck app is not installed on this computer. Install it from elgato.com, then click this button again.',
         };
       }
-      // The Stream Deck app owns .streamDeckPlugin files: it installs the
-      // buttons and shows them under "Groundplan" in its action list.
-      const failure = await shell.openPath(file);
-      if (failure) {
-        shell.showItemInFolder(file);
-        return { ok: false, file, reason: failure };
+      installStreamDeckPluginFolder(streamDeckPluginSource(), home, process.platform, app.getVersion());
+      const running = await restartStreamDeck(process.platform);
+      return {
+        ok: true,
+        restarted: running,
+        reason: running ? undefined : 'Open the Stream Deck app to load the buttons.',
+        status: controlSurfaceStatus(),
+      };
+    } catch (err) {
+      return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  /**
+   * One click: write the Groundplan app profile for Loupedeck CT / Live. Its
+   * service switches to it whenever Groundplan is in front.
+   */
+  handle('control-surface:install-loupedeck', async () => {
+    const home = app.getPath('home');
+    try {
+      if (!loupedeckInstalled(home, process.platform)) {
+        return {
+          ok: false,
+          reason: 'The Loupedeck software (Logi Options+) was not found on this computer. Install it, then click this button again.',
+        };
       }
-      return { ok: true, file };
+      const { written, restarted } = await installLoupedeckProfile(home, process.platform);
+      return {
+        ok: written.length > 0,
+        restarted,
+        devices: written.map((path) => LOUPEDECK_DEVICES[basename(dirname(path)) as keyof typeof LOUPEDECK_DEVICES]),
+        reason: restarted ? undefined : 'Open Logi Options+ (or the Loupedeck app) to load the Groundplan profile.',
+        status: controlSurfaceStatus(),
+      };
     } catch (err) {
       return { ok: false, reason: err instanceof Error ? err.message : String(err) };
     }
