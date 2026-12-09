@@ -45,6 +45,15 @@ import { buildStreamDeckPlugin, streamDeckInstalled } from './stream-deck.js';
 
 import { buildScene, type Scene } from '../format/scene.js';
 import { collectJointItems } from '../renderer/src/item-joints.js';
+import {
+  claudeCodeCommand,
+  connectApp,
+  disconnectApp,
+  FIRST_PROMPT,
+  pairingStates,
+  setupInstructions,
+  type PairingTargetId,
+} from './agent-pairing.js';
 import { libraryThumbnail, symbolThumbnail, type Thumbnail } from '../format/thumbnail.js';
 import { toDxf } from '../format/dxf.js';
 import { applyPatch, loadSettings, saveSettings, type Settings } from './settings.js';
@@ -9167,6 +9176,34 @@ function seedSeatingTemplate(
     setDefaultColors(settings.colors);
     return agentConnectionInfo();
   });
+
+  // One-click pairing with the AI apps on this computer (agent-pairing.ts).
+  const pairingPlaces = () => ({ platform: process.platform, home: app.getPath('home'), appData: process.env.APPDATA });
+  const pairingLaunch = () => {
+    const info = agentConnectionInfo();
+    return { command: info.command, args: info.args };
+  };
+  handle('agent:pairing', async () => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    const launch = pairingLaunch();
+    return {
+      apps: await pairingStates(pairingPlaces(), launch),
+      instructions: setupInstructions(launch, pairingPlaces()),
+      claudeCode: claudeCodeCommand(launch),
+      firstPrompt: FIRST_PROMPT,
+    };
+  });
+  handle('agent:connect-app', async (_event, id: PairingTargetId) => {
+    settings ??= await loadSettings(app.getPath('userData'));
+    // Pairing an app is asking for the bridge: switch it on as well.
+    if (!settings.assistants.allowLocalAgents) {
+      settings = applyPatch(settings, { assistants: { allowLocalAgents: true } });
+      await saveSettings(app.getPath('userData'), settings);
+      await syncAgentBridge();
+    }
+    return connectApp(id, pairingPlaces(), pairingLaunch());
+  });
+  handle('agent:disconnect-app', async (_event, id: PairingTargetId) => disconnectApp(id, pairingPlaces()));
 
   handle('app:check-update', async () => {
     await runAppUpdate(true);
