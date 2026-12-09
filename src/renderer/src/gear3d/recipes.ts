@@ -51,6 +51,11 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
   const { name } = input;
   const w = Math.max(input.w, 0.05);
   const d = Math.max(input.d, 0.05);
+  // Airwalls are venue walls, not gear: full height panels with their joints.
+  if (/\bair\s*-?walls?\b|\boperable (wall|partition)/i.test(name)) {
+    airwall(k, w, d, name);
+    return true;
+  }
   switch (kind) {
     case 'door':
       return false;
@@ -529,6 +534,23 @@ function person(k: Kit): void {
 }
 
 /** Anything else: its plan outline stood up to the height its name gives (30″ otherwise). */
+function airwall(k: Kit, w: number, d: number, name: string): void {
+  if (/\bstack\b/i.test(name)) {
+    // Panels stored in their pocket.
+    const count = Math.max(2, Math.round(w / (5 * IN)));
+    const h = heightFromName(name) ?? 16 * FT;
+    k.array(count, [w / count, 0, 0], (p) => p.box((w / count) * 0.8, h, d * 0.95, { at: [-w / 2 + w / count / 2, 0, 0], mat: 'matte:#d8d2c6' }));
+    return;
+  }
+  const h = heightFromName(name) ?? 16 * FT;
+  const t = Math.min(d, 5 * IN);
+  const panels = Math.max(1, Math.round(w / (4 * FT)));
+  const pw = w / panels;
+  k.array(panels, [pw, 0, 0], (p) => p.box(pw - 0.004, h, t, { at: [-w / 2 + pw / 2, 0, 0], mat: 'matte:#d8d2c6' }));
+  // Top track.
+  k.box(w, 3 * IN, t * 1.2, { at: [0, h, 0], mat: 'metal:aluminium' });
+}
+
 function generic(k: Kit, input: RecipeInput): void {
   const h = heightFromName(input.name) ?? 30 * IN;
   const outline = input.outline && input.outline.length >= 3 ? input.outline : null;

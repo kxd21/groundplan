@@ -79,6 +79,11 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   'video-switcher': [19, 9],
   case: [48, 24],
   sign: [14, 4],
+  airwall: [192, 4],
+  'airwall-pass-door': [48, 4],
+  'airwall-stack': [96, 48],
+  'roll-door': [130, 26],
+  'sectional-door': [118, 120],
   laptop: [14, 10],
   carpet: [96, 144],
   'cross-base': [24, 24],
@@ -650,6 +655,71 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       paths.push(rect(hw - corner, -hd * 0.15, hw, hd * 0.15));
       for (const [x, y] of [[-hw + corner * 2, -hd + corner * 2], [hw - corner * 2, -hd + corner * 2], [-hw + corner * 2, hd - corner * 2], [hw - corner * 2, hd - corner * 2]]) {
         paths.push(circle(x, y, corner * 0.8, 10));
+      }
+      break;
+    }
+
+    case 'airwall': {
+      // Operable wall: both panel faces, a joint every 4 ft, as hotel plans draw it.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const panels = Math.max(1, Math.round(width / (48 * INCH)));
+      for (let i = 1; i < panels; i++) {
+        const x = -hw + (width * i) / panels;
+        paths.push(line(x, -hd, x, hd));
+      }
+      break;
+    }
+
+    case 'airwall-pass-door': {
+      // One airwall panel with a pass door in it, swing shown on the +y side.
+      const t = Math.min(depth, 5 * INCH) / 2;
+      paths.push(rect(-hw, -t, hw, t));
+      const leaf = Math.min(width * 0.75, 36 * INCH);
+      const hinge = -leaf / 2;
+      paths.push(line(hinge, t, hinge, t + leaf));
+      const arc: number[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const a = (Math.PI / 2) * (i / 16);
+        arc.push(hinge + Math.sin(a) * leaf, t + Math.cos(a) * leaf);
+      }
+      paths.push({ points: arc, closed: false });
+      break;
+    }
+
+    case 'airwall-stack': {
+      // Stored panels in their pocket: an outline with the panels side by side.
+      paths.push(rect(-hw, -hd, hw, hd));
+      const step = 5 * INCH;
+      for (let x = -hw + step; x < hw - 1; x += step) paths.push(line(x, -hd * 0.85, x, hd * 0.85));
+      break;
+    }
+
+    case 'roll-door':
+    case 'sectional-door': {
+      // Overhead door in its wall: guides at each jamb and the curtain across
+      // the opening. What hangs overhead (the coil hood, or a sectional door's
+      // tracks) is dashed, as overhead items are drawn on a plan.
+      const guide = Math.min(6 * INCH, hw * 0.2);
+      const wall = Math.min(6 * INCH, depth * 0.3);
+      paths.push(rect(-hw, -hd, -hw + guide, -hd + wall));
+      paths.push(rect(hw - guide, -hd, hw, -hd + wall));
+      paths.push(line(-hw + guide, -hd + wall / 2, hw - guide, -hd + wall / 2));
+      const dash = (x0: number, y0: number, x1: number, y1: number): void => {
+        const len = Math.hypot(x1 - x0, y1 - y0);
+        const n = Math.max(1, Math.floor(len / (8 * INCH)));
+        for (let i = 0; i < n; i++) {
+          const a = i / n;
+          const b = (i + 0.55) / n;
+          paths.push(line(x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b));
+        }
+      };
+      if (category === 'roll-door') {
+        dash(-hw, -hd + wall, -hw, hd);
+        dash(-hw, hd, hw, hd);
+        dash(hw, hd, hw, -hd + wall);
+      } else {
+        dash(-hw + guide / 2, -hd + wall, -hw + guide / 2, hd);
+        dash(hw - guide / 2, -hd + wall, hw - guide / 2, hd);
       }
       break;
     }

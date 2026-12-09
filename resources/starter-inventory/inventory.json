@@ -28903,6 +28903,874 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1lk3jol",
+      "name": "Airwall 12' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 1440,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 12ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -720,
+              -20,
+              720,
+              -20,
+              720,
+              20,
+              -720,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -240,
+              -20,
+              -240,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              240,
+              -20,
+              240,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1440,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1kg54wp",
+      "name": "Airwall 16' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 1920,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 16ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -960,
+              -20,
+              960,
+              -20,
+              960,
+              20,
+              -960,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -480,
+              -20,
+              -480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -20,
+              0,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              480,
+              -20,
+              480,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1920,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_pd46pw",
+      "name": "Airwall 20' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 2400,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 20ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1200,
+              -20,
+              1200,
+              -20,
+              1200,
+              20,
+              -1200,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -720,
+              -20,
+              -720,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -240,
+              -20,
+              -240,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              240,
+              -20,
+              240,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              720,
+              -20,
+              720,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2400,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_o95ry0",
+      "name": "Airwall 24' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 2880,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 24ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1440,
+              -20,
+              1440,
+              -20,
+              1440,
+              20,
+              -1440,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -960,
+              -20,
+              -960,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -480,
+              -20,
+              -480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -20,
+              0,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              480,
+              -20,
+              480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              960,
+              -20,
+              960,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2880,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_qh5qzr",
+      "name": "Airwall 32' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 3840,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 32ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1920,
+              -20,
+              1920,
+              -20,
+              1920,
+              20,
+              -1920,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1440,
+              -20,
+              -1440,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -960,
+              -20,
+              -960,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -480,
+              -20,
+              -480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -20,
+              0,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              480,
+              -20,
+              480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              960,
+              -20,
+              960,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1440,
+              -20,
+              1440,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 3840,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_dpkks6",
+      "name": "Airwall 4' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 480,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 4ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -240,
+              -20,
+              240,
+              -20,
+              240,
+              20,
+              -240,
+              20
+            ],
+            "closed": true
+          }
+        ],
+        "width": 480,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1ljlkky",
+      "name": "Airwall 40' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 4800,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 40ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -2400,
+              -20,
+              2400,
+              -20,
+              2400,
+              20,
+              -2400,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1920,
+              -20,
+              -1920,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1440,
+              -20,
+              -1440,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -960,
+              -20,
+              -960,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -480,
+              -20,
+              -480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              -20,
+              0,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              480,
+              -20,
+              480,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              960,
+              -20,
+              960,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1440,
+              -20,
+              1440,
+              20
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1920,
+              -20,
+              1920,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 4800,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_h1ft3u",
+      "name": "Airwall 8' run (16' tall)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 960,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall 8ft. Type: Operable wall (paired or single panels), one joint per 4ft panel Panel thickness: 3in to 4.25in depending on system; drawn at 4in Height: 16ft; resize or rename for your ceiling, e.g. (20' tall) Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -480,
+              -20,
+              480,
+              -20,
+              480,
+              20,
+              -480,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              0,
+              -20,
+              0,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 960,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_rn3kfm",
+      "name": "Airwall Pass Door Panel",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 480,
+      "height": 40,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall pass door panel. Type: Airwall panel with a 3ft pass door Dimensions: https://sweets.construction.com/swts_content_files/1485/P37601.htm",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -240,
+              -20,
+              240,
+              -20,
+              240,
+              20,
+              -240,
+              20
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -180,
+              20,
+              -180,
+              380
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -180,
+              380,
+              -144.7,
+              378.3,
+              -109.8,
+              373.1,
+              -75.5,
+              364.5,
+              -42.2,
+              352.6,
+              -10.3,
+              337.5,
+              20,
+              319.3,
+              48.4,
+              298.3,
+              74.6,
+              274.6,
+              98.3,
+              248.4,
+              119.3,
+              220,
+              137.5,
+              189.7,
+              152.6,
+              157.8,
+              164.5,
+              124.5,
+              173.1,
+              90.2,
+              178.3,
+              55.3,
+              180,
+              20
+            ],
+            "closed": false
+          }
+        ],
+        "width": 480,
+        "height": 40
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1b6b8py",
+      "name": "Airwall Stack (Panel Storage)",
+      "department": "Venue",
+      "category": "not-drawn",
+      "view": "plan",
+      "width": 960,
+      "height": 480,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Operable wall stack. Type: Stored airwall panels in their pocket Dimensions: Typical hotel stack pocket; resize to the venue",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -480,
+              -240,
+              480,
+              -240,
+              480,
+              240,
+              -480,
+              240
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -430,
+              -204,
+              -430,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -380,
+              -204,
+              -380,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -330,
+              -204,
+              -330,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -280,
+              -204,
+              -280,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -230,
+              -204,
+              -230,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -180,
+              -204,
+              -180,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -130,
+              -204,
+              -130,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -80,
+              -204,
+              -80,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -30,
+              -204,
+              -30,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              20,
+              -204,
+              20,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              70,
+              -204,
+              70,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              120,
+              -204,
+              120,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              170,
+              -204,
+              170,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              220,
+              -204,
+              220,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              270,
+              -204,
+              270,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              320,
+              -204,
+              320,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              370,
+              -204,
+              370,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              420,
+              -204,
+              420,
+              204
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              470,
+              -204,
+              470,
+              204
+            ],
+            "closed": false
+          }
+        ],
+        "width": 960,
+        "height": 480
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_8dc453c802ee",
       "name": "Aisle Mic",
       "department": "Microphones",
@@ -43604,62 +44472,22 @@
         "hash": "5e44eafd4da0a4c21cc9f8edb7a3c7196ddaff55871c6d6cfee74bf5283c6a0a"
       },
       "mappedBy": "user",
-      "mapReason": "harvested from card-party-symbols-5e44eafd4da0a4c2.rv4 (synthetic door (empty geometry in plan))",
+      "mapReason": "harvested from card-party-symbols-5e44eafd4da0a4c2.rv4 (plan outline)",
       "addedAt": "2026-07-29T16:31:28.030Z",
       "tracedIcon": {
         "paths": [
           {
             "points": [
-              -174,
+              -180,
+              -190,
+              180,
+              -190,
+              180,
               190,
-              174,
-              190,
-              174,
-              150,
-              -174,
-              150
+              -180,
+              190
             ],
             "closed": true
-          },
-          {
-            "points": [
-              -172,
-              150,
-              -172,
-              -194
-            ],
-            "closed": false
-          },
-          {
-            "points": [
-              172,
-              150,
-              168.9,
-              103.3,
-              159.7,
-              58.6,
-              145,
-              16.1,
-              125,
-              -23.6,
-              100.3,
-              -60.2,
-              71.2,
-              -93.2,
-              38.2,
-              -122.3,
-              1.6,
-              -147,
-              -38.1,
-              -167,
-              -80.6,
-              -181.7,
-              -125.3,
-              -190.9,
-              -172,
-              -194
-            ],
-            "closed": false
           }
         ],
         "width": 360,
@@ -58706,6 +59534,1412 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1dr7o7",
+      "name": "Overhead Sectional Door 10' x 10'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1280,
+      "height": 1440,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Sectional door 10x10. Type: Garage-style sectional door that lifts on overhead tracks Opening: 10' W x 10' H Plan: tracks dashed overhead, running back about the door height plus 18in Dimensions: Standard sectional door track layout (door height + 18in back-room)",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -640,
+              -720,
+              -580,
+              -720,
+              -580,
+              -660,
+              -640,
+              -660
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              580,
+              -720,
+              640,
+              -720,
+              640,
+              -660,
+              580,
+              -660
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -580,
+              -690,
+              580,
+              -690
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -660,
+              -610,
+              -615.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -578.8,
+              -610,
+              -534.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -497.6,
+              -610,
+              -453
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -416.5,
+              -610,
+              -371.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -335.3,
+              -610,
+              -290.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -254.1,
+              -610,
+              -209.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -172.9,
+              -610,
+              -128.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -91.8,
+              -610,
+              -47.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              -10.6,
+              -610,
+              34.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              70.6,
+              -610,
+              115.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              151.8,
+              -610,
+              196.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              232.9,
+              -610,
+              277.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              314.1,
+              -610,
+              358.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              395.3,
+              -610,
+              439.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              476.5,
+              -610,
+              521.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              557.6,
+              -610,
+              602.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -610,
+              638.8,
+              -610,
+              683.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -660,
+              610,
+              -615.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -578.8,
+              610,
+              -534.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -497.6,
+              610,
+              -453
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -416.5,
+              610,
+              -371.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -335.3,
+              610,
+              -290.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -254.1,
+              610,
+              -209.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -172.9,
+              610,
+              -128.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -91.8,
+              610,
+              -47.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              -10.6,
+              610,
+              34.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              70.6,
+              610,
+              115.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              151.8,
+              610,
+              196.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              232.9,
+              610,
+              277.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              314.1,
+              610,
+              358.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              395.3,
+              610,
+              439.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              476.5,
+              610,
+              521.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              557.6,
+              610,
+              602.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              610,
+              638.8,
+              610,
+              683.5
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1280,
+        "height": 1440
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_12nx0qn",
+      "name": "Overhead Sectional Door 12' x 12'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1520,
+      "height": 1680,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Sectional door 12x12. Type: Garage-style sectional door that lifts on overhead tracks Opening: 12' W x 12' H Plan: tracks dashed overhead, running back about the door height plus 18in Dimensions: Standard sectional door track layout (door height + 18in back-room)",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -760,
+              -840,
+              -700,
+              -840,
+              -700,
+              -780,
+              -760,
+              -780
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              700,
+              -840,
+              760,
+              -840,
+              760,
+              -780,
+              700,
+              -780
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -700,
+              -810,
+              700,
+              -810
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -780,
+              -730,
+              -735.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -699,
+              -730,
+              -654.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -618,
+              -730,
+              -573.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -537,
+              -730,
+              -492.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -456,
+              -730,
+              -411.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -375,
+              -730,
+              -330.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -294,
+              -730,
+              -249.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -213,
+              -730,
+              -168.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -132,
+              -730,
+              -87.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              -51,
+              -730,
+              -6.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              30,
+              -730,
+              74.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              111,
+              -730,
+              155.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              192,
+              -730,
+              236.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              273,
+              -730,
+              317.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              354,
+              -730,
+              398.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              435,
+              -730,
+              479.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              516,
+              -730,
+              560.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              597,
+              -730,
+              641.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              678,
+              -730,
+              722.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -730,
+              759,
+              -730,
+              803.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -780,
+              730,
+              -735.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -699,
+              730,
+              -654.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -618,
+              730,
+              -573.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -537,
+              730,
+              -492.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -456,
+              730,
+              -411.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -375,
+              730,
+              -330.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -294,
+              730,
+              -249.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -213,
+              730,
+              -168.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -132,
+              730,
+              -87.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              -51,
+              730,
+              -6.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              30,
+              730,
+              74.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              111,
+              730,
+              155.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              192,
+              730,
+              236.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              273,
+              730,
+              317.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              354,
+              730,
+              398.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              435,
+              730,
+              479.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              516,
+              730,
+              560.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              597,
+              730,
+              641.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              678,
+              730,
+              722.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              730,
+              759,
+              730,
+              803.6
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1520,
+        "height": 1680
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_xnkgc0",
+      "name": "Overhead Sectional Door 16' x 8'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 2000,
+      "height": 1200,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Sectional door 16x8. Type: Garage-style sectional door that lifts on overhead tracks Opening: 16' W x 8' H Plan: tracks dashed overhead, running back about the door height plus 18in Dimensions: Standard sectional door track layout (door height + 18in back-room)",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1000,
+              -600,
+              -940,
+              -600,
+              -940,
+              -540,
+              -1000,
+              -540
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              940,
+              -600,
+              1000,
+              -600,
+              1000,
+              -540,
+              940,
+              -540
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -940,
+              -570,
+              940,
+              -570
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -540,
+              -970,
+              -495.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -458.6,
+              -970,
+              -413.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -377.1,
+              -970,
+              -332.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -295.7,
+              -970,
+              -250.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -214.3,
+              -970,
+              -169.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -132.9,
+              -970,
+              -88.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              -51.4,
+              -970,
+              -6.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              30,
+              -970,
+              74.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              111.4,
+              -970,
+              156.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              192.9,
+              -970,
+              237.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              274.3,
+              -970,
+              319.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              355.7,
+              -970,
+              400.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              437.1,
+              -970,
+              481.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -970,
+              518.6,
+              -970,
+              563.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -540,
+              970,
+              -495.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -458.6,
+              970,
+              -413.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -377.1,
+              970,
+              -332.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -295.7,
+              970,
+              -250.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -214.3,
+              970,
+              -169.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -132.9,
+              970,
+              -88.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              -51.4,
+              970,
+              -6.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              30,
+              970,
+              74.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              111.4,
+              970,
+              156.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              192.9,
+              970,
+              237.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              274.3,
+              970,
+              319.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              355.7,
+              970,
+              400.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              437.1,
+              970,
+              481.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              970,
+              518.6,
+              970,
+              563.4
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2000,
+        "height": 1200
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_11ovdzi",
+      "name": "Overhead Sectional Door 9' x 8'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1160,
+      "height": 1200,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Sectional door 9x8. Type: Garage-style sectional door that lifts on overhead tracks Opening: 9' W x 8' H Plan: tracks dashed overhead, running back about the door height plus 18in Dimensions: Standard sectional door track layout (door height + 18in back-room)",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -580,
+              -600,
+              -520,
+              -600,
+              -520,
+              -540,
+              -580,
+              -540
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              520,
+              -600,
+              580,
+              -600,
+              580,
+              -540,
+              520,
+              -540
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -520,
+              -570,
+              520,
+              -570
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -540,
+              -550,
+              -495.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -458.6,
+              -550,
+              -413.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -377.1,
+              -550,
+              -332.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -295.7,
+              -550,
+              -250.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -214.3,
+              -550,
+              -169.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -132.9,
+              -550,
+              -88.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              -51.4,
+              -550,
+              -6.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              30,
+              -550,
+              74.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              111.4,
+              -550,
+              156.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              192.9,
+              -550,
+              237.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              274.3,
+              -550,
+              319.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              355.7,
+              -550,
+              400.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              437.1,
+              -550,
+              481.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -550,
+              518.6,
+              -550,
+              563.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -540,
+              550,
+              -495.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -458.6,
+              550,
+              -413.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -377.1,
+              550,
+              -332.4
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -295.7,
+              550,
+              -250.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -214.3,
+              550,
+              -169.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -132.9,
+              550,
+              -88.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              -51.4,
+              550,
+              -6.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              30,
+              550,
+              74.8
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              111.4,
+              550,
+              156.2
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              192.9,
+              550,
+              237.6
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              274.3,
+              550,
+              319.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              355.7,
+              550,
+              400.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              437.1,
+              550,
+              481.9
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              550,
+              518.6,
+              550,
+              563.4
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1160,
+        "height": 1200
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_rv_cb4b7d8f7f44",
       "name": "Oversize Chair",
       "department": "Chairs",
@@ -62435,6 +64669,1782 @@
       },
       "mappedBy": "user",
       "mapReason": "Room Viewer library Game.add",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_705aa6",
+      "name": "Roll-Up Door 10' x 10'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1300,
+      "height": 280,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Rolling service door 10x10. Type: Overhead coiling door (load-in / service), drops down from a coil hood Opening: 10' W x 10' H Plan: guides and curtain in the wall; coil hood dashed overhead Hood projection: about 22in from the wall face Dimensions: https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -650,
+              -140,
+              -590,
+              -140,
+              -590,
+              -80,
+              -650,
+              -80
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              590,
+              -140,
+              650,
+              -140,
+              650,
+              -80,
+              590,
+              -80
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -590,
+              -110,
+              590,
+              -110
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -650,
+              -80,
+              -650,
+              -19.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -650,
+              30,
+              -650,
+              90.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -650,
+              140,
+              -605.3,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -568.7,
+              140,
+              -524.1,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -487.5,
+              140,
+              -442.8,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -406.2,
+              140,
+              -361.6,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -325,
+              140,
+              -280.3,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -243.7,
+              140,
+              -199.1,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -162.5,
+              140,
+              -117.8,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -81.2,
+              140,
+              -36.6,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              140,
+              44.7,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              81.3,
+              140,
+              125.9,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              162.5,
+              140,
+              207.2,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              243.8,
+              140,
+              288.4,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              325,
+              140,
+              369.7,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              406.3,
+              140,
+              450.9,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              487.5,
+              140,
+              532.2,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              568.8,
+              140,
+              613.4,
+              140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              650,
+              140,
+              650,
+              79.5
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              650,
+              30,
+              650,
+              -30.5
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1300,
+        "height": 280
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_19e9i4i",
+      "name": "Roll-Up Door 12' x 12'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1540,
+      "height": 300,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Rolling service door 12x12. Type: Overhead coiling door (load-in / service), drops down from a coil hood Opening: 12' W x 12' H Plan: guides and curtain in the wall; coil hood dashed overhead Hood projection: about 24in from the wall face Dimensions: https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -770,
+              -150,
+              -710,
+              -150,
+              -710,
+              -90,
+              -770,
+              -90
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              710,
+              -150,
+              770,
+              -150,
+              770,
+              -90,
+              710,
+              -90
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -710,
+              -120,
+              710,
+              -120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -770,
+              -90,
+              -770,
+              -46
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -770,
+              -10,
+              -770,
+              34
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -770,
+              70,
+              -770,
+              114
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -770,
+              150,
+              -725.4,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -688.9,
+              150,
+              -644.4,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -607.9,
+              150,
+              -563.3,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -526.8,
+              150,
+              -482.3,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -445.8,
+              150,
+              -401.2,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -364.7,
+              150,
+              -320.2,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -283.7,
+              150,
+              -239.1,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -202.6,
+              150,
+              -158.1,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -121.6,
+              150,
+              -77,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -40.5,
+              150,
+              4.1,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              40.5,
+              150,
+              85.1,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              121.6,
+              150,
+              166.2,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              202.6,
+              150,
+              247.2,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              283.7,
+              150,
+              328.3,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              364.7,
+              150,
+              409.3,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              445.8,
+              150,
+              490.4,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              526.8,
+              150,
+              571.4,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              607.9,
+              150,
+              652.5,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              688.9,
+              150,
+              733.5,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              770,
+              150,
+              770,
+              106
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              770,
+              70,
+              770,
+              26
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              770,
+              -10,
+              770,
+              -54
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1540,
+        "height": 300
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_x35kjy",
+      "name": "Roll-Up Door 14' x 14'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1780,
+      "height": 300,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Rolling service door 14x14. Type: Overhead coiling door (load-in / service), drops down from a coil hood Opening: 14' W x 14' H Plan: guides and curtain in the wall; coil hood dashed overhead Hood projection: about 24in from the wall face Dimensions: https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -890,
+              -150,
+              -830,
+              -150,
+              -830,
+              -90,
+              -890,
+              -90
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              830,
+              -150,
+              890,
+              -150,
+              890,
+              -90,
+              830,
+              -90
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -830,
+              -120,
+              830,
+              -120
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -890,
+              -90,
+              -890,
+              -46
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -890,
+              -10,
+              -890,
+              34
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -890,
+              70,
+              -890,
+              114
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -890,
+              150,
+              -845.5,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -809.1,
+              150,
+              -764.6,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -728.2,
+              150,
+              -683.7,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -647.3,
+              150,
+              -602.8,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -566.4,
+              150,
+              -521.9,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -485.5,
+              150,
+              -441,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -404.5,
+              150,
+              -360,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -323.6,
+              150,
+              -279.1,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -242.7,
+              150,
+              -198.2,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -161.8,
+              150,
+              -117.3,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -80.9,
+              150,
+              -36.4,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              0,
+              150,
+              44.5,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              80.9,
+              150,
+              125.4,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              161.8,
+              150,
+              206.3,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              242.7,
+              150,
+              287.2,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              323.6,
+              150,
+              368.1,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              404.5,
+              150,
+              449,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              485.5,
+              150,
+              530,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              566.4,
+              150,
+              610.9,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              647.3,
+              150,
+              691.8,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              728.2,
+              150,
+              772.7,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              809.1,
+              150,
+              853.6,
+              150
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              890,
+              150,
+              890,
+              106
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              890,
+              70,
+              890,
+              26
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              890,
+              -10,
+              890,
+              -54
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1780,
+        "height": 300
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_9cel22",
+      "name": "Roll-Up Door 16' x 16'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 2020,
+      "height": 320,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Rolling service door 16x16. Type: Overhead coiling door (load-in / service), drops down from a coil hood Opening: 16' W x 16' H Plan: guides and curtain in the wall; coil hood dashed overhead Hood projection: about 26in from the wall face Dimensions: https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1010,
+              -160,
+              -950,
+              -160,
+              -950,
+              -100,
+              -1010,
+              -100
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              950,
+              -160,
+              1010,
+              -160,
+              1010,
+              -100,
+              950,
+              -100
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -950,
+              -130,
+              950,
+              -130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1010,
+              -100,
+              -1010,
+              -52.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1010,
+              -13.3,
+              -1010,
+              34.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1010,
+              73.3,
+              -1010,
+              121
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1010,
+              160,
+              -965.6,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -929.2,
+              160,
+              -884.8,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -848.4,
+              160,
+              -804,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -767.6,
+              160,
+              -723.2,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -686.8,
+              160,
+              -642.4,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -606,
+              160,
+              -561.6,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -525.2,
+              160,
+              -480.8,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -444.4,
+              160,
+              -400,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -363.6,
+              160,
+              -319.2,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -282.8,
+              160,
+              -238.4,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -202,
+              160,
+              -157.6,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -121.2,
+              160,
+              -76.8,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -40.4,
+              160,
+              4,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              40.4,
+              160,
+              84.8,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              121.2,
+              160,
+              165.6,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              202,
+              160,
+              246.4,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              282.8,
+              160,
+              327.2,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              363.6,
+              160,
+              408,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              444.4,
+              160,
+              488.8,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              525.2,
+              160,
+              569.6,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              606,
+              160,
+              650.4,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              686.8,
+              160,
+              731.2,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              767.6,
+              160,
+              812,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              848.4,
+              160,
+              892.8,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              929.2,
+              160,
+              973.6,
+              160
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1010,
+              160,
+              1010,
+              112.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1010,
+              73.3,
+              1010,
+              25.7
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1010,
+              -13.3,
+              1010,
+              -61
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2020,
+        "height": 320
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_7tp26d",
+      "name": "Roll-Up Door 20' x 16'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 2500,
+      "height": 340,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Rolling service door 20x16. Type: Overhead coiling door (load-in / service), drops down from a coil hood Opening: 20' W x 16' H Plan: guides and curtain in the wall; coil hood dashed overhead Hood projection: about 28in from the wall face Dimensions: https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -1250,
+              -170,
+              -1190,
+              -170,
+              -1190,
+              -110,
+              -1250,
+              -110
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              1190,
+              -170,
+              1250,
+              -170,
+              1250,
+              -110,
+              1190,
+              -110
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -1190,
+              -140,
+              1190,
+              -140
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1250,
+              -110,
+              -1250,
+              -58.7
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1250,
+              -16.7,
+              -1250,
+              34.7
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1250,
+              76.7,
+              -1250,
+              128
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1250,
+              170,
+              -1205.6,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1169.4,
+              170,
+              -1125,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1088.7,
+              170,
+              -1044.4,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -1008.1,
+              170,
+              -963.7,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -927.4,
+              170,
+              -883.1,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -846.8,
+              170,
+              -802.4,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -766.1,
+              170,
+              -721.8,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -685.5,
+              170,
+              -641.1,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -604.8,
+              170,
+              -560.5,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -524.2,
+              170,
+              -479.8,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -443.5,
+              170,
+              -399.2,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -362.9,
+              170,
+              -318.5,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -282.3,
+              170,
+              -237.9,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -201.6,
+              170,
+              -157.3,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -121,
+              170,
+              -76.6,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -40.3,
+              170,
+              4,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              40.3,
+              170,
+              84.7,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              121,
+              170,
+              165.3,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              201.6,
+              170,
+              246,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              282.3,
+              170,
+              326.6,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              362.9,
+              170,
+              407.3,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              443.5,
+              170,
+              487.9,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              524.2,
+              170,
+              568.5,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              604.8,
+              170,
+              649.2,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              685.5,
+              170,
+              729.8,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              766.1,
+              170,
+              810.5,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              846.8,
+              170,
+              891.1,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              927.4,
+              170,
+              971.8,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1008.1,
+              170,
+              1052.4,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1088.7,
+              170,
+              1133.1,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1169.4,
+              170,
+              1213.7,
+              170
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1250,
+              170,
+              1250,
+              118.7
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1250,
+              76.7,
+              1250,
+              25.3
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              1250,
+              -16.7,
+              1250,
+              -68
+            ],
+            "closed": false
+          }
+        ],
+        "width": 2500,
+        "height": 340
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1eyyxd0",
+      "name": "Roll-Up Door 8' x 8'",
+      "department": "Venue",
+      "category": "door",
+      "view": "plan",
+      "width": 1060,
+      "height": 260,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Generic Rolling service door 8x8. Type: Overhead coiling door (load-in / service), drops down from a coil hood Opening: 8' W x 8' H Plan: guides and curtain in the wall; coil hood dashed overhead Hood projection: about 20in from the wall face Dimensions: https://overheaddoorcompany.minercorp.com/wp-content/uploads/2025/06/Overhead-Door-Company_rolling-service-door-system-brochure.pdf",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -530,
+              -130,
+              -470,
+              -130,
+              -470,
+              -70,
+              -530,
+              -70
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              470,
+              -130,
+              530,
+              -130,
+              530,
+              -70,
+              470,
+              -70
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -470,
+              -100,
+              470,
+              -100
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -530,
+              -70,
+              -530,
+              -15
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -530,
+              30,
+              -530,
+              85
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -530,
+              130,
+              -485.2,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -448.5,
+              130,
+              -403.6,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -366.9,
+              130,
+              -322.1,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -285.4,
+              130,
+              -240.5,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -203.8,
+              130,
+              -159,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -122.3,
+              130,
+              -77.5,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -40.8,
+              130,
+              4.1,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              40.8,
+              130,
+              85.6,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              122.3,
+              130,
+              167.2,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              203.8,
+              130,
+              248.7,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              285.4,
+              130,
+              330.2,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              366.9,
+              130,
+              411.8,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              448.5,
+              130,
+              493.3,
+              130
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              530,
+              130,
+              530,
+              75
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              530,
+              30,
+              530,
+              -25
+            ],
+            "closed": false
+          }
+        ],
+        "width": 1060,
+        "height": 260
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
