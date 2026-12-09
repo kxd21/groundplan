@@ -4601,3 +4601,246 @@
   border-color: transparent;
   color: var(--sh-accent-ink, #fff);
 }
+
+/* ── Top bar sizing (one system) ──────────────────────────────────────────
+   The header had six control heights (20, 22, 24, 26, 28, 32) and three
+   label sizes, so neighbours never lined up. Now:
+   - every standalone control and every group outline is 28px tall;
+   - every control inside a group (segments, grouped icons) is 24px tall,
+     inset 2px;
+   - icon buttons are 28 wide with a 16px glyph; labels are 13px in the title
+     row and 12.5px in the tool row; numbers use tabular figures;
+   - everything is centred with flex and line-height 1, so text sits on the
+     same optical centre line as the icons beside it.
+   The doubled class only raises specificity over the older layers. */
+.app[data-theme].app .toolbar.toolbar {
+  --tb-h: 28px;
+  --tb-in: 24px;
+}
+
+.app[data-theme].app .toolbar.toolbar :is(
+    .titlebar-sidebar-toggle,
+    .titlebar-pill,
+    .titlebar-search,
+    .btn-primary.titlebar-primary,
+    .seg.tabs.workspace-tabs button,
+    .tool-options-seg button,
+    .plan-view-mode button,
+    .ribbon-action,
+    .object-tools-group .icon-btn,
+    .object-tools-text-btn
+  ) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Title row: 28px everything. */
+.app[data-theme].app .toolbar.toolbar :is(.titlebar-pill, .titlebar-search, .btn-primary.titlebar-primary) {
+  height: var(--tb-h);
+  min-height: var(--tb-h);
+  font-size: 13px;
+}
+
+.app[data-theme].app .toolbar.toolbar .titlebar-sidebar-toggle {
+  width: var(--tb-h);
+  height: var(--tb-h);
+  padding: 0;
+}
+
+.app[data-theme].app .toolbar.toolbar .titlebar-search {
+  justify-content: flex-start;
+}
+
+.app[data-theme].app .toolbar.toolbar .titlebar-search kbd {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.app[data-theme].app .toolbar.toolbar .seg.tabs.workspace-tabs {
+  box-sizing: border-box;
+  align-items: center;
+  height: var(--tb-h);
+  padding: 0 1px;
+}
+
+.app[data-theme].app .toolbar.toolbar .seg.tabs.workspace-tabs button {
+  height: var(--tb-in);
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* The count beside Inventory: same baseline, quieter, steady width. */
+.app[data-theme].app .toolbar.toolbar .seg.tabs.workspace-tabs button :is(.count, .badge, small, .num) {
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* Tool row: 28px outlines, 24px insides. */
+.app[data-theme].app .toolbar.toolbar :is(.tool-options-seg, .plan-view-mode) {
+  box-sizing: border-box;
+  align-items: center;
+  height: var(--tb-h);
+  padding: 0 1px;
+}
+
+.app[data-theme].app .toolbar.toolbar :is(.tool-options-seg, .plan-view-mode) button {
+  height: var(--tb-in);
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+/* Snap toggles: a plain accent fill, like every other "on" segment. The
+   blue glow made them look raised above the rest of the row. */
+.app[data-theme].app .toolbar.toolbar .tool-options-seg button.is-on,
+.app[data-theme].app .toolbar.toolbar .tool-options-seg button.is-on:hover:not(:disabled) {
+  background: #0071e3;
+  color: #fff;
+  box-shadow: none;
+}
+
+.app[data-theme].app .toolbar.toolbar.has-plan-doc .ribbon-panel > .seg.ribbon-group:is(.plan-view-controls, .plan-snap-controls, .utility-controls) {
+  align-items: center;
+  gap: 2px;
+}
+
+.app[data-theme].app .toolbar.toolbar.has-plan-doc :is(.plan-view-controls, .utility-controls) > button.ribbon-action {
+  width: var(--tb-h);
+  min-width: var(--tb-h);
+  height: var(--tb-h);
+  padding: 0;
+  border-radius: 8px;
+}
+
+.app[data-theme].app .toolbar.toolbar .ribbon-panel .ribbon-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app[data-theme].app .toolbar.toolbar .toolbar-select {
+  box-sizing: border-box;
+  height: var(--tb-h);
+  min-height: var(--tb-h);
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: calc(var(--tb-h) - 2px);
+}
+
+/* The ribbon's own Snap switch stays hidden in a plan (the tool row's
+   Grid / Objects toggles do that job); the centring rule above must not
+   bring it back. */
+.app[data-theme].app .toolbar.toolbar.has-plan-doc .plan-snap-controls > button.ribbon-action {
+  display: none;
+}
+
+/* Selection tools: outlines 28, grouped icons 24 at the same 28 width. */
+.app[data-theme].app .toolbar.toolbar .object-tools-group {
+  box-sizing: border-box;
+  height: var(--tb-h);
+}
+
+.app[data-theme].app .toolbar.toolbar .object-tools-group .icon-btn {
+  width: var(--tb-h);
+  height: var(--tb-in);
+  padding: 0;
+}
+
+.app[data-theme].app .toolbar.toolbar .object-tools-group .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.app[data-theme].app .toolbar.toolbar :is(.object-tools-text-btn, .object-tools-arrange, .object-tools-caption, .object-tools-angle input) {
+  font-size: 12.5px;
+}
+
+.app[data-theme].app .toolbar.toolbar :is(.object-tools-text-btn, .object-tools-arrange) {
+  box-sizing: border-box;
+  height: var(--tb-h);
+  min-height: var(--tb-h);
+}
+
+.app[data-theme].app .toolbar.toolbar .object-tools-angle input {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Smaller windows: the same system one step down, not squeezed. */
+@media (max-width: 1100px), (max-height: 760px) {
+  .app[data-theme].app .toolbar.toolbar {
+    --tb-h: 26px;
+    --tb-in: 22px;
+  }
+
+  .app[data-theme].app .toolbar.toolbar :is(.ribbon-action, .object-tools-group .icon-btn) svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .app[data-theme].app .toolbar.toolbar :is(.tool-options-seg, .plan-view-mode, .seg.tabs.workspace-tabs) button {
+    padding: 0 10px;
+  }
+}
+
+/* Narrow windows: the title row's right-hand actions used to run under the
+   centred workspace switcher ("InventoryGuide"). They now give way in
+   steps, least useful first: the shortcut hint, then the search label and
+   the stock count, then the Ask AI label. */
+.app[data-theme].app .toolbar.toolbar .ribbon-titlebar > .ribbon-title-actions {
+  min-width: 0;
+}
+
+@media (max-width: 1240px) {
+  .app[data-theme].app .toolbar.toolbar .titlebar-search {
+    width: 150px;
+  }
+
+  .app[data-theme].app .toolbar.toolbar .titlebar-search kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 1060px) {
+  .app[data-theme].app .toolbar.toolbar .titlebar-search {
+    width: var(--tb-h);
+    padding: 0;
+    justify-content: center;
+  }
+
+  .app[data-theme].app .toolbar.toolbar .titlebar-search-label,
+  .app[data-theme].app .toolbar.toolbar .seg.tabs.workspace-tabs button .num {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .app[data-theme].app .toolbar.toolbar .titlebar-pill.titlebar-ask-ai.titlebar-ask-ai {
+    font-size: 0;
+    gap: 0;
+    width: var(--tb-h);
+    padding: 0;
+  }
+
+  .app[data-theme].app .toolbar.toolbar .titlebar-pill.titlebar-ask-ai.titlebar-ask-ai > * {
+    font-size: 13px;
+  }
+}
+
+/* "Snap" names the toggles beside it; the hint text gives way, not it. */
+.app[data-theme].app .toolbar.toolbar .tool-options > :is(.tool-options-label:has(+ .tool-options-seg), .tool-options-seg) {
+  flex: none;
+}
+
+.app[data-theme].app .toolbar.toolbar .tool-options > .tool-options-label:not(:has(+ .tool-options-seg)) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
