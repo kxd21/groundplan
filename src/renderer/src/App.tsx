@@ -228,6 +228,16 @@ const LAYER_ITEM_KINDS: Record<string, string> = {
   RVLabel: 'Label',
 };
 
+/** What the Properties chip calls each selection kind; the catch-all shows none. */
+const SELECTION_KIND_WORDS: Record<string, string | undefined> = {
+  table: 'Table',
+  chair: 'Chair',
+  stage: 'Stage',
+  wall: 'Wall',
+  label: 'Text',
+  mixed: 'Mixed selection',
+};
+
 /** A file class (RVSegmentRect) as a person would say it (Rectangle). */
 const itemKind = (cls: string): string =>
   LAYER_ITEM_KINDS[cls] ?? cls.replace(/^RV/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
@@ -1184,6 +1194,12 @@ export function App() {
   });
   const pointerMode = useMemo(() => pointerSpec(tool), [tool]);
   const toolBannerState = useMemo(() => toolBanner(tool), [tool]);
+  /**
+   * A single text label or dimension. Arrays and wall setbacks mean nothing
+   * for these, so the floating Array bar and Keep off the wall stay hidden.
+   */
+  const selectionIsMarkup =
+    selectedIds.length === 1 && !!selection && (selection.cls === 'RVLabel' || selection.cls === 'RVDimensionLine');
   /**
    * The panel's status card speaks for stamps, the hand and edit points. A
    * drawing span or path already has its step over the plan and its keys in
@@ -9903,7 +9919,7 @@ export function App() {
                   </button>
                 </div>
               )}
-              {doc.editable && selectedIds.length === 1 && (
+              {doc.editable && selectedIds.length === 1 && !selectionIsMarkup && (
                 <div className="selection-repeat-hud" role="toolbar" aria-label="Array selection">
                   <span className="selection-repeat-hud-label">Array</span>
                   <div className="seg repeat-dirs" role="group" aria-label="1-row direction">
@@ -11611,9 +11627,10 @@ export function App() {
                         : 'Selected item'
                   }
                 >
-                <div className="section-title inspector-kind-chip">
-                  <span>
-                    {classifySelectionKind(
+                {(() => {
+                  // The kind the panel tailors itself to, said as a word, and
+                  // not at all when it is the catch-all ("generic").
+                  const kind = classifySelectionKind(
                       selectedIds.length
                         ? selectedIds.map((id) => {
                             const prim = doc.scene.primitives.find(
@@ -11624,9 +11641,14 @@ export function App() {
                         : selection?.name
                           ? [selection.name]
                           : [],
-                    )}
-                  </span>
-                </div>
+                    );
+                  const word = SELECTION_KIND_WORDS[kind];
+                  return word ? (
+                    <div className="section-title inspector-kind-chip">
+                      <span>{word}</span>
+                    </div>
+                  ) : null;
+                })()}
 
                 {selectedIds.length > 0 && (
                   <div className="tool-group isolation-group">
@@ -12456,6 +12478,7 @@ export function App() {
                         </button>
                       </div>
                     </div>
+                    {!selectionIsMarkup && (
                     <div className="tool-group repeat-group">
                       <span className="tool-label">Array</span>
                       <p className="hint selection-repeat-hint">
@@ -12476,6 +12499,7 @@ export function App() {
                         Keep first · enable Array
                       </button>
                     </div>
+                    )}
                     <div className="tool-group">
                       <span className="tool-label">Order</span>
                       <div className="text-action-row">
@@ -13105,6 +13129,7 @@ export function App() {
                       </div>
                     )}
 
+                    {!selectionIsMarkup && (
                     <div className="tool-group repeat-group">
                       <span className="tool-label">Repeat in rows</span>
                       <p className="hint">
@@ -13189,7 +13214,9 @@ export function App() {
                         </button>
                       </div>
                     </div>
+                    )}
 
+                    {!selectionIsMarkup && (
                     <div className="tool-group">
                       <span className="tool-label">Keep off the wall</span>
                       <div className="field-row">
@@ -13249,6 +13276,7 @@ export function App() {
                       </label>
                       <p className="hint">Moves it this far in from the nearest wall.</p>
                     </div>
+                    )}
 
                     <p className="hint">Drag to move · arrows nudge (Shift fine, Alt 1′) · turn, flip, colour and duplicate are in the bar above the plan.</p>
                   </>

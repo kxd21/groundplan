@@ -816,7 +816,7 @@
 }
 
 .app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active,
-.app[data-theme='light'] .editor-tool-rail :is(.editor-tool-action, .editor-workspace-action).is-active:hover:not(:disabled) {
+.app[data-theme='light'] .editor-tool-rail .editor-tool-action.is-active:hover:not(:disabled) {
   background: #1d1d1d;
   color: #fff;
   box-shadow: none;
