@@ -232,7 +232,7 @@ export default function BackgroundLayerPanel({
       y: (extent.minY + extent.maxY - background.height) / 2,
     };
     onPreview(next);
-    onCommit(next, 'Background centred');
+    onCommit(next, 'Background centered');
   };
 
   const fillPlot = () => {
