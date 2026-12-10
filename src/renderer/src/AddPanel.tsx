@@ -398,7 +398,7 @@ export function AddPanel({
           </span>
           <span className="add-placement-status-copy">
             <strong>{armedItem.name}</strong>
-            <small>Ready · click the drawing to place · Esc stops</small>
+            <small>Click the plan to place. Esc stops.</small>
           </span>
           <button type="button" onClick={onStopPlacement}>
             Stop

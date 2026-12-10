@@ -110,10 +110,11 @@
         width: 28px;
         height: 28px;
         place-items: center;
-        color: #121316;
-        background: linear-gradient(180deg, #ffffff, #e8e9ed);
+        color: #fff;
+        /* The app icon's warm gradient tile (build/icon.svg). */
+        background: radial-gradient(70% 45% at 55% 104%, #d3d8ee 0%, rgba(134,163,220,.95) 32%, rgba(134,163,220,0) 78%), radial-gradient(55% 45% at 22% 18%, rgba(242,207,134,.95), rgba(242,207,134,0) 70%), linear-gradient(150deg, #ebb874, #e38f5f 48%, #dd8f84);
         border-radius: 8px;
-        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12), 0 4px 12px rgba(0, 0, 0, 0.12);
+        box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.35), 0 4px 12px rgba(90, 58, 42, 0.18);
       }
 
       .mark svg { display: block; }
@@ -572,7 +573,6 @@
       }
 
       /* Black and white look, matching the app. Colour only where it means something. */
-      .mark { color: #121316; background: linear-gradient(180deg, #ffffff, #e8e9ed); box-shadow: 0 0 18px rgba(255, 255, 255, 0.18); }
       .top-actions > a, .share-button {
         color: var(--ink); background: rgba(255, 255, 255, 0.06); border-color: var(--line-strong);
         -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
@@ -621,16 +621,34 @@
       .first-launch ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 14.5px; }
       .first-launch ol strong { color: var(--ink); }
       .first-launch .older { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+      /* Brand accents (match the app icon and src/renderer/src/ui/brand.css):
+         a warm glow behind the page, the headline's second line and the
+         eyebrow dot. Everything else stays black and white. */
+      body {
+        background:
+          radial-gradient(circle at 14% -4%, rgba(235, 184, 116, 0.16), transparent 34rem),
+          radial-gradient(circle at 88% 8%, rgba(227, 143, 95, 0.12), transparent 30rem),
+          radial-gradient(circle at 60% 46%, rgba(134, 163, 220, 0.09), transparent 36rem),
+          var(--paper);
+      }
+      .brand-gradient {
+        background: linear-gradient(110deg, #f6c58a, #f09a6c 45%, #a3b9ee);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .eyebrow::before { background: linear-gradient(135deg, #ebb874, #e38f5f 55%, #86a3dc); }
     </style>
   </head>
   <body>
     <header class="shell topbar">
       <a class="wordmark" href="#top" aria-label="VenueDraft home">
         <span class="mark" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 16 16" fill="none">
-            <rect x="1.75" y="3.5" width="12.5" height="9" stroke="currentColor" stroke-width="1.5" />
-            <rect x="4.5" y="5.25" width="7" height="1.75" rx="0.4" fill="#0b6ecb" />
-            <g fill="currentColor"><circle cx="4.9" cy="9.7" r="1.2" /><circle cx="8" cy="9.7" r="1.2" /><circle cx="11.1" cy="9.7" r="1.2" /></g>
+          <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2.5 2.68h11M2.5 2.25V3.1M13.5 2.25V3.1" />
+            <rect x="2.5" y="4.2" width="11" height="10.32" rx="0.5" />
+            <rect x="5.46" y="5.98" width="5.08" height="1.48" rx="0.3" />
+            <circle cx="8" cy="11.27" r="1.69" />
           </svg>
         </span>
         VenueDraft
@@ -650,7 +668,7 @@
       <section class="shell hero" aria-label="Download VenueDraft">
         <div class="hero-copy">
           <p class="eyebrow">Production planning, rebuilt</p>
-          <h1>Build the room.<br />Plan the show.</h1>
+          <h1>Build the room.<br /><span class="brand-gradient">Plan the show.</span></h1>
           <p>
             VenueDraft turns existing Room Viewer files into a modern workspace for rooms, seating,
             stages, equipment, and show readiness—without converting your originals.

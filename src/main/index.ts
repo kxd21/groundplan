@@ -207,6 +207,7 @@ import {
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
 import { Session, type SideStateHooks } from './session.js';
+import { findDuplicateItems, fixedCopyName } from '../format/fix-show.js';
 import { canonicalPath, pathIdentity, samePath } from './paths.js';
 import {
   LEGACY_APP_NAME,
@@ -4101,7 +4102,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
     if (interactive) {
       await dialog.showMessageBox({
         type: 'info',
-        message: 'Equipment catalog is up to date',
+        message: 'Gear catalog is up to date',
         detail: `Version ${check.status.installedVersion} · ${check.status.productCount} products.`,
         buttons: ['OK'],
       });
@@ -4117,7 +4118,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
     const size = `${(available.bytes / 1024 / 1024).toFixed(1)} MB`;
     const answer = await dialog.showMessageBox({
       type: available.urgent ? 'warning' : 'info',
-      message: `Equipment catalog ${available.version} is available`,
+      message: `Gear catalog ${available.version} is available`,
       detail:
         `${available.notes ? `${available.notes}\n\n` : ''}` +
         `You have ${check.status.installedVersion}. Download size: ${size} (${available.kind}).`,
@@ -4155,7 +4156,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
   if (interactive || !silent) {
     await dialog.showMessageBox({
       type: 'info',
-      message: `Equipment catalog ${applied.version} installed`,
+      message: `Gear catalog ${applied.version} installed`,
       detail: `Added ${applied.added}, updated ${applied.updated}, deprecated ${applied.deprecated}.`,
       buttons: ['OK'],
     });
@@ -9604,6 +9605,39 @@ function seedSeatingTemplate(
       }
     }
     return result;
+  });
+
+  // "Fix this show": repair what an old plan got wrong, then save the result
+  // as a copy. The original file is never overwritten (Prince, Dec 10).
+  handle('plan:fix-show', async () => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    const fixes = findDuplicateItems(s.scene);
+    if (fixes.length) {
+      const result = applyEdit((live) => {
+        let index = indexDocument(live.loaded.document);
+        for (const f of fixes) {
+          const node = index.byId.get(f.id);
+          if (!node) continue;
+          deleteNode(live.loaded.document, index, node);
+          index = indexDocument(live.loaded.document);
+        }
+        return { ok: true };
+      });
+      if (!result.ok) return { ok: false, reason: result.reason };
+    }
+    const changes = fixes.map((f) => `Removed a second "${f.name}" drawn on top of another`);
+    const pick = await dialog.showSaveDialog({
+      title: 'Save the fixed show as a copy',
+      defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
+      filters: saveAsFilters(s.path),
+    });
+    if (pick.canceled || !pick.filePath) return { ok: true, cancelled: true, changes };
+    if (samePath(pick.filePath, s.path)) {
+      return { ok: false, reason: 'Pick a new name: the fixed show is saved as a copy, never over the original.', changes };
+    }
+    const saved = await savePlanDocument(true, grantPath(pick.filePath));
+    return { ...saved, changes };
   });
 
   // --- saving -------------------------------------------------------------

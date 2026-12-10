@@ -179,7 +179,7 @@ export default function InsertPicker({
         <SheetHeader
           eyebrow="Catalog"
           title="Insert"
-          subtitle="Browse equipment · prefer inventory when it matches"
+          subtitle="Browse gear. Inventory comes first."
           mark={<IconPlus size={18} />}
           onClose={onClose}
         />

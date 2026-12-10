@@ -28,6 +28,23 @@ export interface ReleaseEntry {
 
 export const CHANGELOG: ReleaseEntry[] = [
   {
+    version: '1.4.2',
+    date: '2026-12-10',
+    title: 'Old shows look right in 3D: lifts, truss, drape, lights and speakers',
+    changes: [
+      { kind: 'new', text: 'Genie lifts are crank-up towers: truss rides on them, and line arrays hang from a speaker arm at the top. Scissor lifts keep their own model.' },
+      { kind: 'new', text: 'Lights drawn over truss hang under it, lights on a light tree sit on its bar, and all of them aim at the stage.' },
+      { kind: 'new', text: 'Fix this show… removes items drawn twice and saves the plan as a copy. The original is never overwritten.' },
+      { kind: 'improved', text: 'Drape: "P&D" sections, overlapping sections and sections split by a screen join into one line, 12″ over the screen with a valance and skirt, at most 16 ft.' },
+      { kind: 'improved', text: 'Tech drape (3–5 ft) is its own item and never joins regular drape. Drape sections are 10 ft wide.' },
+      { kind: 'improved', text: 'Speakers drawn on a sub stand on it, subs stack, big boxes like the KF850 sit on the floor, and EAW SB and Meyer 650 draw as subs.' },
+      { kind: 'improved', text: '4′ × 4′ and 3′ × 3′ draw as stage decks. Cyberlight, Follow Spot, Borderlight, DLP and Sanyo projectors, mics and tripod screens get proper models.' },
+      { kind: 'improved', text: 'Panning in 3D keeps what you grabbed under the pointer at any zoom.' },
+      { kind: 'improved', text: 'Stream Deck restarts after an update to load the new plugin, and Loupedeck profiles refresh. Settings → Deck profiles can download every profile.' },
+      { kind: 'fixed', text: 'Light trees were drawn as plants, side-view symbols were drawn as gear, and chairs turned toward carts and cocktail rounds.' },
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-10',
     title: 'Dockable panels, airwalls and doors, smarter decks, clearer updates',
@@ -86,7 +103,7 @@ export const CHANGELOG: ReleaseEntry[] = [
       { kind: 'new', text: 'Stream Deck and Loupedeck set up in one click, with a profile on each deck.' },
       { kind: 'new', text: '12″ and 20.5″ box truss, corner blocks and circle truss that snap at their joints.' },
       { kind: 'improved', text: 'Pipe and drape sections lock together at their uprights and stay level.' },
-      { kind: 'improved', text: 'Measure lines are red with arrowheads, and default colours live in Settings.' },
+      { kind: 'improved', text: 'Measure lines are red with arrowheads, and default colors live in Settings.' },
       { kind: 'new', text: 'Connect an AI app in one click, and your own AI can do everything a person can.' },
       { kind: 'improved', text: 'Drag to draw, hints on locked items, Export that fits the page, and better search.' },
       { kind: 'improved', text: 'Items turn and face the way Room Viewer does.' },

@@ -354,7 +354,7 @@ export function InventoryPalette({
       <div className="search inventory-palette-search">
         <IconSearch size={13} />
         <input
-          aria-label="Search equipment by name or category"
+          aria-label="Search gear by name or category"
           placeholder="Search"
           value={query}
           onChange={(e) => onQuery(e.target.value)}

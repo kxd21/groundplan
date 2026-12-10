@@ -46,6 +46,8 @@ export interface ProfileInput {
   facing: 'front' | 'side';
   /** Height for flown gear (truss) when nothing else says. */
   trimHeight?: number;
+  /** Carried on a material lift: drawn from its forks, without a stand. */
+  mounted?: boolean;
 }
 
 /** Third figure of "Stage 24' x 12' x 24\"", in logical units. */
@@ -272,11 +274,27 @@ function aspectFor(name: string): number {
  * "Stage 24' x 12' x 24\"" a riser), so those get a second look here.
  */
 export function elevationCategory(name: string): Category {
+  // Speaker models the inventory calls plain speakers. Subs by model: EAW SB,
+  // Meyer 650/700/500/600 HP/R2, EAW BH bass horns.
+  if (SUB_MODEL.test(name)) return 'subwoofer';
+  // A countdown timer for presenters, not a loudspeaker.
+  if (/\btimer\b|\bclock\b/i.test(name)) return 'flat-panel';
   const { category } = classify(name);
   if (category !== 'not-drawn') return category;
   if (/\bstandard\s+18|\bchairs?\b|\bstool\b|\bbanquet chair|\bchiavari/i.test(name)) return 'chair';
+  // "P&D 12'" (pipe and drape), as Scott's plans name it; RV text can carry "&amp;".
+  if (/\bp\s*(&|&amp;|and|n)\s*d\b|\bpipe\s*(&|&amp;|and|n)\s*drape/i.test(name)) return 'drape';
   if (/\bstage\b|\briser\b|\bdeck\b|\bplatform\b/i.test(name)) return 'riser';
-  if (/projector|\bbarco\b|\bchristie\b|\bpanasonic pt|\bepson\b|\blumens?\b/i.test(name)) return 'projector';
+  // Scott's bare "4' x 4'" and "3' x 3'" (and "(P)") are stage decks (Prince, Dec 10).
+  const deck = /^\s*(\d+(?:\.\d+)?)\s*['’]\s*x\s*(\d+(?:\.\d+)?)\s*['’]\s*(?:\(p\))?\s*$/i.exec(name);
+  if (deck && Number(deck[1]) <= 8 && Number(deck[2]) <= 8) return 'riser';
+  if (/projector|\bbarco\b|\bchristie\b|\bpanasonic pt|\bepson\b|\blumens?\b|\bdlp\b|\bsanyo\b|\beiki\b|\bplc-/i.test(name)) return 'projector';
+  // Old Room Viewer lighting names.
+  if (/cyberlight|\bvl\s?\d|\bmac\s?\d{3}/i.test(name)) return 'moving-light';
+  if (/follow\s*-?spot|\bspot\s*light\b/i.test(name)) return 'ellipsoidal';
+  if (/borde?r?\s*light/i.test(name)) return 'light-batten';
+  if (/\btripod\s+\d/i.test(name)) return 'screen'; // tripod screen "Tripod 8'x8'"
+  if (/\boval\b/i.test(name)) return 'table-round';
   if (/\bscreen\b|fast.?fold/i.test(name)) return 'screen';
   if (/\b(monitor|tv|display|lcd|led wall)\b/i.test(name)) return 'flat-panel';
   if (/\bsub(woofer)?\b/i.test(name)) return 'subwoofer';
@@ -285,6 +303,14 @@ export function elevationCategory(name: string): Category {
   if (/\btable\b|\bbuffet\b|\bbar\b/i.test(name)) return 'table-rect';
   return category;
 }
+
+export const SUB_MODEL = /\bsb\s?-?\d{3,4}|\bbh\s?-?\d{3}|\b[5-7][05]0-?(r2|hp|p)\b|\b1100-?lfc\b|\bsub\s?-?\d{2,3}\b|\bsubwoofer\b/i;
+
+/**
+ * Large-format boxes (EAW KF850, Meyer MSL-4, big footprints) are stacked on
+ * the floor or a sub, never on a tripod.
+ */
+export const GROUND_STACK = /\bkf\s?-?[789]\d{2}|\bmsl-?[456]\b|\bcqe?-?[12]\b|\bkf\s?-?\d{3}/i;
 
 /** Column-array PA (RCF EVOX and the like): a sub with a slim column on a spacer pole. */
 export const COLUMN_SPEAKER = /\bevox\b|\bcolumn\s*(array|speaker|pa)\b|\bl1\b|\bmaui\b|\bcbt\b|\bstick\s*speaker/i;
@@ -301,6 +327,18 @@ export function columnSpeakerSize(span: number, across: number, given?: number |
   const colTop = given ?? 83 * IN;
   const colBottom = Math.max(subH + 10 * IN, colTop - 38 * IN);
   return { subH, colW, colBottom, colTop };
+}
+
+/**
+ * Scissor and personnel lifts carry people. Everything else Room Viewer files
+ * call a lift ("Genie Lift", Superlift, Sumner, material lift) is a material
+ * lift: a winch mast on four outriggers that holds truss, speakers or gear.
+ */
+export const SCISSOR_LIFT = /\bscissor\b|\bgs[-\s]?\d{4}\b|\bpersonnel\s*lift|\baerial\s*(work\s*)?platform|\bawp\b|\bman\s*lift|\bboom\s*lift|\bcherry\s*picker/i;
+
+/** How high a material lift's forks sit: from the name, else just under trim. */
+export function materialLiftTop(name: string, trim: number): number {
+  return nameHeight(name) ?? Math.max(trim - 12 * IN, 6 * FT);
 }
 
 /** Line-array PA (L-Acoustics Kiva, K2, Kara, VTX…): a curved hang of flat boxes. */
@@ -689,6 +727,16 @@ export function elevationProfile(input: ProfileInput): Profile {
       }
       const w = Math.min(span, 24 * IN);
       const h = given ?? Math.max(w * 1.6, 20 * IN);
+      if (input.mounted) {
+        ops.push(...speakerBox(mid - w / 2, mid + w / 2, 0, h, facing));
+        break;
+      }
+      if (GROUND_STACK.test(name) || Math.max(span, across) >= 27 * IN) {
+        const bh = given ?? Math.max(Math.min(span, across) * 1.6, 30 * IN);
+        ops.push(rect(mid - w / 2, 0, mid + w / 2, 4 * IN, 'sheet')); // dolly
+        ops.push(...speakerBox(mid - w / 2, mid + w / 2, 4 * IN, 4 * IN + bh, facing));
+        break;
+      }
       const bottom = 60 * IN - h * 0.3;
       ops.push(...tripod(mid, bottom + 1 * IN, 44 * IN, facing));
       ops.push(...speakerBox(mid - w / 2, mid + w / 2, bottom, bottom + h, facing));
@@ -858,6 +906,41 @@ export function elevationProfile(input: ProfileInput): Profile {
       break;
     }
     case 'lift': {
+      if (!SCISSOR_LIFT.test(name)) {
+        // Material lift (Genie Superlift): outriggers with jacks, a nested
+        // mast, winch, and forks or a mount at the lift top.
+        const top = materialLiftTop(name, input.trimHeight ?? 16 * FT);
+        const cw = Math.min(span * 0.35, 18 * IN);
+        const c0 = mid - cw / 2;
+        ops.push(rect(c0, 4 * IN, c0 + cw, 14 * IN, 'sheet')); // chassis
+        for (const x of [c0 + 3 * IN, c0 + cw - 3 * IN]) ops.push(circle(x, 2 * IN, 2 * IN, 'sheet'));
+        // Outriggers out to the footprint edges, each with a screw jack and pad.
+        for (const x of [1 * IN, span - 1 * IN]) {
+          ops.push(line(x < mid ? c0 : c0 + cw, 10 * IN, x, 6 * IN));
+          ops.push(thin(x, 6 * IN, x, 1 * IN));
+          ops.push(rect(x - 2 * IN, 0, x + 2 * IN, 1 * IN, 'sheet'));
+        }
+        // Mast: wide outer section, slimmer nested sections up to the top.
+        const mastW = 5 * IN;
+        const outer = Math.min(6 * FT, top - 6 * IN);
+        ops.push(rect(mid - mastW / 2, 14 * IN, mid + mastW / 2, outer, 'sheet'));
+        let y = outer - 6 * IN;
+        let w = mastW - 1 * IN;
+        while (y < top - 4 * IN) {
+          const y1 = Math.min(y + 5 * FT, top);
+          ops.push(rect(mid - w / 2, y, mid + w / 2, y1));
+          if (y1 >= top) break;
+          y = y1 - 6 * IN;
+          w = Math.max(w - 0.6 * IN, 2 * IN);
+        }
+        ops.push(rect(mid + mastW / 2, 24 * IN, mid + mastW / 2 + 5 * IN, 34 * IN, 'sheet')); // winch
+        ops.push({ k: 'circle', cx: mid + mastW / 2 + 2.5 * IN, cy: 29 * IN, r: 3.5 * IN, thin: true });
+        // Carriage and forks.
+        ops.push(rect(mid - 6 * IN, top - 6 * IN, mid + 6 * IN, top, 'sheet'));
+        if (facing === 'front') ops.push(rect(mid - 10 * IN, top - 1.5 * IN, mid - 6 * IN, top), rect(mid + 6 * IN, top - 1.5 * IN, mid + 10 * IN, top));
+        else ops.push(rect(mid, top - 1.5 * IN, Math.min(mid + 30 * IN, span + 12 * IN), top, 'sheet'));
+        break;
+      }
       const base = 18 * IN;
       const deck = 60 * IN;
       ops.push(rect(0, 4 * IN, span, base, 'sheet'));

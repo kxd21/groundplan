@@ -78,8 +78,8 @@ interface Props {
 
 function sizeHint(system: UnitSystem): string {
   return system === 'metric'
-    ? 'Enter sizes like 120cm, 1.2m (or 4\', 48")'
-    : 'Enter sizes like 4\', 48", 4\' 6" (or 120cm, 1.2m)';
+    ? 'e.g. 120cm or 1.2m'
+    : 'e.g. 4\' 6" or 48"';
 }
 
 /** Shrink a photo for inventory storage (preview only). */
@@ -395,7 +395,7 @@ export default function InventoryItemEditor({
             ) : (
               <div className="item-editor-missing">
                 <span>No icon</span>
-                <p className="hint">Upload a photo to create one</p>
+                <p className="hint">Upload a photo</p>
               </div>
             )}
             {hasSymbol && !previewIcon && (
@@ -462,9 +462,11 @@ export default function InventoryItemEditor({
               placeholder="On-hand stock"
               onChange={(e) => setOwnedDraft(e.target.value)}
             />
-            <span className="field-help">Company stock on hand (from Spotlight inventory or CSV)</span>
+            <span className="field-help">Stock on hand</span>
           </div>
 
+          <details className="ds-more">
+            <summary>Notes, views and icon</summary>
           <div className="field">
             <label htmlFor="item-edit-notes">Notes</label>
             <textarea
@@ -481,8 +483,7 @@ export default function InventoryItemEditor({
               <span>Views</span>
             </div>
             <p className="hint">
-              Linked by name: Plan, <code>{multiView.baseName} (FV)</code>,{' '}
-              <code>{multiView.baseName} (SV)</code>. Place shows Plan on Top and elevations in Front/Side.
+              Front and side views are matched by name: <code>{multiView.baseName} (FV)</code>, <code>(SV)</code>.
             </p>
             <div className="text-action-row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <span className={`view-chip${multiView.hasPlan ? ' is-on' : ''}`}>Plan</span>
@@ -536,8 +537,7 @@ export default function InventoryItemEditor({
               <span>Icon</span>
             </div>
             <p className="hint">
-              Upload a top-down photo or datasheet drawing. VenueDraft traces an outline for the plan,
-              and keeps a small photo preview for the inventory list.
+              A top-down photo or drawing. VenueDraft traces the outline.
             </p>
             <div className="actions-row">
               <button type="button" className="btn-outline" onClick={() => fileRef.current?.click()}>
@@ -631,6 +631,7 @@ export default function InventoryItemEditor({
               </div>
             )}
           </div>
+          </details>
         </div>
   );
 
@@ -670,7 +671,7 @@ export default function InventoryItemEditor({
         onClick={(e) => e.stopPropagation()}
       >
         <SheetHeader
-          eyebrow="Equipment library"
+          eyebrow="Gear library"
           title="Edit item"
           subtitle={item.name}
           mark={<IconEdit size={16} />}

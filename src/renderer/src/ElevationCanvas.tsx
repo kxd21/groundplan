@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { UNITS_PER_INCH, formatLength, type UnitSystem } from '../../format/units.js';
-import { elevationCategory, elevationProfile, nameHeight, type Profile } from './elevation-profiles.js';
+import { COLUMN_SPEAKER, LINE_ARRAY, SCISSOR_LIFT, elevationCategory, elevationProfile, materialLiftTop, nameHeight, type Profile } from './elevation-profiles.js';
 import { elevationAxis } from './plan-view.js';
 
 const IN = UNITS_PER_INCH;
@@ -124,14 +124,33 @@ function placeItems(
     }
     return top;
   };
+  // A material lift (Genie Superlift) carries a speaker on its forks.
+  const lifts = items
+    .filter((item) => elevationCategory(item.name) === 'lift' && !SCISSOR_LIFT.test(item.name))
+    .map((item) => ({
+      id: item.id,
+      x0: item.x - item.width / 2,
+      x1: item.x + item.width / 2,
+      y0: item.y - item.height / 2,
+      y1: item.y + item.height / 2,
+      top: materialLiftTop(item.name, trimHeight),
+    }));
+  const liftUnder = (item: ElevationItem): number | null => {
+    if (elevationCategory(item.name) !== 'speaker' || LINE_ARRAY.test(item.name) || COLUMN_SPEAKER.test(item.name)) return null;
+    for (const l of lifts) {
+      if (l.id !== item.id && item.x > l.x0 && item.x < l.x1 && item.y > l.y0 && item.y < l.y1) return l.top;
+    }
+    return null;
+  };
   const placed = items.map((item) => {
     const along = axis === 'y' ? item.y : item.x;
     const span = Math.max(axis === 'y' ? item.height : item.width, IN);
     const across = Math.max(axis === 'y' ? item.width : item.height, IN);
     const given = item.elevation != null && Number.isFinite(item.elevation) ? item.elevation : 0;
     const category = elevationCategory(item.name);
+    const onLift = given ? null : liftUnder(item);
     const onDeck = category === 'riser' || category === 'stairs' || category === 'truss' ? 0 : deckUnder(item);
-    const elev = given || onDeck;
+    const elev = given || (onLift ?? onDeck);
     return {
       id: item.id,
       name: item.name,
@@ -140,7 +159,7 @@ function placeItems(
       // Front: the viewer stands at the bottom of the plan, so the top of the
       // plan is farthest. Side: the viewer stands at the right.
       depth: axis === 'y' ? -item.x : item.y,
-      profile: elevationProfile({ name: item.name, span, across, facing: planView, trimHeight }),
+      profile: elevationProfile({ name: item.name, span, across, facing: planView, trimHeight, mounted: onLift != null }),
       selected: selected.has(item.id),
     };
   });
