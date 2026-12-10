@@ -12,7 +12,16 @@
  *  - Cursor: ~/.cursor/mcp.json, `mcpServers`.
  *  - Windsurf: ~/.codeium/windsurf/mcp_config.json, `mcpServers`.
  *  - ChatGPT desktop and Codex share ~/.codex/config.toml, `[mcp_servers.<name>]`.
+ *  - Gemini CLI: ~/.gemini/settings.json, `mcpServers`.
+ *  - Grok CLI (xAI's `grok`): ~/.grok/config.toml, `[mcp_servers.<name>]` like Codex.
+ *  - GitHub Copilot CLI: ~/.copilot/mcp-config.json, `mcpServers`, with type "local" and tools ["*"].
+ *  - LM Studio (local models, free): ~/.lmstudio/mcp.json, `mcpServers` (Cursor's notation).
  *  - Claude Code takes a command (`claude mcp add`), which we show to copy.
+ *
+ * Assistants that only run in the cloud (ChatGPT, Gemini and Grok on the web
+ * or phone, Meta's Muse, Copilot on the web) cannot start a program on this
+ * computer, so they cannot reach VenueDraft: src/agent/assistants.ts says so
+ * in Settings and points at the closest app that can.
  */
 
 import { existsSync } from 'node:fs';
@@ -28,7 +37,15 @@ export const SERVER_NAME = 'venuedraft';
 export const LEGACY_SERVER_NAMES: readonly string[] = ['groundplan'];
 const ALL_SERVER_NAMES = [SERVER_NAME, ...LEGACY_SERVER_NAMES];
 
-export type PairingTargetId = 'claude-desktop' | 'chatgpt' | 'cursor' | 'windsurf';
+export type PairingTargetId =
+  | 'claude-desktop'
+  | 'chatgpt'
+  | 'cursor'
+  | 'windsurf'
+  | 'gemini-cli'
+  | 'grok-cli'
+  | 'copilot-cli'
+  | 'lm-studio';
 
 export interface PairingPlaces {
   platform: NodeJS.Platform;
@@ -44,6 +61,8 @@ interface Target {
   /** The settings file, and the folder whose presence says the app is installed. */
   file: (places: PairingPlaces) => string;
   finish: string;
+  /** Fields this app wants on a JSON entry besides command and args. */
+  extra?: Record<string, unknown>;
 }
 
 const TARGETS: Target[] = [
@@ -79,6 +98,35 @@ const TARGETS: Target[] = [
     format: 'json',
     file: ({ home }) => join(home, '.codeium', 'windsurf', 'mcp_config.json'),
     finish: 'Press Refresh in Windsurf’s MCP panel, or restart it.',
+  },
+  {
+    id: 'gemini-cli',
+    label: 'Gemini CLI',
+    format: 'json',
+    file: ({ home }) => join(home, '.gemini', 'settings.json'),
+    finish: 'Start a new gemini session in your terminal; /mcp lists VenueDraft’s tools.',
+  },
+  {
+    id: 'grok-cli',
+    label: 'Grok CLI',
+    format: 'toml',
+    file: ({ home }) => join(home, '.grok', 'config.toml'),
+    finish: 'Start a new grok session in your terminal; grok mcp list shows VenueDraft.',
+  },
+  {
+    id: 'copilot-cli',
+    label: 'GitHub Copilot CLI',
+    format: 'json',
+    file: ({ home }) => join(home, '.copilot', 'mcp-config.json'),
+    finish: 'Start a new copilot session in your terminal; /mcp shows VenueDraft.',
+    extra: { type: 'local', tools: ['*'] },
+  },
+  {
+    id: 'lm-studio',
+    label: 'LM Studio',
+    format: 'json',
+    file: ({ home }) => join(home, '.lmstudio', 'mcp.json'),
+    finish: 'In LM Studio, open the Program tab and turn on mcp/venuedraft, then pick a model that supports tools.',
   },
 ];
 
@@ -237,7 +285,7 @@ export async function connectApp(
         ? (parsed.mcpServers as Record<string, unknown>)
         : {};
     const kept = Object.fromEntries(Object.entries(servers).filter(([name]) => !LEGACY_SERVER_NAMES.includes(name)));
-    parsed.mcpServers = { ...kept, [SERVER_NAME]: { command: launch.command, args: launch.args } };
+    parsed.mcpServers = { ...kept, [SERVER_NAME]: { ...target.extra, command: launch.command, args: launch.args } };
     next = `${JSON.stringify(parsed, null, 2)}\n`;
   } else {
     const kept = text == null ? '' : withoutTomlServer(text).replace(/\s*$/, '');
@@ -317,17 +365,19 @@ export function setupInstructions(launch: LaunchCommand, places: PairingPlaces):
     '',
     `Add it to your MCP settings under the name "${SERVER_NAME}". Keep any servers that are already there. If there is an older entry named "groundplan", remove it: that was this app's name before.`,
     '',
-    'For apps with a JSON file (Claude Desktop, Cursor, Windsurf), merge this into "mcpServers":',
+    'For apps with a JSON file (Claude Desktop, Cursor, Windsurf, Gemini CLI, LM Studio), merge this into "mcpServers" (GitHub Copilot CLI also wants "type": "local" and "tools": ["*"] on the entry):',
     '',
     json,
     '',
     'Where the file is:',
     ...TARGETS.map((t) => `- ${t.label}: ${t.file(places)}`),
     '',
-    'For ChatGPT desktop or Codex, add this to the config.toml above:',
+    'For ChatGPT desktop, Codex or the Grok CLI, add this to their config.toml above:',
     '',
     tomlBlock(launch),
     `For Claude Code, run: ${claudeCodeCommand(launch)}`,
+    '',
+    'ChatGPT, Gemini, Grok, Copilot or Meta Muse in a web browser or phone app cannot reach programs on this computer. Use a desktop or terminal app instead (ChatGPT desktop, Gemini CLI, Grok CLI, Copilot CLI, Claude Desktop, Cursor, LM Studio).',
     '',
     'If you cannot edit files or run commands yourself, tell me exactly where to paste the setting, step by step.',
     'Once it is added, the app has to be restarted. VenueDraft must be open, with Settings → App → AI assistants turned on.',

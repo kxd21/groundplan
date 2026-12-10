@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { attachNav, orbitBy, presetDirection, zoomAt, type ViewPreset } from './plan3d-nav.js';
+import { PLAN_3D_CAMERA_EVENT } from './plan-view.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import type { Scene } from '../../format/scene.js';
@@ -50,6 +51,8 @@ interface Props {
   onSelect: (ids: number[]) => void;
   /** Hidden layers' items are left out. */
   hiddenIds?: ReadonlySet<number>;
+  /** Items with an overload or a clash: drawn with a red box. */
+  warningIds?: number[];
   /** Editing in 3D: absent or false keeps the view look-only. */
   editable?: boolean;
   units?: UnitSystem;
@@ -695,7 +698,8 @@ function addLights(scene: THREE.Scene, bounds: THREE.Box3): void {
 }
 
 export function Plan3DView(props: Props) {
-  const { scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds } = props;
+  const { scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds, warningIds } = props;
+  const warningBoxes = useRef<THREE.Box3Helper[]>([]);
   const units = props.units ?? 'imperial';
   const canEdit = !!props.editable && !!props.onMove;
   const [editOn, setEditOn] = useState(() => {
@@ -983,6 +987,26 @@ export function Plan3DView(props: Props) {
     };
   }, []);
 
+  // The user's AI assistant aims the camera (set_view camera / turnDeg / zoom / walls3d).
+  useEffect(() => {
+    const onCamera = (event: Event) => {
+      const detail = ((event as CustomEvent).detail ?? {}) as Record<string, unknown>;
+      if (detail.walls3d === 'auto' || detail.walls3d === 'up' || detail.walls3d === 'low') setWallMode(detail.walls3d);
+      const st = stateRef.current;
+      if (!st) return;
+      if (detail.camera === 'fit') st.fit();
+      else if (detail.camera === 'front' || detail.camera === 'top' || detail.camera === 'left' || detail.camera === 'right') {
+        st.view(detail.camera);
+      }
+      const turn = Number(detail.turnDeg);
+      if (Number.isFinite(turn) && turn) st.nudge((turn * Math.PI) / 180, 0);
+      const zoom = Number(detail.zoom);
+      if (Number.isFinite(zoom) && zoom > 0 && zoom !== 1) st.nudge(0, 1 / zoom);
+    };
+    window.addEventListener(PLAN_3D_CAMERA_EVENT, onCamera);
+    return () => window.removeEventListener(PLAN_3D_CAMERA_EVENT, onCamera);
+  }, []);
+
   // Build the scene whenever the plan changes.
   const firstBuild = useRef(true);
   useEffect(() => {
@@ -1015,6 +1039,29 @@ export function Plan3DView(props: Props) {
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
+  // Warnings: a red box round each item that is overloaded or runs into another.
+  useEffect(() => {
+    const st = stateRef.current;
+    for (const h of warningBoxes.current) {
+      h.removeFromParent();
+      h.geometry.dispose();
+      (h.material as THREE.Material).dispose();
+    }
+    warningBoxes.current = [];
+    if (!st?.built) return;
+    for (const id of warningIds ?? []) {
+      const box = st.built.footprints.get(id);
+      if (!box) continue;
+      const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.06), new THREE.Color('#ff3b30'));
+      (helper.material as THREE.LineBasicMaterial).depthTest = false;
+      helper.renderOrder = 9;
+      st.built.scene.add(helper);
+      helper.updateMatrixWorld(true);
+      warningBoxes.current.push(helper);
+    }
+    st.request();
+  }, [warningIds, planScene, ceiling, paper, hiddenIds]);
+
   useEffect(() => {
     const st = stateRef.current;
     if (!st?.built) return;

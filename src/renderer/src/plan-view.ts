@@ -8,6 +8,13 @@
 
 export type PlanViewMode = 'top' | 'front' | 'side' | '3d';
 
+/**
+ * Window event that aims the 3D camera for the user's AI assistant (set_view
+ * camera / turnDeg / zoom / walls3d). Detail: { camera?: 'fit' | 'front' |
+ * 'top' | 'left' | 'right'; turnDeg?: number; zoom?: number; walls3d?: 'auto' | 'up' | 'low' }.
+ */
+export const PLAN_3D_CAMERA_EVENT = 'venuedraft:3d-camera';
+
 export function planViewLabel(v: PlanViewMode): string {
   switch (v) {
     case 'top':
