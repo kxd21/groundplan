@@ -28,6 +28,22 @@ export interface ReleaseEntry {
 
 export const CHANGELOG: ReleaseEntry[] = [
   {
+    version: '1.4.3',
+    date: '2026-12-10',
+    title: 'Edit in 3D, show health, and AI assistants that can do more',
+    changes: [
+      { kind: 'new', text: 'Edit in 3D: move, turn and lift items, drag lights onto truss to hang them, Option-drag to copy, and type exact distances.' },
+      { kind: 'new', text: 'Show health: a score in the status bar with a "Needs a look" list (loose drape, chairs facing away, items drawn twice). Click a row to jump to it.' },
+      { kind: 'new', text: 'Plan warnings: overloaded supports and gear that runs into other gear are outlined in red on the plan, in Front/Side and in 3D.' },
+      { kind: 'new', text: 'AI assistants can check clashes and weights, export the pull sheet, hang plot and report, use layout kits, import a gear list from a pull sheet PDF and work with plan folders. Gemini, Grok, Copilot and LM Studio can connect.' },
+      { kind: 'improved', text: 'A cleaner look everywhere: black main buttons, bordered inputs, underline tabs and US spelling.' },
+      { kind: 'improved', text: 'Interface size follows your display, with a setting to make it bigger or smaller.' },
+      { kind: 'improved', text: 'Old shows: drape panels with gaps join into one line, drape runs up to the screens, and matching screens get the same size and direction.' },
+      { kind: 'improved', text: 'A drape section placed near the end of a run snaps onto it.' },
+      { kind: 'fixed', text: 'The inspector tab highlight showed the wrong tab.' },
+    ],
+  },
+  {
     version: '1.4.2',
     date: '2026-12-10',
     title: 'Old shows look right in 3D: lifts, truss, drape, lights and speakers',
