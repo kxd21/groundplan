@@ -46,6 +46,8 @@ export interface PlaceMoveOverlapOptions {
   mirrorAt?: { x: number; y: number };
   /** Move only: neighbouring wall corners that follow, so corners stay joined. */
   stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
+  /** Move / rotate: tables bring the chairs set around them. */
+  withChairs?: boolean;
 }
 
 export interface EditReply {
@@ -959,6 +961,22 @@ const api = {
     elevation: number | null,
   ): Promise<EditReply & { note?: string }> =>
     ipcRenderer.invoke('plan:set-elevation', key, elevation),
+
+  /** One height above floor for several items, in one undo step (null clears). */
+  setElevations: (
+    ids: number[],
+    elevation: number | null,
+  ): Promise<EditReply & { note?: string }> =>
+    ipcRenderer.invoke('plan:set-elevations', ids, elevation),
+
+  /** Chairs that travel with the selected tables (move and turn bring them). */
+  chairsOfTables: (ids: number[]): Promise<number[]> => ipcRenderer.invoke('plan:chairs-of-tables', ids),
+  checkClearance: (ids?: number[]): Promise<Array<{ id: number; name: string; overlaps: string[]; blocksExit: string | null }>> =>
+    ipcRenderer.invoke('plan:check-clearance', ids),
+
+  /** Hand-set heights by item id, for the 3D view. */
+  elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>
+    ipcRenderer.invoke('plan:elevation-overrides'),
 
   selectionElevation: (
     nodeId: number,
