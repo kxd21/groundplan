@@ -111,5 +111,11 @@ check('a 12" box corner block weighs 12.3 lb (F34 corner box)', publishedWeightL
 check('a 20.5" corner block weighs 35 lb', publishedWeightLb(box('20.5" Box Truss Corner Block 6-Way Block', 'truss', 0, 0, 2, 2, 0, 2)) === 35);
 check('a 16 x 14\'6" velour panel weighs about 17 lb', publishedWeightLb(box('Velour Drape 16\'H x 14\'6"W', 'drape', 0, 0, 14.5, 0.2, 0, 16)) === 17.2);
 
+check('a 9 x 16 Heavy Duty Fast-Fold weighs 178 lb', publishedWeightLb(box("Fastfold 16:9 9' x 16'", 'screen', 0, 0, 17, 1, 0, 10)) === 178);
+check('a 20.5" truss tower on a 36" base weighs 166 lb', publishedWeightLb(box('20.5" Box Truss Tower with 36" Base', 'truss', 0, 0, 3, 3, 0, 8)) === 166);
+check('a 14 ft 12" light tree on its base weighs 155 lb', publishedWeightLb(box('12" Box Truss Light Tree 14\'', 'light-tree', 0, 0, 3, 3, 0, 14)) === 155);
+check('a 36" truss base plate weighs 96 lb', publishedWeightLb(box('36" Truss Base Plate', 'truss-base', 0, 0, 3, 3, 0, 0.1)) === 96);
+check('a Freedom Flex H4 IP weighs 8.8 lb', publishedWeightLb(box('Chauvet Freedom Flex H4 IP', 'par-light', 0, 0, 1, 1, 0, 1)) === 8.8);
+
 console.log(`\nload check: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

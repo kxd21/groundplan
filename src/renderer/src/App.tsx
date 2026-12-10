@@ -10693,6 +10693,7 @@ export function App() {
                   selectedIds={selectedIds}
                   units={unitSystem}
                   onSelect={setSelectedIds}
+                  warningIds={spaceWarningIds}
                   inventory={(inventory?.items ?? []).map((item) => ({
                     name: item.name,
                     view: item.view,

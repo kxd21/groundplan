@@ -983,7 +983,9 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'gear_list',
     description:
       'The Gear tab\'s gear list document (a show\'s pull list by department, with packages and prep ticks). ' +
-      'action "status" shows departments and rows with ids; "new" starts a list; "add-department" {name}; "add" ' +
+      'action "status" shows departments and rows with ids; "new" starts a list; "open" {path} opens a saved ' +
+      'list (.json); "import" {path} reads a pull sheet PDF into a list; "restore" brings back the last removed ' +
+      'row; "link" ties the saved list to the open plan as one Show; "add-department" {name}; "add" ' +
       '{department, description, quantity, parentId for a package piece}; "update" {itemId, quantity, description, ' +
       'checked, remove}; "duplicate" {itemId}; "compare" checks it against the open plan; "save" saves it; ' +
       '"export-csv" {path} writes a CSV without a dialog.',
@@ -992,7 +994,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       properties: {
         action: {
           type: 'string',
-          enum: ['status', 'new', 'add-department', 'add', 'update', 'duplicate', 'compare', 'save', 'export-csv'],
+          enum: ['status', 'new', 'open', 'import', 'add-department', 'add', 'update', 'duplicate', 'restore', 'compare', 'link', 'save', 'export-csv'],
         },
         listIndex: num('Which list in the document (default 0)'),
         department: str('Department name or id, for add'),
@@ -1003,8 +1005,28 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         itemId: str('Row id from status'),
         checked: { type: 'boolean', description: 'update: ticked off in prep' },
         remove: { type: 'boolean', description: 'update: delete the row (ask the user first)' },
-        path: str('export-csv: full path of the CSV to write'),
+        path: str('open: a gear list .json; import: a pull sheet .pdf; export-csv: the CSV to write'),
       },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'scale_plan',
+    description:
+      'Rescale the whole plan so one dimension line reads its real length (for a plan or PDF drawn at the wrong ' +
+      'scale). Everything scales together, the background image too. One Undo step.',
+    inputSchema: {
+      type: 'object',
+      properties: { dimensionId: num('A dimension line id from get_plan'), lengthFt: num('Its real length in feet') },
+      required: ['dimensionId', 'lengthFt'],
+    },
+  },
+  {
+    name: 'seating_presets',
+    description: 'Saved seating banks (Seating panel presets): action "list" shows them, "delete" {id} removes one (ask first).',
+    inputSchema: {
+      type: 'object',
+      properties: { action: { type: 'string', enum: ['list', 'delete'] }, id: str('Preset id from list') },
       required: ['action'],
     },
   },
@@ -1072,11 +1094,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       'Change the user\'s gear inventory (the shop\'s own list, not the plan). action "add" adds a row by name and ' +
       'department, "update" changes name, department, size (widthIn/depthIn), notes or quantityOwned (what the ' +
       'shop owns; pull sheets count against it), "duplicate" copies a row as a variation, "remove" deletes a row ' +
-      '(ask the user first). Ids come from search_library.',
+      '(ask the user first), "restore" brings back the last removed row. Ids come from search_library.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['add', 'update', 'duplicate', 'remove'] },
+        action: { type: 'string', enum: ['add', 'update', 'duplicate', 'remove', 'restore'] },
         id: str('Inventory id, for update, duplicate and remove'),
         name: str('Name, for add or update; for duplicate the copy\'s name'),
         department: str('Department, e.g. "Audio", "Lighting", "Staging"'),
@@ -1094,11 +1116,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       'The Plans page folders the user files shows in. action "list" shows folders and the plans in each, "create" ' +
       'makes one (parentId to nest it), "rename", "move" (parentId null for the top level), "remove" deletes a folder ' +
       '(plans stay on disk; ask first), "add-current" files the open plan in a folder, "remove-plan" takes a plan ' +
-      'out of a folder (the file stays).',
+      'out of a folder (the file stays), "cleanup-missing" drops entries whose files are gone (id limits it to one folder).',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'create', 'rename', 'move', 'remove', 'add-current', 'remove-plan'] },
+        action: { type: 'string', enum: ['list', 'create', 'rename', 'move', 'remove', 'add-current', 'remove-plan', 'cleanup-missing'] },
         id: str('Folder id from list'),
         name: str('Folder name, for create or rename'),
         parentId: { type: ['string', 'null'], description: 'Parent folder id, for create or move' },
@@ -1230,7 +1252,7 @@ export const READ_ONLY_TOOLS = new Set([
 ]);
 
 /** Tools that take work away (the user can still Undo). */
-const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats', 'edit_gear', 'plan_folders', 'layout_kits', 'gear_list']);
+const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats', 'edit_gear', 'plan_folders', 'layout_kits', 'gear_list', 'scale_plan', 'seating_presets']);
 
 for (const tool of AGENT_TOOLS) {
   tool.annotations = {

@@ -223,6 +223,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 108\" x 192\"",
     "name": "Fastfold 16:9 9' x 16'",
+    "weightLb": 178,
     "category": "screen",
     "dimensions": {
       "width": 2040,
@@ -241,6 +242,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 126\" x 224\"",
     "name": "Fastfold 16:9 10'6\" x 18'8\"",
+    "weightLb": 195,
     "category": "screen",
     "dimensions": {
       "width": 2360,
@@ -259,6 +261,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 135\" x 240\"",
     "name": "Fastfold 16:9 11'3\" x 20'",
+    "weightLb": 212,
     "category": "screen",
     "dimensions": {
       "width": 2520,
@@ -277,6 +280,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 144\" x 256\"",
     "name": "Fastfold 16:9 12' x 21'4\"",
+    "weightLb": 240,
     "category": "screen",
     "dimensions": {
       "width": 2680,
@@ -295,6 +299,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 162\" x 288\"",
     "name": "Fastfold 16:9 13'6\" x 24'",
+    "weightLb": 261,
     "category": "screen",
     "dimensions": {
       "width": 3000,
@@ -1830,6 +1835,7 @@
     "manufacturer": "Chauvet DJ",
     "model": "Freedom Flex H4 IP",
     "name": "Chauvet Freedom Flex H4 IP",
+    "weightLb": 8.8,
     "category": "par-light",
     "dimensions": {
       "width": 57.1,
@@ -1880,6 +1886,7 @@
     "manufacturer": "Generic",
     "model": "20.5in box truss tower",
     "name": "20.5\" Box Truss Tower with 36\" Base",
+    "weightLb": 166,
     "category": "truss-base",
     "dimensions": {
       "width": 360,
@@ -1897,6 +1904,7 @@
     "manufacturer": "Generic",
     "model": "12in box truss tree",
     "name": "12\" Box Truss Light Tree 14'",
+    "weightLb": 155,
     "category": "light-tree",
     "dimensions": {
       "width": 360,

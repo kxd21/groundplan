@@ -71,6 +71,8 @@ export interface AgentHostContext {
   savePlanAs?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; cancelled?: boolean }>;
   commands?(): Array<{ id: string; title: string; section?: string }>;
   runCommand?(id: string): Promise<{ ok: boolean; reason?: string }>;
+  /** Lets the handlers read a file the assistant named (they only read files the user picked or allowed). */
+  allowFile?(path: string, extensions: string[]): string;
   /** The open gear list document (Gear tab), or null. */
   gearState?(): { path?: string; dirty: boolean; lists: GearList[] } | null;
   /** Objects that travel with this one (stage and its stairs, stacks). */
@@ -1086,6 +1088,18 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             case 'duplicate':
               if (typeof args.itemId !== 'string' || !args.itemId) throw new Error('itemId is required');
               return show((await ctx.invoke('gear:duplicate', listIndex, args.itemId)) as never);
+            case 'open':
+            case 'import': {
+              if (!ctx.allowFile) throw new Error('opening files needs the VenueDraft app');
+              const path = ctx.allowFile(String(args.path ?? ''), args.action === 'open' ? ['.json'] : ['.pdf']);
+              return show((await ctx.invoke(args.action === 'open' ? 'gear:open-path' : 'gear:import-path', path)) as never);
+            }
+            case 'restore':
+              return show((await ctx.invoke('gear:restore-last')) as never);
+            case 'link': {
+              const reply = (await ctx.invoke('show:link-current', listIndex)) as { ok?: boolean; reason?: string } | null;
+              return reply?.ok === false ? { ok: false, reason: reply.reason ?? 'refused' } : { ok: true, result: { ok: true, linked: true } };
+            }
             case 'compare':
               needPlan();
               return { ok: true, result: { report: (await ctx.invoke('gear:reconcile', listIndex)) ?? null } };
@@ -1103,8 +1117,26 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               return { ok: true, result: { ok: true, path } };
             }
             default:
-              throw new Error('action must be status, new, add-department, add, update, duplicate, compare, save or export-csv');
+              throw new Error('action must be status, new, open, import, add-department, add, update, duplicate, restore, compare, link, save or export-csv');
           }
+        }
+
+        case 'scale_plan': {
+          needPlan();
+          if (!finite(args.dimensionId) || !finite(args.lengthFt) || args.lengthFt <= 0) {
+            throw new Error('dimensionId (a dimension line id from get_plan) and lengthFt (its real length) are required');
+          }
+          return finish(await call('edit:scale-to-dimension', args.dimensionId, feetToUnits(args.lengthFt)));
+        }
+
+        case 'seating_presets': {
+          if (args.action === 'list') return { ok: true, result: { presets: (await ctx.invoke('plan:list-bank-presets')) ?? [] } };
+          if (args.action === 'delete') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call list first');
+            await ctx.invoke('plan:delete-bank-preset', args.id);
+            return { ok: true, result: { ok: true } };
+          }
+          throw new Error('action must be list or delete');
         }
 
         case 'stacks': {
@@ -1199,8 +1231,10 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           } else if (args.action === 'remove') {
             needId();
             reply = (await ctx.invoke('inventory:remove', id)) as typeof reply;
+          } else if (args.action === 'restore') {
+            reply = (await ctx.invoke('inventory:restore-last')) as typeof reply;
           } else {
-            throw new Error('action must be add, update, duplicate or remove');
+            throw new Error('action must be add, update, duplicate, remove or restore');
           }
           if (!reply?.ok) return { ok: false, reason: reply?.reason ?? 'refused' };
           await ctx.ui?.('inventory.reload', {}).catch(() => undefined);
@@ -1240,13 +1274,16 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               needId();
               reply = await ctx.invoke('plan-folders:add-current', id);
               break;
+            case 'cleanup-missing':
+              reply = await ctx.invoke('plan-folders:cleanup-missing', id || null);
+              break;
             case 'remove-plan':
               needId();
               if (typeof args.path !== 'string' || !args.path) throw new Error('path is required');
               reply = await ctx.invoke('plan-folders:remove-plan', id, args.path);
               break;
             default:
-              throw new Error('action must be list, create, rename, move, remove, add-current or remove-plan');
+              throw new Error('action must be list, create, rename, move, remove, add-current, remove-plan or cleanup-missing');
           }
           await ctx.ui?.('folders.reload', {}).catch(() => undefined);
           const out = (reply ?? {}) as Record<string, unknown>;

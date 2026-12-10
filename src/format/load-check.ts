@@ -263,6 +263,12 @@ const FASTFOLD_16_9: Array<[number, number]> = [
   [65, 75],
   [79, 90],
   [92, 94],
+  // Heavy Duty Fast-Fold Deluxe (9' x 16' and up), Da-Lite spec sheet.
+  [108, 178],
+  [126, 195],
+  [135, 212],
+  [144, 240],
+  [162, 261],
 ];
 
 const feetInches = (text: string): number | undefined => {
@@ -279,6 +285,13 @@ export function publishedWeightLb(
 ): number | undefined {
   const n = item.name;
   const lower = n.toLowerCase();
+  // Global Truss Base Plate 3.3S (36 in steel): 96 lb. A tower or tree is its truss plus that plate.
+  if (/\b36\s*("|in|inch)\s*(truss\s*)?base(\s*plate)?\b/i.test(n)) {
+    if (/\btower\b/i.test(n) && /\b20(\.5)?\s*("|in)/i.test(n)) return Math.round(8 * 8.8 + 96); // 8 ft of 20.5 in box
+    if (!/truss\b.*\b(tower|tree)\b/i.test(n)) return 96;
+  }
+  const tree = /\b12\s*("|in)\s*box\s*truss\s*light\s*tree\s*(\d+)'/i.exec(n);
+  if (tree) return Math.round(Number(tree[2]) * 4.2 + 96);
   // Corner blocks: Global Truss F34 corner box 5.6 kg; DuraTruss GP 20.5 6-way block 35 lb.
   if (/truss/.test(lower) && /\b(corner|block)\b/.test(lower) && !/\b(base|tower|tree|lift)\b/.test(lower)) {
     if (/\b20(\.5)?\s*("|in|inch)/i.test(n) || /\bgp\s*20/i.test(n)) return 35;
@@ -312,6 +325,8 @@ export function publishedWeightLb(
     const row = FASTFOLD_16_9.find(([h]) => Math.abs(h - height) <= 2);
     return row?.[1];
   }
+  // Chauvet Freedom Flex H4 IP battery uplight: 8.8 lb (Chauvet spec).
+  if (/freedom\s*flex\s*h4/i.test(n)) return 8.8;
   return undefined;
 }
 

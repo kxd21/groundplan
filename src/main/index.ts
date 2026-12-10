@@ -2454,6 +2454,14 @@ const agentToolDispatch = createAgentDispatcher({
     return scheduleToCsv(schedule, placementElevations(session));
   },
   gearState: () => gearState(),
+  allowFile: (path, extensions) => {
+    let target = String(path ?? '').trim();
+    if (target.startsWith('~/')) target = join(app.getPath('home'), target.slice(2));
+    if (!isAbsolute(target)) throw new Error('path must be a full path');
+    if (!extensions.includes(extname(target).toLowerCase())) throw new Error(`only ${extensions.join(', ')} files`);
+    if (!existsSync(target)) throw new Error('no file at that path');
+    return grantPath(target);
+  },
   paperwork: async (kind, show) => {
     if (!session) throw new Error('no plan is open');
     const owned = inventory.items
@@ -5979,7 +5987,10 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         const childElev = selectionElevation(s, child);
         let note = 'Stacked: moves with parent';
         if (parentElev && childElev && parentElev.elevation >= 0) {
-          const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
+          // On top of the parent, not at its feet: a monitor on a table sits at the tabletop.
+          const parentItem = placedItems(s.loaded.document).find((item) => item.nodeId === parent);
+          const surface = parentItem && parentItem.top > parentElev.elevation ? parentItem.top : parentElev.elevation;
+          const elevResult = setInstanceElevation(s, childElev.key, surface, unitSystem());
           if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
           elevated = elevResult.ok;
         }
