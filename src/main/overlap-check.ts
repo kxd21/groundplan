@@ -298,7 +298,7 @@ const EXIT_CLEAR = 360;
  * `ids` (or every placed item) against the rest of the plan. Same footprint
  * boxes as the place/move overlap check; doors and drape are never blockers.
  */
-export function clearanceIssues(doc: RVDocument, ids?: Iterable<number>): ClearanceIssue[] {
+export function clearanceIssues(doc: RVDocument, ids?: Iterable<number>, floors?: Map<number, Set<string>>): ClearanceIssue[] {
   const all = overlapCandidatesFromDocument(doc);
   const kind = (name: string) => objectCategory(name);
   // Flown and high gear (lights, truss, lifts) passes over the floor below it,
@@ -314,9 +314,15 @@ export function clearanceIssues(doc: RVDocument, ids?: Iterable<number>): Cleara
   const out: ClearanceIssue[] = [];
   for (const subject of others) {
     if (wanted && !wanted.has(subject.id)) continue;
-    const rest = others.filter((c) => c.id !== subject.id);
+    // On a plan with floors, only things on a floor this item stands on can block it.
+    const mine = floors?.get(subject.id);
+    const shares = (id: number) => {
+      const theirs = floors?.get(id);
+      return !mine || !theirs || [...theirs].some((f) => mine.has(f));
+    };
+    const rest = others.filter((c) => c.id !== subject.id && shares(c.id));
     const overlaps = filterBlockingOverlaps(subject.name, findOverlaps(subject, rest), rest).map((o) => o.name);
-    const door = doors.find((d) =>
+    const door = doors.find((d) => shares(d.id) &&
       intersection(subject, { minX: d.minX - EXIT_CLEAR, minY: d.minY - EXIT_CLEAR, maxX: d.maxX + EXIT_CLEAR, maxY: d.maxY + EXIT_CLEAR }),
     );
     if (overlaps.length || door) out.push({ id: subject.id, name: subject.name, overlaps, blocksExit: door?.name ?? null });

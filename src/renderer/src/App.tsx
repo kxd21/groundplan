@@ -157,6 +157,8 @@ import {
   IconWarning,
   BrandTile,
 } from './icons.js';
+import { EMPTY_FLOORS, findFloor, floorBases, otherFloorIds, type FloorsInfo } from '../../format/floors.js';
+import { FloorsControl } from './FloorsControl.js';
 import type { Scene } from '../../format/scene.js';
 import type { PlanBackground } from '../../format/companion.js';
 import RoomPanel from './RoomPanel.js';
@@ -4243,7 +4245,7 @@ export function App() {
   /** Hand-set heights for the 3D view, read back after every plan change. */
   const [elevations3d, setElevations3d] = useState<ReadonlyMap<number, number>>(() => new Map());
   useEffect(() => {
-    if (planView !== '3d' || !doc) return;
+    if (planView === 'top' || !doc) return;
     let live = true;
     void api.elevationOverrides().then((rows) => {
       if (!live) return;
@@ -4319,6 +4321,138 @@ export function App() {
       }
     },
     [doc?.editable, notify, showStatus],
+  );
+
+  /* ── Floors ─────────────────────────────────────────────────────────── */
+  const [floorsInfo, setFloorsInfo] = useState<FloorsInfo>(EMPTY_FLOORS);
+  const [floorsOpen, setFloorsOpen] = useState(false);
+  const refreshFloors = useCallback(async () => {
+    const next = await api.floors();
+    setFloorsInfo((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+    return next;
+  }, []);
+  useEffect(() => {
+    if (!doc) {
+      setFloorsInfo(EMPTY_FLOORS);
+      return;
+    }
+    void refreshFloors();
+  }, [doc, refreshFloors]);
+  const multiFloor = floorsInfo.floors.length > 1;
+  /** Items on other floors: faded and not pickable on the 2D plan. */
+  const otherFloorSet = useMemo(() => new Set(otherFloorIds(floorsInfo)), [floorsInfo]);
+  const floorFocusIds = useMemo(() => {
+    if (!otherFloorSet.size || !doc) return isolationFocusIds;
+    const base = isolationFocusIds ?? [...new Set(doc.scene.primitives.map((p) => p.selectId || p.nodeId))];
+    return base.filter((id) => !otherFloorSet.has(id));
+  }, [otherFloorSet, isolationFocusIds, doc]);
+  const floorBase = useMemo(() => floorBases(floorsInfo), [floorsInfo]);
+
+  const activeFloorName = floorsInfo.floors.find((f) => f.id === floorsInfo.active)?.name ?? '';
+  const floorArea = useMemo(() => {
+    const f = floorsInfo.floors.find((x) => x.id === floorsInfo.active);
+    return multiFloor && f?.area ? { ...f.area, label: f.name } : null;
+  }, [floorsInfo, multiFloor]);
+  const switchFloor = useCallback(
+    async (key: string | number) => {
+      const reply = await api.setActiveFloor(key);
+      if (!reply.ok) {
+        notify(reply.reason ?? 'No such floor');
+        return;
+      }
+      const next = await refreshFloors();
+      const away = new Set(otherFloorIds(next));
+      setSelectedIds((ids) => (ids.some((id) => away.has(id)) ? ids.filter((id) => !away.has(id)) : ids));
+      showStatus(reply.note ?? 'Floor changed', 2000);
+    },
+    [notify, refreshFloors, showStatus],
+  );
+  const stepFloor = useCallback(
+    (dir: 1 | -1) => {
+      const floors = floorsInfo.floors;
+      if (floors.length < 2) {
+        showStatus('This plan has one floor. Add one from View → Floors.', 3000);
+        return;
+      }
+      const at = floors.findIndex((f) => f.id === floorsInfo.active);
+      const next = floors[Math.max(0, Math.min(floors.length - 1, at + dir))];
+      if (next && next.id !== floorsInfo.active) void switchFloor(next.id);
+    },
+    [floorsInfo, showStatus, switchFloor],
+  );
+  const editFloor = useCallback(
+    async (edit: Parameters<typeof api.editFloors>[0]) => {
+      if (!doc?.editable) return;
+      const reply = await api.editFloors(edit);
+      if (!reply.ok) {
+        notify(reply.reason ?? 'Could not change floors');
+        return;
+      }
+      if (reply.doc) setDoc(reply.doc as Doc);
+      await refreshFloors();
+      if (edit.op === 'add') setFloorsOpen(true);
+      showStatus(reply.note ?? 'Floors updated', 2600);
+    },
+    [doc?.editable, notify, refreshFloors, showStatus],
+  );
+  const addFloorLink = useCallback(
+    async (kind: 'stair' | 'elevator') => {
+      if (!doc?.editable) return;
+      if (floorsInfo.floors.length < 2) {
+        showStatus('Add a second floor first.', 2600);
+        return;
+      }
+      const box = doc.scene.roomExtent ?? doc.scene.extent;
+      const x = box ? (box.minX + box.maxX) / 2 : 0;
+      const y = box ? (box.minY + box.maxY) / 2 : 0;
+      const reply = await api.addFloorLink({ kind, x, y });
+      applied(reply as { ok: boolean; reason?: string; doc?: Doc; created?: number[] });
+      if (reply.ok) {
+        await refreshFloors();
+        showStatus(`${reply.note ?? 'Added'}. Drag it into place; turn it with R.`, 4200);
+      }
+    },
+    [doc, floorsInfo.floors.length, applied, refreshFloors, showStatus],
+  );
+  const moveSelectionToFloor = useCallback(
+    async (key: string) => {
+      if (!doc?.editable || !selectedIds.length) return;
+      const reply = await api.assignFloor(selectedIds, key);
+      if (!reply.ok) {
+        notify(reply.reason ?? 'Could not move to that floor');
+        return;
+      }
+      if (reply.doc) setDoc(reply.doc as Doc);
+      await refreshFloors();
+      showStatus(reply.note ?? 'Moved', 2600);
+    },
+    [doc?.editable, selectedIds, notify, refreshFloors, showStatus],
+  );
+  const setFloorArea = useCallback(
+    (id: string, fromSelection: boolean) => {
+      if (!doc) return;
+      if (!fromSelection) {
+        void editFloor({ op: 'update', floor: id, area: null });
+        return;
+      }
+      const ids = new Set(selectedIds);
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const p of doc.scene.primitives) {
+        if (!ids.has(p.selectId || p.nodeId)) continue;
+        for (let i = 0; i + 1 < p.pts.length; i += 2) {
+          minX = Math.min(minX, p.pts[i]!);
+          maxX = Math.max(maxX, p.pts[i]!);
+          minY = Math.min(minY, p.pts[i + 1]!);
+          maxY = Math.max(maxY, p.pts[i + 1]!);
+        }
+      }
+      if (!Number.isFinite(minX)) return;
+      void editFloor({ op: 'update', floor: id, area: { x: minX, y: minY, width: maxX - minX, height: maxY - minY } });
+    },
+    [doc, selectedIds, editFloor],
   );
 
   /** Changes the "turn while placing" angle and turns the piece just placed to match. */
@@ -5251,6 +5385,13 @@ export function App() {
         return;
       }
 
+      // Page Up / Page Down step between floors on a multi-floor plan.
+      if ((e.key === 'PageUp' || e.key === 'PageDown') && !mod && doc && planView === 'top' && multiFloor) {
+        e.preventDefault();
+        stepFloor(e.key === 'PageUp' ? 1 : -1);
+        return;
+      }
+
       // Option/Alt + [ or ] turns the VIEW a quarter turn; Option/Alt + 0 puts
       // north back up. Matched by key position, because Option changes the
       // character a Mac keyboard types.
@@ -5399,6 +5540,8 @@ export function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [
+    multiFloor,
+    stepFloor,
     selectedIds,
     undo,
     redo,
@@ -6803,6 +6946,11 @@ export function App() {
     { id: 'stack', label: 'Stack markers', checked: showStackPeek, onSelect: () => runCommand('view.stack') },
     { id: 'sight', label: 'Sightline grades on seats', checked: showSightlineMarkers, onSelect: () => runCommand('view.sight') },
     { id: 'labels-level', label: 'Keep labels level when turned', checked: levelLabels, onSelect: () => runCommand('view.labels-level') },
+    { id: 'sep-floors', separator: true },
+    { id: 'floors-heading', heading: multiFloor ? `Floors · ${activeFloorName}` : 'Floors' },
+    multiFloor
+      ? { id: 'floors-manage', label: 'Floors, stairs and elevators…', onSelect: () => runCommand('floors.manage') }
+      : { id: 'floors-add', label: 'Add a floor', disabled: !doc?.editable, onSelect: () => runCommand('floors.add') },
     { id: 'sep-sheet', separator: true },
     { id: 'sheet-heading', heading: 'Sheet' },
     { id: 'sheet-paper', label: 'Paper', checked: paper, onSelect: () => setPaper(true) },
@@ -7147,6 +7295,21 @@ export function App() {
       { id: 'flip-v', label: 'Flip vertical', disabled: !editable, onSelect: () => runCommand('edit.flip-vertical') },
       { id: 'sep-layer', separator: true },
     );
+    if (multiFloor) {
+      const here = new Set(floorsInfo.items.filter((it) => selectedIds.includes(it.id)).map((it) => it.floor));
+      const only = here.size === 1 ? floorsInfo.floors.find((f) => here.has(f.id)) : undefined;
+      entries.push({
+        id: 'floor',
+        label: only ? `Floor: ${only.name}` : 'Floor',
+        disabled: !editable || !here.size,
+        submenu: [...floorsInfo.floors].reverse().map((f) => ({
+          id: `floor-${f.id}`,
+          label: `Move to ${f.name}`,
+          checked: here.size === 1 && here.has(f.id),
+          onSelect: () => void moveSelectionToFloor(f.id),
+        })),
+      });
+    }
     if (disciplines.length === 1) {
       const layer = LAYERS.find((candidate) => candidate.id === disciplines[0]);
       entries.push({
@@ -7697,6 +7860,28 @@ export function App() {
         case 'view.snap':
           toggleSnap();
           return;
+        case 'floors.add':
+          void editFloor({ op: 'add' });
+          return;
+        case 'floors.manage':
+          if (!multiFloor) void editFloor({ op: 'add' });
+          else {
+            if (planView !== 'top' && planView !== '3d') setPlanView('top');
+            setFloorsOpen(true);
+          }
+          return;
+        case 'floors.up':
+          stepFloor(1);
+          return;
+        case 'floors.down':
+          stepFloor(-1);
+          return;
+        case 'floors.add-stairs':
+          void addFloorLink('stair');
+          return;
+        case 'floors.add-elevator':
+          void addFloorLink('elevator');
+          return;
         default:
           return;
       }
@@ -7749,6 +7934,11 @@ export function App() {
       popOutCalculator,
       reloadGear,
       darkMode,
+      editFloor,
+      multiFloor,
+      planView,
+      stepFloor,
+      addFloorLink,
     ],
   );
 
@@ -8035,6 +8225,64 @@ export function App() {
         if (!view) throw new Error('that saved view is damaged');
         seat.goToView(view);
         return { view: { id: view.id, name: view.name }, ...seat.report() };
+      }
+      case 'floors.switch': {
+        // Show and edit another floor (the floor stack does the same).
+        if (!scene) throw new Error('no plan is open');
+        await switchFloor(args.floor as string | number);
+        const next = await refreshFloors();
+        return { active: next.floors.find((f) => f.id === next.active)?.name ?? null };
+      }
+      case 'walk.set': {
+        // Walk mode in the 3D view (walk-view.ts): stand at eye height, walk,
+        // climb the stairs and ride the elevators between floors.
+        if (!scene) throw new Error('no plan is open');
+        const action = String(args.action ?? 'status');
+        const M3 = 0.00254; // plan units (tenths of an inch) to metres
+        const report = () => {
+          const w = seatControl.walk;
+          if (!w) return { walking: false, view3d: false };
+          const r = w.report() as Record<string, unknown>;
+          return { ...r, x: Number(r.x) / M3, y: Number(r.z) / M3, z: undefined };
+        };
+        const turning = typeof args.turnRightDeg === 'number' || typeof args.turnUpDeg === 'number';
+        if ((action === 'status' && !(turning && seatControl.walk?.active)) || (action === 'stop' && !seatControl.walk?.active)) return report();
+        if (action === 'stop') {
+          seatControl.walk?.exitRequest?.();
+          return report();
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.walk && seatControl.current?.ready()) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const walk = seatControl.walk;
+        if (!walk) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (seatControl.current?.seated) seatControl.current.exit();
+        const floorKey = args.floor as string | number | undefined;
+        const info = floorsInfo;
+        const floor = floorKey == null ? undefined : (findFloor(info.floors, floorKey) ?? undefined);
+        if (floorKey != null && !floor) throw new Error(`no floor called ${String(floorKey)}`);
+        if (!walk.active) walk.enter(floor?.id ?? info.active ?? null);
+        if (action === 'start' && typeof args.x === 'number' && typeof args.y === 'number') {
+          if (!walk.placeAt(args.x * M3, args.y * M3, floor?.id)) throw new Error('there is no floor to stand on there');
+        }
+        if (action === 'walk_to') {
+          if (typeof args.x !== 'number' || typeof args.y !== 'number') throw new Error('walk_to needs xFt and yFt');
+          const there = walk.walkTo(args.x * M3, args.y * M3);
+          const r = report();
+          return { ...r, arrived: there, ...(there ? {} : { note: 'stopped short: a wall, a drop or the edge of a floor is in the way' }) };
+        }
+        if (action === 'ride') {
+          if (!floor) throw new Error('ride needs a floor');
+          if (!walk.rideTo(floor.id)) throw new Error('stand inside an elevator that stops at that floor first');
+          const t0 = Date.now();
+          await new Promise((r) => setTimeout(r, 50));
+          while (walk.riding && Date.now() - t0 < 15000) await new Promise((r) => setTimeout(r, 100));
+        }
+        const right = typeof args.turnRightDeg === 'number' ? args.turnRightDeg : 0;
+        const up = typeof args.turnUpDeg === 'number' ? args.turnUpDeg : 0;
+        if (right || up) walk.turnBy((right * Math.PI) / 180, (up * Math.PI) / 180);
+        return report();
       }
       case 'seat.set': {
         // Seat view in the 3D view (seat-view.ts): sit in a chair and look
@@ -10868,6 +11116,23 @@ export function App() {
                 />
               )}
               <div className="plan-canvas-host">
+              {(planView === 'top' || planView === '3d') && doc && (
+                <FloorsControl
+                  info={floorsInfo}
+                  units={unitSystem}
+                  editable={!!doc.editable}
+                  selectionCount={selectedIds.length}
+                  open={floorsOpen}
+                  onOpenChange={setFloorsOpen}
+                  onActive={(id) => void switchFloor(id)}
+                  onAdd={() => void editFloor({ op: 'add' })}
+                  onUpdate={(id, patch) => void editFloor({ op: 'update', floor: id, ...patch })}
+                  onRemove={(id) => void editFloor({ op: 'remove', floor: id })}
+                  onAddLink={(kind) => void addFloorLink(kind)}
+                  onMoveSelection={(id) => void moveSelectionToFloor(id)}
+                  onArea={setFloorArea}
+                />
+              )}
               {placeOnParentId != null && (
                 <div className="place-on-banner" role="status">
                   <div className="place-on-banner-visual" aria-hidden>
@@ -11007,6 +11272,8 @@ export function App() {
                     snapStep={snapStep}
                     objectSnap={objectSnap}
                     elevations={elevations3d}
+                    floors={multiFloor ? floorsInfo : undefined}
+                    onFloor={(id) => void switchFloor(id)}
                     aims={aims3d}
                     onArrange={(mode) => void arrangeSelection(mode)}
                     onCable={async (kind, points) => {
@@ -11078,6 +11345,7 @@ export function App() {
                   units={unitSystem}
                   onSelect={setSelectedIds}
                   warningIds={spaceWarningIds}
+                  floors={multiFloor ? floorsInfo : undefined}
                   inventory={(inventory?.items ?? []).map((item) => ({
                     name: item.name,
                     view: item.view,
@@ -11118,7 +11386,8 @@ export function App() {
                         y: (minY + maxY) / 2,
                         width,
                         height,
-                        elevation: existing?.elevation ?? 0,
+                        elevation: elevations3d.get(id) ?? 0,
+                        floorBase: floorBase.get(id) ?? 0,
                       };
                       if (
                         !existing ||
@@ -11164,7 +11433,8 @@ export function App() {
               }}
               scene={doc.scene}
               visibleLayers={visible}
-              focusIds={isolationFocusIds}
+              floorArea={floorArea}
+              focusIds={floorFocusIds}
               paper={paper}
               showGrid={showGrid}
               objectSnap={objectSnap}

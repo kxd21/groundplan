@@ -832,6 +832,72 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'floors',
+    description:
+      'Floors (levels) for multi-level venues: a balcony, a mezzanine, a raised or sunken area, or a whole second ' +
+      'storey. A plan starts with one floor. "list" returns the floors (heightFt above the main floor, ceilingFt, ' +
+      'area), the active one, and every item on another floor or linking two. "add" makes a floor (name, heightFt; ' +
+      'the first add also makes "Floor 1" at 0) and switches to it; new items land on the active floor. "update" ' +
+      'renames or moves one (floor, name, heightFt, ceilingFt, area: part of the room only, wholeRoom: true resets ' +
+      'it). "remove" deletes a floor (its items move to the main floor). "switch" shows and edits a floor; the ' +
+      'others fade. "move_items" puts ids on a floor. "add_stairs" / "add_elevator" draw a staircase (7 in risers, ' +
+      '11 in treads, length from the height difference) or elevator linking from and to, at xFt/yFt, turned ' +
+      'rotationDeg like set_object (0: stairs climb toward +x, the right of the plan). "link" makes an item already drawn (id) a ' +
+      'stair or elevator between from and to; unlink: true undoes that. Floors are named or numbered from 1, lowest first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list', 'add', 'update', 'remove', 'switch', 'move_items', 'add_stairs', 'add_elevator', 'link'],
+        },
+        floor: { type: 'string', description: 'Floor name, id or number ("1" = lowest)' },
+        name: { type: 'string', description: 'add/update: floor name' },
+        heightFt: num('add/update: floor height above the main floor, feet (negative for a sunken area)'),
+        ceilingFt: num('update: clear height from this floor to its ceiling, feet'),
+        area: {
+          type: 'object',
+          description: 'add/update: the floor covers only this part of the room (feet from the top-left)',
+          properties: { xFt: { type: 'number' }, yFt: { type: 'number' }, widthFt: { type: 'number' }, depthFt: { type: 'number' } },
+        },
+        wholeRoom: { type: 'boolean', description: 'update: the floor covers the whole room again' },
+        ids: { type: 'array', items: { type: 'number' }, description: 'move_items: object ids' },
+        id: num('link: the object to link'),
+        kind: { type: 'string', enum: ['stair', 'elevator'], description: 'link: what the object is' },
+        from: { type: 'string', description: 'Lower floor for stairs/elevators (default: the main floor)' },
+        to: { type: 'string', description: 'Upper floor (default: the next floor up)' },
+        unlink: { type: 'boolean', description: 'link: make the object a plain item again' },
+        xFt: num('add_stairs/add_elevator: center, feet from the top-left of the room'),
+        yFt: num('add_stairs/add_elevator: center, feet from the top-left of the room'),
+        widthFt: num('Stair width (default 4) or elevator width (default 7), feet'),
+        lengthFt: num('Elevator depth (default 7), feet'),
+        rotationDeg: num('Turn, degrees, as set_object turns'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'walk_3d',
+    description:
+      'Walk through the plan in the 3D view at standing eye height, for showing how guests get between floors. ' +
+      '"start" stands on floor (default: the active one), at xFt/yFt when given. "walk_to" walks a straight line to ' +
+      'xFt/yFt, climbing any stairs on the way; arrived: false means a wall, a drop or a floor edge stopped it. ' +
+      '"ride" takes the elevator you stand in to floor. turnRightDeg/turnUpDeg turn the eye. "status" reports the ' +
+      'floor, position and elevator stops; "stop" goes back to the overview on the floor you reached.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['start', 'walk_to', 'ride', 'status', 'stop'] },
+        floor: { type: 'string', description: 'start/ride: floor name, id or number' },
+        xFt: num('Feet from the top-left of the room'),
+        yFt: num('Feet from the top-left of the room'),
+        turnRightDeg: num('Turn the eye right (negative: left), degrees'),
+        turnUpDeg: num('Tilt the eye up (negative: down), degrees'),
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'export_3d',
     description:
       'Write a client handout from the 3D view, without any dialog. what: "picture" (PNG of the 3D view as it is now, ' +

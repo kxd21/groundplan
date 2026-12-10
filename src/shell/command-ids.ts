@@ -110,6 +110,12 @@ export const COMMAND_IDS = [
   'view.panels-reset',
   'view.focus-layer-exit',
   'plan.reload-gear',
+  'floors.add',
+  'floors.manage',
+  'floors.up',
+  'floors.down',
+  'floors.add-stairs',
+  'floors.add-elevator',
 ] as const;
 
 export type CommandId = (typeof COMMAND_IDS)[number];
@@ -127,6 +133,12 @@ export interface CommandListEntry {
 
 /** Titles for IPC `command:list` — keep in sync with renderer COMMAND_CATALOG. */
 export const COMMAND_LIST: CommandListEntry[] = [
+  { id: 'floors.add', title: 'Add a floor', section: 'View' },
+  { id: 'floors.manage', title: 'Floors…', section: 'View' },
+  { id: 'floors.up', title: 'Floor up', section: 'View', shortcut: 'PgUp' },
+  { id: 'floors.down', title: 'Floor down', section: 'View', shortcut: 'PgDn' },
+  { id: 'floors.add-stairs', title: 'Add stairs between floors', section: 'View' },
+  { id: 'floors.add-elevator', title: 'Add elevator', section: 'View' },
   { id: 'palette.open', title: 'Command palette', section: 'Help', shortcut: '⌘K' },
   { id: 'plan.new', title: 'New plan', section: 'Plan', shortcut: '⌘N' },
   { id: 'plan.open', title: 'Open plan', section: 'Plan', shortcut: '⌘O' },
