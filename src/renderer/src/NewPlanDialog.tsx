@@ -1288,7 +1288,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                   <span>
                     {customRoom
                       ? 'Move corners, add or cut walls, round corners, or convert a wall to a true-radius curve from the Room panel.'
-                      : 'Move corners, add or remove plot lines, round individual corners, straighten arcs, or change a wall radius from the Room panel.'}
+                      : 'You can reshape it later in the Room panel.'}
                   </span>
                 </div>
               </aside>

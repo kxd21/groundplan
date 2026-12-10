@@ -4105,7 +4105,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
     if (interactive) {
       await dialog.showMessageBox({
         type: 'info',
-        message: 'Equipment catalog is up to date',
+        message: 'Gear catalog is up to date',
         detail: `Version ${check.status.installedVersion} · ${check.status.productCount} products.`,
         buttons: ['OK'],
       });
@@ -4121,7 +4121,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
     const size = `${(available.bytes / 1024 / 1024).toFixed(1)} MB`;
     const answer = await dialog.showMessageBox({
       type: available.urgent ? 'warning' : 'info',
-      message: `Equipment catalog ${available.version} is available`,
+      message: `Gear catalog ${available.version} is available`,
       detail:
         `${available.notes ? `${available.notes}\n\n` : ''}` +
         `You have ${check.status.installedVersion}. Download size: ${size} (${available.kind}).`,
@@ -4159,7 +4159,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
   if (interactive || !silent) {
     await dialog.showMessageBox({
       type: 'info',
-      message: `Equipment catalog ${applied.version} installed`,
+      message: `Gear catalog ${applied.version} installed`,
       detail: `Added ${applied.added}, updated ${applied.updated}, deprecated ${applied.deprecated}.`,
       buttons: ['OK'],
     });

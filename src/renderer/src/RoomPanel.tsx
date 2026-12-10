@@ -1025,7 +1025,7 @@ export default function RoomPanel({
       onInventoryChanged?.();
       onStatus(
         reply.seeded
-          ? `Loaded ${reply.items ?? 0} starter equipment items`
+          ? `Loaded ${reply.items ?? 0} starter gear items`
           : `Merged ${reply.toppedUp ?? 0} starter shapes into the library`,
       );
     } finally {
@@ -1046,7 +1046,7 @@ export default function RoomPanel({
           </optgroup>
         )}
         {library.length > 0 && (
-          <optgroup label="From the equipment library">
+          <optgroup label="From the gear library">
             {library.map((item) => (
               <option key={`lib:${item.name}`} value={item.name}>{item.name}</option>
             ))}
@@ -2385,7 +2385,7 @@ export default function RoomPanel({
               <div className="field seating-option-checks" style={{ justifyContent: 'center', gap: 8 }}>
                 <label
                   className="check"
-                  title="Tries each orientation and both stagger settings and keeps whichever seats the most. It never narrows the spacing you asked for — an optimum that quietly closed the aisles would be a fire risk, not a feature."
+                  title="Tries every direction and stagger, keeps the one that seats most. Never narrows your spacing."
                 >
                   <input
                     type="checkbox"
@@ -2712,7 +2712,7 @@ export default function RoomPanel({
           <p className="hint">
             {model.seatingSpine
               ? 'This plan remembers the seating layout. Update replaces the same chairs instead of stacking a second set.'
-              : 'The count above is what the room will actually take — seats outside walls, in columns, or on reserved floor are left out. Replace keeps one managed layout; Add section preserves existing banks.'}
+              : 'Count leaves out seats blocked by walls, columns or reserved floor. Add section keeps existing banks.'}
           </p>
         </div>
       </div>
@@ -2814,8 +2814,7 @@ export default function RoomPanel({
           </>
         )}
         <p className="hint">
-          The stage is drawn as one object whose outline shows every deck, so the layout is visible and it still moves
-          and counts as a single item. Its floor is taken out of the seating count.
+          The stage is one item showing every deck. Seats aren't counted on it.
         </p>
       </div>
 

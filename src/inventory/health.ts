@@ -86,7 +86,7 @@ export function inventoryHealth(inventory: Inventory): InventoryHealthReport {
   const seatingReady = hasPlaceableSeatingFurniture(inventory);
   const issues: string[] = [];
   if (inventory.items.length === 0) {
-    issues.push('The equipment library is empty — restore the starter pack to place shapes.');
+    issues.push('Gear library is empty. Restore the starter pack.');
   } else {
     if (!seatingReady) issues.push('Seating needs a plan-view chair and table with outlines.');
     if (missingOutline > 0) {

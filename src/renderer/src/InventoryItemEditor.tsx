@@ -349,7 +349,7 @@ export default function InventoryItemEditor({
         onClick={(e) => e.stopPropagation()}
       >
         <SheetHeader
-          eyebrow="Equipment library"
+          eyebrow="Gear library"
           title="Edit item"
           subtitle={item.name}
           mark={<IconEdit size={16} />}

@@ -372,8 +372,8 @@ export default function PlanFolderWorkspace({
                 <strong>{scope === 'missing' ? 'Missing file links' : 'Choose a folder'}</strong>
                 <p>
                   {scope === 'missing'
-                    ? 'These entries point at plans that moved or were renamed on disk. Removing a link only clears the membership. It never deletes a file.'
-                    : 'Folders are VenueDraft memberships, not disk directories. Edit details here, or select plans for batch filing. Original .rv4 files stay where they are.'}
+                    ? 'These plans were moved or renamed. Removing a link never deletes a file.'
+                    : 'Folders group plans in VenueDraft. Files stay where they are on disk.'}
                 </p>
                 {scope === 'missing' && (
                   <button

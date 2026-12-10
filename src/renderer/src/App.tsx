@@ -289,7 +289,7 @@ const LAYER_GROUPS: Array<{
   description: string;
 }> = [
   { id: 'structure', label: 'Plan structure', description: 'Room boundaries and zones' },
-  { id: 'content', label: 'Placed content', description: 'Equipment and free geometry' },
+  { id: 'content', label: 'Placed content', description: 'Gear and free geometry' },
   { id: 'markup', label: 'Markup', description: 'Measurements and text, each on its own layer' },
 ];
 
@@ -1545,7 +1545,7 @@ export function App() {
         : view === 'plan' && doc
         ? { path: doc.path, name: doc.name, dirty: doc.dirty || textEditDirty }
           : view === 'inventory'
-            ? { name: 'Equipment inventory', dirty: false }
+            ? { name: 'Gear inventory', dirty: false }
             : { name: 'VenueDraft', dirty: false };
     document.title = active.name === 'VenueDraft' ? active.name : `${active.name} — VenueDraft`;
     void api.setDocumentState(active);
@@ -2350,7 +2350,7 @@ export function App() {
       title: 'Remove plan folder?',
       message: `Remove “${target.name}” from VenueDraft?`,
       detail:
-        'Its subfolders will also be removed from this panel. Original plan files, Show links, dimensions, and other companion files will not be deleted or moved.',
+        'Its subfolders go too. No plan files are deleted or moved.',
       confirmLabel: 'Remove Folder',
       danger: true,
     });
@@ -10024,7 +10024,7 @@ export function App() {
                 </div>
               ) : planRailSource === 'equipment' ? (
                 <div className="equipment-panel">
-                  <div className="equipment-source-tabs" role="tablist" aria-label="Equipment source">
+                  <div className="equipment-source-tabs" role="tablist" aria-label="Gear source">
                     <button
                       type="button"
                       role="tab"
@@ -10406,8 +10406,7 @@ export function App() {
                 <Mark size={34} className="placeholder-mark" />
                 <h1>No gear list open</h1>
                 <p>
-                  Import the gear list your rental system prints — or start a blank list and type lines by hand /
-                  pull them from the company inventory.
+                  Import a gear list from your rental system, or start a blank one.
                 </p>
                 <div className="placeholder-actions">
                   <button className="btn-outline" onClick={importGear}>
@@ -11963,7 +11962,7 @@ export function App() {
             <>
               <div className="section">
                 <div className="section-title">
-                  <span>Equipment inventory</span>
+                  <span>Gear inventory</span>
                 </div>
                 <dl className="facts">
                   <div>
@@ -12038,8 +12037,7 @@ export function App() {
                   Import pack from USB / folder…
                 </button>
                 <p className="hint">
-                  Company inventory lives on this computer. To push new items to the shop, export a pack and import
-                  it on each machine. Upload… still works for PDFs, spreadsheets, and shape libraries.
+                  Inventory is stored on this computer. To share it, export a pack and import it on the other machine.
                 </p>
               </div>
 
@@ -12048,8 +12046,7 @@ export function App() {
                   <span>Sizes</span>
                 </div>
                 <p className="hint">
-                  A size in blue was set by you and is used exactly when placing. Anything else was guessed from
-                  the item name — click it to correct it once and it sticks.
+                  Blue sizes are yours. Others are guessed from the name. Click one to fix it.
                 </p>
               </div>
             </>
@@ -12478,8 +12475,7 @@ export function App() {
                   <div className="tool-group stack-pick-group stack-coach">
                     <span className="tool-label">What you’re pointing at</span>
                     <p className="hint">
-                      These pieces occupy the same spot on the plan. Top of the list is usually the
-                      smallest / nearest. Alt-click peels down the pile.
+                      Items stacked here, smallest first. Alt-click cycles through them.
                     </p>
                     <ol className="stack-pick-list stack-pick-ordered stack-hover-style-list">
                       {stackCandidates.map((item, index) => {
@@ -12932,8 +12928,7 @@ export function App() {
                           Chair facing
                         </span>
                         <p className="hint">
-                          Spins each selected piece on its own spot. Use this to straighten chairs —
-                          not “Turn group”, which swings the whole bank.
+                          Turns each item in place. Good for straightening chairs.
                         </p>
                         <div className="text-action-row selection-rotate-row">
                           <button
@@ -14296,7 +14291,7 @@ export function App() {
                   {organizedLayers.length === 0 && (
                     <div className="layer-no-results">
                       <strong>No matching layers</strong>
-                      <span>Try walls, equipment, dimensions, or geometry.</span>
+                      <span>Try walls, gear, dimensions or shapes.</span>
                     </div>
                   )}
                 </div>
@@ -14325,7 +14320,7 @@ export function App() {
                 <small>Inspector</small>
                 <strong>Ready when your plan is</strong>
               </div>
-              <p>Open or create a plan to edit selections, room settings, drawing tools, and layers here.</p>
+              <p>Open or create a plan to see its properties here.</p>
               <ul>
                 <li>Select an object to see exact controls</li>
                 <li>Choose a tool to see its active state</li>
@@ -14465,7 +14460,7 @@ export function App() {
               : 'No plan open'
             : view === 'gear'
               ? gear?.path ?? gear?.lists[gearIndex]?.title ?? 'No gear list open'
-              : `${inventory?.total ?? 0} equipment items · saved automatically`}
+              : `${inventory?.total ?? 0} gear items · saved automatically`}
         </span>
         <div className="spacer" />
         {view === 'plan' && doc && shellMode !== 'none' && (

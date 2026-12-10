@@ -44,7 +44,7 @@ const FEATURES = [
   {
     eyebrow: 'Flexible rooms',
     title: 'Start from the room',
-    body: 'New plan is room-first: pick a venue size and the matching kit lands with it. Custom rooms get a fitted kit after you close the outline.',
+    body: 'Pick a room size and a matching layout comes with it.',
     action: 'Choose New plan, pick Boardroom, Ballroom, or Concert, then tweak or print.',
     icon: <IconDrawPolygon size={25} />,
     companion: <IconEdit size={23} />,
@@ -68,7 +68,7 @@ const FEATURES = [
   {
     eyebrow: 'Detailed layouts',
     title: 'Plan seating in a focused workspace',
-    body: 'Compare layouts, tune clearances and aisles, place sections, and keep the drawing visible while you work.',
+    body: 'Compare layouts, tune aisles and place sections with the plan in view.',
     action: 'Open Seating planner from Setup, or stamp one bank under Stamp a seating bank.',
     icon: <IconChair size={25} />,
     companion: <IconLayers size={23} />,
