@@ -10,8 +10,8 @@ import type { Scene, ScenePrimitive } from '../src/format/scene.js';
 import * as THREE from 'three';
 
 import { Kit } from '../src/renderer/src/gear3d/kit.js';
-import { isMouseWheel, orbitBy, panBy, zoomAt } from '../src/renderer/src/plan3d-nav.js';
-import { chainDrape, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
+import { isMouseWheel, orbitBy, panBy, panGrab, zoomAt } from '../src/renderer/src/plan3d-nav.js';
+import { chainDrape, mergeCollinear, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
 import { buildGear, drapeSection, drapeScreen, gearKind, liftTop } from '../src/renderer/src/gear3d/recipes.js';
 import { drapeHeight, elevationProfile, materialLiftTop } from '../src/renderer/src/elevation-profiles.js';
 import { gearSize } from '../src/format/place.js';
@@ -444,6 +444,97 @@ assert.equal(throwRatio('Projector'), 1.5);
   assert.ok(genie.height >= 15 * FT - 1 && genie.height < 16 * FT, `genie elevation reaches the forks (${genie.height})`);
   const scissor = elevationProfile({ name: 'Scissor Lift', span: 70 * IN, across: 30 * IN, facing: 'front', trimHeight: 16 * FT });
   assert.ok(scissor.height < 10 * FT);
+}
+
+// Grab-pan: the floor point under the pointer stays under it, near or far.
+{
+  for (const [dist, height] of [[30, 12], [2, 0.8]] as const) {
+    const camera = new THREE.PerspectiveCamera(40, 1.5, 0.05, 2000);
+    camera.position.set(0, height, dist);
+    const controls = { target: new THREE.Vector3(0, 0, 0) };
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
+    const nav = { camera, controls: controls as never, request: () => {} };
+    const from = new THREE.Vector2(0.1, -0.3);
+    const to = new THREE.Vector2(0.35, -0.1);
+    const ray = new THREE.Raycaster();
+    const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    ray.setFromCamera(from, camera);
+    const grabbed = ray.ray.intersectPlane(floor, new THREE.Vector3())!;
+    assert.ok(panGrab(nav, from, to, 0));
+    camera.updateMatrixWorld();
+    ray.setFromCamera(to, camera);
+    const now = ray.ray.intersectPlane(floor, new THREE.Vector3())!;
+    assert.ok(now.distanceTo(grabbed) < 1e-6, `grabbed point stays under the pointer at ${dist} m`);
+  }
+}
+
+// Loose drape on one line (PMDE Amelia Island): overlapping sections and a
+// screen between them join into one run; a section drawn twice is dropped.
+{
+  const sec = (id: number, x0: number, x1: number, y = 2580) => ({ joints: [[x0, y], [x1, y + 10]] as Array<[number, number]>, ids: [id], names: ["P&D 12'"] });
+  const runs = mergeCollinear(
+    [sec(157, -2821, -1696), sec(187, -1948, -767), sec(201, 408, 1589), sec(215, 997, 2178), sec(172, 1872, 2997), sec(999, 1000, 1500)],
+    [{ x: -38, y: 2610, w: 1198 }],
+  );
+  assert.equal(runs.length, 1, 'one drape line');
+  assert.deepEqual(runs[0]!.ids, [157, 187, 201, 215, 172], 'in order, the duplicate dropped');
+  const j = runs[0]!.joints;
+  assert.equal(j.length, 6);
+  for (let i = 1; i < j.length; i++) assert.ok(j[i]![0] > j[i - 1]![0], 'joints run one way');
+  // Far apart with nothing between: separate lines.
+  assert.equal(mergeCollinear([sec(1, 0, 1200), sec(2, 3000, 4200)], []).length, 2);
+  // Parallel but a few feet apart: separate.
+  assert.equal(mergeCollinear([sec(1, 0, 1200), sec(2, 1300, 2500, 2580 + 600)], []).length, 2);
+}
+
+// Old Room Viewer names get the right models.
+{
+  const want: Array<[string, string]> = [
+    ['Speaker - EAW SB330e', 'subwoofer'],
+    ['Speaker - Meyer 650-R2', 'subwoofer'],
+    ['Speaker - EAW BH853F', 'subwoofer'],
+    ['Speaker - EAW KF850EF', 'speaker'],
+    ['Speaker - Single', 'speaker'],
+    ['Speaker Timer', 'flat-panel'],
+    ['Cyberlight', 'moving-light'],
+    ['Mac 600', 'moving-light'],
+    ['Follow Spot', 'ellipsoidal'],
+    ['Borderlight', 'light-batten'],
+    ['Bordelight', 'light-batten'],
+    ['Light Tree', 'light-tree'],
+    ['DLP 15SX - 2.0', 'projector'],
+    ['Sanyo 9000', 'projector'],
+    ['Microphone', 'mic-stand'],
+    ['SM 57', 'mic-stand'],
+    ["Tripod 8'x8'", 'screen'],
+    ["Oval 6'x5'", 'table-round'],
+    ['Genie Lift', 'lift'],
+    ["P&D 12'", 'drape'],
+    ["P&amp;D 12'", 'drape'],
+  ];
+  for (const [n, k] of want) assert.equal(gearKind(n), k, n);
+  // Elevation symbols, windows and outlets are not gear on the floor.
+  for (const n of ['Truss (SV)', 'S4 Leko (FV)', 'Box Truss (RV)', "Window - 5'", 'Outlet - Electric']) {
+    assert.equal(buildGear(new Kit(), { name: n, w: 0.5, d: 0.5 }), false, n);
+  }
+  // A KF850 stands on the floor, not raised on a tripod.
+  const kf = new Kit();
+  buildGear(kf, { name: 'Speaker - EAW KF850EF', w: 0.76, d: 0.66 });
+  assert.ok(kf.build().box.max.y < 1.4, 'ground-stacked');
+  // A hung leko sits below its clamp and aims down at the front.
+  const hung = new Kit();
+  buildGear(hung, { name: 'Leko Light', w: 0.43, d: 0.66, hung: true });
+  const hb = hung.build().box;
+  assert.ok(hb.max.y <= 0.001 && hb.min.y > -1, 'hangs under the pipe');
+}
+
+// A line array on a lift hangs from the arm and stays a metre clear of the floor.
+{
+  const k = new Kit();
+  buildGear(k, { name: 'Kiva II x8', w: 0.53, d: 0.33, mounted: true, mountTop: 15 * 0.3048 });
+  const b = k.build().box;
+  assert.ok(b.max.y <= 15 * 0.3048 && b.min.y >= 0.8, `flown from the arm (${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)})`);
 }
 
 console.log('gear3d tests passed');

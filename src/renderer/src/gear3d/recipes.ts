@@ -12,7 +12,7 @@
 
 import { UNITS_PER_INCH } from '../../../format/units.js';
 import type { Category } from '../../../inventory/classify.js';
-import { COLUMN_SPEAKER, LINE_ARRAY, SCISSOR_LIFT, columnSpeakerSize, drapeHeight, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
+import { COLUMN_SPEAKER, GROUND_STACK, LINE_ARRAY, SCISSOR_LIFT, columnSpeakerSize, drapeHeight, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
 import { FT, IN, Kit } from './kit.js';
 
 export type GearKind = Category | 'confidence-monitor' | 'rack' | 'stage-box' | 'mic-stand' | 'column' | 'plant' | 'scissor-lift' | 'generic';
@@ -24,7 +24,10 @@ const PLANT = /\bplants?\b|\btree\b(?!.*light)|\bficus\b|\bpalm\b|\bfloral\b|\bg
 
 const RACK = /\brack\b|\bamp\s*rack|\bshock\s*(mount|rack)|\bgator\b|\bskb\b/i;
 const STAGE_BOX = /\bstage\s*box|\bsnake\b|\bdante\s*box|\bi\/?o\s*box|\brio\d/i;
-const MIC_STAND = /\bmic(rophone)?\s*stand|\bboom\s*stand|\bboom\b/i;
+/** A Room Viewer elevation symbol: side, front or rear view. */
+export const VIEW_SYMBOL = /\((sv|fv|rv)\)\s*$/i;
+
+const MIC_STAND = /\bmic(rophone)?\s*stand|\bboom\s*stand|\bboom\b|^\s*microphone\s*$|\bsm\s?5[78]\b|\bbeta\s?5[78]/i;
 
 /** Soft seating for stage panels and lounges. */
 const LOUNGE = /\bsofa\b|\bcouch\b|love\s*seat|\bsettee\b|\blounge\b|\bclub\s*chair|\barm\s*chair|\boversize\s*chair/i;
@@ -46,6 +49,10 @@ export interface RecipeInput {
   ceiling?: number;
   /** Carried on a lift: drawn without its own stand or tripod. */
   mounted?: boolean;
+  /** Hung under a truss or pipe: drawn below its origin from a clamp, aimed down at the front. */
+  hung?: boolean;
+  /** For a line array flown from a lift: the height (m) of the lift's arm. */
+  mountTop?: number;
 }
 
 /** Height the name gives, in metres, or null. */
@@ -84,6 +91,10 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
     airwall(k, w, d, name);
     return true;
   }
+  // Room Viewer's side/front/rear-view symbols ("Truss (SV)", "S4 Leko (FV)")
+  // are elevation drawings placed on the plan, not gear on the floor; windows
+  // and outlets are drawn on the walls in plan only.
+  if (VIEW_SYMBOL.test(name) || /^\s*(window|outlet)\b/i.test(name)) return false;
   switch (kind) {
     case 'door':
       return false;
@@ -127,10 +138,15 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       micStand(k, w, d);
       return true;
     case 'speaker':
-      if (LINE_ARRAY.test(name)) lineArray(k, w, d, name, input.trim ?? 16 * FT);
+      if (LINE_ARRAY.test(name) && input.mounted && input.mountTop) liftedArray(k, w, d, name, input.mountTop);
+      else if (LINE_ARRAY.test(name)) lineArray(k, w, d, name, input.trim ?? 16 * FT);
       else if (COLUMN_SPEAKER.test(name)) columnSpeaker(k, w, d, name);
       else if (input.mounted) speakerCabinet(k, w, Math.max(Math.min(w, d) * 1.6, 20 * IN), d);
-      else speaker(k, w, d);
+      // Big boxes are ground-stacked on a low dolly, not put on a tripod.
+      else if (GROUND_STACK.test(name) || Math.max(w, d) >= 27 * IN) {
+        k.box(w * 0.95, 0.1, d * 0.95, { mat: 'matte:#222', r: 0.01 });
+        k.group({ at: [0, 0.1, 0] }, (k) => speakerCabinet(k, w, Math.max(Math.min(w, d) * 1.6, 30 * IN), d));
+      } else speaker(k, w, d);
       return true;
     case 'subwoofer':
       subwoofer(k, w, d);
@@ -146,18 +162,20 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       camera(k, w, d);
       return true;
     case 'moving-light':
-      movingLight(k, w, d);
+      if (input.hung) hungMover(k, w, d);
+      else movingLight(k, w, d);
       return true;
     case 'par-light':
     case 'ellipsoidal':
-      if (input.mounted) k.group({ at: [0, -6 * FT, 0] }, (k) => fixtureOnStand(k, w, d, kind === 'ellipsoidal', true));
+      if (input.hung) hungFixture(k, w, d, kind === 'ellipsoidal');
+      else if (input.mounted) k.group({ at: [0, -6 * FT, 0] }, (k) => fixtureOnStand(k, w, d, kind === 'ellipsoidal', true));
       else fixtureOnStand(k, w, d, kind === 'ellipsoidal');
       return true;
     case 'light-batten':
       batten(k, w, d);
       return true;
     case 'light-tree':
-      lightTree(k, w, d);
+      lightTree(k, w, d, !input.mounted);
       return true;
     case 'truss':
       truss(k, w, d, input.trim ?? 16 * FT, name, input.mounted);
@@ -172,7 +190,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       upright(k, heightFromName(name) ?? 8 * FT);
       return true;
     case 'lift':
-      materialLift(k, w, d, liftTop(name, input.trim ?? 16 * FT));
+      materialLift(k, w, d, liftTop(name, input.trim ?? 16 * FT), input.mounted);
       return true;
     case 'scissor-lift':
       lift(k, w, d);
@@ -640,6 +658,38 @@ function movingLight(k: Kit, w: number, d: number): void {
   });
 }
 
+/** A C-clamp on the pipe at the origin, with a yoke `drop` long below it. */
+function clampAndYoke(k: Kit, drop: number, span: number): void {
+  k.box(0.05, 0.07, 0.06, { at: [0, -0.07, 0], mat: 'metal:#2a2a2a', r: 0.005 });
+  k.rod([0, -0.07, 0], [0, -0.11, 0], 0.008, { mat: 'metal:#2a2a2a' });
+  k.rod([-span / 2, -0.11, 0], [span / 2, -0.11, 0], 0.008, { mat: 'metal:#2a2a2a' });
+  k.mirrorX((k) => k.rod([span / 2, -0.11, 0], [span / 2, -0.11 - drop, 0], 0.008, { mat: 'metal:#2a2a2a' }));
+}
+
+/** Leko or par hung under a truss: clamp, yoke, barrel tilted 45° down to the front. */
+function hungFixture(k: Kit, w: number, d: number, leko: boolean): void {
+  const len = Math.max(d, 0.15);
+  const r = Math.max(w * (leko ? 0.4 : 0.5), 0.05);
+  // Pivot low enough that the tilted barrel's back stays under the pipe.
+  const pivot = 0.13 + (len / 2 + r) * Math.SQRT1_2;
+  clampAndYoke(k, pivot - 0.11, r * 2 + 0.03);
+  k.group({ at: [0, -pivot, 0], rot: [45, 0, 0] }, (k) => {
+    k.group({ rot: [90, 0, 0] }, (k) => k.cyl(r, len, { at: [0, -len / 2, 0], mat: 'satin:black' }));
+    k.group({ at: [0, 0, len / 2 + 0.002], rot: [90, 0, 0] }, (k) => k.cyl(r * 0.85, 0.004, { mat: 'glow:lamp' }));
+  });
+}
+
+/** Moving head hung upside down under a truss: base on top, head below, aimed down to the front. */
+function hungMover(k: Kit, w: number, d: number): void {
+  k.box(0.06, 0.06, 0.06, { at: [0, -0.06, 0], mat: 'metal:#2a2a2a' }); // clamp
+  k.box(w, 0.18, d, { at: [0, -0.24, 0], mat: 'satin:black', r: 0.02 });
+  k.mirrorX((k) => k.box(0.04, 0.32, 0.1, { at: [w / 2 - 0.05, -0.56, 0], mat: 'satin:black', r: 0.01 }));
+  k.group({ at: [0, -0.5, 0], rot: [45, 0, 0] }, (k) => {
+    k.group({ rot: [90, 0, 0] }, (k) => k.cyl(0.13, 0.32, { at: [0, -0.16, 0], r2: 0.1, mat: 'satin:black' }));
+    k.group({ at: [0, 0, 0.165], rot: [90, 0, 0] }, (k) => k.cyl(0.1, 0.004, { mat: 'glow:lamp' }));
+  });
+}
+
 /** The plan draws the fixture body: its length is the barrel, its width the lens. */
 function fixtureOnStand(k: Kit, w: number, d: number, leko: boolean, noStand = false): void {
   const top = 6 * FT;
@@ -659,13 +709,13 @@ function batten(k: Kit, w: number, d: number): void {
   k.array(n, [long / n, 0, 0], (k) => k.box(long / n - 0.02, 0.004, 0.04, { at: [0, 0.08, 0.02], mat: 'glow:lamp', r: 0 }));
 }
 
-function lightTree(k: Kit, w: number, d: number): void {
+function lightTree(k: Kit, w: number, d: number, heads = true): void {
   const top = 9 * FT;
   // The plan draws the T-bar (its length across) and the stand's base.
   k.tripod(top, Math.max(Math.min(w, d), 0.5));
   const bar = w;
   k.rod([-bar / 2, top, 0], [bar / 2, top, 0], 0.02, { mat: 'metal:black' });
-  k.array(4, [bar / 4, 0, 0], (k) =>
+  if (heads) k.array(4, [bar / 4, 0, 0], (k) =>
     k.group({ at: [0, top - 0.25, 0.06], rot: [-25, 0, 0] }, (k) => {
       k.group({ rot: [90, 0, 0] }, (k) => k.cyl(0.08, 0.22, { at: [0, -0.11, 0], mat: 'satin:black' }));
       k.group({ at: [0, 0, 0.115], rot: [90, 0, 0] }, (k) => k.cyl(0.07, 0.004, { mat: 'glow:lamp' }));
@@ -754,7 +804,7 @@ export function liftTop(name: string, trim: number): number {
  * outrigger legs with levelling jacks spanning the plan footprint, and forks
  * at `top` that carry truss, a speaker or gear. Forks point to +z.
  */
-function materialLift(k: Kit, w: number, d: number, top: number): void {
+function materialLift(k: Kit, w: number, d: number, top: number, arm = false): void {
   const reachX = Math.max(w, 1.2) / 2;
   const reachZ = Math.max(d, 1.0) / 2;
   const base = 0.22;
@@ -771,6 +821,8 @@ function materialLift(k: Kit, w: number, d: number, top: number): void {
     k.rod([sx * 0.22, base - 0.04, sz * 0.18], [fx, 0.16, fz], 0.025, { mat: 'metal:#9aa0a6' });
     k.cyl(0.01, 0.3, { at: [fx, 0.02, fz], mat: 'metal:#9aa0a6' });
     k.cyl(0.04, 0.012, { at: [fx, 0, fz], mat: 'metal:#9aa0a6' });
+    // Diagonal brace from the mast to the leg, halfway out.
+    k.rod([sx * 0.08, base + 0.75, -0.06 + sz * 0.05], [sx * 0.22 + (fx - sx * 0.22) * 0.5, 0.2, sz * 0.18 + (fz - sz * 0.18) * 0.5], 0.012, { mat: 'metal:#9aa0a6' });
   }
   // Mast: an outer black section to about 6 ft, then nested sections to the forks.
   const outer = Math.min(6 * FT, top - 0.2);
@@ -788,7 +840,36 @@ function materialLift(k: Kit, w: number, d: number, top: number): void {
   k.rod([0.2, base + 0.9, -0.06], [0.24, base + 1.0, 0.06], 0.01, { mat: 'metal:silver' });
   // Carriage and forks at the top.
   k.box(0.5, 0.12, 0.08, { at: [0, top - 0.12, 0.04], mat: 'metal:#9aa0a6', r: 0.006 });
-  k.mirrorX((k) => k.box(0.06, 0.04, 0.75, { at: [0.18, top - 0.04, 0.42], mat: 'metal:#9aa0a6', r: 0.004 }));
+  if (arm) {
+    // Speaker bracket: a short arm off the front with a pickup bar, the top
+    // mast section run on above it (Genie Super Tower, Sumner).
+    k.box(0.08, 0.08, 0.55, { at: [0, top - 0.08, 0.3], mat: 'metal:black', r: 0.004 });
+    k.box(0.9, 0.05, 0.06, { at: [0, top - 0.1, 0.55], mat: 'metal:black', r: 0.004 }); // T-bar pickup
+    k.box(0.07, 0.5, 0.07, { at: [0, top, -0.01], mat: 'metal:black', r: 0.004 });
+  } else k.mirrorX((k) => k.box(0.06, 0.04, 0.75, { at: [0.18, top - 0.04, 0.42], mat: 'metal:#9aa0a6', r: 0.004 }));
+}
+
+/**
+ * Line array flown from a lift's speaker arm: rigging frame just under the
+ * arm, boxes curling down in a J, about a metre clear of the floor at most.
+ */
+function liftedArray(k: Kit, w: number, d: number, name: string, armTop: number): void {
+  const u = IN / UNITS_PER_INCH;
+  const a = lineArrayHang(w / u, d / u, name, armTop / u);
+  const boxH = a.boxH * u;
+  const top = armTop - 0.14;
+  const boxes = Math.max(1, Math.min(a.boxes, Math.floor((top - 0.9) / boxH)));
+  k.box(w + 0.04, 0.04, d + 0.04, { at: [0, top, 0], mat: 'metal:black', r: 0.004 });
+  k.rod([0, top + 0.04, 0], [0, armTop - 0.1, 0], 0.01, { mat: 'metal:black' });
+  const hang = (k: Kit, i: number): void => {
+    if (i >= boxes) return;
+    k.group({ rot: [a.splay[i]!, 0, 0] }, (k) => {
+      k.box(w, boxH - 0.006, d, { at: [0, -boxH, 0], mat: 'satin:black', r: 0.006 });
+      k.box(w - 0.02, boxH - 0.026, 0.004, { at: [0, -boxH + 0.01, d / 2], mat: 'matte:#26282b', r: 0.002 });
+      k.group({ at: [0, -boxH, 0] }, (k) => hang(k, i + 1));
+    });
+  };
+  k.group({ at: [0, top, 0] }, (k) => hang(k, 0));
 }
 
 /** Scissor lift (Genie GS-1930 style): wheeled base, scissor stack, railed deck. */

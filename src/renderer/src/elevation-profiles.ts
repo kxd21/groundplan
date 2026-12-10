@@ -273,11 +273,24 @@ function aspectFor(name: string): number {
  * "Stage 24' x 12' x 24\"" a riser), so those get a second look here.
  */
 export function elevationCategory(name: string): Category {
+  // Speaker models the inventory calls plain speakers. Subs by model: EAW SB,
+  // Meyer 650/700/500/600 HP/R2, EAW BH bass horns.
+  if (SUB_MODEL.test(name)) return 'subwoofer';
+  // A countdown timer for presenters, not a loudspeaker.
+  if (/\btimer\b|\bclock\b/i.test(name)) return 'flat-panel';
   const { category } = classify(name);
   if (category !== 'not-drawn') return category;
   if (/\bstandard\s+18|\bchairs?\b|\bstool\b|\bbanquet chair|\bchiavari/i.test(name)) return 'chair';
+  // "P&D 12'" (pipe and drape), as Scott's plans name it; RV text can carry "&amp;".
+  if (/\bp\s*(&|&amp;|and|n)\s*d\b|\bpipe\s*(&|&amp;|and|n)\s*drape/i.test(name)) return 'drape';
   if (/\bstage\b|\briser\b|\bdeck\b|\bplatform\b/i.test(name)) return 'riser';
-  if (/projector|\bbarco\b|\bchristie\b|\bpanasonic pt|\bepson\b|\blumens?\b/i.test(name)) return 'projector';
+  if (/projector|\bbarco\b|\bchristie\b|\bpanasonic pt|\bepson\b|\blumens?\b|\bdlp\b|\bsanyo\b|\beiki\b|\bplc-/i.test(name)) return 'projector';
+  // Old Room Viewer lighting names.
+  if (/cyberlight|\bvl\s?\d|\bmac\s?\d{3}/i.test(name)) return 'moving-light';
+  if (/follow\s*-?spot|\bspot\s*light\b/i.test(name)) return 'ellipsoidal';
+  if (/borde?r?\s*light/i.test(name)) return 'light-batten';
+  if (/\btripod\s+\d/i.test(name)) return 'screen'; // tripod screen "Tripod 8'x8'"
+  if (/\boval\b/i.test(name)) return 'table-round';
   if (/\bscreen\b|fast.?fold/i.test(name)) return 'screen';
   if (/\b(monitor|tv|display|lcd|led wall)\b/i.test(name)) return 'flat-panel';
   if (/\bsub(woofer)?\b/i.test(name)) return 'subwoofer';
@@ -286,6 +299,14 @@ export function elevationCategory(name: string): Category {
   if (/\btable\b|\bbuffet\b|\bbar\b/i.test(name)) return 'table-rect';
   return category;
 }
+
+export const SUB_MODEL = /\bsb\s?-?\d{3,4}|\bbh\s?-?\d{3}|\b[5-7][05]0-?(r2|hp|p)\b|\b1100-?lfc\b|\bsub\s?-?\d{2,3}\b|\bsubwoofer\b/i;
+
+/**
+ * Large-format boxes (EAW KF850, Meyer MSL-4, big footprints) are stacked on
+ * the floor or a sub, never on a tripod.
+ */
+export const GROUND_STACK = /\bkf\s?-?[789]\d{2}|\bmsl-?[456]\b|\bcqe?-?[12]\b|\bkf\s?-?\d{3}/i;
 
 /** Column-array PA (RCF EVOX and the like): a sub with a slim column on a spacer pole. */
 export const COLUMN_SPEAKER = /\bevox\b|\bcolumn\s*(array|speaker|pa)\b|\bl1\b|\bmaui\b|\bcbt\b|\bstick\s*speaker/i;
@@ -304,7 +325,6 @@ export function columnSpeakerSize(span: number, across: number, given?: number |
   return { subH, colW, colBottom, colTop };
 }
 
-/** Line-array PA (L-Acoustics Kiva, K2, Kara, VTX…): a curved hang of flat boxes. */
 /**
  * Scissor and personnel lifts carry people. Everything else Room Viewer files
  * call a lift ("Genie Lift", Superlift, Sumner, material lift) is a material
@@ -317,6 +337,7 @@ export function materialLiftTop(name: string, trim: number): number {
   return nameHeight(name) ?? Math.max(trim - 12 * IN, 6 * FT);
 }
 
+/** Line-array PA (L-Acoustics Kiva, K2, Kara, VTX…): a curved hang of flat boxes. */
 export const LINE_ARRAY = /\bkiva\b|\bkara\b|\bk[123]\b|\bvtx\b|\bleopard\b|\bhdl\b|line\s*array/i;
 
 /**
@@ -703,6 +724,12 @@ export function elevationProfile(input: ProfileInput): Profile {
       const h = given ?? Math.max(w * 1.6, 20 * IN);
       if (input.mounted) {
         ops.push(...speakerBox(mid - w / 2, mid + w / 2, 0, h, facing));
+        break;
+      }
+      if (GROUND_STACK.test(name) || Math.max(span, across) >= 27 * IN) {
+        const bh = given ?? Math.max(Math.min(span, across) * 1.6, 30 * IN);
+        ops.push(rect(mid - w / 2, 0, mid + w / 2, 4 * IN, 'sheet')); // dolly
+        ops.push(...speakerBox(mid - w / 2, mid + w / 2, 4 * IN, 4 * IN + bh, facing));
         break;
       }
       const bottom = 60 * IN - h * 0.3;
