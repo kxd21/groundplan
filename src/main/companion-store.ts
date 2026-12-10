@@ -23,6 +23,7 @@ import {
   createCompanion,
   fingerprint,
   parseCompanion,
+  WORLD3D,
   type CompanionDocument,
   type Freshness,
 } from '../format/companion.js';
@@ -126,6 +127,9 @@ export async function saveCompanion(
 ): Promise<void> {
   const path = companionPathFor(planPath);
   const next: CompanionDocument = { ...companion, plan: fingerprint(body) };
+  // Saved 3D views and pins are always written in today's 3D world.
+  if (next.savedViews?.length || next.seatPins?.length) next.world3d = WORLD3D;
+  else delete next.world3d;
   await atomicWriteJson(path, next, {
     backupPath: existsSync(path) ? `${path}.bak` : undefined,
   });
