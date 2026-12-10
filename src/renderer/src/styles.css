@@ -21544,4 +21544,16 @@ svg.add-item-preview {
 .ai-other-text strong { font-size: 13px; }
 .ai-other-text small { font-size: 12px; color: var(--ai-ink-2); }
 .ai-other-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ai-asks { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--ai-line); }
+.ai-asks strong { font-size: 13px; }
+.ai-asks ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ai-asks li { display: flex; align-items: center; gap: 10px; justify-content: space-between; }
+.ai-asks q { font-size: 12px; line-height: 1.45; color: var(--ai-ink-2); quotes: '\201C' '\201D'; }
+.ai-cloud { padding-top: 14px; border-top: 1px solid var(--ai-line); font-size: 12px; color: var(--ai-ink-2); }
+.ai-cloud summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ai-ink); }
+.ai-cloud summary:focus-visible { outline: 2px solid var(--gp-accent, #0a84ff); outline-offset: 2px; border-radius: 4px; }
+.ai-cloud p { margin: 8px 0; line-height: 1.45; }
+.ai-cloud ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ai-cloud li { display: grid; gap: 1px; }
+.ai-cloud li strong { font-size: 12px; color: var(--ai-ink); }
 @media (prefers-reduced-motion: reduce) { .ai-progress-fill, .ai-step { transition: none; } }
