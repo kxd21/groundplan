@@ -165,7 +165,9 @@ const MODELS: Array<[RegExp, Category, string]> = [
   [/\b(plasma|lcd|led|oled|qled)?\s*\b(tv|television|flat ?panel|display|monitor)\b/i, 'flat-panel', 'flat panel display'],
 
   // Structure and staging.
-  [/\btruss\b.*\b(tower|tree)\b/i, 'truss', 'truss tower'],
+  // A truss or pipe "tree" is a lighting tree built from truss or Schedule 40 pipe.
+  [/\b(truss|pipe|boom)\b.*\btree\b|\btree\b.*\b(truss|pipe)\b/i, 'light-tree', 'lighting tree'],
+  [/\btruss\b.*\btower\b/i, 'truss', 'truss tower'],
   [/\bbox truss\b|\btruss\b.*\b\d+\s*['"]|circle truss|triangle truss|global truss/i, 'truss', 'truss'],
   [/\btruss (base|base plate)\b|\bbase plate\b/i, 'truss-base', 'truss base plate'],
   [/\b(stage deck|stage riser|riser|platform|staging)\b/i, 'riser', 'stage deck / riser'],

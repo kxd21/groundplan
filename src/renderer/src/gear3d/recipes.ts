@@ -12,8 +12,10 @@
 
 import { UNITS_PER_INCH } from '../../../format/units.js';
 import type { Category } from '../../../inventory/classify.js';
-import { COLUMN_SPEAKER, GROUND_STACK, LINE_ARRAY, SCISSOR_LIFT, columnSpeakerSize, drapeHeight, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
+import { COLUMN_SPEAKER, GROUND_STACK, LINE_ARRAY, SCISSOR_LIFT, columnSpeakerSize, drapeHeight, elevationCategory, lightTreeStyle, lightTreeTop, lineArrayHang, nameHeight } from '../elevation-profiles.js';
 import { FT, IN, Kit } from './kit.js';
+
+const DEG = Math.PI / 180;
 
 export type GearKind = Category | 'confidence-monitor' | 'rack' | 'stage-box' | 'mic-stand' | 'column' | 'plant' | 'scissor-lift' | 'generic';
 
@@ -56,6 +58,8 @@ export interface RecipeInput {
   mounted?: boolean;
   /** Hung under a truss or pipe: drawn below its origin from a clamp, aimed down at the front. */
   hung?: boolean;
+  /** How far a hung light tips down, degrees (45 under truss, 20 on a lighting tree). */
+  tilt?: number;
   /** For a line array flown from a lift: the height (m) of the lift's arm. */
   mountTop?: number;
 }
@@ -71,7 +75,7 @@ export function gearKind(name: string): GearKind {
   if (LOUNGE.test(name)) return 'chair';
   if (SCISSOR_LIFT.test(name)) return 'scissor-lift';
   if (BUILDING_COLUMN.test(name) && !COLUMN_SPEAKER.test(name)) return 'column';
-  if (PLANT.test(name) && !/\blight/i.test(name)) return 'plant';
+  if (PLANT.test(name) && !/\blight|\btruss\b|\bpipe\b|\bboom\b/i.test(name)) return 'plant';
   if (LINE_ARRAY.test(name) || COLUMN_SPEAKER.test(name)) return 'speaker';
   if (STAGE_BOX.test(name)) return 'stage-box';
   if (MIC_STAND.test(name)) return 'mic-stand';
@@ -172,7 +176,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       return true;
     case 'par-light':
     case 'ellipsoidal':
-      if (input.hung) hungFixture(k, w, d, kind === 'ellipsoidal');
+      if (input.hung) hungFixture(k, w, d, kind === 'ellipsoidal', input.tilt ?? 45);
       else if (input.mounted) k.group({ at: [0, -6 * FT, 0] }, (k) => fixtureOnStand(k, w, d, kind === 'ellipsoidal', true));
       else fixtureOnStand(k, w, d, kind === 'ellipsoidal');
       return true;
@@ -180,7 +184,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       batten(k, w, d);
       return true;
     case 'light-tree':
-      lightTree(k, w, d, !input.mounted);
+      lightTree(k, name, w, d, !input.mounted);
       return true;
     case 'truss':
       truss(k, w, d, input.trim ?? 16 * FT, name, input.mounted);
@@ -676,16 +680,33 @@ function clampAndYoke(k: Kit, drop: number, span: number): void {
   k.mirrorX((k) => k.rod([span / 2, -0.11, 0], [span / 2, -0.11 - drop, 0], 0.008, { mat: 'metal:#2a2a2a' }));
 }
 
-/** Leko or par hung under a truss: clamp, yoke, barrel tilted 45° down to the front. */
-function hungFixture(k: Kit, w: number, d: number, leko: boolean): void {
+/** A Source Four-style ellipsoidal along +z, centred: lamp cap, reflector, shutters, lens tube, gel frame. */
+function lekoBody(k: Kit, len: number, r: number): void {
+  const z0 = -len / 2;
+  k.group({ rot: [90, 0, 0] }, (k) => {
+    k.cyl(r * 0.5, len * 0.12, { at: [0, z0, 0], mat: 'satin:black' });
+    k.cyl(r * 0.7, len * 0.28, { at: [0, z0 + len * 0.12, 0], r2: r, mat: 'satin:black' });
+    k.box(r * 1.9, len * 0.12, r * 1.9, { at: [0, z0 + len * 0.4, 0], mat: 'satin:black', r: 0.006 });
+    k.cyl(r * 0.72, len * 0.4, { at: [0, z0 + len * 0.52, 0], mat: 'satin:black' });
+    k.box(r * 1.6, 0.012, r * 1.6, { at: [0, z0 + len * 0.92, 0], mat: 'metal:#2a2a2a', r: 0.002 });
+    k.cyl(r * 0.62, 0.004, { at: [0, len / 2 - 0.004, 0], mat: 'glow:lamp' });
+  });
+}
+
+/** Leko or par hung under a pipe or truss: clamp, yoke, barrel tilted `tilt`° down to the front. */
+function hungFixture(k: Kit, w: number, d: number, leko: boolean, tilt = 45): void {
   const len = Math.max(d, 0.15);
   const r = Math.max(w * (leko ? 0.4 : 0.5), 0.05);
+  const a = tilt * DEG;
   // Pivot low enough that the tilted barrel's back stays under the pipe.
-  const pivot = 0.13 + (len / 2 + r) * Math.SQRT1_2;
+  const pivot = 0.13 + (len / 2) * Math.sin(a) + r * Math.cos(a);
   clampAndYoke(k, pivot - 0.11, r * 2 + 0.03);
-  k.group({ at: [0, -pivot, 0], rot: [45, 0, 0] }, (k) => {
-    k.group({ rot: [90, 0, 0] }, (k) => k.cyl(r, len, { at: [0, -len / 2, 0], mat: 'satin:black' }));
-    k.group({ at: [0, 0, len / 2 + 0.002], rot: [90, 0, 0] }, (k) => k.cyl(r * 0.85, 0.004, { mat: 'glow:lamp' }));
+  k.group({ at: [0, -pivot, 0], rot: [tilt, 0, 0] }, (k) => {
+    if (leko) lekoBody(k, len, r);
+    else {
+      k.group({ rot: [90, 0, 0] }, (k) => k.cyl(r, len, { at: [0, -len / 2, 0], mat: 'satin:black' }));
+      k.group({ at: [0, 0, len / 2 + 0.002], rot: [90, 0, 0] }, (k) => k.cyl(r * 0.85, 0.004, { mat: 'glow:lamp' }));
+    }
   });
 }
 
@@ -719,18 +740,99 @@ function batten(k: Kit, w: number, d: number): void {
   k.array(n, [long / n, 0, 0], (k) => k.box(long / n - 0.02, 0.004, 0.04, { at: [0, 0.08, 0.02], mat: 'glow:lamp', r: 0 }));
 }
 
-function lightTree(k: Kit, w: number, d: number, heads = true): void {
-  const top = 9 * FT;
-  // The plan draws the T-bar (its length across) and the stand's base.
-  k.tripod(top, Math.max(Math.min(w, d), 0.5));
-  const bar = w;
-  k.rod([-bar / 2, top, 0], [bar / 2, top, 0], 0.02, { mat: 'metal:black' });
-  if (heads) k.array(4, [bar / 4, 0, 0], (k) =>
-    k.group({ at: [0, top - 0.25, 0.06], rot: [-25, 0, 0] }, (k) => {
-      k.group({ rot: [90, 0, 0] }, (k) => k.cyl(0.08, 0.22, { at: [0, -0.11, 0], mat: 'satin:black' }));
-      k.group({ at: [0, 0, 0.115], rot: [90, 0, 0] }, (k) => k.cyl(0.07, 0.004, { mat: 'glow:lamp' }));
-    }),
-  );
+/** Underside of a lighting tree's top crossbar (m), where lights clamp on. */
+export function treeBarUnder(name: string): number {
+  const top = (lightTreeTop(name) / UNITS_PER_INCH) * IN;
+  return top - (lightTreeStyle(name) === 'crank' ? 0.04 : 0.024);
+}
+
+/** A lighting tree's crossbar length (m): the plan's width, within reason. */
+export function treeBarLength(w: number): number {
+  return Math.min(Math.max(w, 0.9), 2.4);
+}
+
+/** Lekos hung in a row under a bar whose underside is at `under`, aimed a little down to the front. */
+function lekoRow(k: Kit, n: number, span: number, under: number): void {
+  k.array(n, [n > 1 ? span / (n - 1) : 0, 0, 0], (k) => k.group({ at: [0, under, 0] }, (k) => hungFixture(k, 0.24, 0.55, true, 20)));
+}
+
+/**
+ * A lighting tree, as built on site: a crank-up stand (square telescoping
+ * mast, winch and crank, three outriggers), a 12" box truss on a base plate,
+ * or Schedule 40 pipe on a round base. A crossbar across the top carries the
+ * lights, which hang under it on yokes. With the plan's own lights on it
+ * (`heads` false) the tree draws none of its own.
+ */
+function lightTree(k: Kit, name: string, w: number, d: number, heads = true): void {
+  const style = lightTreeStyle(name);
+  const top = (lightTreeTop(name) / UNITS_PER_INCH) * IN;
+  const under = treeBarUnder(name);
+  const bar = treeBarLength(w);
+  const lights = Math.max(2, Math.min(4, Math.floor(bar / 0.28)));
+  if (style === 'crank') {
+    // Three outriggers with screw-jack pads.
+    const reach = Math.min(Math.max(Math.min(w, d), 1.5), 2) / 2;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 120 + 60) * DEG;
+      const foot: [number, number, number] = [Math.sin(a) * reach, 0.07, Math.cos(a) * reach];
+      k.rod([0, 0.32, 0], foot, 0.02, { mat: 'satin:black' });
+      k.rod([0, 0.62, 0], [foot[0] * 0.5, 0.2, foot[2] * 0.5], 0.012, { mat: 'satin:black' });
+      k.cyl(0.008, 0.07, { at: foot, mat: 'metal:silver' });
+      k.cyl(0.035, 0.012, { at: [foot[0], 0, foot[2]], mat: 'rubber:black' });
+    }
+    k.box(0.13, 0.42, 0.13, { at: [0, 0.22, 0], mat: 'satin:black' });
+    // Square telescoping mast in three sections, each with a collar.
+    const sections: Array<[number, number, number]> = [
+      [0.09, 0.6, top * 0.5],
+      [0.074, top * 0.46, top * 0.78],
+      [0.058, top * 0.74, top - 0.04],
+    ];
+    for (const [size, y0, y1] of sections) {
+      k.box(size, y1 - y0, size, { at: [0, y0, 0], mat: 'metal:aluminium', r: 0.004 });
+      k.box(size + 0.02, 0.05, size + 0.02, { at: [0, y1 - 0.05, 0], mat: 'satin:black', r: 0.004 });
+    }
+    // Winch with drum and crank on the side, and its cable up the mast.
+    k.box(0.1, 0.18, 0.16, { at: [0.1, 0.78, 0], mat: 'satin:black' });
+    k.group({ at: [0.1, 0.9, 0.0], rot: [0, 0, 90] }, (k) => k.cyl(0.045, 0.12, { at: [0, -0.06, 0], mat: 'metal:silver' }));
+    k.rod([0.16, 0.86, 0.05], [0.26, 0.86, 0.05], 0.009, { mat: 'metal:silver' });
+    k.rod([0.26, 0.86, 0.05], [0.26, 0.74, 0.12], 0.008, { mat: 'metal:silver' });
+    k.group({ at: [0.26, 0.74, 0.12], rot: [0, 0, 90] }, (k) => k.cyl(0.015, 0.08, { at: [0, -0.04, 0], mat: 'rubber:black' }));
+    k.rod([0.06, 0.95, 0], [0.04, top * 0.5, 0], 0.003, { mat: 'metal:silver' });
+    // Tee on top and a square crossbar.
+    k.box(0.08, 0.1, 0.08, { at: [0, top - 0.1, 0], mat: 'satin:black' });
+    k.box(bar, 0.04, 0.04, { at: [0, under, 0], mat: 'satin:black', r: 0.004 });
+  } else if (style === 'truss') {
+    // 12" box truss stood on a steel base plate, a pipe crossbar on top.
+    const size = 12 * IN;
+    const half = size / 2 - 0.025;
+    k.box(0.76, 0.012, 0.76, { mat: 'metal:#3a3d42', r: 0.003 });
+    k.box(size + 0.06, 0.012, size + 0.06, { at: [0, top - 0.06, 0], mat: 'metal:#3a3d42', r: 0.003 });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.rod([sx * half, 0.012, sz * half], [sx * half, top - 0.06, sz * half], 0.024, { mat: 'metal:aluminium' });
+    const bays = Math.max(1, Math.round(top / size));
+    for (let i = 0; i < bays; i++) {
+      const y0 = 0.012 + ((top - 0.07) * i) / bays;
+      const y1 = 0.012 + ((top - 0.07) * (i + 1)) / bays;
+      k.rod([-half, y0, half], [half, y1, half], 0.01, { mat: 'metal:aluminium' });
+      k.rod([half, y0, -half], [-half, y1, -half], 0.01, { mat: 'metal:aluminium' });
+      k.rod([half, y0, half], [half, y1, -half], 0.01, { mat: 'metal:aluminium' });
+      k.rod([-half, y0, -half], [-half, y1, half], 0.01, { mat: 'metal:aluminium' });
+    }
+    k.cyl(0.024, 0.08, { at: [0, top - 0.05, 0], mat: 'metal:silver' });
+    k.rod([-bar / 2, top, 0], [bar / 2, top, 0], 0.024, { mat: 'metal:silver' });
+    k.box(0.06, 0.06, 0.06, { at: [0, top - 0.03, 0], mat: 'satin:black' });
+  } else {
+    // Schedule 40 pipe (1.9" outside) on a round steel base, with two crossbars.
+    k.cyl(0.3, 0.03, { mat: 'satin:black', seg: 32 });
+    k.cyl(0.06, 0.06, { at: [0, 0.03, 0], mat: 'satin:black' });
+    k.cyl(0.024, top + 0.06, { at: [0, 0.03, 0], mat: 'metal:silver' });
+    for (const y of [top, top - 0.75]) {
+      k.rod([-bar / 2, y, 0], [bar / 2, y, 0], 0.024, { mat: 'metal:silver' });
+      k.box(0.06, 0.07, 0.07, { at: [0, y - 0.035, 0], mat: 'satin:black' });
+    }
+  }
+  if (!heads) return;
+  lekoRow(k, lights, bar * 0.8, under);
+  if (style === 'pipe') lekoRow(k, 2, bar * 0.6, under - 0.75);
 }
 
 /** Box truss: four chords with zig-zag webbing, flown along its long side. */

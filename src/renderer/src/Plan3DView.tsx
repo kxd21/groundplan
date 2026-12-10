@@ -33,7 +33,7 @@ import { formatLength, parseLength, UNITS_PER_INCH, type UnitSystem } from '../.
 import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
-import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
+import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, treeBarLength, treeBarUnder, trussSize } from './gear3d/recipes.js';
 import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
 import { SeatViewHud } from './SeatViewHud.js';
 import { MAX_SAVED_VIEWS, newViewId, nextViewName, type SavedView } from '../../format/saved-views.js';
@@ -171,8 +171,8 @@ function facingAngle(it: Item3D): number {
   return Math.atan2(Math.cos(it.facing), Math.sin(it.facing));
 }
 
-/** How an item is held: on its own stand, on a lift or tree ('m'), or hung under truss ('h'). */
-type Mount = '' | 'm' | 'h';
+/** How an item is held: on its own stand, on a lift ('m'), hung under truss ('h') or under a lighting tree's crossbar ('t'). */
+type Mount = '' | 'm' | 'h' | 't';
 
 function modelKey(it: Item3D, mount: Mount): string {
   if (it.kind === 'generic') return `generic#${it.id}`;
@@ -197,7 +197,9 @@ function buildModel(it: Item3D, trim: number, ceiling: number, mount: Mount = ''
     trim,
     ceiling,
     mounted: mount === 'm',
-    hung: mount === 'h',
+    hung: mount === 'h' || mount === 't',
+    // A tree's lights throw across the room, so they tip down less than truss lights.
+    tilt: mount === 't' ? 20 : 45,
     mountTop,
     // Outline in the item's own frame (undo the facing turn).
     outline: it.outline.map(([x, y]) => {
@@ -489,8 +491,9 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     });
   }
   // Lights drawn over a truss hang under it, aimed down at the stage; lights
-  // on a light tree sit on its bar. Others stay on their own stands.
+  // on a lighting tree hang under its crossbar. Others stay on their own stands.
   const hung = new Map<number, number>();
+  const onTree = new Set<number>();
   /** Light trees that carry the plan's own fixtures, so draw none of their own. */
   const dressed = new Set<number>();
   const trees = visible.filter((it) => it.kind === 'light-tree');
@@ -508,7 +511,9 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     }
     const tree = trees.find((t) => t.id !== it.id && rectsTouch(t, it, 6 * UNITS_PER_INCH));
     if (tree) {
-      onLift.set(it.id, 8.5 * FT);
+      hung.set(it.id, treeBarUnder(tree.name));
+      onTree.add(it.id);
+      onLift.delete(it.id);
       dressed.add(tree.id);
     }
   }
@@ -528,7 +533,16 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
         under: true,
       };
     }),
-    ...trees.map((t): Hanger => ({ kind: 'tree', x: t.x, y: t.y, ux: 1, uy: 0, half: 0, bar: 8.5 * FT, under: false })),
+    ...trees.map((t): Hanger => ({
+      kind: 'tree',
+      x: t.x,
+      y: t.y,
+      ux: Math.cos(t.facing + Math.PI / 2),
+      uy: Math.sin(t.facing + Math.PI / 2),
+      half: (treeBarLength(t.w * M) / M) * 0.45,
+      bar: treeBarUnder(t.name),
+      under: true,
+    })),
   ];
   const fixtures = new Set(visible.filter((it) => FIXTURE.has(it.kind)).map((it) => it.id));
   const names = new Map(visible.map((it) => [it.id, it.name] as const));
@@ -538,7 +552,7 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
   const exits = visible
     .filter((it) => it.kind === 'door')
     .map((it) => ({ id: it.id, x: it.x, y: it.y, facing: it.facing, w: it.w + clear, d: it.d + clear }));
-  const mountOf = (it: Item3D): Mount => (hung.has(it.id) ? 'h' : onLift.has(it.id) || dressed.has(it.id) || flown.has(it.id) || armed.has(it.id) ? 'm' : '');
+  const mountOf = (it: Item3D): Mount => (onTree.has(it.id) ? 't' : hung.has(it.id) ? 'h' : onLift.has(it.id) || dressed.has(it.id) || flown.has(it.id) || armed.has(it.id) ? 'm' : '');
   const deckUnder = (it: Item3D): number => {
     const hangs = hung.get(it.id);
     if (hangs != null) return hangs;
