@@ -483,6 +483,10 @@ assert.equal(throwRatio('Projector'), 1.5);
   const j = runs[0]!.joints;
   assert.equal(j.length, 6);
   for (let i = 1; i < j.length; i++) assert.ok(j[i]![0] > j[i - 1]![0], 'joints run one way');
+  // CP-Dallas: 778-long sections on a 1200 pitch (42″ gaps) make one line.
+  assert.equal(mergeCollinear([sec(1, 9211, 9989), sec(2, 10411, 11189), sec(3, 11611, 12389)], []).length, 1, '42-inch gaps join');
+  // Side-wall pieces 2400 apart stay separate.
+  assert.equal(mergeCollinear([sec(1, 0, 778), sec(2, 2400, 3178)], []).length, 2);
   // Far apart with nothing between: separate lines.
   assert.equal(mergeCollinear([sec(1, 0, 1200), sec(2, 3000, 4200)], []).length, 2);
   // Parallel but a few feet apart: separate.
