@@ -47,7 +47,12 @@ import {
   rewriteLoupedeckProfiles,
   writeLoupedeckProfile,
   saveLoupedeckPackages,
+  loadLoupedeckTiles,
+  loupedeckProfileInfo,
+  loupedeckTileKeys,
+  setLoupedeckTiles,
 } from '../src/main/loupedeck.js';
+import { loupedeckLayout } from '../src/shell/loupedeck-layout.js';
 
 const root = join(__dirname, '..');
 const pluginDir = join(root, 'resources', 'stream-deck', 'com.groundplan.controls.sdPlugin');
@@ -403,6 +408,63 @@ await test('Deck profiles: every Stream Deck profile can be saved for a manual i
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+await test('Loupedeck: every touch key and knob has its own picture, in the profile, the .lp5 and after an update', () => {
+  const tiles = loadLoupedeckTiles(join(root, 'resources', 'loupedeck', 'tiles.json'));
+  const missing = loupedeckTileKeys().filter((key) => !tiles[key]);
+  assert.deepEqual(missing, [], 'run `npm run make:loupedeck` and commit resources/loupedeck/tiles.json');
+  for (const key of loupedeckTileKeys()) {
+    assert.ok(Buffer.from(tiles[key]!, 'base64').subarray(1, 4).toString('latin1') === 'PNG', `${key} is a PNG`);
+  }
+  // Every action the profile puts on a key or knob gets an icon file.
+  const profile = loupedeckProfileInfo('Loupedeck20', 'darwin') as { layout: unknown };
+  const used = new Set<string>();
+  JSON.stringify(profile.layout, (name, value) => {
+    if ((name === 'pressAction' || name === 'rotateAction') && typeof value === 'string') used.add(`${value}.ict`);
+    return value;
+  });
+  setLoupedeckTiles(tiles);
+  const home = mkdtempSync(join(tmpdir(), 'gp-ld-icons-'));
+  try {
+    const apps = join(home, 'Library', 'Application Support', 'Logi', 'LogiPluginService', 'Applications');
+    mkdirSync(join(apps, 'Loupedeck20'), { recursive: true });
+    const [target] = writeLoupedeckProfile(home, 'darwin');
+    const [profileDir] = readdirSync(join(target, 'Profiles'));
+    const iconDir = join(target, 'Profiles', profileDir, 'ActionIcons');
+    const written = new Set(readdirSync(iconDir));
+    assert.deepEqual([...used].filter((name) => !written.has(name)), [], 'every used action has an .ict');
+    const ict = JSON.parse(readFileSync(join(iconDir, [...used][0]!), 'utf8'));
+    assert.equal(ict.items[0].itemType, 'Image');
+    assert.deepEqual(ict.items[0].area, { x: 0, y: 0, width: 100, height: 100 });
+
+    // A profile imported before icons existed gets them on the next update,
+    // and a picture the person changed is kept.
+    const changed = join(iconDir, [...written][0]!);
+    writeFileSync(changed, '{"mine":true}');
+    rmSync(join(iconDir, [...written][1]!));
+    const outdated = outdatedLoupedeckProfiles(home, 'darwin');
+    assert.equal(outdated.length, 1, 'a missing picture makes the profile out of date');
+    rewriteLoupedeckProfiles(outdated, 'darwin');
+    assert.equal(readFileSync(changed, 'utf8'), '{"mine":true}');
+    assert.equal(readdirSync(iconDir).length, written.size);
+    assert.deepEqual(outdatedLoupedeckProfiles(home, 'darwin'), []);
+
+    // The .lp5 carries the same pictures.
+    const [lp5] = saveLoupedeckPackages(join(home, 'Downloads'), home, 'darwin', 'VenueDraft');
+    const entries = unzip(readFileSync(lp5!));
+    const inZip = [...entries.keys()].filter((name) => name.startsWith('ActionIcons/')).map((name) => name.slice(12));
+    assert.deepEqual(inZip.sort(), [...written].sort());
+  } finally {
+    setLoupedeckTiles({});
+    rmSync(home, { recursive: true, force: true });
+  }
+  // AI assistants read the same layout.
+  const layout = loupedeckLayout();
+  assert.deepEqual(layout.pages.map((page) => page.name), ['Main', 'Item', 'Wall', 'View', 'Numbers']);
+  assert.ok(layout.pages.every((page) => page.keys.length === 12 && page.keys.every((k) => k.title)));
+  assert.equal(layout.knobs.length, 6);
+  assert.equal(layout.knobs[5]!.turn?.name, 'Zoom');
 });
 
 await test('Loupedeck: Set up saves an importable .lp5 to Downloads, laid out like a real export', () => {

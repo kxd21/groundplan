@@ -47,7 +47,9 @@ import {
 } from './stream-deck.js';
 import {
   LOUPEDECK_APP_NAME,
+  loadLoupedeckTiles,
   loupedeckInstalled,
+  setLoupedeckTiles,
   loupedeckProfileInstalled,
   refreshLoupedeckProfiles,
   saveLoupedeckPackages,
@@ -4690,6 +4692,7 @@ async function refreshLoupedeckAfterUpdate(): Promise<void> {
   if (done === app.getVersion()) return;
   try {
     const home = app.getPath('home');
+    useLoupedeckTiles();
     if (loupedeckProfileInstalled(home, process.platform)) {
       const count = await refreshLoupedeckProfiles(home, process.platform);
       if (count) console.log(`Updated ${count} Loupedeck profile(s) to this version's buttons.`);
@@ -4698,6 +4701,16 @@ async function refreshLoupedeckAfterUpdate(): Promise<void> {
   } catch (err) {
     console.warn('Could not update the Loupedeck profile:', err);
   }
+}
+
+let loupedeckTilesLoaded = false;
+/** Loads the Loupedeck key pictures (resources/loupedeck/tiles.json) once. */
+function useLoupedeckTiles(): void {
+  if (loupedeckTilesLoaded) return;
+  loupedeckTilesLoaded = true;
+  const packaged = join(process.resourcesPath, 'loupedeck', 'tiles.json');
+  const file = app.isPackaged && existsSync(packaged) ? packaged : join(app.getAppPath(), 'resources', 'loupedeck', 'tiles.json');
+  setLoupedeckTiles(loadLoupedeckTiles(file));
 }
 
 /** The app icon Loupedeck shows beside the profile. */
@@ -10357,6 +10370,7 @@ function seedSeatingTemplate(
   handle('control-surface:save-loupedeck-profile', async () => {
     const home = app.getPath('home');
     try {
+      useLoupedeckTiles();
       let icon: Buffer | undefined;
       try {
         icon = readFileSync(loupedeckIconPath());
@@ -10378,6 +10392,7 @@ function seedSeatingTemplate(
    */
   handle('control-surface:save-deck-profiles', async () => {
     try {
+      useLoupedeckTiles();
       const outDir = join(app.getPath('downloads'), `${LOUPEDECK_APP_NAME} deck profiles`);
       const streamDeck = saveStreamDeckProfiles(streamDeckPluginSource(), outDir);
       let icon: Buffer | undefined;

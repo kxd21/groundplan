@@ -23,9 +23,18 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../shell/control-surface.js';
 import { zip, type ZipEntry } from './stream-deck.js';
+import {
+  LOUPEDECK_KNOB_TITLES,
+  LOUPEDECK_KNOBS,
+  LOUPEDECK_PAGES,
+  LOUPEDECK_ROUND_BUTTONS,
+  LOUPEDECK_TOUCH_KEYS,
+} from '../shell/loupedeck-layout.js';
+
+export { LOUPEDECK_KNOB_TITLES, LOUPEDECK_KNOBS, LOUPEDECK_ROUND_BUTTONS, LOUPEDECK_TOUCH_KEYS };
 
 /**
  * Loupedeck's own device folder names. Loupedeck20 is the Live (seen on a real
@@ -132,77 +141,104 @@ const button = (key: string | null) => ({
   fnPressAction: null,
 });
 
-/**
- * The layout. Touch keys, 4 × 3, read like the Stream Deck XL rows:
- *   New plan   Open plan   Save          Export
- *   Hand       Select      Place gear    Quick calc
- *   Rotate L   Rotate      Undo          Redo
- * Knobs: 1 turns Undo / Redo, 2 rotates, presses zoom to fit, search, new asset…
- * Round buttons along the bottom: the starter set.
- */
-export const LOUPEDECK_TOUCH_KEYS = [
-  'new-plan', 'open-plan', 'save', 'export',
-  'hand', 'select', 'place-gear', 'calculator',
-  'rotate-left', 'rotate', 'undo', 'redo',
-] as const;
-/**
- * More touch pages, one per thing you do in VenueDraft. Swipe the Live's
- * screen left or right to reach them (Loupedeck can't be switched by the app
- * the way Stream Deck is, so these are a swipe away rather than automatic).
- */
-export const LOUPEDECK_TOUCH_PAGES: ReadonlyArray<{ id: string; title: string; keys: readonly string[] }> = [
-  { id: PAGE_IDS.touch, title: LOUPEDECK_APP_NAME, keys: LOUPEDECK_TOUCH_KEYS },
-  {
-    id: PAGE_IDS.touchItem,
-    title: 'Item',
-    keys: [
-      'rotate-left-15', 'rotate-15', 'to-front', 'to-back',
-      'duplicate', 'nudge-up', 'flip-h', 'flip-v',
-      'nudge-left', 'nudge-down', 'nudge-right', 'deselect',
-    ],
-  },
-  {
-    id: PAGE_IDS.touchWall,
-    title: 'Wall',
-    keys: [
-      'wall-prev', 'wall-next', 'wall-out', 'wall-in',
-      'wall-push', 'wall-length', 'wall-curve', 'edit-room',
-      'undo', 'redo', 'select', 'deselect',
-    ],
-  },
-  {
-    id: PAGE_IDS.touchView,
-    title: 'View',
-    keys: [
-      'zoom-out', 'zoom-in', 'fit', 'hand',
-      'view-left', 'view-right', 'view-north', 'view-3d',
-      'view-top', 'grid', 'snap', 'select',
-    ],
-  },
-  {
-    id: PAGE_IDS.touchNumbers,
-    title: 'Numbers',
-    keys: [
-      'num-7', 'num-8', 'num-9', 'num-backspace',
-      'num-4', 'num-5', 'num-6', 'num-dot',
-      'num-1', 'num-2', 'num-3', 'num-0',
-    ],
-  },
-];
-export const LOUPEDECK_KNOBS: ReadonlyArray<{ press: string | null; turn: [string, string, string] | null }> = [
-  { press: 'fit', turn: ['undo-redo', 'undo', 'redo'] },
-  { press: 'palette', turn: ['rotate-turn', 'rotate-left', 'rotate'] },
-  { press: 'new-asset', turn: null },
-  { press: 'export-dxf', turn: null },
-  // Enter for the Numbers page (the 12 touch keys hold 0-9, the point and delete).
-  { press: 'num-enter', turn: null },
-  { press: null, turn: null },
-];
-export const LOUPEDECK_ROUND_BUTTONS = [
-  'new-plan', 'hand', 'rotate', 'export', 'new-asset', 'calculator', 'undo', 'redo',
-] as const;
+const PAGE_ID_LIST = [PAGE_IDS.touch, PAGE_IDS.touchItem, PAGE_IDS.touchWall, PAGE_IDS.touchView, PAGE_IDS.touchNumbers];
+/** The touch pages with the fixed ids Loupedeck knows them by. */
+export const LOUPEDECK_TOUCH_PAGES: ReadonlyArray<{ id: string; title: string; keys: readonly string[] }> =
+  LOUPEDECK_PAGES.map((touchPage, index) => ({
+    id: PAGE_ID_LIST[index]!,
+    title: index === 0 ? LOUPEDECK_APP_NAME : touchPage.title,
+    keys: touchPage.keys,
+  }));
 
-const KNOB_TITLES: Record<string, string> = { 'undo-redo': 'Undo / Redo', 'rotate-turn': 'Rotate' };
+const knobTitle = (key: string) => (LOUPEDECK_KNOB_TITLES[key] ?? key).replace('\n', ' / ');
+
+/**
+ * The picture on each touch key and beside each knob: PNG key art drawn from
+ * the same icons as the Stream Deck keys (resources/loupedeck/tiles.json,
+ * made by `npm run make:loupedeck`). Key → base64 PNG.
+ */
+export type LoupedeckTiles = Record<string, string>;
+let tiles: LoupedeckTiles = {};
+
+/** Reads tiles.json; an unreadable file leaves the keys plain (text only). */
+export function loadLoupedeckTiles(file: string): LoupedeckTiles {
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8')) as { tiles?: LoupedeckTiles };
+    return parsed.tiles ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/** The key art every profile written from now on carries. */
+export function setLoupedeckTiles(next: LoupedeckTiles): void {
+  tiles = next;
+}
+
+/** Every key that gets a picture: touch keys, knob presses and knob turns. */
+export function loupedeckTileKeys(): string[] {
+  return [
+    ...new Set([
+      ...LOUPEDECK_TOUCH_PAGES.flatMap((touchPage) => touchPage.keys),
+      ...LOUPEDECK_ROUND_BUTTONS,
+      ...LOUPEDECK_KNOBS.flatMap((knob) => [...(knob.press ? [knob.press] : []), ...(knob.turn ? [knob.turn[0]] : [])]),
+    ]),
+  ];
+}
+
+/**
+ * Loupedeck's icon file for one action (`ActionIcons/<action id>.ict`): a
+ * picture filling the key. Area is in percent of the key, colors are ARGB.
+ */
+function actionIcon(key: string, png: string): Record<string, unknown> {
+  return {
+    backgroundColor: 4278190080,
+    items: [
+      {
+        itemType: 'Image',
+        image: png,
+        imageFileName: `${key}.png`,
+        imageColor: 4294967295,
+        imageRotation: 'None',
+        isVisible: true,
+        area: { x: 0, y: 0, width: 100, height: 100 },
+      },
+    ],
+  };
+}
+
+/** `ActionIcons/<file>.ict` → its JSON, for every button that has art. */
+export function loupedeckActionIcons(): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const key of loupedeckTileKeys()) {
+    const png = tiles[key];
+    if (!png) continue;
+    const id = LOUPEDECK_KNOB_TITLES[key] ? `$@Generic___@MacroAdjustment___${adjustmentName(key)}` : press(key)!;
+    out.set(`${id}.ict`, JSON.stringify(actionIcon(key, png)));
+  }
+  return out;
+}
+
+/** Writes the key art beside a ProfileInfo.json. `onlyMissing` keeps icons the person changed. */
+function writeActionIcons(profileDir: string, onlyMissing = false): void {
+  const icons = loupedeckActionIcons();
+  if (!icons.size) return;
+  const dir = join(profileDir, 'ActionIcons');
+  mkdirSync(dir, { recursive: true });
+  for (const [name, json] of icons) {
+    const file = join(dir, name);
+    if (onlyMissing && existsSync(file)) continue;
+    writeFileSync(file, json);
+  }
+}
+
+/** Whether a profile folder lacks any of this version's key art. */
+function missingActionIcons(profileDir: string): boolean {
+  for (const name of loupedeckActionIcons().keys()) {
+    if (!existsSync(join(profileDir, 'ActionIcons', name))) return true;
+  }
+  return false;
+}
 
 /** ProfileInfo.json for one device. */
 export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.Platform): Record<string, unknown> {
@@ -245,7 +281,7 @@ export function loupedeckProfileInfo(device: LoupedeckDevice, platform: NodeJS.P
             $type: 'Loupedeck.Service.ApplicationProfileMacroAdjustment, LoupedeckService',
             isCommand: false,
             name: adjustmentName(knob.turn[0]),
-            displayName: KNOB_TITLES[knob.turn[0]] ?? knob.turn[0],
+            displayName: knobTitle(knob.turn[0]),
             description: '',
             groupName: LOUPEDECK_APP_NAME,
             superGroupName: '@Macro',
@@ -420,6 +456,7 @@ export function writeLoupedeckProfile(home: string, platform: NodeJS.Platform, i
     writeFileSync(join(staging, 'ApplicationInfo.json'), JSON.stringify(loupedeckApplicationInfo(device, platform)));
     writeFileSync(join(profile, 'ProfileInfo.json'), JSON.stringify(loupedeckProfileInfo(device, platform)));
     writeFileSync(join(profile, 'metadata', 'LoupedeckPackage.yaml'), PACKAGE_YAML);
+    writeActionIcons(profile);
     if (icon) writeFileSync(join(staging, 'ApplicationIcon.png'), icon);
     rmSync(target, { recursive: true, force: true });
     renameSync(staging, target);
@@ -545,7 +582,9 @@ export function outdatedLoupedeckProfiles(
       const file = join(profiles, name, 'ProfileInfo.json');
       try {
         const current = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
-        if (loupedeckLayoutFingerprint(current) !== want) out.push({ file, device });
+        if (loupedeckLayoutFingerprint(current) !== want || missingActionIcons(join(profiles, name))) {
+          out.push({ file, device });
+        }
       } catch {
         // Not a profile, or unreadable: leave it alone.
       }
@@ -568,6 +607,14 @@ export function rewriteLoupedeckProfiles(
     try {
       const current = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, '')) as Record<string, unknown>;
       const next = loupedeckProfileInfo(device, platform);
+      const sameButtons = loupedeckLayoutFingerprint(current) === loupedeckLayoutFingerprint(next);
+      // Same buttons: only add the key art that is missing, so pictures the
+      // person changed in Loupedeck stay. New buttons: new art throughout.
+      writeActionIcons(dirname(file), sameButtons);
+      if (sameButtons) {
+        count++;
+        continue;
+      }
       for (const keep of ['name', 'displayName', 'packageName', 'packageVersion']) {
         if (current[keep] !== undefined) next[keep] = current[keep];
       }
@@ -621,6 +668,7 @@ export function buildLoupedeckPackage(
   entries.push(
     { name: 'ApplicationInfo.json', data: Buffer.from(JSON.stringify(loupedeckApplicationInfo(device, platform), null, 2)) },
     { name: 'ProfileInfo.json', data: Buffer.from(JSON.stringify(profile, null, 2)) },
+    ...[...loupedeckActionIcons()].map(([name, json]) => ({ name: `ActionIcons/${name}`, data: Buffer.from(json) })),
     { name: 'metadata/', data: Buffer.alloc(0) },
     { name: 'metadata/LoupedeckPackage.yaml', data: Buffer.from(yaml) },
   );
