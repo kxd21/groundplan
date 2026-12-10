@@ -298,14 +298,14 @@ export default function PlanToolDock({
         </div>
       </div>
 
-      <footer className="plan-tool-colours" aria-label="Drawing colours">
+      <footer className="plan-tool-colours" aria-label="Drawing colors">
         <button
           type="button"
           className="plan-tool-colour-action"
           onClick={onForeground}
-          title="Selection line colour"
-          data-tooltip="Selection line colour"
-          aria-label="Selection line colour"
+          title="Selection line color"
+          data-tooltip="Selection line color"
+          aria-label="Selection line color"
         >
           <span className="plan-tool-colour" style={{ background: foreground }} />
           {docked ? (
@@ -319,9 +319,9 @@ export default function PlanToolDock({
           type="button"
           className="plan-tool-colour-action"
           onClick={onBackground}
-          title="Plan sheet colour"
-          data-tooltip="Plan sheet colour"
-          aria-label="Plan sheet colour"
+          title="Plan sheet color"
+          data-tooltip="Plan sheet color"
+          aria-label="Plan sheet color"
         >
           <span className="plan-tool-colour" style={{ background: paper ? '#ffffff' : '#242424' }} />
           {docked ? (

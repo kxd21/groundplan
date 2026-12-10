@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mark } from './icons.js';
+import { BrandTile } from './icons.js';
 import './rename-notice.css';
 
 const api = window.groundplan;
@@ -89,7 +89,7 @@ export function RenameNotice({ preview = false }: { preview?: boolean }) {
       <section className="rename-notice" role="dialog" aria-modal="true" aria-labelledby="rename-notice-title">
         <div className="rename-notice-hero">
           <div className="rename-notice-mark">
-            <Mark size={44} />
+            <BrandTile size={72} />
           </div>
           <div className="rename-notice-names" aria-hidden>
             <span className="rename-notice-old">Groundplan</span>

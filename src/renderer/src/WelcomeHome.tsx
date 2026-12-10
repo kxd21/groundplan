@@ -16,6 +16,7 @@ import {
   IconSearch,
   IconStar,
   Mark,
+  BrandTile,
 } from './icons.js';
 import { FileMoreButton, fileKind, fileMenu, formatFileSize } from './ui/FileRow.js';
 
@@ -44,7 +45,7 @@ const FEATURES = [
   {
     eyebrow: 'Flexible rooms',
     title: 'Start from the room',
-    body: 'New plan is room-first: pick a venue size and the matching kit lands with it. Custom rooms get a fitted kit after you close the outline.',
+    body: 'Pick a room size and a matching layout comes with it.',
     action: 'Choose New plan, pick Boardroom, Ballroom, or Concert, then tweak or print.',
     icon: <IconDrawPolygon size={25} />,
     companion: <IconEdit size={23} />,
@@ -68,7 +69,7 @@ const FEATURES = [
   {
     eyebrow: 'Detailed layouts',
     title: 'Plan seating in a focused workspace',
-    body: 'Compare layouts, tune clearances and aisles, place sections, and keep the drawing visible while you work.',
+    body: 'Compare layouts, tune aisles and place sections with the plan in view.',
     action: 'Open Seating planner from Setup, or stamp one bank under Stamp a seating bank.',
     icon: <IconChair size={25} />,
     companion: <IconLayers size={23} />,
@@ -154,7 +155,7 @@ export default function WelcomeHome({
   return (
     <div className="welcome-home">
       <aside className="welcome-nav" aria-label="Home actions">
-        <div className="welcome-nav-brand"><Mark size={24} /><span><strong>VenueDraft</strong><small>Production planning</small></span></div>
+        <div className="welcome-nav-brand"><BrandTile size={26} /><span><strong>VenueDraft</strong><small>Production planning</small></span></div>
         <button className="welcome-new" onClick={onNewPlan}><IconPlus size={16} /> New plan</button>
         <button onClick={onOpenPlan}><IconFile size={15} /> Open plan</button>
         <button onClick={onOpenFolder}><IconFolder size={15} /> Browse a folder</button>

@@ -1,0 +1,86 @@
+/* Edit bar for the 3D view (plan3d-edit.ts). Sits top centre, above the room. */
+.plan-3d-hud.plan-3d-edit {
+  left: 50%;
+  top: 14px;
+  bottom: auto;
+  transform: translateX(-50%);
+  padding: 3px;
+  max-width: calc(100% - 28px);
+  white-space: nowrap;
+}
+.plan-3d-edit .plan-3d-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.plan-3d-hud.plan-3d-edit > span.plan-3d-hint,
+.plan-3d-hud.plan-3d-edit > span.plan-3d-readout {
+  margin: 0 10px 0 8px;
+  color: #d0d0d0;
+  font-variant-numeric: tabular-nums;
+}
+.plan-3d-hud.plan-3d-edit > span.plan-3d-readout {
+  color: #fff;
+  font-weight: 600;
+}
+.plan-3d-height {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 6px;
+  color: #b8b8b8;
+}
+.plan-3d-height input {
+  width: 64px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  color: #f2f2f2;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.plan-3d-height input:focus {
+  outline: none;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+.plan-3d-hud button.plan-3d-delete,
+.plan-3d-hud button.plan-3d-delete:hover:not(:disabled) {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  color: #ff6b61;
+}
+.plan-3d-hud button.plan-3d-delete:hover:not(:disabled) {
+  background: rgba(255, 69, 58, 0.16);
+}
+/* Command/Control-drag box select in 3D. */
+.plan-3d-band {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid #0a84ff;
+  background: rgba(10, 132, 255, 0.12);
+  border-radius: 2px;
+}
+/* Live distances while a 3D drag snaps. */
+.plan-3d-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.plan-3d-guides > span {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #0062cc;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

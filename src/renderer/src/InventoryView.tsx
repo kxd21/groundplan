@@ -259,7 +259,7 @@ export function InventoryView({
     onChanged();
     onStatus(
       reply.seeded
-        ? `Loaded ${reply.items ?? 0} starter equipment items`
+        ? `Loaded ${reply.items ?? 0} starter gear items`
         : `Merged ${reply.toppedUp ?? 0} starter shapes into the library`,
     );
   };
@@ -373,7 +373,7 @@ export function InventoryView({
       onChanged();
       if (reply.cancelled) {
         onStatus(
-          `Scan cancelled after ${reply.processed ?? reply.scanned} of ${reply.plans} plans: kept ${reply.added} new symbols`,
+          `Scan canceled after ${reply.processed ?? reply.scanned} of ${reply.plans} plans: kept ${reply.added} new symbols`,
         );
       } else {
         onStatus(
@@ -509,11 +509,11 @@ export function InventoryView({
     return (
       <div className="placeholder">
         {harvestStatus}
-        <h1>Your equipment inventory is empty</h1>
+        <h1>Your gear inventory is empty</h1>
         <div className="placeholder-actions">
           <button className="btn-primary" onClick={() => void mergeStarter()}>
             <IconPlus size={14} />
-            Restore starter equipment
+            Restore starter gear
           </button>
         </div>
         {addGearPanel()}
@@ -559,7 +559,7 @@ export function InventoryView({
       <header className="inventory-workspace-head">
         <div className="inventory-workspace-title">
           <span className="inventory-workspace-eyebrow">Company library</span>
-          <strong>Equipment inventory</strong>
+          <strong>Gear inventory</strong>
           <span>
             {inventory.total.toLocaleString()} items · {sized.toLocaleString()} sized
             {health ? ` · ${health.placeable.toLocaleString()} placeable` : ''}
@@ -588,10 +588,10 @@ export function InventoryView({
               <button
                 role="menuitem"
                 onClick={() => void mergeStarter()}
-                title="Adds back any starter Room Viewer shapes, chairs, tables and gear your library is missing. Nothing you have is removed or changed."
+                title="Adds back missing starter items. Nothing you have changes."
               >
                 <IconPlus size={13} />
-                Add missing starter equipment
+                Add missing starter gear
               </button>
               <button
                 role="menuitem"

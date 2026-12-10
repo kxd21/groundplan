@@ -1,0 +1,162 @@
+/*
+ * VenueDraft brand accents (Dec 10).
+ *
+ * The app stays black and white. The warm gradient from the app icon (peach to
+ * orange, with a soft blue and lavender glow at the bottom, under a light film
+ * grain) is used only where the app speaks for itself or something is new or
+ * hopeful: the brand tile, the rename splash, empty states, the Ask AI sparkle
+ * and download progress.
+ *
+ * Rules:
+ * - Blue stays the color for selection, on states and snapping. Never use the
+ *   brand gradient for those.
+ * - Main buttons stay solid black (white in dark mode). Greys stay neutral.
+ * - Source of the colors: build/icon.svg. Change them together.
+ *
+ * Imported last in main.tsx so it follows ui/design.css.
+ */
+
+:root,
+.app[data-theme] {
+  --vd-peach: #ebb874;
+  --vd-orange: #e38f5f;
+  --vd-rose: #dd8f84;
+  --vd-blue: #86a3dc;
+  --vd-lavender: #b69ad0;
+
+  /* The icon's tile, as layered CSS gradients. */
+  --vd-gradient:
+    radial-gradient(55% 45% at 22% 18%, rgba(242, 207, 134, 0.95), rgba(242, 207, 134, 0) 70%),
+    radial-gradient(70% 42% at 55% 104%, #d3d8ee 0%, rgba(134, 163, 220, 0.95) 32%, rgba(134, 163, 220, 0) 78%),
+    radial-gradient(40% 36% at 20% 96%, rgba(182, 154, 208, 0.6), rgba(182, 154, 208, 0) 75%),
+    linear-gradient(150deg, var(--vd-peach), var(--vd-orange) 48%, var(--vd-rose));
+  /* Thin strokes and text: the same colors in a line. */
+  --vd-gradient-line: linear-gradient(120deg, #d98a3e, #d0683a 45%, #5f7cc4 100%);
+  /* A whisper of the gradient for large surfaces (splash, empty states). */
+  --vd-glow:
+    radial-gradient(60% 70% at 18% 0%, rgba(235, 184, 116, 0.22), rgba(235, 184, 116, 0) 70%),
+    radial-gradient(55% 60% at 85% 10%, rgba(227, 143, 95, 0.16), rgba(227, 143, 95, 0) 70%),
+    radial-gradient(70% 60% at 55% 100%, rgba(134, 163, 220, 0.2), rgba(134, 163, 220, 0) 72%);
+  --vd-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.9 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  --vd-tile-shadow: 0 1px 2px rgba(90, 58, 42, 0.18), 0 4px 12px rgba(90, 58, 42, 0.16);
+}
+
+:root[data-theme='dark'],
+.app[data-theme='dark'] {
+  --vd-gradient-line: linear-gradient(120deg, #f6c58a, #f09a6c 45%, #a3b9ee 100%);
+  --vd-glow:
+    radial-gradient(60% 70% at 18% 0%, rgba(235, 184, 116, 0.14), rgba(235, 184, 116, 0) 70%),
+    radial-gradient(55% 60% at 85% 10%, rgba(227, 143, 95, 0.1), rgba(227, 143, 95, 0) 70%),
+    radial-gradient(70% 60% at 55% 100%, rgba(134, 163, 220, 0.16), rgba(134, 163, 220, 0) 72%);
+  --vd-tile-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 14px rgba(227, 143, 95, 0.18);
+}
+
+/* ---- Brand tile: the app icon in miniature ---------------------------- */
+
+.vd-tile {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  color: #fff;
+  background: var(--vd-gradient);
+  box-shadow: var(--vd-tile-shadow), inset 0 0 0 0.5px rgba(255, 255, 255, 0.35);
+  vertical-align: middle;
+}
+
+.vd-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--vd-grain);
+  background-size: 120px 120px;
+  mix-blend-mode: overlay;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.vd-tile > svg {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0.5px 0.5px rgba(122, 59, 28, 0.25));
+}
+
+/* Old color rules for the Mark (blue tint, faded placeholder) must not reach
+   the white mark inside a tile. */
+:is(.app, :root)[data-theme]:not(#vd) .vd-tile,
+:is(.app, :root)[data-theme]:not(#vd) .vd-tile > svg {
+  color: #fff;
+  opacity: 1;
+}
+
+/* ---- Ask AI sparkle ----------------------------------------------------- */
+
+:is(.app, :root)[data-theme]:not(#vd) .titlebar-sparkle {
+  background: var(--vd-gradient-line);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Rename splash ("Groundplan is now VenueDraft") -------------------- */
+
+:is(.app, :root)[data-theme]:not(#vd) .rename-notice-hero {
+  background: var(--vd-glow);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .rename-notice-mark {
+  background: none;
+  width: auto;
+  height: auto;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .rename-notice-new {
+  background: var(--vd-gradient-line);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---- Empty states -------------------------------------------------------- */
+
+:is(.app, :root)[data-theme]:not(#vd) .placeholder {
+  background: var(--vd-glow);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .placeholder-mark {
+  margin-bottom: 10px;
+}
+
+/* Home's "Create your first plan" card: a gradient plus, neutral hover
+   (blue is for selection only). */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-empty-card {
+  background-image: var(--vd-glow);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .welcome-empty-card > svg:first-child {
+  box-sizing: content-box;
+  padding: 8px;
+  margin-bottom: 4px;
+  border-radius: 11px;
+  color: #fff;
+  background: var(--vd-gradient);
+  box-shadow: var(--vd-tile-shadow);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .welcome-empty-card:hover {
+  color: var(--home-ink-2);
+  border-color: var(--vd-orange);
+}
+
+/* ---- Download progress -------------------------------------------------- */
+
+:is(.app, :root)[data-theme]:not(#vd) .update-progress-card:not(.is-ready) .update-progress-bar > span {
+  background: var(--vd-gradient-line);
+}
+
+/* ---- What's new / changelog -------------------------------------------- */
+
+:is(.app, :root)[data-theme]:not(#vd) .changelog-head {
+  background-image: var(--vd-glow);
+}

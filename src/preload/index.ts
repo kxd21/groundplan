@@ -46,6 +46,8 @@ export interface PlaceMoveOverlapOptions {
   mirrorAt?: { x: number; y: number };
   /** Move only: neighbouring wall corners that follow, so corners stay joined. */
   stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
+  /** Move / rotate: tables bring the chairs set around them. */
+  withChairs?: boolean;
 }
 
 export interface EditReply {
@@ -589,6 +591,8 @@ const api = {
     length: number,
     angleDegrees: number,
   ): Promise<EditReply> => ipcRenderer.invoke('edit:dimension-props', nodeId, length, angleDegrees),
+  fixShow: (): Promise<{ ok: boolean; cancelled?: boolean; reason?: string; changes?: string[]; doc?: unknown; path?: string; warning?: string }> =>
+    ipcRenderer.invoke('plan:fix-show'),
   scaleToDimension: (nodeId: number, knownLength: number): Promise<EditReply> =>
     ipcRenderer.invoke('edit:scale-to-dimension', nodeId, knownLength),
   addSeating: (request: unknown): Promise<EditReply & { placed?: number; tableIds?: number[] }> =>
@@ -960,6 +964,22 @@ const api = {
     elevation: number | null,
   ): Promise<EditReply & { note?: string }> =>
     ipcRenderer.invoke('plan:set-elevation', key, elevation),
+
+  /** One height above floor for several items, in one undo step (null clears). */
+  setElevations: (
+    ids: number[],
+    elevation: number | null,
+  ): Promise<EditReply & { note?: string }> =>
+    ipcRenderer.invoke('plan:set-elevations', ids, elevation),
+
+  /** Chairs that travel with the selected tables (move and turn bring them). */
+  chairsOfTables: (ids: number[]): Promise<number[]> => ipcRenderer.invoke('plan:chairs-of-tables', ids),
+  checkClearance: (ids?: number[]): Promise<Array<{ id: number; name: string; overlaps: string[]; blocksExit: string | null }>> =>
+    ipcRenderer.invoke('plan:check-clearance', ids),
+
+  /** Hand-set heights by item id, for the 3D view. */
+  elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>
+    ipcRenderer.invoke('plan:elevation-overrides'),
 
   selectionElevation: (
     nodeId: number,
