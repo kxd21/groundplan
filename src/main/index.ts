@@ -2431,7 +2431,7 @@ function agentUiRequest(op: string, args: Record<string, unknown>): Promise<unkn
       agentUiWaits.delete(id);
       reject(new Error('the window did not answer in time'));
       // A tour video plays through every saved view in real time.
-    }, op === 'seat.export' ? 10 * 60_000 : 20_000);
+    }, op === 'seat.export' ? 10 * 60_000 : op === 'trace.set' ? 60_000 : 20_000);
     agentUiWaits.set(id, (reply) => {
       clearTimeout(timer);
       agentUiWaits.delete(id);

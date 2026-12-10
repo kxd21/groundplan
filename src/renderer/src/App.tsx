@@ -182,7 +182,8 @@ import PlanContextMenu, { type PlanMenuEntry, type PlanMenuItem } from './PlanCo
 import InventoryItemEditor, { type EditableInventoryItem } from './InventoryItemEditor.js';
 import BackgroundLayerPanel from './BackgroundLayerPanel.js';
 import BackgroundImageDialog from './BackgroundImageDialog.js';
-import { scaleBackgroundToSegment } from './background-calibrate.js';
+import { scaleBackgroundToSegment, traceBackground } from './background-calibrate.js';
+import { prepareBackgroundFile } from './background-prepare.js';
 import PlanFolderWorkspace from './PlanFolderWorkspace.js';
 import type { SettingsPageId } from './settings-index.js';
 import WelcomeHome from './WelcomeHome.js';
@@ -1121,6 +1122,15 @@ export function App() {
   const [bgCalibratePoints, setBgCalibratePoints] = useState<Array<{ x: number; y: number }> | null>(
     null,
   );
+  /** The real length typed for the two clicked points. */
+  const [bgCalibrateLength, setBgCalibrateLength] = useState('');
+  /**
+   * Set while a new plan's trace image is being scaled: when scaling ends
+   * (applied or skipped) the image locks and the room outline takes over.
+   */
+  const [traceSetup, setTraceSetup] = useState(false);
+  const traceSetupRef = useRef(false);
+  traceSetupRef.current = traceSetup;
   const [allocationSummary, setAllocationSummary] = useState<{
     short: number;
     ok: number;
@@ -2288,6 +2298,64 @@ export function App() {
     [notify, showStatus],
   );
 
+  /**
+   * End two-point scaling. `knownText` is the typed real length, or null to
+   * stop without scaling (Esc, Cancel, Skip). A new plan's trace image locks
+   * either way, so the outline clicks that follow cannot nudge it.
+   */
+  const endBackgroundCalibrate = useCallback(
+    (knownText: string | null) => {
+      const points = bgCalibratePoints;
+      const wasTraceSetup = traceSetup;
+      let next: PlanBackground | null = planBackground;
+      let message: string | undefined;
+      if (knownText != null) {
+        if (!planBackground || !points || points.length < 2) return;
+        const known = parseLength(knownText, unitSystem);
+        if (!(known && known > 0)) {
+          notify(unitSystem === 'metric' ? 'Enter a length, like 12 m' : "Enter a length, like 40'");
+          return;
+        }
+        const scaled = scaleBackgroundToSegment(planBackground, points[0]!, points[1]!, known);
+        if ('error' in scaled) {
+          notify(scaled.error);
+          return;
+        }
+        next = scaled;
+        message = 'Image scaled';
+      }
+      setBgCalibratePoints(null);
+      setBgCalibrateLength('');
+      setTraceSetup(false);
+      if (next && wasTraceSetup) next = { ...next, locked: true };
+      if (next && next !== planBackground) void commitPlanBackground(next, wasTraceSetup ? undefined : message);
+      // Show the whole image at its new size.
+      if (next && knownText != null) {
+        const bg = next;
+        setFocusRequest((r) => ({
+          x: bg.x + bg.width / 2,
+          y: bg.y + bg.height / 2,
+          // The canvas fits three spans across the shorter side.
+          span: Math.max(bg.width, bg.height) / 2.7,
+          n: r.n + 1,
+        }));
+      }
+      if (wasTraceSetup) {
+        showStatus(
+          knownText != null
+            ? 'Image scaled and locked. Now click the room corners · Enter closes'
+            : 'Image locked. Click the room corners · Enter closes',
+          6400,
+        );
+      } else if (knownText == null) {
+        showStatus('Two-point scale canceled', 2500);
+      }
+    },
+    [bgCalibratePoints, traceSetup, planBackground, unitSystem, notify, commitPlanBackground, showStatus],
+  );
+  const endBackgroundCalibrateRef = useRef(endBackgroundCalibrate);
+  endBackgroundCalibrateRef.current = endBackgroundCalibrate;
+
   // Custom New Plan: arm the outline tool without opening Create/inspector —
   // the canvas banner is the guide until the room exists.
   useEffect(() => {
@@ -2307,6 +2375,8 @@ export function App() {
     const lock = customRoomPrefs?.angleLock ?? 'free';
     const lockHint =
       lock === 'ortho' ? ' · orthogonal walls' : lock === '45' ? ' · 45° snap' : ' · Shift for 90°';
+    // A trace image is scaled first; its banner says what to click.
+    if (traceSetupRef.current) return;
     showStatus(
       `Click each room corner in order, then Enter to finish${lockHint}`,
       6200,
@@ -5191,8 +5261,7 @@ export function App() {
       if (e.key === 'Escape') {
         if (bgCalibratePoints) {
           e.preventDefault();
-          setBgCalibratePoints(null);
-          showStatus('Two-point scale canceled', 2500);
+          endBackgroundCalibrateRef.current(null);
           return;
         }
         if (placeOnParentId != null && toolRef.current.tool.kind !== 'stamp') {
@@ -7952,7 +8021,11 @@ export function App() {
         const shown = hiddenObjectIds.size
           ? { ...scene, primitives: scene.primitives.filter((p) => !hiddenObjectIds.has(p.selectId)) }
           : scene;
-        const svg = toSvg(shown, layers, scale, planBackground, { paper, landscape });
+        // The assistant's own look (not a sheet) shows a trace image even when
+        // it is left off prints, so it can trace what the user sees.
+        const shownBackground =
+          !forSheet && planBackground?.visible ? { ...planBackground, includeInExport: true } : planBackground;
+        const svg = toSvg(shown, layers, scale, shownBackground, { paper, landscape });
         const extent = scene.roomExtent ?? scene.extent;
         return {
           svg,
@@ -8035,6 +8108,66 @@ export function App() {
         if (!view) throw new Error('that saved view is damaged');
         seat.goToView(view);
         return { view: { id: view.id, name: view.name }, ...seat.report() };
+      }
+      case 'trace.set': {
+        // A floor plan picture or PDF to trace over (trace_image).
+        if (!doc) throw new Error('no plan is open');
+        if (args.remove === true) {
+          await commitPlanBackground(null, 'Trace image removed');
+          return { removed: true };
+        }
+        const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+        let next = planBackground;
+        const box = doc.scene.roomExtent ?? doc.scene.extent ?? null;
+        if (args.bytes) {
+          const name = typeof args.name === 'string' ? args.name : 'floor plan';
+          const ext = name.toLowerCase().split('.').pop() ?? '';
+          const type =
+            ext === 'pdf' ? 'application/pdf'
+              : ext === 'svg' ? 'image/svg+xml'
+                : ext === 'png' ? 'image/png'
+                  : ext === 'webp' ? 'image/webp'
+                    : 'image/jpeg';
+          const file = new File([args.bytes as Uint8Array<ArrayBuffer>], name, { type });
+          const prepared = await prepareBackgroundFile(file);
+          next = traceBackground(prepared, box, {
+            widthPlan: num(args.width),
+            left: num(args.left),
+            top: num(args.top),
+            locked: false,
+          });
+        } else if (!next) {
+          throw new Error('no trace image yet: give path');
+        } else if (num(args.width) || num(args.left) != null || num(args.top) != null) {
+          const width = num(args.width) ?? next.width;
+          const height = next.width > 0 ? (width * next.height) / next.width : next.height;
+          const left = num(args.left) ?? next.x;
+          const top = num(args.top) ?? next.y + next.height;
+          next = { ...next, x: left, y: top - height, width, height };
+        }
+        const scale = args.scale as { a?: { x: number; y: number }; b?: { x: number; y: number }; length?: number } | undefined;
+        if (scale?.a && scale.b && num(scale.length)) {
+          const scaled = scaleBackgroundToSegment(next, scale.a, scale.b, scale.length!);
+          if ('error' in scaled) throw new Error(scaled.error);
+          next = scaled;
+        }
+        const opacity = num(args.opacity);
+        if (opacity != null) next = { ...next, opacity: Math.min(1, Math.max(0.05, opacity)) };
+        if (typeof args.visible === 'boolean') next = { ...next, visible: args.visible };
+        if (typeof args.includeInExport === 'boolean') next = { ...next, includeInExport: args.includeInExport };
+        next = { ...next, locked: typeof args.locked === 'boolean' ? args.locked : true };
+        await commitPlanBackground(next, args.bytes ? 'Trace image added' : 'Trace image updated');
+        return {
+          name: next.name,
+          x: next.x,
+          y: next.y,
+          width: next.width,
+          height: next.height,
+          opacity: next.opacity,
+          locked: next.locked,
+          visible: next.visible,
+          includeInExport: next.includeInExport,
+        };
       }
       case 'seat.set': {
         // Seat view in the 3D view (seat-view.ts): sit in a chair and look
@@ -8256,7 +8389,26 @@ export function App() {
             if (options.brief) void saveShowBrief(options.brief);
             setStartNewRoomOutline(options.startRoomOutline);
             setAwaitingRoomOutline(options.startRoomOutline);
-            if (options.openBackground) {
+            if (options.traceImage) {
+              // Fitted to the working area first, then scaled from two clicks.
+              const created_ = created as Doc;
+              const box = created_.scene.roomExtent ?? created_.scene.extent ?? null;
+              const guide = options.customRoom;
+              const fitBox = guide
+                ? {
+                    // The working-size guide is centred on the origin.
+                    minX: -guide.guideWidth / 2,
+                    minY: -guide.guideDepth / 2,
+                    maxX: guide.guideWidth / 2,
+                    maxY: guide.guideDepth / 2,
+                  }
+                : box;
+              void commitPlanBackground(traceBackground(options.traceImage, fitBox, { locked: false }));
+              setTraceSetup(true);
+              setBgCalibrateLength('');
+              setBgCalibratePoints([]);
+              showStatus('Click both ends of a wall you know the length of', 7200);
+            } else if (options.openBackground) {
               setBackgroundOpen(true);
               showStatus(
                 'Add your site plan or CAD PDF, set a known width, then click corners to trace the room',
@@ -11236,7 +11388,11 @@ export function App() {
               onDropGear={dropGear}
               snapStep={snapStep}
               units={unitSystem}
-              pointerMode={pointerMode}
+              pointerMode={
+                bgCalibratePoints
+                  ? { mode: 'span', snap: 'none', associate: false, preview: 'measure', parity: bgCalibratePoints.length ? 'end' : 'start' }
+                  : pointerMode
+              }
               directPaths={tool.tool.kind === 'direct-select' ? selection?.pointPaths ?? [] : []}
               onMovePoint={(pathNodeId, pointIndex, x, y) => {
                 void moveSelectionPoint(pathNodeId, pointIndex, x, y);
@@ -11314,12 +11470,22 @@ export function App() {
                   );
                 })();
               }}
-              spanFrom={tool.tool.kind === 'span' ? tool.tool.from : null}
+              spanFrom={
+                bgCalibratePoints
+                  ? bgCalibratePoints.length === 1
+                    ? bgCalibratePoints[0]!
+                    : null
+                  : tool.tool.kind === 'span'
+                    ? tool.tool.from
+                    : null
+              }
               pathPoints={tool.tool.kind === 'path' ? tool.tool.points : []}
               pathGuide={
                 tool.tool.kind === 'path' &&
                 tool.tool.path.what === 'room' &&
-                customRoomPrefs?.showGuide
+                customRoomPrefs?.showGuide &&
+                // A trace image is the guide once it is there.
+                !planBackground?.visible
                   ? { width: customRoomPrefs.guideWidth, depth: customRoomPrefs.guideDepth }
                   : null
               }
@@ -11338,7 +11504,13 @@ export function App() {
                   ? customRoomPrefs?.angleLock ?? 'free'
                   : 'free'
               }
-              readout={tool.readout}
+              readout={
+                bgCalibratePoints
+                  ? bgCalibratePoints.length >= 2
+                    ? { points: bgCalibratePoints }
+                    : null
+                  : tool.readout
+              }
               onFinishMeasure={
                 tool.tool.kind === 'span' && tool.tool.span.what === 'measure'
                   ? () => dispatchTool({ type: 'finish' })
@@ -11346,35 +11518,9 @@ export function App() {
               }
               onCanvasClick={(at) => {
                 if (bgCalibratePoints) {
+                  if (bgCalibratePoints.length >= 2) return;
                   const next = [...bgCalibratePoints, at];
-                  if (next.length < 2) {
-                    setBgCalibratePoints(next);
-                    showStatus('Click the other end of that wall', 4500);
-                    return;
-                  }
-                  setBgCalibratePoints(null);
-                  if (!planBackground) {
-                    notify('No site plan to scale');
-                    return;
-                  }
-                  const knownText = window.prompt(
-                    unitSystem === 'metric'
-                      ? 'Real length of that wall (e.g. 12 m)'
-                      : "Real length of that wall (e.g. 40')",
-                    unitSystem === 'metric' ? '10 m' : "40'",
-                  );
-                  if (knownText == null) return;
-                  const known = parseLength(knownText, unitSystem);
-                  if (!(known && known > 0)) {
-                    notify('Enter a valid length');
-                    return;
-                  }
-                  const scaled = scaleBackgroundToSegment(planBackground, next[0]!, next[1]!, known);
-                  if ('error' in scaled) {
-                    notify(scaled.error);
-                    return;
-                  }
-                  void commitPlanBackground(scaled, 'Site plan scaled to measured wall');
+                  setBgCalibratePoints(next);
                   return;
                 }
                 const { effect, refusal } = dispatchTool({ type: 'click', at });
@@ -11419,7 +11565,7 @@ export function App() {
                   </div>
                 </div>
               )}
-              {(awaitingRoomOutline && !doc.hasRoom) || isPressed(tool, roomOutlineChoice) ? (
+              {!bgCalibratePoints && ((awaitingRoomOutline && !doc.hasRoom) || isPressed(tool, roomOutlineChoice)) ? (
                 <div className="room-outline-banner" role="status">
                   <IconDrawPolygon size={16} />
                   <span>
@@ -11467,19 +11613,60 @@ export function App() {
                 </div>
               ) : null}
               {bgCalibratePoints && (
-                <div className="room-outline-banner" role="status">
+                <div className="room-outline-banner calibrate-banner" role="status">
                   <IconRuler size={16} />
                   <span>
                     <strong>
                       {bgCalibratePoints.length === 0
-                        ? 'Two-point scale: click first end of a known wall'
-                        : 'Click the other end of that wall'}
+                        ? 'Scale the image: click one end of a wall you know'
+                        : bgCalibratePoints.length === 1
+                          ? 'Click the other end'
+                          : 'How long is that wall?'}
                     </strong>
-                    <small>Esc cancels · then enter the real length</small>
+                    {bgCalibratePoints.length < 2 && (
+                      <small>{traceSetup ? 'Skip if the image is already the right size' : 'Esc cancels'}</small>
+                    )}
                   </span>
                   <div className="room-outline-banner-actions">
-                    <button type="button" className="link-btn is-danger" onClick={() => setBgCalibratePoints(null)}>
-                      Cancel
+                    {bgCalibratePoints.length >= 2 && (
+                      <form
+                        className="calibrate-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          endBackgroundCalibrate(bgCalibrateLength);
+                        }}
+                      >
+                        <input
+                          ref={(input) => {
+                            // The canvas takes focus on the click that set the
+                            // second point, so focus once it has let go.
+                            if (input && document.activeElement !== input && !input.dataset.focused) {
+                              input.dataset.focused = '1';
+                              window.setTimeout(() => input.focus(), 0);
+                            }
+                          }}
+                          className="calibrate-length num"
+                          aria-label="Real length"
+                          placeholder={unitSystem === 'metric' ? '12 m' : "40'"}
+                          value={bgCalibrateLength}
+                          onChange={(event) => setBgCalibrateLength(event.target.value)}
+                        />
+                        <button type="submit" className="btn-solid" disabled={!bgCalibrateLength.trim()}>
+                          Apply
+                        </button>
+                      </form>
+                    )}
+                    {bgCalibratePoints.length > 0 && (
+                      <button type="button" className="btn-outline" onClick={() => setBgCalibratePoints([])}>
+                        Redo
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className={traceSetup ? 'btn-outline' : 'link-btn is-danger'}
+                      onClick={() => endBackgroundCalibrate(null)}
+                    >
+                      {traceSetup ? 'Skip' : 'Cancel'}
                     </button>
                   </div>
                 </div>
@@ -11847,7 +12034,7 @@ export function App() {
               </section>
             </div>
           )}
-          {toolBannerState && !(planView === '3d' && (isPressed(tool, powerCableChoice) || isPressed(tool, signalCableChoice))) && (
+          {toolBannerState && !bgCalibratePoints && !(doc && ((awaitingRoomOutline && !doc.hasRoom) || isPressed(tool, roomOutlineChoice))) && !(planView === '3d' && (isPressed(tool, powerCableChoice) || isPressed(tool, signalCableChoice))) && (
             <div
               className={`arming${tool.tool.kind === 'path' ? ' is-path' : ''}${
                 tool.tool.kind === 'span' && tool.tool.span.what === 'measure' ? ' is-measure' : ''
