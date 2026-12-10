@@ -207,6 +207,11 @@ export interface InstanceOverride {
   aim?: { x: number; y: number; z: number };
   /** A cable run's height above the floor at each of its points (plan units), when it climbs a truss or drops from gear. */
   rise?: number[];
+  /** Multi-floor plans: the floor this item stands on (floors.ts). Absent: the first floor. */
+  floor?: string;
+  /** A stair or elevator: the floor it reaches. */
+  toFloor?: string;
+  link?: 'stair' | 'elevator';
 }
 
 export const normaliseName = (text: string): string =>

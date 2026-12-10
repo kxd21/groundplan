@@ -131,6 +131,8 @@ interface Props {
   background?: PlanBackground | null;
   /** Seat dots tinted by A/V sightline verdict (clear / blocked / …). */
   sightlineMarkers?: Array<{ x: number; y: number; verdict: string }>;
+  /** The active floor's part of the room (a balcony, a mezzanine): a dashed outline with its name. */
+  floorArea?: { x: number; y: number; width: number; height: number; label: string } | null;
   fitToken: number;
   /** Zoom by `factor` each time `n` changes (deck Zoom In / Zoom Out buttons). */
   zoomRequest?: { factor: number; n: number };
@@ -451,6 +453,7 @@ export function PlanCanvas({
   objectSnap = true,
   background = null,
   sightlineMarkers = [],
+  floorArea = null,
   fitToken,
   zoomRequest,
   focusRequest,
@@ -1829,6 +1832,26 @@ export function PlanCanvas({
       drawMeasureChain(ctx, readout.points, view, paper, units, measureColor);
     }
 
+    if (floorArea) {
+      const x0 = floorArea.x * view.scale + view.offsetX;
+      const x1 = (floorArea.x + floorArea.width) * view.scale + view.offsetX;
+      const y0 = screenY(view, floorArea.y + floorArea.height);
+      const y1 = screenY(view, floorArea.y);
+      ctx.save();
+      ctx.strokeStyle = paper ? 'rgba(0, 98, 204, 0.9)' : 'rgba(77, 163, 255, 0.95)';
+      ctx.fillStyle = paper ? 'rgba(0, 98, 204, 0.05)' : 'rgba(77, 163, 255, 0.07)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 5]);
+      ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.setLineDash([]);
+      ctx.font = '600 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.textBaseline = 'top';
+      ctx.fillText(floorArea.label, x0 + 6, y0 + 5);
+      ctx.restore();
+    }
+
     if (sightlineMarkers.length) {
       for (const marker of sightlineMarkers) {
         const sx = marker.x * view.scale + view.offsetX;
@@ -1882,6 +1905,7 @@ export function PlanCanvas({
     readout,
     measureColor,
     sightlineMarkers,
+    floorArea,
     pointerMode,
     pointer,
     pointPreview,
