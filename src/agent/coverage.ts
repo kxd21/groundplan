@@ -47,7 +47,7 @@ export const AI_FEATURES: readonly string[] = [
   'Plan folders on the Plans page (plan_folders).',
   'Gear inventory edits: add, rename, resize, set quantity owned, duplicate, remove (edit_gear).',
   'Settings: units, snapping, print title block, default colors (get_settings / set_settings).',
-  'Stream Deck and Loupedeck: install the plugin or save deck profiles (control_surfaces).',
+  'Stream Deck and Loupedeck: install the plugin, save deck profiles, or read the Loupedeck layout (control_surfaces).',
   'Every menu command by id (run_command "list"): panels, docking reset, layers, tools, calculators.',
 ];
 

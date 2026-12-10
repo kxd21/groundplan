@@ -11,6 +11,7 @@
  * short, plain results back that a model can reason about.
  */
 
+import { loupedeckLayout } from '../shell/loupedeck-layout.js';
 import type { Session } from './session.js';
 import type { RVNode } from '../format/rv.js';
 import { measureNode, nodeCentre, shapeFacing } from '../format/edit.js';
@@ -1443,13 +1444,14 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         }
 
         case 'control_surfaces': {
+          if (args.action === 'loupedeck-layout') return { ok: true, result: loupedeckLayout() };
           const channel = {
             status: 'control-surface:status',
             'install-stream-deck': 'control-surface:install-stream-deck',
             'save-loupedeck': 'control-surface:save-loupedeck-profile',
             'save-profiles': 'control-surface:save-deck-profiles',
           }[String(args.action)];
-          if (!channel) throw new Error('action must be status, install-stream-deck, save-loupedeck or save-profiles');
+          if (!channel) throw new Error('action must be status, install-stream-deck, save-loupedeck, save-profiles or loupedeck-layout');
           const reply = (await ctx.invoke(channel)) as Record<string, unknown> | null;
           if (reply && reply.ok === false) return { ok: false, reason: String(reply.reason ?? 'refused') };
           return { ok: true, result: reply ?? { ok: true } };

@@ -1364,10 +1364,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Stream Deck and Loupedeck buttons for VenueDraft. action "status" says what is installed, "install-stream-deck" ' +
       'installs the Stream Deck plugin, "save-loupedeck" saves the Loupedeck profile to Downloads, "save-profiles" ' +
-      'saves every deck profile to Downloads. Tell the user the steps the reply gives (they import the file).',
+      'saves every deck profile to Downloads, "loupedeck-layout" lists what each Loupedeck touch key (by page), knob and ' +
+      'round button does. Every key has its own icon. Tell the user the steps the reply gives (they import the file).',
     inputSchema: {
       type: 'object',
-      properties: { action: { type: 'string', enum: ['status', 'install-stream-deck', 'save-loupedeck', 'save-profiles'] } },
+      properties: { action: { type: 'string', enum: ['status', 'install-stream-deck', 'save-loupedeck', 'save-profiles', 'loupedeck-layout'] } },
       required: ['action'],
     },
   },

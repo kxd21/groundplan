@@ -9,6 +9,7 @@ import './shell.css';
 import './menus-panels.css';
 import './panel-docking.css';
 import './inventory-details.css';
+import './loupedeck-preview.css';
 // Loaded last so the shared picker, menu and file-row looks win ties with older rules.
 import './ui/picker.css';
 import './ui/file-row.css';

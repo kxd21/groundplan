@@ -1,0 +1,170 @@
+/*
+ * Settings → Stream Deck and Loupedeck: the Loupedeck Live picture with the
+ * VenueDraft keys on it (LoupedeckPreview.tsx), and the import steps.
+ * The device is hardware, so it stays dark in both themes.
+ */
+.lpd-preview {
+  margin: 12px 0 0;
+  max-width: 560px;
+}
+.lpd-tabs {
+  margin-bottom: 12px;
+}
+.lpd-device {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 18px 14px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #2a2a2d 0%, #1b1b1d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.12),
+    0 10px 30px rgba(0, 0, 0, 0.18);
+}
+.lpd-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lpd-knobs {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.lpd-knob {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a3a3e 0%, #141416 70%);
+  box-shadow:
+    inset 0 0 0 2px #0c0c0d,
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+  display: grid;
+  place-items: center;
+  cursor: help;
+}
+.lpd-knob-cap {
+  width: 4px;
+  height: 10px;
+  border-radius: 2px;
+  margin-bottom: 16px;
+  background: #6b6b70;
+}
+.lpd-screen {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #000;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.lpd-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  width: 46px;
+}
+.lpd-side-cell {
+  display: grid;
+  place-items: center;
+  height: 58px;
+}
+.lpd-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 58px);
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lpd-grid > li {
+  margin: 0;
+  line-height: 0;
+}
+.lpd-tile {
+  display: block;
+  border-radius: 6px;
+}
+.lpd-grid > li:hover .lpd-tile {
+  outline: 1px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 1px;
+}
+.lpd-round {
+  display: grid;
+  grid-template-columns: repeat(8, 52px);
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lpd-round > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+.lpd-round-cap {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  font-size: 10px;
+  color: #a1a1a6;
+  background: #141416;
+  box-shadow:
+    inset 0 0 0 1.5px #3a3a3e,
+    0 1px 1px rgba(0, 0, 0, 0.5);
+}
+.lpd-round-label {
+  max-width: 52px;
+  font-size: 10px;
+  line-height: 1.2;
+  color: #c7c7cc;
+  text-align: center;
+}
+.lpd-preview > figcaption {
+  margin-top: 6px;
+}
+
+/* Import steps: numbered circles, one short line each. */
+.settings-card .loupedeck-saved {
+  margin-top: 10px;
+}
+.settings-card .loupedeck-steps,
+.control-surface-offer .loupedeck-steps {
+  counter-reset: lpd-step;
+  list-style: none;
+  padding-left: 0;
+}
+.settings-card .loupedeck-steps > li,
+.control-surface-offer .loupedeck-steps > li {
+  position: relative;
+  padding-left: 28px;
+  min-height: 20px;
+  counter-increment: lpd-step;
+}
+.settings-card .loupedeck-steps > li + li,
+.control-surface-offer .loupedeck-steps > li + li {
+  margin-top: 8px;
+}
+.settings-card .loupedeck-steps > li::before,
+.control-surface-offer .loupedeck-steps > li::before {
+  content: counter(lpd-step);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ds-primary-fg, #fafafa);
+  background: var(--ds-primary, #171717);
+}

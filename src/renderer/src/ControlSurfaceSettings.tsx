@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { CONTROL_SURFACE_ACTIONS, controlUrl } from '../../shell/control-surface.js';
+import { LoupedeckPreview } from './LoupedeckPreview.js';
 import { LoupedeckSteps } from './LoupedeckSteps.js';
 
 const api = window.groundplan;
@@ -148,15 +149,16 @@ export function ControlSurfaceSettings() {
       </div>
 
       <div className="control-surface-block" data-setting-id="loupedeck">
-        <strong>Loupedeck Live and Loupedeck CT</strong>
+        <strong>Loupedeck Live and CT</strong>
         <p className="settings-note">
           {status?.loupedeckProfileInstalled
-            ? `Installed. The ${appName} profile comes up on your Loupedeck whenever ${appName} is in front.`
-            : `Save the ${appName} profile to Downloads, then import it in the Loupedeck app.`}
+            ? `Installed. These keys come up whenever ${appName} is in front.`
+            : `Every key has its own icon. Save the profile, then import it in the Loupedeck app.`}
         </p>
+        <LoupedeckPreview />
         <div className="control-surface-actions">
           <button type="button" className="btn-primary" disabled={loupedeckBusy} onClick={() => void saveLoupedeck()}>
-            {loupedeckBusy ? 'Saving…' : 'Set up Loupedeck'}
+            {loupedeckBusy ? 'Saving…' : status?.loupedeckProfileInstalled ? 'Save profile again' : 'Set up Loupedeck'}
           </button>
         </div>
         {loupedeckError && (
@@ -165,8 +167,8 @@ export function ControlSurfaceSettings() {
           </p>
         )}
         {loupedeckFiles && (
-          <div role="status">
-            <p className="settings-note">Saved to Downloads. Now, in the Loupedeck app:</p>
+          <div role="status" className="loupedeck-saved">
+            <p className="settings-note">Saved to Downloads. Now:</p>
             <LoupedeckSteps appName={appName} files={loupedeckFiles} />
           </div>
         )}
