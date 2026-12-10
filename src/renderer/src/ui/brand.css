@@ -154,3 +154,9 @@
 :is(.app, :root)[data-theme]:not(#vd) .update-progress-card:not(.is-ready) .update-progress-bar > span {
   background: var(--vd-gradient-line);
 }
+
+/* ---- What's new / changelog -------------------------------------------- */
+
+:is(.app, :root)[data-theme]:not(#vd) .changelog-head {
+  background-image: var(--vd-glow);
+}

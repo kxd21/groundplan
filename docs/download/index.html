@@ -621,6 +621,23 @@
       .first-launch ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 14.5px; }
       .first-launch ol strong { color: var(--ink); }
       .first-launch .older { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
+      /* Brand accents (match the app icon and src/renderer/src/ui/brand.css):
+         a warm glow behind the page, the headline's second line and the
+         eyebrow dot. Everything else stays black and white. */
+      body {
+        background:
+          radial-gradient(circle at 14% -4%, rgba(235, 184, 116, 0.16), transparent 34rem),
+          radial-gradient(circle at 88% 8%, rgba(227, 143, 95, 0.12), transparent 30rem),
+          radial-gradient(circle at 60% 46%, rgba(134, 163, 220, 0.09), transparent 36rem),
+          var(--paper);
+      }
+      .brand-gradient {
+        background: linear-gradient(110deg, #f6c58a, #f09a6c 45%, #a3b9ee);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .eyebrow::before { background: linear-gradient(135deg, #ebb874, #e38f5f 55%, #86a3dc); }
     </style>
   </head>
   <body>
@@ -651,7 +668,7 @@
       <section class="shell hero" aria-label="Download VenueDraft">
         <div class="hero-copy">
           <p class="eyebrow">Production planning, rebuilt</p>
-          <h1>Build the room.<br />Plan the show.</h1>
+          <h1>Build the room.<br /><span class="brand-gradient">Plan the show.</span></h1>
           <p>
             VenueDraft turns existing Room Viewer files into a modern workspace for rooms, seating,
             stages, equipment, and show readiness—without converting your originals.
