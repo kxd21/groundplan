@@ -585,3 +585,21 @@
   color: var(--seat-muted);
   font-size: 11px;
 }
+
+/* Nothing floats over seat view's bar. The plan's Array bar (still in the
+   inspector's "Repeat in rows") steps aside while seated, and in 3D sits
+   above the bottom bars instead of on them. */
+.seat-bar.is-seated {
+  z-index: 7;
+}
+.plan-canvas-host:has(.plan-3d.is-seated) .selection-repeat-hud,
+.plan-canvas-host:has(.plan-3d.is-seated) .table-quick-hud {
+  display: none;
+}
+.plan-canvas-host:has(.plan-3d) .selection-repeat-hud {
+  bottom: 58px;
+  max-width: calc(100% - 28px);
+}
+.plan-canvas-host:has(.plan-3d) .table-quick-hud {
+  bottom: 112px;
+}
