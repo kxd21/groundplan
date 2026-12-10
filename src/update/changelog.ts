@@ -42,6 +42,7 @@ export const CHANGELOG: ReleaseEntry[] = [
       { kind: 'improved', text: 'One set of text and button sizes across the window.' },
       { kind: 'improved', text: 'Clearer wording: empty lists say what to do next, and notes are shorter.' },
       { kind: 'fixed', text: 'The title bar logo was cropped.' },
+      { kind: 'fixed', text: 'VenueDraft 1.4.3 showed a JavaScript error and would not open.' },
     ],
   },
   {

@@ -129,7 +129,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 10ft. Section: 12 in x 12 in Length: 10 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 10ft. Section: 12 in x 12 in Length: 10 ft Chords: 2 in OD Weight: 42 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -229,7 +229,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 2ft. Section: 12 in x 12 in Length: 2 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 2ft. Section: 12 in x 12 in Length: 2 ft Chords: 2 in OD Weight: 8 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -313,7 +313,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 4ft. Section: 12 in x 12 in Length: 4 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 4ft. Section: 12 in x 12 in Length: 4 ft Chords: 2 in OD Weight: 17 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -401,7 +401,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 5ft. Section: 12 in x 12 in Length: 5 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 5ft. Section: 12 in x 12 in Length: 5 ft Chords: 2 in OD Weight: 21 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -491,7 +491,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 8ft. Section: 12 in x 12 in Length: 8 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 8ft. Section: 12 in x 12 in Length: 8 ft Chords: 2 in OD Weight: 34 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -587,7 +587,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 2-way corner. Section: 12 in cube Joins: right, front Use: 90° corner in the same plane Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 2-way corner. Section: 12 in cube Joins: right, front Use: 90° corner in the same plane Weight: 12.3 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -835,7 +835,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 3-way corner. Section: 12 in cube Joins: right, front, down Use: 90° corner with a leg down Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 3-way corner. Section: 12 in cube Joins: right, front, down Use: 90° corner with a leg down Weight: 12.3 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -1136,7 +1136,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 4-way tee. Section: 12 in cube Joins: left, right, front, down Use: T junction with a leg down Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 4-way tee. Section: 12 in cube Joins: left, right, front, down Use: T junction with a leg down Weight: 12.3 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -1446,7 +1446,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss 6-way block. Section: 12 in cube Joins: left, right, front, back, up, down Use: Universal junction block, takes truss on every face Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in box truss 6-way block. Section: 12 in cube Joins: left, right, front, back, up, down Use: Universal junction block, takes truss on every face Weight: 12.3 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -1783,7 +1783,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in box truss tree. Truss: 12in box truss, 10ft + 4ft sections Base plate: 36in x 36in Top: 5ft Schedule 40 pipe on tee clamp Dimensions: Nominal size from the item description",
+      "notes": "Generic 12in box truss tree. Truss: 12in box truss, 10ft + 4ft sections Base plate: 36in x 36in Top: 5ft Schedule 40 pipe on tee clamp Weight: 155 lb Dimensions: Nominal size from the item description",
       "tracedIcon": {
         "paths": [
           {
@@ -1851,7 +1851,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 10ft full. Section: 12 in x 12 in Outside diameter: 10 ft Inside diameter: 96 in Arc: Full circle in 4 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 10ft full. Section: 12 in x 12 in Outside diameter: 10 ft Inside diameter: 96 in Arc: Full circle in 4 segments Weight: 132 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -3239,7 +3239,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 10ft half. Section: 12 in x 12 in Outside diameter: 10 ft Inside diameter: 96 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 10ft half. Section: 12 in x 12 in Outside diameter: 10 ft Inside diameter: 96 in Arc: 180° Weight: 66 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -3938,7 +3938,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 10ft quarter. Section: 12 in x 12 in Outside diameter: 10 ft Inside diameter: 96 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 10ft quarter. Section: 12 in x 12 in Outside diameter: 10 ft Inside diameter: 96 in Arc: 90° Weight: 33 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -4335,7 +4335,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 15ft full. Section: 12 in x 12 in Outside diameter: 15 ft Inside diameter: 156 in Arc: Full circle in 4 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 15ft full. Section: 12 in x 12 in Outside diameter: 15 ft Inside diameter: 156 in Arc: Full circle in 4 segments Weight: 198 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -5755,7 +5755,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 15ft half. Section: 12 in x 12 in Outside diameter: 15 ft Inside diameter: 156 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 15ft half. Section: 12 in x 12 in Outside diameter: 15 ft Inside diameter: 156 in Arc: 180° Weight: 99 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -6470,7 +6470,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 15ft quarter. Section: 12 in x 12 in Outside diameter: 15 ft Inside diameter: 156 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 15ft quarter. Section: 12 in x 12 in Outside diameter: 15 ft Inside diameter: 156 in Arc: 90° Weight: 49 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -6875,7 +6875,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 20ft full. Section: 12 in x 12 in Outside diameter: 20 ft Inside diameter: 216 in Arc: Full circle in 6 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 20ft full. Section: 12 in x 12 in Outside diameter: 20 ft Inside diameter: 216 in Arc: Full circle in 6 segments Weight: 264 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -8395,7 +8395,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 20ft half. Section: 12 in x 12 in Outside diameter: 20 ft Inside diameter: 216 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 20ft half. Section: 12 in x 12 in Outside diameter: 20 ft Inside diameter: 216 in Arc: 180° Weight: 132 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -9126,7 +9126,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 20ft quarter. Section: 12 in x 12 in Outside diameter: 20 ft Inside diameter: 216 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 20ft quarter. Section: 12 in x 12 in Outside diameter: 20 ft Inside diameter: 216 in Arc: 90° Weight: 66 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -9539,7 +9539,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 30ft full. Section: 12 in x 12 in Outside diameter: 30 ft Inside diameter: 336 in Arc: Full circle in 8 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 30ft full. Section: 12 in x 12 in Outside diameter: 30 ft Inside diameter: 336 in Arc: Full circle in 8 segments Weight: 396 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -11183,7 +11183,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 30ft half. Section: 12 in x 12 in Outside diameter: 30 ft Inside diameter: 336 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 30ft half. Section: 12 in x 12 in Outside diameter: 30 ft Inside diameter: 336 in Arc: 180° Weight: 198 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -11944,7 +11944,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 30ft quarter. Section: 12 in x 12 in Outside diameter: 30 ft Inside diameter: 336 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 30ft quarter. Section: 12 in x 12 in Outside diameter: 30 ft Inside diameter: 336 in Arc: 90° Weight: 99 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -12373,7 +12373,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 5ft full. Section: 12 in x 12 in Outside diameter: 5 ft Inside diameter: 36 in Arc: Full circle in 2 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 5ft full. Section: 12 in x 12 in Outside diameter: 5 ft Inside diameter: 36 in Arc: Full circle in 2 segments Weight: 66 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -13661,7 +13661,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 5ft half. Section: 12 in x 12 in Outside diameter: 5 ft Inside diameter: 36 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 5ft half. Section: 12 in x 12 in Outside diameter: 5 ft Inside diameter: 36 in Arc: 180° Weight: 33 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -14344,7 +14344,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 12in circle truss 5ft quarter. Section: 12 in x 12 in Outside diameter: 5 ft Inside diameter: 36 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 12in circle truss 5ft quarter. Section: 12 in x 12 in Outside diameter: 5 ft Inside diameter: 36 in Arc: 90° Weight: 16 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -14920,7 +14920,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 10ft. Section: 20.5 in x 20.5 in Length: 10 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 10ft. Section: 20.5 in x 20.5 in Length: 10 ft Chords: 2 in OD Weight: 88 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15012,7 +15012,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 2ft. Section: 20.5 in x 20.5 in Length: 2 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 2ft. Section: 20.5 in x 20.5 in Length: 2 ft Chords: 2 in OD Weight: 18 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15094,7 +15094,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 4ft. Section: 20.5 in x 20.5 in Length: 4 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 4ft. Section: 20.5 in x 20.5 in Length: 4 ft Chords: 2 in OD Weight: 35 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15178,7 +15178,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 5ft. Section: 20.5 in x 20.5 in Length: 5 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 5ft. Section: 20.5 in x 20.5 in Length: 5 ft Chords: 2 in OD Weight: 44 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15264,7 +15264,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 8ft. Section: 20.5 in x 20.5 in Length: 8 ft Chords: 2 in OD Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 8ft. Section: 20.5 in x 20.5 in Length: 8 ft Chords: 2 in OD Weight: 70 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15354,7 +15354,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 2-way corner. Section: 20.5 in cube Joins: right, front Use: 90° corner in the same plane Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 2-way corner. Section: 20.5 in cube Joins: right, front Use: 90° corner in the same plane Weight: 35 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15602,7 +15602,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 3-way corner. Section: 20.5 in cube Joins: right, front, down Use: 90° corner with a leg down Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 3-way corner. Section: 20.5 in cube Joins: right, front, down Use: 90° corner with a leg down Weight: 35 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -15903,7 +15903,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 4-way tee. Section: 20.5 in cube Joins: left, right, front, down Use: T junction with a leg down Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 4-way tee. Section: 20.5 in cube Joins: left, right, front, down Use: T junction with a leg down Weight: 35 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -16213,7 +16213,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss 6-way block. Section: 20.5 in cube Joins: left, right, front, back, up, down Use: Universal junction block, takes truss on every face Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in box truss 6-way block. Section: 20.5 in cube Joins: left, right, front, back, up, down Use: Universal junction block, takes truss on every face Weight: 35 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -16550,7 +16550,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in box truss tower. Truss: 20.5in x 20.5in box truss Base plate: 36in x 36in Use: Projector tower Dimensions: Nominal size from the item description",
+      "notes": "Generic 20.5in box truss tower. Truss: 20.5in x 20.5in box truss Base plate: 36in x 36in Use: Projector tower Weight: 166 lb Dimensions: Nominal size from the item description",
       "tracedIcon": {
         "paths": [
           {
@@ -16618,7 +16618,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 10ft full. Section: 20.5 in x 20.5 in Outside diameter: 10 ft Inside diameter: 79 in Arc: Full circle in 4 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 10ft full. Section: 20.5 in x 20.5 in Outside diameter: 10 ft Inside diameter: 79 in Arc: Full circle in 4 segments Weight: 276 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -17982,7 +17982,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 10ft half. Section: 20.5 in x 20.5 in Outside diameter: 10 ft Inside diameter: 79 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 10ft half. Section: 20.5 in x 20.5 in Outside diameter: 10 ft Inside diameter: 79 in Arc: 180° Weight: 138 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -18669,7 +18669,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 10ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 10 ft Inside diameter: 79 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 10ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 10 ft Inside diameter: 79 in Arc: 90° Weight: 69 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -19060,7 +19060,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 15ft full. Section: 20.5 in x 20.5 in Outside diameter: 15 ft Inside diameter: 139 in Arc: Full circle in 4 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 15ft full. Section: 20.5 in x 20.5 in Outside diameter: 15 ft Inside diameter: 139 in Arc: Full circle in 4 segments Weight: 415 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -20440,7 +20440,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 15ft half. Section: 20.5 in x 20.5 in Outside diameter: 15 ft Inside diameter: 139 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 15ft half. Section: 20.5 in x 20.5 in Outside diameter: 15 ft Inside diameter: 139 in Arc: 180° Weight: 207 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -21135,7 +21135,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 15ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 15 ft Inside diameter: 139 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 15ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 15 ft Inside diameter: 139 in Arc: 90° Weight: 104 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -21530,7 +21530,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 20ft full. Section: 20.5 in x 20.5 in Outside diameter: 20 ft Inside diameter: 199 in Arc: Full circle in 6 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 20ft full. Section: 20.5 in x 20.5 in Outside diameter: 20 ft Inside diameter: 199 in Arc: Full circle in 6 segments Weight: 553 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -23002,7 +23002,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 20ft half. Section: 20.5 in x 20.5 in Outside diameter: 20 ft Inside diameter: 199 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 20ft half. Section: 20.5 in x 20.5 in Outside diameter: 20 ft Inside diameter: 199 in Arc: 180° Weight: 276 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -23707,7 +23707,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 20ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 20 ft Inside diameter: 199 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 20ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 20 ft Inside diameter: 199 in Arc: 90° Weight: 138 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -24106,7 +24106,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 30ft full. Section: 20.5 in x 20.5 in Outside diameter: 30 ft Inside diameter: 319 in Arc: Full circle in 8 segments Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 30ft full. Section: 20.5 in x 20.5 in Outside diameter: 30 ft Inside diameter: 319 in Arc: Full circle in 8 segments Weight: 829 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -25670,7 +25670,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 30ft half. Section: 20.5 in x 20.5 in Outside diameter: 30 ft Inside diameter: 319 in Arc: 180° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 30ft half. Section: 20.5 in x 20.5 in Outside diameter: 30 ft Inside diameter: 319 in Arc: 180° Weight: 415 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -26393,7 +26393,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic 20.5in circle truss 30ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 30 ft Inside diameter: 319 in Arc: 90° Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
+      "notes": "Generic 20.5in circle truss 30ft quarter. Section: 20.5 in x 20.5 in Outside diameter: 30 ft Inside diameter: 319 in Arc: 90° Weight: 207 lb Dimensions: Nominal box truss: square section measured outside the chords, 2 in OD main chords (Tomcat / Show Solutions style)",
       "tracedIcon": {
         "paths": [
           {
@@ -39887,7 +39887,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Chauvet DJ Freedom Flex H4 IP. Type: Battery powered wireless uplight Dimensions: https://www.chauvetdj.com/wp-content/uploads/pdf/en/freedom-flex-h4-ip.pdf",
+      "notes": "Chauvet DJ Freedom Flex H4 IP. Type: Battery powered wireless uplight Weight: 8.8 lb Dimensions: https://www.chauvetdj.com/wp-content/uploads/pdf/en/freedom-flex-h4-ip.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -48626,7 +48626,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 126\" x 224\". Format: 16:9 (HDTV) Viewing area: 10'6\" x 18'8\" (H x W) Overall width: 19'8\" Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 126\" x 224\". Format: 16:9 (HDTV) Viewing area: 10'6\" x 18'8\" (H x W) Overall width: 19'8\" Plan depth: 3in screen frame; legs not drawn Weight: 195 lb Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -48749,7 +48749,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 135\" x 240\". Format: 16:9 (HDTV) Viewing area: 11'3\" x 20' (H x W) Overall width: 21' Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 135\" x 240\". Format: 16:9 (HDTV) Viewing area: 11'3\" x 20' (H x W) Overall width: 21' Plan depth: 3in screen frame; legs not drawn Weight: 212 lb Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -48872,7 +48872,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 144\" x 256\". Format: 16:9 (HDTV) Viewing area: 12' x 21'4\" (H x W) Overall width: 22'4\" Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 144\" x 256\". Format: 16:9 (HDTV) Viewing area: 12' x 21'4\" (H x W) Overall width: 22'4\" Plan depth: 3in screen frame; legs not drawn Weight: 240 lb Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -48995,7 +48995,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 162\" x 288\". Format: 16:9 (HDTV) Viewing area: 13'6\" x 24' (H x W) Overall width: 25' Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 162\" x 288\". Format: 16:9 (HDTV) Viewing area: 13'6\" x 24' (H x W) Overall width: 25' Plan depth: 3in screen frame; legs not drawn Weight: 261 lb Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49118,7 +49118,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 58\" x 104\". Format: 16:9 (HDTV) Viewing area: 4'10\" x 8'8\" (H x W) Overall width: 9' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 58\" x 104\". Format: 16:9 (HDTV) Viewing area: 4'10\" x 8'8\" (H x W) Overall width: 9' Plan depth: 3in screen frame; legs not drawn Weight: 71 lb Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49241,7 +49241,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 52\" x 92\". Format: 16:9 (HDTV) Viewing area: 4'4\" x 7'8\" (H x W) Overall width: 8' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 52\" x 92\". Format: 16:9 (HDTV) Viewing area: 4'4\" x 7'8\" (H x W) Overall width: 8' Plan depth: 3in screen frame; legs not drawn Weight: 63 lb Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49364,7 +49364,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 65\" x 116\". Format: 16:9 (HDTV) Viewing area: 5'5\" x 9'8\" (H x W) Overall width: 10' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 65\" x 116\". Format: 16:9 (HDTV) Viewing area: 5'5\" x 9'8\" (H x W) Overall width: 10' Plan depth: 3in screen frame; legs not drawn Weight: 75 lb Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49487,7 +49487,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 79\" x 140\". Format: 16:9 (HDTV) Viewing area: 6'7\" x 11'8\" (H x W) Overall width: 12' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 79\" x 140\". Format: 16:9 (HDTV) Viewing area: 6'7\" x 11'8\" (H x W) Overall width: 12' Plan depth: 3in screen frame; legs not drawn Weight: 90 lb Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49610,7 +49610,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 90\" x 160\". Format: 16:9 (HDTV) Viewing area: 7'6\" x 13'4\" (H x W) Overall width: 14'4\" Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 90\" x 160\". Format: 16:9 (HDTV) Viewing area: 7'6\" x 13'4\" (H x W) Overall width: 14'4\" Plan depth: 3in screen frame; legs not drawn Weight: 94 lb Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49733,7 +49733,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 92\" x 164\". Format: 16:9 (HDTV) Viewing area: 7'8\" x 13'8\" (H x W) Overall width: 14' Plan depth: 3in screen frame; legs not drawn Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 92\" x 164\". Format: 16:9 (HDTV) Viewing area: 7'8\" x 13'8\" (H x W) Overall width: 14' Plan depth: 3in screen frame; legs not drawn Weight: 94 lb Dimensions: https://fullcompass.com/common/files/22885-DaLiteFastFoldDeluxeScreenSystemProductDatasheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -49856,7 +49856,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Da-Lite Fast-Fold Deluxe 16:9 108\" x 192\". Format: 16:9 (HDTV) Viewing area: 9' x 16' (H x W) Overall width: 17' Plan depth: 3in screen frame; legs not drawn Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
+      "notes": "Da-Lite Fast-Fold Deluxe 16:9 108\" x 192\". Format: 16:9 (HDTV) Viewing area: 9' x 16' (H x W) Overall width: 17' Plan depth: 3in screen frame; legs not drawn Weight: 178 lb Dimensions: https://www.fullcompass.com/common/files/20927-DaLiteHeavyDutyFastFoldDeluxeSpecSheet.pdf",
       "tracedIcon": {
         "paths": [
           {
@@ -51271,7 +51271,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Global Truss F34 1.64 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "notes": "Global Truss F34 1.64 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube Weight: 7 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -51326,7 +51326,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Global Truss F34 3.28 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "notes": "Global Truss F34 3.28 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube Weight: 14 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -51399,7 +51399,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Global Truss F34 4.92 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "notes": "Global Truss F34 4.92 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube Weight: 21 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -51472,7 +51472,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Global Truss F34 6.56 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "notes": "Global Truss F34 6.56 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube Weight: 28 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -51563,7 +51563,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Global Truss F34 8.2 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "notes": "Global Truss F34 8.2 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube Weight: 34 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -51672,7 +51672,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Global Truss F34 9.84 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube",
+      "notes": "Global Truss F34 9.84 ft. Section: 12 inch square Tube: 2 inch OD Bracing: 20 mm diagonal Source: Global Truss F34 — 290 mm (11.42 in) across, 50 mm OD main tube Weight: 41 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -72109,7 +72109,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic Velour drape 16'H x 14.5'W. Height: 16ft Dimensions: Nominal size from the item description",
+      "notes": "Generic Velour drape 16'H x 14.5'W. Height: 16ft Weight: 17.2 lb Dimensions: Nominal size from the item description",
       "tracedIcon": {
         "paths": [
           {
@@ -72260,7 +72260,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic Velour drape 16'H x 5'W. Height: 16ft Dimensions: Nominal size from the item description",
+      "notes": "Generic Velour drape 16'H x 5'W. Height: 16ft Weight: 5.9 lb Dimensions: Nominal size from the item description",
       "tracedIcon": {
         "paths": [
           {
@@ -72331,7 +72331,7 @@
       "legacyTimesSeen": 0,
       "provenanceIds": [],
       "peakQuantity": 0,
-      "notes": "Generic Velour skirt 7'H x 14'W. Height: 7ft Dimensions: Nominal size from the item description",
+      "notes": "Generic Velour skirt 7'H x 14'W. Height: 7ft Weight: 7.3 lb Dimensions: Nominal size from the item description",
       "tracedIcon": {
         "paths": [
           {
