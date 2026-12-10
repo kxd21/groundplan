@@ -126,11 +126,20 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       'A PNG picture of the plan, to check your work by eye. By default it is the drawing alone, framed on the room, ' +
       'with every visible layer. Give a region (feet) to zoom into part of the room, labelIds to print object ids on ' +
       'the picture (so you can match what you see to get_plan), or what: "window" for a screenshot of the whole app ' +
-      'as the user sees it, panels and all.',
+      'as the user sees it, panels and all. view: "front" | "side" | "3d" shows heights: hung gear, drape, screens, ' +
+      'stages and lifts as they stand in the room (aim the 3D camera first with set_view).',
     inputSchema: {
       type: 'object',
       properties: {
         what: { type: 'string', enum: ['plan', 'window'], description: 'Default plan' },
+        view: {
+          type: 'string',
+          enum: ['top', 'front', 'side', '3d'],
+          description:
+            'Look at the Front or Side elevation or the 3D view instead of the top plan. The window switches to that ' +
+            'view, takes a screenshot and switches back (keepView: true leaves it there for the user).',
+        },
+        keepView: { type: 'boolean' },
         region: {
           type: 'object',
           description: 'Only this part of the room, in feet from its top-left corner',
@@ -196,7 +205,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'set_room_outline',
     description:
       'Redraw the room outline as any polygon. Give the corners in order, in feet, as you would walk the walls. ' +
-      'The outline is centred on the sheet, so later positions are measured from its new top-left corner.',
+      'The outline is centered on the sheet, so later positions are measured from its new top-left corner.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -216,8 +225,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'search_library',
     description:
-      'Search the equipment and shape library (chairs, tables, doors, staging, AV, lighting, decor). ' +
-      'Returns names and sizes to pass to place_items or fill_seating.',
+      'Search the gear and shape library (chairs, tables, doors, staging, AV, lighting, decor). ' +
+      'Returns names and sizes to pass to place_items or fill_seating, the inventory id for edit_gear, and quantityOwned.',
     inputSchema: {
       type: 'object',
       properties: { query: str('Words to look for, e.g. "60in round", "double door", "8x4 riser"'), limit: num('Default 25') },
@@ -227,7 +236,9 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'place_items',
     description:
-      'Place one or more library items by name at positions in feet (the centre of each item). ' +
+      'Place one or more library items by name anywhere in the room: x and y in feet (the center of each item), ' +
+      'elevationFt for its height above the floor, or onTopOf to stand it on another object, and rotationDeg. ' +
+      'The reply lists any 3D clashes and any support now carrying more than it is rated for. ' +
       'Doors and windows snap to the nearest wall and turn to face it. Unknown names are drawn as a labelled box at the size given. ' +
       'An item that would overlap something is refused with what it hit; move it, or set allowOverlap for things that sit on ' +
       'others (a podium on a stage, a laptop on a table). ' +
@@ -245,6 +256,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
               xFt: { type: 'number' },
               yFt: { type: 'number' },
               rotationDeg: num('Clockwise; optional'),
+              elevationFt: num('Height of its underside above the floor, e.g. 14 for a flown projector (optional)'),
+              onTopOf: num('Id of what it stands on (a stage, a lift, a table): it is raised to that object\'s top (optional)'),
               allowOverlap: { type: 'boolean', description: 'Place even where it overlaps something (e.g. a podium on a stage)' },
             },
             required: ['name', 'xFt', 'yFt'],
@@ -275,14 +288,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         sideClearanceFt: num('Gap along the side walls'),
         rearClearanceFt: num('Gap along the back wall'),
         aisleFt: num('Aisle width between blocks'),
-        centreAisleFt: num('Centre aisle width (0 for none)'),
+        centreAisleFt: num('Center aisle width (0 for none)'),
         add: { type: 'boolean', description: 'Add as another section instead of replacing existing managed seating' },
         front: {
           type: 'string',
           enum: ['bottom', 'top', 'left', 'right'],
           description: 'Which wall the audience faces (default bottom). frontClearanceFt is measured from that wall',
         },
-        faceXFt: num('With faceYFt: a point everyone faces instead of a wall, e.g. the centre of a stage'),
+        faceXFt: num('With faceYFt: a point everyone faces instead of a wall, e.g. the center of a stage'),
         faceYFt: num('With faceXFt'),
         stagger: { type: 'boolean', description: 'Offset alternate rows of tables (banquet/crescent)' },
         tablesAcross: num('Tables per row across the room'),
@@ -293,14 +306,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'add_stage',
     description:
-      'Build a stage from stock decks, with stairs, centred on xFt/yFt. facing is the side the audience is on: top ' +
+      'Build a stage from stock decks, with stairs, centered on xFt/yFt. facing is the side the audience is on: top ' +
       '(the default, for a stage against the bottom wall) or bottom (a stage near the top wall with seats below it). ' +
       'Stairs "front" go on the audience side. Returns the deck and leg build list.',
     inputSchema: {
       type: 'object',
       properties: {
-        xFt: num('Centre of the stage, feet from the left wall'),
-        yFt: num('Centre of the stage, feet down from the top wall'),
+        xFt: num('Center of the stage, feet from the left wall'),
+        yFt: num('Center of the stage, feet down from the top wall'),
         widthFt: num('Across the room'),
         depthFt: num('Front to back'),
         heightIn: num('Deck height in inches (default 24)'),
@@ -357,14 +370,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'set_object',
     description:
-      'Set one object exactly, the way the Properties panel does: its centre (xFt, yFt), its facing ' +
+      'Set one object exactly, the way the Properties panel does: its center (xFt, yFt), its facing ' +
       '(rotationDeg, absolute, clockwise), its size (widthFt, depthFt) or its name. Give only what should change.',
     inputSchema: {
       type: 'object',
       properties: {
         id: num('Object id from get_plan'),
-        xFt: num('Centre, feet from the left wall'),
-        yFt: num('Centre, feet down from the top wall'),
+        xFt: num('Center, feet from the left wall'),
+        yFt: num('Center, feet down from the top wall'),
         rotationDeg: num('Absolute facing in degrees, clockwise'),
         widthFt: num('New width in feet (give depthFt too)'),
         depthFt: num('New depth in feet (give widthFt too)'),
@@ -427,7 +440,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'rotate_objects',
-    description: 'Rotate each object about its own centre, clockwise, in degrees.',
+    description: 'Rotate each object about its own center, clockwise, in degrees.',
     inputSchema: {
       type: 'object',
       properties: { ids, degrees: { type: 'number' } },
@@ -463,7 +476,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'aim_lights',
     description:
-      'Point lights (or speakers) at a spot: plan position in feet and height above the floor (default 0, the floor; use the deck height to aim at a stage). The 3D view turns them and draws the beams. clear: true puts them back to the default.',
+      'Point lights (or speakers) at a spot: plan position in feet and height above the floor (default 0, the floor; use the deck height to aim at a stage). The 3D view turns them and draws the beams. clear: true puts them back to the default. Leave out xFt and yFt to read where they point now.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -508,7 +521,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'paste_objects',
     description:
-      'Paste what copy_objects (or the user) copied into the plan your calls go to. Give xFt/yFt to centre the ' +
+      'Paste what copy_objects (or the user) copied into the plan your calls go to. Give xFt/yFt to center the ' +
       'pasted items on that spot, in feet from the room\'s top-left; leave them out to paste just offset from the copy.',
     inputSchema: { type: 'object', properties: { xFt: num('Feet from the left wall'), yFt: num('Feet down from the top wall') } },
   },
@@ -587,7 +600,9 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'get_object',
     description:
-      'Everything about one or more objects: name, kind, layer, centre, size, facing, colour, text and font for labels, ' +
+      'Everything about one or more objects: name, what it is, layer, center, size including height, height above the ' +
+      'floor, weight (estimated when the library has none), what it is rated to carry, what it rests on or carries, ' +
+      'what it clashes with in 3D, facing, color, text and font for labels, ' +
       'what it is grouped or linked with, and for drape and truss the joints at its ends and the run it belongs to.',
     inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
   },
@@ -614,10 +629,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Plan reports, read from the drawing: counts (equipment and furniture by name, the pull sheet), seating ' +
       '(chairs, tables, seats per table), load (weight and power by layer), cables (every run with its length), ' +
-      'av (screens, projectors and sight lines) or brief (the show brief: client, venue, dates, attendance).',
+      'av (screens, projectors and sight lines), brief (the show brief: client, venue, dates, attendance) or ' +
+      'allocation (what the plan needs against the gear the shop owns, with shortfalls).',
     inputSchema: {
       type: 'object',
-      properties: { kind: { type: 'string', enum: ['counts', 'seating', 'load', 'cables', 'av', 'brief'] } },
+      properties: { kind: { type: 'string', enum: ['counts', 'seating', 'load', 'cables', 'av', 'brief', 'allocation'] } },
       required: ['kind'],
     },
   },
@@ -686,11 +702,29 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'set_view',
     description:
-      'Change how the plan is shown: fit the whole room on screen, or turn the view (0, 90, 180 or 270 degrees, the ' +
-      'drawing itself does not change, and your coordinates stay the same).',
+      'Change how the plan is shown, without changing the drawing: fit the room, turn the top view (0/90/180/270), ' +
+      'switch between the Top plan, the Front and Side elevations and the 3D view (mode), aim the 3D camera ' +
+      '(camera: fit, front, top, left, right; turnDeg orbits; zoom 2 = twice as close), choose how 3D walls show ' +
+      '(walls3d: auto drops the walls between you and the room, up, low), and turn Present mode on or off (present: ' +
+      'plan only, no toolbars, for showing a client). Your coordinates stay the same in every view. Use ' +
+      'get_plan_image with view to look at the result. interfaceSize sets how big text and buttons are, like Settings → ' +
+      'Interface size: "auto" fits the display, or 90, 100, 110, 125, 140 percent. Change it only when the user asks.',
     inputSchema: {
       type: 'object',
-      properties: { fit: { type: 'boolean' }, rotationDeg: num('View turn, clockwise: 0, 90, 180 or 270') },
+      properties: {
+        fit: { type: 'boolean' },
+        rotationDeg: num('Top view turn, clockwise: 0, 90, 180 or 270'),
+        mode: { type: 'string', enum: ['top', 'front', 'side', '3d'], description: 'Which view the window shows' },
+        camera: { type: 'string', enum: ['fit', 'front', 'top', 'left', 'right'], description: '3D only: where the camera looks from' },
+        turnDeg: num('3D only: orbit the camera this many degrees (positive turns left)'),
+        zoom: num('3D only: move closer (2 = twice as close) or further away (0.5)'),
+        walls3d: { type: 'string', enum: ['auto', 'up', 'low'], description: '3D only: how walls are drawn' },
+        present: { type: 'boolean', description: 'true for Present mode (no toolbars), false to leave it' },
+        interfaceSize: {
+          description: 'Interface size: "auto" or a percent (90, 100, 110, 125, 140)',
+          anyOf: [{ type: 'string', enum: ['auto'] }, { type: 'number', enum: [90, 100, 110, 125, 140] }],
+        },
+      },
     },
   },
   {
@@ -731,7 +765,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'flip_objects',
-    description: 'Mirror objects left-to-right (horizontal) or top-to-bottom (vertical), each about its own centre.',
+    description: 'Mirror objects left-to-right (horizontal) or top-to-bottom (vertical), each about its own center.',
     inputSchema: {
       type: 'object',
       properties: { ids, axis: { type: 'string', enum: ['horizontal', 'vertical'] } },
@@ -749,7 +783,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'set_color',
-    description: 'Change the line colour of objects, e.g. "#d00000" for red. Use for colour-coding zones or departments.',
+    description: 'Change the line color of objects, e.g. "#d00000" for red. Use for color-coding zones or departments.',
     inputSchema: {
       type: 'object',
       properties: { ids, color: str('#rrggbb') },
@@ -809,19 +843,19 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'add_columns',
     description:
-      'Add building columns: one at xFt/yFt, or a grid of columns × rows starting there with spacing between centres.',
+      'Add building columns: one at xFt/yFt, or a grid of columns × rows starting there with spacing between centers.',
     inputSchema: {
       type: 'object',
       properties: {
-        xFt: num('Centre of the (first) column'),
-        yFt: num('Centre of the (first) column'),
+        xFt: num('Center of the (first) column'),
+        yFt: num('Center of the (first) column'),
         shape: { type: 'string', enum: ['round', 'rectangle', 'polygon'], description: 'Default rectangle' },
         widthFt: num('Width, or diameter for round (default 2)'),
         depthFt: num('Rectangle depth (default = width)'),
         columns: num('Grid: columns across (default 1)'),
         rows: num('Grid: rows down (default 1)'),
-        spacingXFt: num('Grid: centre to centre across'),
-        spacingYFt: num('Grid: centre to centre down'),
+        spacingXFt: num('Grid: center to center across'),
+        spacingYFt: num('Grid: center to center down'),
       },
       required: ['xFt', 'yFt'],
     },
@@ -901,7 +935,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'add_led_wall',
     description:
-      'Build an LED wall from panels, columns × rows, centred at xFt/yFt, with its build list and power. ' +
+      'Build an LED wall from panels, columns × rows, centered at xFt/yFt, with its build list and power. ' +
       'panel is a panel name from search_library (e.g. "ROE CB5").',
     inputSchema: {
       type: 'object',
@@ -920,18 +954,275 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'export_plan',
     description:
       'Write the plan to a file without any dialog: pdf (the printed sheet with title block), svg, dxf (for CAD), ' +
-      'png (a picture), or csv (the pull sheet / equipment counts). Layers that are hidden or left off printing are left out. ' +
+      'png (a picture), csv (the item schedule with positions), pull-sheet (CSV of gear to pull, against the stock ' +
+      'owned), hang-plot (CSV of flown items with heights and weights) or report (Markdown: room, seating, gear, ' +
+      'load, sight lines). Layers that are hidden or left off printing are left out of pictures. ' +
       'path is the full file path to write; ask the user where if they did not say.',
     inputSchema: {
       type: 'object',
       properties: {
-        format: { type: 'string', enum: ['pdf', 'svg', 'dxf', 'png', 'csv'] },
+        format: { type: 'string', enum: ['pdf', 'svg', 'dxf', 'png', 'csv', 'pull-sheet', 'hang-plot', 'report'] },
         path: str('Full path of the file to write; the extension is added if missing'),
         scale: str('pdf/svg: drawing scale, e.g. "1/8" (1/8in = 1ft), "1/4", "1/16", or "fit"'),
         paper: str('pdf/svg: Letter, Legal, Tabloid, ARCH C, ARCH D, A4, A3 … (default: the plan\'s print setting)'),
         landscape: { type: 'boolean' },
       },
       required: ['format', 'path'],
+    },
+  },
+  {
+    name: 'set_elevation',
+    description:
+      'Set how high objects sit above the floor: a flown projector, a hung speaker, truss at trim height, a screen ' +
+      'raised on its legs. Front/Side views and 3D draw them at that height and get_object reports it as ' +
+      'elevationFt. heightFt null puts an object back at its usual height.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids,
+        heightFt: { type: ['number', 'null'], description: 'Height of the bottom of the object above the floor, in feet' },
+      },
+      required: ['ids', 'heightFt'],
+    },
+  },
+  {
+    name: 'check_space',
+    description:
+      'Check the plan in 3D: objects that clash (their footprints overlap AND their heights overlap: a speaker inside a ' +
+      'stage deck, a projector hung through truss), and loads: what each stage deck, lift, truss, stand, table or drape ' +
+      'carries against its maker\'s rating: Genie SLA-5/10 1,000 lb, SLA-15/20 800 lb, SLA-25 and ST-25 650 lb (an ' +
+      'unnamed Genie lift counts as 650), Sumner by model, scissor lift 500 lb, stage deck 150 lb per square foot, tripod ' +
+      'stand 150 lb, truss runs by span from the F34 / F33 / 20.5 in load tables (a lift under a truss carries its share ' +
+      'of everything hung on the run), drape carries fabric only. Weights come from the library, or a typical weight ' +
+      'marked estimated. Give ids to check ' +
+      'just those. Run it after placing gear in the air or on other gear, and tell the user about anything over.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, limit: num('Most clashes to list (default 100)') },
+    },
+  },
+  {
+    name: 'clear_plan',
+    description:
+      'Take a whole kind of thing off the plan in one step: what "seating" (tables and chairs), "gear" (placed ' +
+      'equipment), "all" (seating and gear) or "stage" (the deck built with add_stage). The room, walls and labels ' +
+      'stay. The user can Undo it.',
+    inputSchema: {
+      type: 'object',
+      properties: { what: { type: 'string', enum: ['seating', 'gear', 'all', 'stage'] } },
+      required: ['what'],
+    },
+  },
+  {
+    name: 'plan_versions',
+    description:
+      'Named snapshots of the open plan (File → Versions). action "list" shows them, "save" takes one now (do this ' +
+      'before a big change so the user can go back), "restore" brings one back as an edit the user can Undo, ' +
+      '"rename" renames one, "delete" removes one (ask the user first).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'save', 'restore', 'rename', 'delete'] },
+        name: str('A name for the snapshot when saving or renaming, e.g. "Before AI rebuild"'),
+        id: str('Version id from list, to restore, rename or delete'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'gear_list',
+    description:
+      'The Gear tab\'s gear list document (a show\'s pull list by department, with packages and prep ticks). ' +
+      'action "status" shows departments and rows with ids; "new" starts a list; "open" {path} opens a saved ' +
+      'list (.json); "import" {path} reads a pull sheet PDF into a list; "restore" brings back the last removed ' +
+      'row; "link" ties the saved list to the open plan as one Show; "add-department" {name}; "add" ' +
+      '{department, description, quantity, parentId for a package piece}; "update" {itemId, quantity, description, ' +
+      'checked, remove}; "duplicate" {itemId}; "compare" checks it against the open plan; "save" saves it; ' +
+      '"export-csv" {path} writes a CSV without a dialog.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['status', 'new', 'open', 'import', 'add-department', 'add', 'update', 'duplicate', 'restore', 'compare', 'link', 'save', 'export-csv'],
+        },
+        listIndex: num('Which list in the document (default 0)'),
+        department: str('Department name or id, for add'),
+        name: str('Department name, for add-department'),
+        description: str('Row text, e.g. "Shure ULXD2 handheld"'),
+        quantity: num('How many'),
+        parentId: str('add: put the row inside this package row'),
+        itemId: str('Row id from status'),
+        checked: { type: 'boolean', description: 'update: ticked off in prep' },
+        remove: { type: 'boolean', description: 'update: delete the row (ask the user first)' },
+        path: str('open: a gear list .json; import: a pull sheet .pdf; export-csv: the CSV to write'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'scale_plan',
+    description:
+      'Rescale the whole plan so one dimension line reads its real length (for a plan or PDF drawn at the wrong ' +
+      'scale). Everything scales together, the background image too. One Undo step.',
+    inputSchema: {
+      type: 'object',
+      properties: { dimensionId: num('A dimension line id from get_plan'), lengthFt: num('Its real length in feet') },
+      required: ['dimensionId', 'lengthFt'],
+    },
+  },
+  {
+    name: 'seating_presets',
+    description: 'Saved seating banks (Seating panel presets): action "list" shows them, "delete" {id} removes one (ask first).',
+    inputSchema: {
+      type: 'object',
+      properties: { action: { type: 'string', enum: ['list', 'delete'] }, id: str('Preset id from list') },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'stacks',
+    description:
+      'Link objects so they move together: "attach" puts childId on parentId (a monitor on a table, a speaker on ' +
+      'a deck), "attach-stairs" joins stairs (childId) to a stage (parentId), "detach" unlinks ids.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['attach', 'attach-stairs', 'detach'] },
+        parentId: num('Object id of the stage or the item underneath'),
+        childId: num('Object id of the stairs or the item on top'),
+        ids,
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'schedule_field',
+    description:
+      'Fill a field on one placed item\'s schedule row (what the CSV schedule and Vectorworks worksheets read): ' +
+      'purpose, channel, circuit, weight, power or notes.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: num('Object id from get_plan'), field: { type: 'string', enum: ['purpose', 'channel', 'circuit', 'weight', 'power', 'notes'] }, value: str('Value; empty clears it') },
+      required: ['id', 'field'],
+    },
+  },
+  {
+    name: 'fix_show',
+    description:
+      'Fix this show (Plan menu): finds items drawn twice on the same spot in old Room Viewer plans, which ' +
+      'double-count gear and seats. apply false (default) lists them; apply true removes the later copies as one ' +
+      'Undo step. Then save_plan with a new path to keep the fix as a copy, as the app does.',
+    inputSchema: { type: 'object', properties: { apply: { type: 'boolean' } } },
+  },
+  {
+    name: 'layout_kits',
+    description:
+      'Saved layouts (kits): a whole room setup of stage, seating, gear and notes that can be dropped into any plan. ' +
+      'action "list" shows the kits, "apply" builds one into the open plan (fitted to the room; set replaceSeating / ' +
+      'replaceGear to clear what is there first), "save" saves the open plan as a kit named name.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'apply', 'save'] },
+        id: str('Kit id from list, to apply'),
+        name: str('Name for the kit when saving'),
+        replaceSeating: { type: 'boolean', description: 'apply: remove the plan\'s seating first' },
+        replaceGear: { type: 'boolean', description: 'apply: remove the plan\'s gear first' },
+        include: {
+          type: 'array',
+          items: { type: 'string', enum: ['stage', 'seating', 'gear', 'notes'] },
+          description: 'apply: only these parts of the kit (default all)',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'edit_gear',
+    description:
+      'Change the user\'s gear inventory (the shop\'s own list, not the plan). action "add" adds a row by name and ' +
+      'department, "update" changes name, department, size (widthIn/depthIn), notes or quantityOwned (what the ' +
+      'shop owns; pull sheets count against it), "duplicate" copies a row as a variation, "remove" deletes a row ' +
+      '(ask the user first), "restore" brings back the last removed row. Ids come from search_library.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['add', 'update', 'duplicate', 'remove', 'restore'] },
+        id: str('Inventory id, for update, duplicate and remove'),
+        name: str('Name, for add or update; for duplicate the copy\'s name'),
+        department: str('Department, e.g. "Audio", "Lighting", "Staging"'),
+        widthIn: { type: 'number', description: 'update: plan width in inches' },
+        depthIn: { type: 'number', description: 'update: plan depth in inches' },
+        notes: { type: 'string' },
+        quantityOwned: { type: ['number', 'null'], description: 'update: how many the shop owns (null: not tracked)' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'plan_folders',
+    description:
+      'The Plans page folders the user files shows in. action "list" shows folders and the plans in each, "create" ' +
+      'makes one (parentId to nest it), "rename", "move" (parentId null for the top level), "remove" deletes a folder ' +
+      '(plans stay on disk; ask first), "add-current" files the open plan in a folder, "remove-plan" takes a plan ' +
+      'out of a folder (the file stays), "cleanup-missing" drops entries whose files are gone (id limits it to one folder).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'rename', 'move', 'remove', 'add-current', 'remove-plan', 'cleanup-missing'] },
+        id: str('Folder id from list'),
+        name: str('Folder name, for create or rename'),
+        parentId: { type: ['string', 'null'], description: 'Parent folder id, for create or move' },
+        path: str('remove-plan: the plan file path, as list shows it'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'get_settings',
+    description:
+      'Read the app\'s Settings: units, snapping, grid, sheet color, print defaults (scale, paper, drawn by, ' +
+      'revision), DXF export, default colors for measurements and screens, catalog and update checks, inventory ' +
+      'and Stream Deck / Loupedeck options. Give section to read one part.',
+    inputSchema: { type: 'object', properties: { section: str('One section, e.g. "drawing", "print", "colors"') } },
+  },
+  {
+    name: 'set_settings',
+    description:
+      'Change Settings the way the Settings window does, e.g. {"drawing": {"units": "metric"}} or {"print": ' +
+      '{"drawnBy": "Prince", "paper": "Tabloid"}}. Only the fields you give change; the window picks them up at ' +
+      'once. Read get_settings first for the field names. The AI assistants section can only be changed by the user.',
+    inputSchema: {
+      type: 'object',
+      properties: { patch: { type: 'object', description: 'Sections and the fields to change in each' } },
+      required: ['patch'],
+    },
+  },
+  {
+    name: 'get_app_info',
+    description:
+      'Which VenueDraft version is running, what changed in recent releases (Help → What\'s New), and the features ' +
+      'an assistant can use. Call it when the user asks about a new feature or whether they are up to date; ' +
+      'checkForUpdate: true asks the update server now (the app shows the update prompt itself).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        releases: num('How many recent releases to describe (default 3)'),
+        checkForUpdate: { type: 'boolean' },
+      },
+    },
+  },
+  {
+    name: 'control_surfaces',
+    description:
+      'Stream Deck and Loupedeck buttons for VenueDraft. action "status" says what is installed, "install-stream-deck" ' +
+      'installs the Stream Deck plugin, "save-loupedeck" saves the Loupedeck profile to Downloads, "save-profiles" ' +
+      'saves every deck profile to Downloads. Tell the user the steps the reply gives (they import the file).',
+    inputSchema: {
+      type: 'object',
+      properties: { action: { type: 'string', enum: ['status', 'install-stream-deck', 'save-loupedeck', 'save-profiles'] } },
+      required: ['action'],
     },
   },
   {
@@ -1005,11 +1296,14 @@ export const READ_ONLY_TOOLS = new Set([
   'search_library',
   'read_pdf_plan',
   'calculate_projection',
+  'get_settings',
+  'get_app_info',
+  'check_space',
   'help',
 ]);
 
 /** Tools that take work away (the user can still Undo). */
-const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats']);
+const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats', 'edit_gear', 'plan_folders', 'layout_kits', 'gear_list', 'scale_plan', 'seating_presets']);
 
 for (const tool of AGENT_TOOLS) {
   tool.annotations = {

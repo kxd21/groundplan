@@ -427,6 +427,7 @@ export function resolveInstances(
 ): PlacedItem[] {
   const byKey = new Map(overrides.map((o) => [o.key, o]));
   const out: PlacedItem[] = [];
+  const unique = keyCounter();
 
   for (const node of walk(doc)) {
     if (node.cls !== 'RVShape') continue;
@@ -441,7 +442,8 @@ export function resolveInstances(
     const geometry = node.children.find((c) => c.cls === 'RVGeometry') ?? node;
     const measured = measureNode(geometry);
     const spec = library.resolve(name);
-    const override = byKey.get(instanceKey(name, at.x, at.y));
+    const key = unique(instanceKey(name, at.x, at.y));
+    const override = byKey.get(key);
 
     const elevation = override?.elevation ?? spec.elevation ?? 0;
     const height = override?.height ?? spec.height ?? 0;
@@ -449,7 +451,7 @@ export function resolveInstances(
 
     out.push({
       nodeId: node.id,
-      key: instanceKey(name, at.x, at.y),
+      key,
       name,
       x: at.x,
       y: at.y,
@@ -479,6 +481,38 @@ export function resolveInstances(
  */
 export function instanceKey(name: string, x: number, y: number): string {
   return `${normaliseName(name)}@${Math.round(x / 10)},${Math.round(y / 10)}`;
+}
+
+/**
+ * Tells apart copies of one item at one spot (a stacked line array, gear on a
+ * lift) so each keeps its own height. The first copy keeps the plain key, so
+ * plans saved before this read the same; later copies, in drawing order, get
+ * `#2`, `#3`. Walk the document in order and call once per placement.
+ */
+export function keyCounter(): (key: string) => string {
+  const seen = new Map<string, number>();
+  return (key) => {
+    const n = (seen.get(key) ?? 0) + 1;
+    seen.set(key, n);
+    return n === 1 ? key : `${key}#${n}`;
+  };
+}
+
+/** Each placed shape's key by node id, with copies at one spot told apart. */
+export function instanceKeysById(doc: RVDocument): Map<number, string> {
+  const unique = keyCounter();
+  const out = new Map<number, string>();
+  for (const node of walk(doc)) {
+    if (node.cls !== 'RVShape') continue;
+    const name = shapeName(node);
+    if (!name) continue;
+    const at = node.points[0] ?? {
+      x: (node.bounds.left + node.bounds.right) / 2,
+      y: (node.bounds.top + node.bounds.bottom) / 2,
+    };
+    out.set(node.id, unique(instanceKey(name, at.x, at.y)));
+  }
+  return out;
 }
 
 /** Total seats a plan provides, and how much of that figure is guessed. */

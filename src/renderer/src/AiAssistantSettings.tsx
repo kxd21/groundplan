@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { CLOUD_ONLY_ASSISTANTS, SAMPLE_ASKS } from '../../agent/assistants.js';
 
 const api = window.groundplan;
 
@@ -39,6 +40,10 @@ const APP_MONOGRAM: Record<string, string> = {
   chatgpt: 'GPT',
   cursor: 'Cu',
   windsurf: 'Ws',
+  'gemini-cli': 'Ge',
+  'grok-cli': 'Gk',
+  'copilot-cli': 'Co',
+  'lm-studio': 'LM',
 };
 
 /** Remembers "I've restarted it" between visits to Settings. */
@@ -207,7 +212,10 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
 
   const appTiles = (
     <ul className="ai-app-grid" aria-label="AI apps on this computer">
-      {apps.map((app) => (
+      {[...apps]
+        // Apps on this computer first; the rest keep their order.
+        .sort((a, b) => Number(b.connected || b.installed || b.stale) - Number(a.connected || a.installed || a.stale))
+        .map((app) => (
         <li key={app.id} className={`ai-app${app.connected ? ' is-connected' : ''}${app.installed ? '' : ' is-missing'}`}>
           <span className={`ai-app-badge ai-app-badge-${app.id}`} aria-hidden="true">
             {APP_MONOGRAM[app.id] ?? app.label.slice(0, 1)}
@@ -375,6 +383,36 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
           );
         })}
       </ol>
+
+      <div className="ai-asks">
+        <strong>Try asking</strong>
+        <ul>
+          {SAMPLE_ASKS.map((ask, index) => (
+            <li key={ask}>
+              <q>{ask}</q>
+              <button type="button" className="ai-pill ghost" onClick={() => void copyText(`ask-${index}`, ask)}>
+                {copied === `ask-${index}` ? 'Copied' : 'Copy'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <details className="ai-cloud">
+        <summary>Using ChatGPT, Gemini, Grok, Muse or Copilot in a browser or on your phone?</summary>
+        <p>
+          Those run in the cloud and can’t reach apps on your computer, so they can’t draw in VenueDraft. Use the same
+          AI through an app that runs here:
+        </p>
+        <ul>
+          {CLOUD_ONLY_ASSISTANTS.map((assistant) => (
+            <li key={assistant.name}>
+              <strong>{assistant.name}</strong>
+              <span>{assistant.instead}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
 
       <div className="ai-other">
         <span className="ai-other-text">

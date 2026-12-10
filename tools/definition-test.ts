@@ -20,6 +20,7 @@ import {
   type ItemSpec,
 } from '../src/format/definition.js';
 import { createCompanion, parseCompanion } from '../src/format/companion.js';
+import { duplicateNode, indexDocument } from '../src/format/edit.js';
 import { fixturePlanBuffer } from './test-fixture.js';
 
 let passed = 0;
@@ -218,6 +219,27 @@ console.log('\ndefinitions in the companion\n');
   check('an unknown obstruction value is dropped', cleaned.library[1].obstruction === undefined);
   check('a degenerate aspect ratio is dropped', cleaned.library[1].aspect === undefined);
   check('an override carrying nothing is dropped', cleaned.overrides.length === 1);
+}
+
+{
+  // Two copies on one spot (a line array stacked on a lift) keep their own heights.
+  const doc = loadBuffer(FIXTURE, 'fixture.rv4').document;
+  const index = indexDocument(doc);
+  const original = [...index.byId.values()].find((node) => node.cls === 'RVShape')!;
+  const copied = duplicateNode(doc, index, original, 0, 0);
+  check('a copy can be made on the same spot', copied.ok, copied.ok ? undefined : copied.reason);
+  const base = instanceKey('Fixture Table', 1000, 2000);
+  const items = resolveInstances(doc, new SpecLibrary(), [
+    { key: base, elevation: 10 * UNITS_PER_FOOT },
+    { key: `${base}#2`, elevation: 12 * UNITS_PER_FOOT },
+  ]);
+  check('the first copy keeps the plain key, so older plans read the same', items[0]?.key === base, items[0]?.key);
+  check('the second copy gets its own key', items[1]?.key === `${base}#2`, items[1]?.key);
+  check(
+    'each copy takes its own height',
+    items[0]?.elevation === 10 * UNITS_PER_FOOT && items[1]?.elevation === 12 * UNITS_PER_FOOT,
+    `${items[0]?.elevation} ${items[1]?.elevation}`,
+  );
 }
 
 console.log(`\n${passed}/${passed + failed} checks passed`);
