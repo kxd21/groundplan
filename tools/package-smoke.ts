@@ -12,8 +12,9 @@
  */
 
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { builtinModules } from 'node:module';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, posix, resolve } from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 import { extractFile, listPackage } from '@electron/asar';
@@ -43,7 +44,7 @@ function packagedAppAt(path: string): PackagedApp | null {
     };
   }
   // electron-builder linux-unpacked puts the binary next to resources/app.asar.
-  if (basename(path) === 'VenueDraft') {
+  if (basename(path) === 'VenueDraft' || basename(path) === 'groundplan') {
     const archive = join(dirname(path), 'resources', 'app.asar');
     if (existsSync(archive)) {
       return { root: dirname(path), executable: path, archive };
@@ -69,7 +70,7 @@ function findPackagedApps(root: string): PackagedApp[] {
         visit(child, depth + 1);
         continue;
       }
-      if (name.toLowerCase().endsWith('.exe') || name === 'VenueDraft') {
+      if (name.toLowerCase().endsWith('.exe') || name === 'VenueDraft' || name === 'groundplan') {
         visit(child, depth + 1);
       }
     }
@@ -129,6 +130,106 @@ function inspectMacMetadata(app: PackagedApp): void {
   }
 }
 
+type ExportTarget = string | null | { [condition: string]: ExportTarget } | ExportTarget[];
+
+/** Picks the file Node's CommonJS loader would use from an `exports` target. */
+function pickTarget(target: ExportTarget, star: string): string | null {
+  if (target === null) return null;
+  if (typeof target === 'string') return target.replace(/\*/g, star);
+  if (Array.isArray(target)) {
+    for (const option of target) {
+      const picked = pickTarget(option, star);
+      if (picked) return picked;
+    }
+    return null;
+  }
+  for (const condition of ['electron', 'node', 'require', 'default']) {
+    if (condition in target) {
+      const picked = pickTarget(target[condition], star);
+      if (picked) return picked;
+    }
+  }
+  return null;
+}
+
+/**
+ * Every package the main and preload bundles `require()` must be inside the
+ * ASAR at the path Node will resolve. electron-builder strips folders such as
+ * `examples` and `test` from node_modules, so a require that works in dev can
+ * be missing once packaged. 1.4.3 shipped exactly that
+ * (`three/examples/jsm/...`) and showed "A JavaScript error occurred in the
+ * main process" at every launch. This catches it without launching anything.
+ */
+function checkBundleRequires(archive: string, entries: Set<string>): void {
+  const builtins = new Set(builtinModules);
+  const bundles = [...entries].filter((entry) => /^out\/(main|preload)\/[^/]+\.c?js$/.test(entry));
+  const missing: string[] = [];
+  let checked = 0;
+  for (const bundle of bundles) {
+    const code = extractFile(archive, bundle).toString('utf8');
+    for (const match of code.matchAll(/\brequire\(\s*["']([^"'./][^"']*)["']\s*\)/g)) {
+      const request = match[1];
+      if (request.startsWith('node:') || request === 'electron' || request.startsWith('electron/')) continue;
+      const parts = request.split('/');
+      const name = request.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+      if (builtins.has(name)) continue;
+      checked += 1;
+      const subpath = request.slice(name.length); // '' or '/x/y'
+      const root = `node_modules/${name}`;
+      if (!entries.has(`${root}/package.json`)) {
+        missing.push(`${request} (from ${bundle}): package not in the ASAR`);
+        continue;
+      }
+      const manifest = JSON.parse(extractFile(archive, `${root}/package.json`).toString('utf8')) as {
+        main?: string;
+        exports?: ExportTarget;
+      };
+      let file: string | null = null;
+      const exportsField = manifest.exports;
+      if (exportsField !== undefined) {
+        const key = `.${subpath}`;
+        const map =
+          typeof exportsField === 'object' && exportsField !== null && !Array.isArray(exportsField) &&
+          Object.keys(exportsField).some((k) => k.startsWith('.'))
+            ? (exportsField as Record<string, ExportTarget>)
+            : { '.': exportsField };
+        if (key in map) {
+          file = pickTarget(map[key], '');
+        } else {
+          for (const [pattern, target] of Object.entries(map)) {
+            const star = pattern.indexOf('*');
+            if (star < 0) continue;
+            const head = pattern.slice(0, star);
+            const tail = pattern.slice(star + 1);
+            if (key.startsWith(head) && key.endsWith(tail) && key.length >= head.length + tail.length) {
+              file = pickTarget(target, key.slice(head.length, key.length - tail.length));
+              break;
+            }
+          }
+        }
+        if (!file) {
+          missing.push(`${request} (from ${bundle}): not exported by ${name}`);
+          continue;
+        }
+      } else {
+        file = subpath ? `.${subpath}` : `./${manifest.main ?? 'index.js'}`;
+      }
+      const base = posix.normalize(`${root}/${file}`).replace(/\/$/, '');
+      const candidates = [base, `${base}.js`, `${base}.cjs`, `${base}.json`, `${base}/index.js`];
+      if (!candidates.some((candidate) => entries.has(candidate))) {
+        missing.push(`${request} (from ${bundle}): ${base} is not in the ASAR`);
+      }
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `the packaged main process would crash at launch; these requires do not resolve inside ${archive}:\n  ` +
+        missing.join('\n  '),
+    );
+  }
+  console.log(`        ${checked} package require${checked === 1 ? '' : 's'} in main/preload resolve inside the ASAR`);
+}
+
 function inspect(app: PackagedApp): void {
   if (!existsSync(app.executable)) throw new Error(`missing packaged executable: ${app.executable}`);
   if (!existsSync(app.archive)) throw new Error(`missing packaged ASAR: ${app.archive}`);
@@ -159,6 +260,7 @@ function inspect(app: PackagedApp): void {
   inspectMacMetadata(app);
   console.log(`  pass  ${app.root}`);
   console.log(`        VenueDraft ${manifest.version}; ${entries.size.toLocaleString()} ASAR entries`);
+  checkBundleRequires(app.archive, entries);
 }
 
 async function launch(app: PackagedApp): Promise<void> {
@@ -185,6 +287,12 @@ async function launch(app: PackagedApp): Promise<void> {
         setTimeout(() => done(null), 5000);
       }),
     ]);
+
+    // A main-process exception does not exit: Electron shows an error dialog
+    // and the process waits on it, so "still running" alone is not a pass.
+    if (/A JavaScript error occurred in the main process|Uncaught Exception/.test(stderr)) {
+      throw new Error(`packaged app hit a main-process error at launch:\n${stderr}`);
+    }
 
     if (earlyExit) {
       throw new Error(
@@ -290,6 +398,10 @@ async function main(): Promise<void> {
               : !app.root.includes('mac-arm64'),
           )
         : apps[0];
+    if (process.platform === 'linux' && !process.env.DISPLAY) {
+      console.log('  skip  launch (no display; run under xvfb-run to launch on Linux)');
+      return;
+    }
     if (!launchable) throw new Error(`no ${process.arch} packaged application is available to launch`);
     await launch(launchable);
   }
