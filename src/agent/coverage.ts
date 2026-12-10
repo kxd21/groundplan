@@ -27,6 +27,7 @@
 export const AI_FEATURES: readonly string[] = [
   'Rooms: any shape, curved walls, columns, airwalls (search "airwall"), doors including roll-up and sectional load-in doors, dimensions.',
   'Venue PDFs: read a floor plan PDF and build the room at true size over it.',
+  'Trace over a floor plan picture or PDF: put it faded under the drawing, scale it from two points (trace_image).',
   'Seating: theatre, classroom, banquet, crescent, cabaret and more, with counts and table numbers.',
   'Stages from stock decks with stairs and a build list.',
   'Gear from the library and the user\'s own inventory (search_library), with overlap checks; Genie and scissor lifts, truss, drape.',
@@ -278,7 +279,6 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'app:update-from-usb',
   ],
   'not yet for AI (open gaps: add a tool when one is asked for)': [
-    'plan:background-set',
     'plan:export-layout-recipe',
     'plan:load-layout-kit',
     'plan:import-layout-kit',
