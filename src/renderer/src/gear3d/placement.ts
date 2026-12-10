@@ -455,7 +455,11 @@ export function readRoom(scene: Scene): Room3D {
     }
     return [x / list.length, y / list.length];
   };
-  const tables = shaped.filter((s) => s.kind === 'table-round' || s.kind === 'table-rect');
+  // Chairs turn to dining and classroom tables only: not carts, or the small
+  // cocktail and highboy rounds (under 40″) people stand at.
+  const tables = shaped.filter(
+    (s) => (s.kind === 'table-round' || s.kind === 'table-rect') && !/\bcart\b|\bhigh\s*boy|\bcocktail\b/i.test(s.name) && Math.max(s.rect.len, s.rect.wid) >= 40 * IN,
+  );
   const stageLike = shaped.filter((s) => s.kind === 'riser' || s.kind === 'screen' || s.kind === 'podium');
   const stage = centroid(stageLike.filter((s) => s.kind === 'riser').length ? stageLike.filter((s) => s.kind === 'riser') : stageLike);
   // Chairs on a riser are panel seats: they face the audience, and they are
@@ -532,8 +536,18 @@ export function readRoom(scene: Scene): Room3D {
     }
     // Width runs across the facing direction.
     const alongAngle = Math.abs(Math.sin(facing - rect.angle)) < 0.5;
-    const w = alongAngle ? rect.wid : rect.len;
-    const d = alongAngle ? rect.len : rect.wid;
+    let w = alongAngle ? rect.wid : rect.len;
+    let d = alongAngle ? rect.len : rect.wid;
+    // Some old plans place a screen's front-view symbol (a square face) in
+    // plan. Its name still says how wide it is: "Fastfold 15' x 15'".
+    if (s.kind === 'screen') {
+      const named = /(\d+(?:\.\d+)?)\s*['’]\s*x\s*(\d+(?:\.\d+)?)\s*['’]/i.exec(s.name);
+      const nameW = named ? Math.max(Number(named[1]), Number(named[2])) * FT : 0;
+      if (nameW > 0 && (w < nameW * 0.7 || d > w * 0.5)) {
+        w = nameW;
+        d = Math.min(d, 24 * IN);
+      }
+    }
     return {
       id: s.id,
       name: s.name,
