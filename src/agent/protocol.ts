@@ -667,10 +667,19 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'set_view',
     description:
       'Change how the plan is shown: fit the whole room on screen, or turn the view (0, 90, 180 or 270 degrees, the ' +
-      'drawing itself does not change, and your coordinates stay the same).',
+      'drawing itself does not change, and your coordinates stay the same). interfaceSize sets how big text and ' +
+      'buttons are, like Settings → Interface size: "auto" fits the display, or 90, 100, 110, 125, 140 percent. ' +
+      'Change it only when the user asks.',
     inputSchema: {
       type: 'object',
-      properties: { fit: { type: 'boolean' }, rotationDeg: num('View turn, clockwise: 0, 90, 180 or 270') },
+      properties: {
+        fit: { type: 'boolean' },
+        rotationDeg: num('View turn, clockwise: 0, 90, 180 or 270'),
+        interfaceSize: {
+          description: 'Interface size: "auto" or a percent (90, 100, 110, 125, 140)',
+          anyOf: [{ type: 'string', enum: ['auto'] }, { type: 'number', enum: [90, 100, 110, 125, 140] }],
+        },
+      },
     },
   },
   {

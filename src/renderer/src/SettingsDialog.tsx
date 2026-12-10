@@ -75,6 +75,8 @@ export interface SettingsAppPreferences {
   toolDockOpen: boolean;
   toolDockCompact: boolean;
   toolDockSide: 'left' | 'right' | 'floating';
+  /** Interface size: 'auto' fits the display; a number is a fixed percentage. */
+  uiScale: 'auto' | 90 | 100 | 110 | 125 | 140;
 }
 
 type Section = 'plan' | 'app';
@@ -131,10 +133,13 @@ const APP_DEFAULTS: SettingsAppPreferences = {
   toolDockOpen: true,
   toolDockCompact: false,
   toolDockSide: 'left',
+  uiScale: 'auto',
 };
 
 interface Props {
   appPreferences: SettingsAppPreferences;
+  /** The zoom in use now, and what Auto picks on this display. */
+  uiZoom?: { zoom: number; auto: number };
   onAppPreferences: (patch: Partial<SettingsAppPreferences>) => void;
   onClose: () => void;
   onError: (message: string) => void;
@@ -153,7 +158,7 @@ const themeIcon = (value: string) =>
     </svg>
   );
 
-export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onError }: Props) {
+export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClose, onError }: Props) {
   const [section, setSection] = useState<Section>('plan');
   /*
    * Whether the last update can still be undone, and to what.
@@ -608,7 +613,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                   <div className="settings-card-title"><strong>Appearance</strong><span>Theme, information density and help cues.</span></div>
                   <div className="settings-grid two">
                     <div className="setting"><label htmlFor="s-theme">Interface theme</label><Select id="s-theme" optionIcon={themeIcon} value={appPreferences.appearance} onChange={(event) => patchApp({ appearance: event.target.value as SettingsAppPreferences['appearance'] })}><option value="system" data-description="Switches with your computer’s appearance">Follow system</option><option value="light" data-description="Light panels and menus">Light</option><option value="dark" data-description="Black panels and menus">Dark</option></Select></div>
-                    <div className="setting"><label htmlFor="s-density">Panel density</label><Select id="s-density" value={appPreferences.density} onChange={(event) => patchApp({ density: event.target.value === 'compact' ? 'compact' : 'comfortable' })}><option value="comfortable" data-description="Roomier rows, easier to hit">Comfortable</option><option value="compact" data-description="Tighter rows, more on screen">Compact</option></Select></div>
+                    <div className="setting"><label htmlFor="s-ui-scale">Interface size</label><Select id="s-ui-scale" value={String(appPreferences.uiScale ?? 'auto')} onChange={(event) => patchApp({ uiScale: event.target.value === 'auto' ? 'auto' : (Number(event.target.value) as SettingsAppPreferences['uiScale']) })}><option value="auto" data-description={`Fits this display: ${Math.round((uiZoom?.auto ?? 1) * 100)}%. Bigger screens get bigger text and buttons.`}>Auto</option><option value="90" data-description="More of the plan on a small screen">90%</option><option value="100" data-description="The size VenueDraft was drawn at">100%</option><option value="110" data-description="A little larger">110%</option><option value="125" data-description="Easier to read across a desk">125%</option><option value="140" data-description="Large monitors and TVs">140%</option></Select></div><div className="setting"><label htmlFor="s-density">Panel density</label><Select id="s-density" value={appPreferences.density} onChange={(event) => patchApp({ density: event.target.value === 'compact' ? 'compact' : 'comfortable' })}><option value="comfortable" data-description="Roomier rows, easier to hit">Comfortable</option><option value="compact" data-description="Tighter rows, more on screen">Compact</option></Select></div>
                   </div>
                   <label className="setting-check"><input type="checkbox" checked={appPreferences.showTooltips} onChange={(event) => patchApp({ showTooltips: event.target.checked })} /><span><strong>Show tool names on hover</strong><small>Display toolbar and control explanations.</small></span></label>
                 </section>
