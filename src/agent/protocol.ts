@@ -1265,7 +1265,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'layout_kits',
     description:
       'Saved layouts (kits): a whole room setup of stage, seating, gear and notes that can be dropped into any plan. ' +
-      'action "list" shows the kits, "apply" builds one into the open plan (fitted to the room; set replaceSeating / ' +
+      'action "list" shows the kits and, when a plan is open, the suggested one for its brief and room, "apply" builds one into the open plan (fitted to the room; set replaceSeating / ' +
       'replaceGear to clear what is there first), "save" saves the open plan as a kit named name.',
     inputSchema: {
       type: 'object',

@@ -126,14 +126,14 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'tooltips', page: 'appearance', label: 'Show tool names on hover', hint: 'Display toolbar and control explanations.', terms: 'tooltips hover help tips' },
 
   // App → Side panels / Draw toolbar
-  { id: 'panel-assets', page: 'panels', label: 'Assets panel', hint: 'Gear library, lists and pull sheet.', terms: 'assets gear library rail side panel' },
+  { id: 'panel-assets', page: 'panels', label: 'Add gear panel', hint: 'Your gear, lists and pull sheet.', terms: 'assets gear library inventory rail side panel' },
   { id: 'panel-properties', page: 'panels', label: 'Properties panel', hint: 'Properties, Layers and Room.', terms: 'inspector properties layers room side panel' },
   { id: 'panel-draw', page: 'panels', label: 'Draw panel', hint: 'Every drawing tool with its shortcut key.', terms: 'tools toolbar draw side panel' },
   { id: 'dock-side', page: 'draw', label: 'Draw panel position', hint: 'Docked on the left or right edge, or a floating panel you can drag anywhere. Tool order and hidden tools are on the gear button in the Draw panel.', terms: 'dock left right floating toolbar position' },
   { id: 'dock-size', page: 'draw', label: 'Toolbar size', hint: 'Standard or compact Draw panel.', terms: 'toolbar compact size draw' },
 
   // App → Gear and inventory
-  { id: 'absorb-gear', page: 'gear', label: 'Absorb imported gear', hint: 'Add new gear-list items to this computer’s inventory.', terms: 'inventory import gear list' },
+  { id: 'absorb-gear', page: 'gear', label: 'Add imported gear to inventory', hint: 'New items in a gear list you open join this computer’s inventory.', terms: 'absorb inventory import gear list' },
   { id: 'match-shapes', page: 'gear', label: 'Auto-match drawn shapes', hint: 'Give unshaped items the closest known symbol.', terms: 'symbol shape match' },
 
   // App → AI assistants

@@ -83,6 +83,8 @@ interface Props {
   onOpenGear?: () => void;
   kits?: ShowKitInfo[];
   kitsBusy?: boolean;
+  /** The kit already applied to this plan, if any: it is preselected. */
+  appliedKitId?: string;
   roomWidthFt?: number;
   roomDepthFt?: number;
   onRefreshKits?: () => void;
@@ -147,6 +149,7 @@ export default function ShowSetupPanel({
   onOpenGear,
   kits = [],
   kitsBusy,
+  appliedKitId,
   roomWidthFt,
   roomDepthFt,
   onRefreshKits,
@@ -192,9 +195,14 @@ export default function ShowSetupPanel({
   useEffect(() => {
     setSelectedKit((current) => {
       if (current && kits.some((kit) => kit.id === current)) return current;
+      if (appliedKitId && kits.some((kit) => kit.id === appliedKitId)) return appliedKitId;
       return suggestedKit ?? kits[0]?.id ?? '';
     });
-  }, [kits, suggestedKit]);
+  }, [kits, suggestedKit, appliedKitId]);
+
+  useEffect(() => {
+    if (appliedKitId) setSelectedKit(appliedKitId);
+  }, [appliedKitId]);
 
   const selected = kits.find((kit) => kit.id === selectedKit);
   const roomStatus = drawingRoomOutline ? 'drawing' : hasRoom ? 'ready' : 'needed';
@@ -334,9 +342,11 @@ export default function ShowSetupPanel({
             <div className="show-setup-kit-hero-head">
               <span><IconLayers size={18} /></span>
               <div>
-                <strong>Start from a layout kit</strong>
+                <strong>Start from a ready-made layout</strong>
                 <small>
-                  {suggestion && suggestion.kitId === selectedKit
+                  {appliedKitId && appliedKitId === selectedKit
+                    ? 'On this plan now'
+                    : suggestion && suggestion.kitId === selectedKit
                     ? suggestion.reason
                     : brief?.targetAttendance || brief?.layoutType
                       ? 'Matched against the brief'
@@ -351,7 +361,7 @@ export default function ShowSetupPanel({
               disabled={!editable || kitsBusy || !kits.length}
               onChange={(event) => setSelectedKit(event.target.value)}
             >
-              {!kits.length && <option value="">No kits available</option>}
+              {!kits.length && <option value="">No layouts yet</option>}
               {kits.map((kit) => (
                 <option key={kit.id} value={kit.id}>
                   {kit.name}{kit.capacityGuests ? ` · ${kit.capacityGuests.toLocaleString()} guests` : ''}{kit.id === suggestedKit ? ' · best fit' : ''}
@@ -366,7 +376,7 @@ export default function ShowSetupPanel({
               </div>
             )}
             {suggestion?.oversize && suggestion.kitId === selectedKit && (
-              <p className="show-setup-kit-warning">This kit is larger than the room as drawn.</p>
+              <p className="show-setup-kit-warning">This layout is bigger than the room.</p>
             )}
             <button
               type="button"
@@ -384,7 +394,7 @@ export default function ShowSetupPanel({
               <IconPlus size={16} /><span><strong>Stage</strong><small>Decks &amp; stairs</small></span>
             </button>
             <button type="button" className={completed.insert ? 'is-done' : ''} disabled={!editable} onClick={onInsert}>
-              <IconLayers size={16} /><span><strong>Objects</strong><small>Gear &amp; furniture</small></span>
+              <IconLayers size={16} /><span><strong>Gear</strong><small>Tables, chairs, AV</small></span>
             </button>
             <button type="button" className={completed.seating ? 'is-done' : ''} disabled={!editable} onClick={onSeating}>
               <IconChair size={16} /><span><strong>Seating</strong><small>Banks &amp; aisles</small></span>
@@ -413,24 +423,24 @@ export default function ShowSetupPanel({
           onClick={() => setAdvancedOpen((open) => !open)}
         >
           <span className="show-setup-phase-index">·</span>
-          <span><strong>Advanced &amp; reports</strong><small>Partial kits, clearing, reports</small></span>
+          <span><strong>Advanced &amp; reports</strong><small>Partial layouts, clearing, reports</small></span>
         </button>
         {advancedOpen && (
           <div className="show-setup-advanced-body">
             <div className="field">
-              <label htmlFor="show-kit-advanced-select">Layout kit</label>
+              <label htmlFor="show-kit-advanced-select">Ready-made layout</label>
               <Select id="show-kit-advanced-select" value={selectedKit} disabled={kitsBusy || !kits.length} onChange={(event) => setSelectedKit(event.target.value)}>
-                {!kits.length && <option value="">No kits available</option>}
+                {!kits.length && <option value="">No layouts yet</option>}
                 {kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name}</option>)}
               </Select>
             </div>
             <div className="show-setup-advanced-grid">
               <button type="button" disabled={!editable || !hasRoom || !selectedKit || kitsBusy} onClick={() => selectedKit && onApplyKit?.(selectedKit, { includeStage: false, includeSeating: true, includeGear: false })}>Replace seating</button>
               <button type="button" disabled={!editable || !hasRoom || !selectedKit || kitsBusy} onClick={() => selectedKit && onApplyKit?.(selectedKit, { includeStage: true, includeSeating: false, includeGear: false })}>Add stage only</button>
-              <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onSaveAsKit?.()}>Save as kit…</button>
-              <button type="button" disabled={kitsBusy} onClick={() => onImportKit?.()}>Import kit…</button>
+              <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onSaveAsKit?.()}>Save as layout…</button>
+              <button type="button" disabled={kitsBusy} onClick={() => onImportKit?.()}>Import layout…</button>
               <button type="button" disabled={!hasRoom || kitsBusy} onClick={() => onExportRecipe?.()}>Export recipe…</button>
-              <button type="button" disabled={kitsBusy} onClick={() => onRefreshKits?.()}>Refresh kits</button>
+              <button type="button" disabled={kitsBusy} onClick={() => onRefreshKits?.()}>Refresh layouts</button>
               <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onClearSeating?.()}>Clear seating</button>
               <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onClearGear?.()}>Clear gear</button>
             </div>

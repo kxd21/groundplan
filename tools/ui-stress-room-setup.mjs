@@ -209,9 +209,12 @@ if (!sheetOpen) {
     const steps = [...sheet.querySelectorAll('.new-plan-steps li')].map((li) =>
       (li.querySelector('strong')?.textContent || '').trim(),
     );
-    const skip = [...sheet.querySelectorAll('button')].find((b) =>
+    // The brief is optional: folded under "Show details" (or an old Skip button).
+    const skip = sheet.querySelector('.new-plan-brief-more') || [...sheet.querySelectorAll('button')].find((b) =>
       /Skip for now/i.test(b.textContent || ''),
     );
+    const more = sheet.querySelector('.new-plan-brief-more');
+    if (more) more.open = true;
     const quick = [...sheet.querySelectorAll('.new-plan-quick-start button')].map((b) =>
       (b.textContent || '').replace(/\\s+/g, ' ').trim(),
     );

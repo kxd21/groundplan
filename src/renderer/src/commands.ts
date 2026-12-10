@@ -164,10 +164,10 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'mode.place',
-    title: 'Assets',
-    subtitle: 'Stamp inventory and gear',
+    title: 'Add gear',
+    subtitle: 'Place gear from your inventory',
     section: 'Workspace',
-    keywords: ['equipment', 'insert', 'stamp'],
+    keywords: ['assets', 'equipment', 'insert', 'stamp', 'library'],
     when: (c) => c.workspace === 'plan' && c.hasDoc,
   },
   {
@@ -379,7 +379,7 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'isolation.exit',
-    title: 'Exit solo / isolation',
+    title: 'Show everything',
     section: 'View',
     keywords: ['solo', 'dim', 'focus'],
     when: (c) => c.hasDoc && c.workspace === 'plan',
@@ -781,10 +781,10 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'guide.open',
-    title: 'Guide',
-    subtitle: 'Draw a diagram step by step, and learn every tool',
+    title: 'Take the tour',
+    subtitle: 'Draw a plan step by step, and learn every tool',
     section: 'Help',
-    keywords: ['help', 'tutorial', 'tour', 'learn', 'onboarding', 'getting started', 'how'],
+    keywords: ['help', 'guide', 'tutorial', 'tour', 'learn', 'onboarding', 'getting started', 'how'],
   },
   {
     id: 'plan.reload-gear',
@@ -796,10 +796,10 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'ai.draw',
-    title: 'Ask AI to draw',
-    subtitle: 'Describe what you want on the plan',
+    title: 'Quick actions',
+    subtitle: 'Type a short request, or connect your own AI',
     section: 'Help',
-    keywords: ['ai', 'assistant', 'claude', 'generate', 'auto', 'draw for me'],
+    keywords: ['ai', 'ask ai', 'assistant', 'claude', 'generate', 'auto', 'draw for me'],
   },
 ];
 
@@ -934,6 +934,17 @@ export function filterCommands(
 }
 
 /**
+ * Help text as this platform reads it: "⌘D duplicates" becomes "Ctrl+D
+ * duplicates" on Windows and Linux, and "(Ctrl on Windows)" asides go.
+ */
+export function platformText(text: string, platform: string): string {
+  if (platform === 'darwin') return text;
+  return text
+    .replace(/ \((?:Ctrl|Alt) on Windows\)/g, '')
+    .replace(/[⌘⇧⌥⌃]+(?:[A-Z0-9⌫\[\]]|(?=\s|$|[.,)]))/g, (chord) => formatShortcut(chord, platform));
+}
+
+/**
  * A shortcut as this platform writes it. The catalogue is written with Mac
  * glyphs; Windows and Linux read Ctrl+Shift+O, not ⇧⌘O or ⌥[.
  */
@@ -949,5 +960,5 @@ export function formatShortcut(shortcut: string, platform: string): string {
   }
   if (!mods.size) return shortcut.replace('⌫', 'Backspace');
   const keyName = key.replace('⌫', 'Backspace');
-  return [...order.filter((mod) => mods.has(mod)), keyName].join('+');
+  return [...order.filter((mod) => mods.has(mod)), keyName].filter(Boolean).join('+');
 }

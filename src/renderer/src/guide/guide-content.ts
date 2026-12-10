@@ -105,7 +105,7 @@ export const QUICK_DRAW_STEPS: GuideStep[] = [
     title: 'Add doors from the library',
     body: 'Doors, columns and other fixed features come from the asset library. Search "door", pick single or double, then click on a wall to place it.',
     tips: ['With the door selected, ] and [ turn it 90° so it faces into the room.'],
-    target: railWorkspace('Assets'),
+    target: railWorkspace('Add gear'),
     action: { kind: 'command', id: 'insert.open' },
     actionLabel: 'Find a door',
     done: drewSomething,
@@ -186,7 +186,7 @@ export const TOOL_TOUR: ToolTourGroup[] = [
     blurb: 'The big buttons on the left. Each one opens a panel for a whole job.',
     tools: [
       { id: 'files', name: 'Files', what: 'Recent plans, folders and opening files.', shortcut: '⌘B', target: railWorkspace('Files'), action: { kind: 'command', id: 'mode.browse' } },
-      { id: 'assets', name: 'Assets', what: 'The library of tables, chairs, staging, AV and doors. Search, then click the plan to place.', target: railWorkspace('Assets'), action: { kind: 'command', id: 'mode.place' } },
+      { id: 'assets', name: 'Add gear', what: 'The library of tables, chairs, staging, AV and doors. Search, then click the plan to place.', target: railWorkspace('Add gear'), action: { kind: 'command', id: 'mode.place' } },
       { id: 'room', name: 'Room', what: 'Draw or reshape the room outline: resize, add cut-outs, curve walls.', shortcut: 'W', target: railWorkspace('Room'), action: { kind: 'click', selector: railWorkspace('Room') } },
       { id: 'stage', name: 'Stage', what: 'Build a stage from deck sizes with skirting and steps.', target: railWorkspace('Stage'), action: { kind: 'command', id: 'stage.build' } },
       { id: 'seating', name: 'Seating', what: 'Fill the floor with rounds, theatre or classroom seating from a head count.', target: railWorkspace('Seating'), action: { kind: 'command', id: 'seating.planner' } },

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { CommandId } from '../commands.js';
+import { platformText, type CommandId } from '../commands.js';
 import { IconCheck, IconClose, IconSearch } from '../icons.js';
 import {
   QUICK_DRAW_STEPS,
@@ -25,6 +25,10 @@ interface Props {
   context: GuideContext;
   onRunCommand: (id: CommandId) => void;
   notify: (message: string) => void;
+  /** process.platform: help text shows Ctrl on Windows and Linux. */
+  platform?: string;
+  /** Opens Settings on the AI assistants section. */
+  onConnectAi?: () => void;
 }
 
 const DONE_KEY = 'groundplan.guide.quickDraw.done';
@@ -90,11 +94,15 @@ function Spotlight({ selector }: { selector: string | null }) {
  * - Ask AI sends a plain-language request to whichever drawing assistant is
  *   registered (see draw-assist.ts).
  */
-export default function GuidePanel({ open, tab, onTab, onClose, context, onRunCommand, notify }: Props) {
+export default function GuidePanel({ open, tab, onTab, onClose, context, onRunCommand, notify, platform = 'darwin', onConnectAi }: Props) {
+  const keys = (text: string) => platformText(text, platform);
   const [done, setDone] = useState<Set<string>>(readDone);
   const [stepIndex, setStepIndex] = useState(() => firstOpenStep(QUICK_DRAW_STEPS, context, readDone()));
   const [spot, setSpot] = useState<string | null>(null);
   const [toolQuery, setToolQuery] = useState('');
+  const assistant = useSyncExternalStore(subscribeDrawAssistant, activeDrawAssistant);
+  /* Only call it Ask AI when a real AI is listening; otherwise it is keyword quick actions. */
+  const aiLabel = assistant.ai ? 'Ask AI' : 'Quick actions';
   const stepStart = useRef<GuideContext>(context);
   const step = QUICK_DRAW_STEPS[stepIndex]!;
 
@@ -196,7 +204,7 @@ export default function GuidePanel({ open, tab, onTab, onClose, context, onRunCo
               [
                 ['quick', 'Quick draw'],
                 ['tools', 'All tools'],
-                ['ai', 'Ask AI'],
+                ['ai', aiLabel],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -241,15 +249,15 @@ export default function GuidePanel({ open, tab, onTab, onClose, context, onRunCo
                         {isDone ? <IconCheck size={12} /> : i + 1}
                       </span>
                       <span className="gp-guide-step-title">{s.title}</span>
-                      {s.shortcut && <kbd>{s.shortcut}</kbd>}
+                      {s.shortcut && <kbd>{keys(s.shortcut)}</kbd>}
                     </button>
                     {current && (
                       <div className="gp-guide-step-body">
-                        <p>{s.body}</p>
+                        <p>{keys(s.body)}</p>
                         {s.tips && (
                           <ul>
                             {s.tips.map((tip) => (
-                              <li key={tip}>{tip}</li>
+                              <li key={tip}>{keys(tip)}</li>
                             ))}
                           </ul>
                         )}
@@ -284,7 +292,7 @@ export default function GuidePanel({ open, tab, onTab, onClose, context, onRunCo
             </ol>
             <footer className="gp-guide-foot">
               <button type="button" onClick={() => onTab('ai')}>
-                Rather not draw it yourself? Ask AI to start it →
+                Rather type what you want? Try {aiLabel.toLowerCase()} →
               </button>
               {doneCount > 0 && (
                 <button
@@ -312,10 +320,11 @@ export default function GuidePanel({ open, tab, onTab, onClose, context, onRunCo
             onQuery={setToolQuery}
             onShow={(selector) => setSpot(selector)}
             onTry={act}
+            keys={keys}
           />
         )}
 
-        {tab === 'ai' && <AskAi context={context} onRunCommand={onRunCommand} notify={notify} />}
+        {tab === 'ai' && <AskAi context={context} onRunCommand={onRunCommand} notify={notify} onConnectAi={onConnectAi} />}
       </aside>
     </>
   );
@@ -326,7 +335,9 @@ function ToolTour({
   onQuery,
   onShow,
   onTry,
+  keys,
 }: {
+  keys: (text: string) => string;
   query: string;
   onQuery: (q: string) => void;
   onShow: (selector: string | null) => void;
@@ -368,8 +379,8 @@ function ToolTour({
               >
                 <div>
                   <strong>{tool.name}</strong>
-                  {tool.shortcut && <kbd>{tool.shortcut}</kbd>}
-                  <small>{tool.what}</small>
+                  {tool.shortcut && <kbd>{keys(tool.shortcut)}</kbd>}
+                  <small>{keys(tool.what)}</small>
                 </div>
                 {tool.action && (
                   <button type="button" onClick={() => onTry(tool.action)} aria-label={`Try ${tool.name}`}>
@@ -381,7 +392,7 @@ function ToolTour({
           </ul>
         </section>
       ))}
-      {!groups.length && <p className="gp-guide-empty">No tool matches “{query}”. Try ⌘K to search every command.</p>}
+      {!groups.length && <p className="gp-guide-empty">No tool matches “{query}”. Try {keys('⌘K')} to search every command.</p>}
     </div>
   );
 }
@@ -403,7 +414,9 @@ function AskAi({
   context,
   onRunCommand,
   notify,
+  onConnectAi,
 }: {
+  onConnectAi?: () => void;
   context: GuideContext;
   onRunCommand: (id: CommandId) => void;
   notify: (message: string) => void;
@@ -433,18 +446,18 @@ function AskAi({
   return (
     <div className="gp-guide-body gp-guide-ai">
       <p className="gp-guide-intro">
-        Describe what you want on the plan and VenueDraft will start it for you. You can undo anything with ⌘Z.
+        {assistant.ai
+          ? 'Describe what you want on the plan and your assistant starts it. Undo reverses anything.'
+          : 'Pick an action or type a short request like the ones below. Undo reverses anything.'}
       </p>
       <p className="gp-guide-ai-who">
         {assistant.ai ? (
           <>Using <strong>{assistant.label}</strong></>
         ) : (
           <>
-            Use an AI you already have: turn on <strong>AI assistants</strong> in Settings, paste the setup into
-            Claude, ChatGPT or Cursor, then ask it to draw. It edits this window live and ⌘Z undoes it. Here,{' '}
-            <strong>{assistant.label}</strong> handles simple requests with VenueDraft's own automation.{' '}
-            <button type="button" className="gp-guide-link" onClick={() => onRunCommand('settings.open')}>
-              Open Settings
+            For anything bigger, connect an AI you already use, like Claude or ChatGPT. It draws in this window.{' '}
+            <button type="button" className="gp-guide-link" onClick={() => (onConnectAi ? onConnectAi() : onRunCommand('settings.open'))}>
+              Connect your AI
             </button>
           </>
         )}
@@ -485,7 +498,7 @@ function AskAi({
         }}
       >
         <textarea
-          aria-label="Describe what to draw"
+          aria-label={assistant.ai ? 'Describe what to draw' : 'Type a quick action'}
           placeholder={
             assistant.ai ? 'e.g. Split the ballroom into sections A to H with airwalls' : 'e.g. Seating for 150 guests in rounds'
           }
@@ -500,7 +513,7 @@ function AskAi({
           }}
         />
         <button type="submit" className="gp-guide-primary" disabled={busy || !prompt.trim()}>
-          Draw it
+          {assistant.ai ? 'Draw it' : 'Run'}
         </button>
       </form>
     </div>

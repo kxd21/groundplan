@@ -156,7 +156,7 @@ await measure('open-new-plan', 12000, async () => {
   if (await ev('!!document.querySelector("#new-plan-name")')) {
     await setInput('#new-plan-name', 'Usability Audit');
   }
-  const continued = await click({ match: '/^Continue to room$/i' }, null);
+  const continued = await click({ match: '/^Continue( to room)?$/i' }, null);
   if (continued) {
     record('plan:Continue to room', true, 'clicked');
   } else {
@@ -168,7 +168,7 @@ await measure('open-new-plan', 12000, async () => {
     await setInput('#new-plan-depth', "60'");
   }
   if (await ev('!!document.querySelector(".new-plan-sheet")')) {
-    const reviewed = await click({ match: '/^Review plan$/i' }, null);
+    const reviewed = await click({ match: '/^(Review plan|Continue)$/i' }, null);
     if (reviewed) {
       record('plan:Review plan', true, 'clicked');
       await sleep(300);
@@ -286,7 +286,7 @@ const hoverProbe = await ev(`(async () => {
 
   const labeled = [...document.querySelectorAll('button')].find((b) => {
     const t = (b.textContent || '').replace(/\\s+/g, ' ').trim();
-    return /^(New|Open|Files|Assets)\\b/i.test(t);
+    return /^(New|Open|Files|Assets|Add gear)\\b/i.test(t);
   });
   const icon = [...document.querySelectorAll('button')].find((b) => {
     const r = b.getBoundingClientRect();
@@ -359,7 +359,7 @@ await measure('arm-Line', 1000, async () => {
   await sleep(150);
 });
 await measure('toggle-Assets', 1000, async () => {
-  await click({ match: '/^\\s*Assets\\s*$/' }, 'surface:Assets');
+  await click({ match: '/^\\s*(Assets|Add gear)\\s*$/' }, 'surface:Assets');
   await sleep(150);
 });
 {

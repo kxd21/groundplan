@@ -167,9 +167,12 @@ export function suggestKit(
     if (
       !best ||
       suggestion.score > best.score ||
-      // Tie-break toward the smaller kit: over-seating a room is easier to
-      // notice and cheaper to fix than discovering it on site.
-      (suggestion.score === best.score && seatsOf(kit) < seatsOf(best.kit))
+      // Tie-break toward the smaller kit when there is a headcount:
+      // over-seating a room is easier to notice and cheaper to fix than
+      // discovering it on site. With only the room to go on, the kit that
+      // fills it best wins, so a 60' ballroom is not offered a boardroom.
+      (suggestion.score === best.score &&
+        (target ? seatsOf(kit) < seatsOf(best.kit) : seatsOf(kit) > seatsOf(best.kit)))
     ) {
       best = suggestion;
     }
