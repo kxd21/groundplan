@@ -161,12 +161,15 @@ function pickTarget(target: ExportTarget, star: string): string | null {
  * main process" at every launch. This catches it without launching anything.
  */
 function checkBundleRequires(archive: string, entries: Set<string>): void {
+  // `entries` uses forward slashes; `extractFile` wants the platform separator
+  // (on Windows it reports "out/main/index.js was not found").
+  const read = (entry: string): string => extractFile(archive, join(...entry.split('/'))).toString('utf8');
   const builtins = new Set(builtinModules);
   const bundles = [...entries].filter((entry) => /^out\/(main|preload)\/[^/]+\.c?js$/.test(entry));
   const missing: string[] = [];
   let checked = 0;
   for (const bundle of bundles) {
-    const code = extractFile(archive, bundle).toString('utf8');
+    const code = read(bundle);
     for (const match of code.matchAll(/\brequire\(\s*["']([^"'./][^"']*)["']\s*\)/g)) {
       const request = match[1];
       if (request.startsWith('node:') || request === 'electron' || request.startsWith('electron/')) continue;
@@ -180,7 +183,7 @@ function checkBundleRequires(archive: string, entries: Set<string>): void {
         missing.push(`${request} (from ${bundle}): package not in the ASAR`);
         continue;
       }
-      const manifest = JSON.parse(extractFile(archive, `${root}/package.json`).toString('utf8')) as {
+      const manifest = JSON.parse(read(`${root}/package.json`)) as {
         main?: string;
         exports?: ExportTarget;
       };
