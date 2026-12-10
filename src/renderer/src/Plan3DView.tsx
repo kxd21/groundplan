@@ -100,6 +100,8 @@ interface Props {
   onResize?: (id: number, width: number, height: number) => Promise<unknown>;
   /** Items that move with the selection (chairs around a selected table). */
   followIds?: number[];
+  /** Glide the camera to these items each time `n` changes (Layers list, select_objects zoom). */
+  focusRequest?: { ids: number[]; n: number };
   /** Right-click over the view: the plan's menu for what is under the pointer. */
   onContextMenu?: (info: {
     clientX: number;
@@ -1042,10 +1044,18 @@ export function Plan3DView(props: Props) {
     fit: () => void;
     view: (preset: ViewPreset) => void;
     nudge: (yaw: number, zoom: number) => void;
+    frameIds: (ids: number[]) => boolean;
   } | null>(null);
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
+  /** The ring that pulses round items the camera just glided to. */
+  const [pulse, setPulse] = useState<{ n: number; x: number; y: number; d: number } | null>(null);
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse((p) => (p === pulse ? null : p)), 1300);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
   const [glLost, setGlLost] = useState(false);
   const [glEpoch, setGlEpoch] = useState(0);
   const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
@@ -1220,6 +1230,59 @@ export function Plan3DView(props: Props) {
       request();
     };
 
+    // Take the user to items: keep the angle, glide in until they fill
+    // about a third of the view. Seated, the seat owns the eye: leave it.
+    let glide = 0;
+    const frameIds = (ids: number[]): boolean => {
+      const st = stateRef.current;
+      if (!st?.built || st.seat.seated) return false;
+      const box = new THREE.Box3();
+      for (const id of ids) {
+        const b = st.built.footprints.get(id);
+        if (b) box.union(b);
+        const cable = st.built.cables.get(id);
+        if (cable) box.expandByObject(cable);
+      }
+      if (box.isEmpty()) return false;
+      const centre = box.getCenter(new THREE.Vector3());
+      const r = Math.max(1.5, box.getSize(new THREE.Vector3()).length() / 2);
+      const dist = (r / Math.tan((camera.fov * Math.PI) / 360)) * 1.6;
+      const dir = camera.position.clone().sub(controls.target).normalize();
+      // From too low the item hides behind what stands in front of it.
+      if (dir.y < 0.35) {
+        dir.y = 0.35;
+        dir.normalize();
+      }
+      const toTarget = centre.clone();
+      const toCamera = centre.clone().addScaledVector(dir, dist);
+      const fromTarget = controls.target.clone();
+      const fromCamera = camera.position.clone();
+      if (camera.near > dist / 400) {
+        camera.near = Math.max(0.05, dist / 400);
+        camera.updateProjectionMatrix();
+      }
+      cancelAnimationFrame(glide);
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const start = performance.now();
+      const step = (now: number) => {
+        const t = reduce ? 1 : Math.min(1, (now - start) / 420);
+        const e = 1 - Math.pow(1 - t, 3);
+        controls.target.lerpVectors(fromTarget, toTarget, e);
+        camera.position.lerpVectors(fromCamera, toCamera, e);
+        camera.lookAt(controls.target);
+        controls.update();
+        request();
+        if (t < 1) glide = requestAnimationFrame(step);
+        else {
+          // The items now sit mid-view, sized to about 1/1.6 of its height.
+          const h = canvas.clientHeight;
+          setPulse((p) => ({ n: (p?.n ?? 0) + 1, x: canvas.clientWidth / 2, y: h / 2, d: Math.max(48, h / 1.6 + 24) }));
+        }
+      };
+      glide = requestAnimationFrame(step);
+      return true;
+    };
+
     // Preset views keep the current target and distance.
     const view = (preset: ViewPreset) => {
       const st = stateRef.current;
@@ -1350,7 +1413,7 @@ export function Plan3DView(props: Props) {
         if (Array.isArray(pins) && pins.length && stateRef.current?.seat === seat) seat.setPins(pins);
       })
       .catch(() => undefined);
-    stateRef.current = { renderer, camera, controls, env, built: null, retired: null, room: null, seat, selection: [], request, fit, view, nudge };
+    stateRef.current = { renderer, camera, controls, env, built: null, retired: null, room: null, seat, selection: [], request, fit, view, nudge, frameIds };
     // Development builds expose the camera so screenshot scripts can frame a shot.
     if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = {
         camera,
@@ -1379,6 +1442,7 @@ export function Plan3DView(props: Props) {
       detachNav();
       seat.dispose();
       if (frame) cancelAnimationFrame(frame);
+      cancelAnimationFrame(glide);
       controls.dispose();
       stateRef.current?.built?.dispose();
       stateRef.current?.retired?.dispose();
@@ -1413,6 +1477,8 @@ export function Plan3DView(props: Props) {
 
   // Build the scene whenever the plan changes.
   const firstBuild = useRef(true);
+  const focusSeen = useRef(props.focusRequest?.n ?? 0);
+  const pendingFocus = useRef<number[] | null>(null);
   useEffect(() => {
     const st = stateRef.current;
     if (!st) return;
@@ -1453,8 +1519,19 @@ export function Plan3DView(props: Props) {
       firstBuild.current = false;
       st.fit();
     }
+    if (pendingFocus.current && st.frameIds(pendingFocus.current)) pendingFocus.current = null;
     st.request();
   }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises, glEpoch]);
+
+  // Layers list / select_objects zoom: glide to the items (after the room is built).
+  useEffect(() => {
+    const focus = props.focusRequest;
+    if (!focus || focus.n === focusSeen.current) return;
+    focusSeen.current = focus.n;
+    const st = stateRef.current;
+    if (st?.built) st.frameIds(focus.ids);
+    else pendingFocus.current = focus.ids;
+  }, [props.focusRequest]);
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
@@ -1496,7 +1573,7 @@ export function Plan3DView(props: Props) {
       (h.material as THREE.Material).dispose();
     }
     st.selection = [];
-    const accent = getComputedStyle(wrapRef.current ?? document.documentElement).getPropertyValue('--accent').trim() || '#0a84ff';
+    const accent = getComputedStyle(wrapRef.current ?? document.documentElement).getPropertyValue('--gp-accent').trim() || '#0a84ff';
     for (const id of selectedIds) {
       const run = st.built.cables.get(id);
       if (run) {
@@ -1694,6 +1771,14 @@ export function Plan3DView(props: Props) {
       role="application"
       aria-label="3D view of the plan"
     >
+      {pulse && (
+        <span
+          key={pulse.n}
+          className="plan-focus-pulse"
+          aria-hidden
+          style={{ left: pulse.x, top: pulse.y, width: pulse.d, height: pulse.d }}
+        />
+      )}
       <canvas
         ref={canvasRef}
         tabIndex={0}

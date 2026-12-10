@@ -833,8 +833,11 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'select_objects': {
           const session = needPlan();
           const list = Array.isArray(args.ids) ? args.ids.map(Number).filter((id) => session.index.byId.has(id)) : [];
-          await ui('selection.set', { ids: list });
-          return { ok: true, result: { ok: true, selected: list.length } };
+          const shown = await ui('selection.set', { ids: list, zoom: args.zoom === true });
+          return {
+            ok: true,
+            result: { ok: true, selected: list.length, ...(args.zoom === true ? { framed: shown.framed === true } : {}) },
+          };
         }
 
         case 'get_report': {

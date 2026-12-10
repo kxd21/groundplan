@@ -81,6 +81,7 @@ export const COMMAND_BRIDGE: Readonly<Record<string, string>> = {
   'mode.draw': 'run_command',
   'mode.none': 'run_command',
   'view.fit': 'set_view',
+  'view.zoom-selection': 'select_objects',
   'view.zoom-in': 'run_command',
   'view.zoom-out': 'run_command',
   'edit.rotate-15': 'rotate_objects',
