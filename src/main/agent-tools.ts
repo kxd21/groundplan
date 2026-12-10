@@ -29,6 +29,8 @@ import {
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
+import { readRoom } from '../renderer/src/gear3d/placement.js';
+import { showHealth } from '../renderer/src/gear3d/show-health.js';
 import { findDuplicateItems } from '../format/fix-show.js';
 import { SCHEDULE_FIELDS } from '../format/schedule.js';
 import { buildStableSchedule } from './schedule-metadata.js';
@@ -673,6 +675,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
     'get_selection',
     'select_objects',
     'get_report',
+    'show_health',
     'list_layers',
     'set_layer',
     'set_object_state',
@@ -2063,6 +2066,29 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return done
             ? { ok: true, result: { ok: true, steps: done } }
             : { ok: false, reason: `nothing to ${tool}` };
+        }
+
+        case 'show_health': {
+          const session = needPlan();
+          const frame = frameOf(session);
+          const health = showHealth(readRoom(session.scene), findDuplicateItems(session.scene));
+          const ft = (u: number) => Math.round(unitsToFeet(u) * 10) / 10;
+          return {
+            ok: true,
+            result: {
+              score: health.score,
+              checks: health.checks.filter((c) => c.total > 0).map((c) => ({ check: c.id, label: c.label, ok: c.ok, of: c.total })),
+              needsALook: health.issues.slice(0, 200).map((i) => ({
+                check: i.check,
+                ids: i.ids,
+                name: i.name,
+                note: i.note,
+                xFt: ft(i.x - frame.originX),
+                yFt: ft(frame.originY - i.y),
+              })),
+              more: Math.max(0, health.issues.length - 200),
+            },
+          };
         }
 
         case 'save_plan': {

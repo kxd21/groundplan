@@ -519,7 +519,12 @@ export function readRoom(scene: Scene): Room3D {
     }
     // The four sides of the rectangle, as directions; pick the one that
     // points closest at the target. Without one, the front is the long side.
-    const sides = [rect.angle + Math.PI / 2, rect.angle - Math.PI / 2, rect.angle, rect.angle + Math.PI];
+    let sides = [rect.angle + Math.PI / 2, rect.angle - Math.PI / 2, rect.angle, rect.angle + Math.PI];
+    // A screen or panel drawn as a thin bar shows its picture on a long side,
+    // even when the audience sits off to one end of it.
+    if ((s.kind === 'screen' || s.kind === 'flat-panel') && Math.max(rect.len, rect.wid) > 2 * Math.min(rect.len, rect.wid)) {
+      sides = rect.len >= rect.wid ? sides.slice(0, 2) : sides.slice(2);
+    }
     let facing = sides[0]!;
     if (target && Math.hypot(target[0] - rect.cx, target[1] - rect.cy) > 1) {
       const want = Math.atan2(target[1] - rect.cy, target[0] - rect.cx);
@@ -561,6 +566,8 @@ export function readRoom(scene: Scene): Room3D {
     };
   });
 
+  matchScreens(items);
+
   for (const it of items) {
     grow(it.x - Math.max(it.w, it.d) / 2, it.y - Math.max(it.w, it.d) / 2);
     grow(it.x + Math.max(it.w, it.d) / 2, it.y + Math.max(it.w, it.d) / 2);
@@ -575,6 +582,43 @@ export function readRoom(scene: Scene): Room3D {
   return { walls, partitions, floorLines, items: items.filter((it) => it.kind !== 'drape'), drapes, minX, minY, maxX, maxY, stage, audience };
 }
 
+
+/**
+ * Screens with the same name are the same screen: old plans mix a plan
+ * symbol (a thin bar) with a front-view square of the same screen, which
+ * reads as a deep box turned a quarter turn (Scott's CP-Dallas: two 15'
+ * screens 28″ deep, two 240″ deep and facing 90° off). Each takes the size of
+ * the thinnest one drawn and turns to the side of its own outline nearest
+ * that screen's facing.
+ */
+export function matchScreens(items: Item3D[]): void {
+  const groups = new Map<string, Item3D[]>();
+  for (const it of items) {
+    if (it.kind !== 'screen') continue;
+    const key = it.name.trim().toLowerCase();
+    groups.set(key, [...(groups.get(key) ?? []), it]);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const ref = list.reduce((a, b) => (b.d < a.d ? b : a));
+    for (const it of list) {
+      if (it === ref || it.d <= ref.d * 1.5) continue;
+      let best = it.facing;
+      let bestDiff = Infinity;
+      for (let k = 0; k < 4; k++) {
+        const a = it.facing + (k * Math.PI) / 2;
+        const diff = Math.abs(Math.atan2(Math.sin(a - ref.facing), Math.cos(a - ref.facing)));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          best = a;
+        }
+      }
+      it.facing = Math.atan2(Math.sin(best), Math.cos(best));
+      it.w = ref.w;
+      it.d = ref.d;
+    }
+  }
+}
 
 /* ------------------------------------------------------------------ */
 /* Pipe and drape runs                                                  */
@@ -857,6 +901,32 @@ function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): Dr
   }));
   // Screens stand with their bottom at 48″, as the Front/Side views draw them.
   const BOTTOM = 48 * IN;
+
+  // Drape that stops a few inches short of a screen standing just past its
+  // end leaves a slit of light (Scott's CP-Dallas: 9″ each side). Run the
+  // drape on to the screen's edge.
+  for (const run of runs) {
+    if (run.tech || run.joints.length < 2) continue;
+    const a = run.joints[0]!;
+    const b = run.joints[run.joints.length - 1]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < FT) continue;
+    const ux = (b[0] - a[0]) / len;
+    const uy = (b[1] - a[1]) / len;
+    let lo0 = 0;
+    let hi0 = len;
+    for (const it of items) {
+      if (it.kind !== 'screen') continue;
+      if (Math.abs(-(it.x - a[0]) * uy + (it.y - a[1]) * ux) > 3 * FT) continue;
+      const t = (it.x - a[0]) * ux + (it.y - a[1]) * uy;
+      const lo = t - it.w / 2;
+      const hi = t + it.w / 2;
+      if (lo > len && lo - len <= 2 * FT) hi0 = Math.max(hi0, lo);
+      else if (hi < 0 && -hi <= 2 * FT) lo0 = Math.min(lo0, hi);
+    }
+    if (hi0 > len) run.joints[run.joints.length - 1] = [a[0] + ux * hi0, a[1] + uy * hi0];
+    if (lo0 < 0) run.joints[0] = [a[0] + ux * lo0, a[1] + uy * lo0];
+  }
 
   for (const run of runs) {
     const a = run.joints[0]!;
