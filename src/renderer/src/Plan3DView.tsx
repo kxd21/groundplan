@@ -34,6 +34,8 @@ import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
 import { attachPlanEdit, toggleKey, type Hanger, type PlanEdit } from './plan3d-edit.js';
 import { snapPlanPoint } from './snap.js';
+import { Select } from './ui/Select.js';
+import { CABLE_KINDS, type CableKind } from '../../format/cable.js';
 import './plan3d-edit.css';
 
 /** Plan units (tenths of an inch) to metres. */
@@ -57,6 +59,14 @@ interface Props {
   objectSnap?: boolean;
   /** Hand-set heights above floor by item id, plan units. */
   elevations?: ReadonlyMap<number, number>;
+  /** Where lights are pointed (plan units; z above the floor). Turns them and draws their beams. */
+  aims?: ReadonlyMap<number, { x: number; y: number; z: number }>;
+  /** Line up or space out the selection (the plan's own arrange commands). */
+  onArrange?: (mode: 'align-center' | 'align-middle' | 'distribute-horizontal' | 'distribute-vertical') => void;
+  /** Place a cable run drawn in 3D (plan units; z above the floor). */
+  onCable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>) => Promise<unknown> | void;
+  /** Point lights from the 3D view (plan units). */
+  onAim?: (ids: number[], target: { x: number; y: number; z: number } | null) => Promise<unknown> | void;
   onMove?: (dx: number, dy: number) => Promise<unknown>;
   onRotate?: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
   onLift?: (ids: number[], elevation: number | null) => Promise<unknown>;
@@ -667,6 +677,103 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
   };
 }
 
+/** A run the cable tool drew ends in its kind's short label: "Power run (PWR)". */
+const CABLE_NAME = new RegExp(`\\((${CABLE_KINDS.map((k) => k.shortLabel).join('|')})\\)\\s*$`, 'i');
+
+/** Cable runs on the floor, in their kind's colour, as thin tubes. */
+function addCables(built: Built, planScene: Scene): void {
+  const byOwner = new Map<string, number[][]>();
+  for (const prim of planScene.primitives) {
+    const owner = prim.owner ?? '';
+    if (!CABLE_NAME.test(owner)) continue;
+    const pts = prim.pts as unknown as number[];
+    if (!Array.isArray(pts) || pts.length < 4) continue;
+    const key = `${owner}#${prim.selectId}`;
+    const list = byOwner.get(key) ?? [];
+    list.push(pts);
+    byOwner.set(key, list);
+  }
+  if (!byOwner.size) return;
+  const group = new THREE.Group();
+  group.name = 'cables';
+  const geo = new THREE.CylinderGeometry(0.018, 0.018, 1, 8, 1);
+  const mats = new Map<string, THREE.MeshStandardMaterial>();
+  for (const [key, lines] of byOwner) {
+    const short = CABLE_NAME.exec(key.split('#')[0]!)?.[1]?.toUpperCase();
+    const spec = CABLE_KINDS.find((k) => k.shortLabel === short) ?? CABLE_KINDS[0]!;
+    let mat = mats.get(spec.id);
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({ color: spec.stroke, roughness: 0.6 });
+      mats.set(spec.id, mat);
+    }
+    for (const pts of lines) {
+      for (let i = 0; i + 3 < pts.length; i += 2) {
+        const a = new THREE.Vector3(pts[i]! * M, 0.02, pts[i + 1]! * M);
+        const b = new THREE.Vector3(pts[i + 2]! * M, 0.02, pts[i + 3]! * M);
+        const len = a.distanceTo(b);
+        if (len < 0.01) continue;
+        const seg = new THREE.Mesh(geo, mat);
+        seg.position.copy(a).add(b).multiplyScalar(0.5);
+        seg.scale.set(1, len, 1);
+        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        seg.raycast = () => {};
+        group.add(seg);
+      }
+    }
+  }
+  built.scene.add(group);
+  const dispose = built.dispose;
+  built.dispose = () => {
+    geo.dispose();
+    for (const m of mats.values()) m.dispose();
+    dispose();
+  };
+}
+
+/** Half the beam angle of a drawn beam: a 25° spot, a typical mid-zoom. */
+const BEAM_HALF = (12.5 * Math.PI) / 180;
+
+/** A soft cone from each aimed light to its target, so the focus reads at a glance. */
+function addBeams(built: Built, aims: ReadonlyMap<number, { x: number; y: number; z: number }> | undefined): void {
+  if (!aims?.size) return;
+  const mat = new THREE.MeshBasicMaterial({
+    color: '#fff1c2',
+    transparent: true,
+    opacity: 0.13,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const group = new THREE.Group();
+  group.name = 'beams';
+  const disposables: Array<{ dispose(): void }> = [mat];
+  for (const [id, a] of aims) {
+    if (!built.fixtures.has(id)) continue;
+    const box = built.footprints.get(id);
+    if (!box) continue;
+    const from = box.getCenter(new THREE.Vector3());
+    const to = new THREE.Vector3(a.x * M, a.z * M, a.y * M);
+    const length = from.distanceTo(to);
+    if (length < 0.2) continue;
+    const geo = new THREE.ConeGeometry(Math.tan(BEAM_HALF) * length, length, 28, 1, true);
+    // Apex at the light, open end at the target.
+    geo.translate(0, -length / 2, 0);
+    const cone = new THREE.Mesh(geo, mat);
+    cone.position.copy(from);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize());
+    cone.raycast = () => {};
+    cone.renderOrder = 5;
+    group.add(cone);
+    disposables.push(geo);
+  }
+  built.scene.add(group);
+  const dispose = built.dispose;
+  built.dispose = () => {
+    for (const d of disposables) d.dispose();
+    dispose();
+  };
+}
+
 function addLights(scene: THREE.Scene, bounds: THREE.Box3): void {
   const c = bounds.getCenter(new THREE.Vector3());
   const size = bounds.getSize(new THREE.Vector3());
@@ -934,6 +1041,9 @@ export function Plan3DView(props: Props) {
         move: async (dx, dy) => live.current.props.onMove?.(dx, dy),
         copy: async (dx, dy) => live.current.props.onCopy?.(dx, dy),
         rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
+        aim: async (ids, target) => live.current.props.onAim?.(ids, target),
+        cable: async (kind, points) => live.current.props.onCable?.(kind, points),
+        aimOf: (id) => live.current.props.aims?.get(id) ?? null,
         lift: async (ids, elevation) => {
           // Stand them at the new height straight away, so the rebuilt room
           // does not drop them to the floor while the height is read back.
@@ -989,11 +1099,23 @@ export function Plan3DView(props: Props) {
     const st = stateRef.current;
     if (!st) return;
     const room = readRoom(planScene);
+    // Cable runs are lines on the plan, not gear: draw them as cables on the floor.
+    room.items = room.items.filter((it) => !CABLE_NAME.test(it.name));
+    // Aimed items turn to face their target (lights, and speakers an AI aimed).
+    const aims = live.current.props.aims;
+    if (aims?.size) {
+      for (const it of room.items) {
+        const a = aims.get(it.id);
+        if (a && Math.hypot(a.x - it.x, a.y - it.y) > 1) it.facing = Math.atan2(a.y - it.y, a.x - it.x);
+      }
+    }
     const built = buildScene(room, ceiling, paper, hiddenIds);
     built.scene.environment = st.env;
     built.scene.environmentIntensity = 0.35;
     built.scene.background = new THREE.Color(paper ? '#f4f4f2' : '#0b0b0c');
     addLights(built.scene, built.bounds);
+    addBeams(built, aims);
+    addCables(built, planScene);
     // Nothing in the room moves on its own: skip the per-frame matrix work.
     built.scene.traverse((o) => {
       o.updateMatrix();
@@ -1011,7 +1133,7 @@ export function Plan3DView(props: Props) {
       st.fit();
     }
     st.request();
-  }, [planScene, ceiling, paper, hiddenIds]);
+  }, [planScene, ceiling, paper, hiddenIds, props.aims]);
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
@@ -1189,7 +1311,31 @@ export function Plan3DView(props: Props) {
               {readout.elevation != null ? `Height ${readout.elevation > 0.5 ? formatLength(readout.elevation, units) : '0 (floor)'}` : readout.text}
             </span>
           ) : editing && !selectedIds.length ? (
-            <span className="plan-3d-hint">Click an item, then drag it</span>
+            <>
+              <span className="plan-3d-hint">Click an item, then drag it</span>
+              {props.onCable && (
+                <>
+                  <span className="plan-3d-sep" aria-hidden="true" />
+                  <Select
+                    className="plan-3d-arrange"
+                    aria-label="Draw a cable run"
+                    title="Draw a cable run: click points on the floor, gear or truss, then press Enter"
+                    value=""
+                    onChange={(e) => {
+                      const kind = e.target.value as CableKind | '';
+                      if (kind) editRef.current?.startCable(kind);
+                    }}
+                  >
+                    <option value="">Cable run</option>
+                    {CABLE_KINDS.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              )}
+            </>
           ) : editing ? (
             <>
               <span className="plan-3d-sep" aria-hidden="true" />
@@ -1220,6 +1366,29 @@ export function Plan3DView(props: Props) {
                 />
               </label>
               <span className="plan-3d-sep" aria-hidden="true" />
+              {selectedIds.length > 1 && props.onArrange && (
+                <Select
+                  className="plan-3d-arrange"
+                  aria-label="Arrange the selection"
+                  title="Line up or space out the selection along the plan's axes"
+                  value=""
+                  onChange={(e) => {
+                    const mode = e.target.value as Parameters<NonNullable<Props['onArrange']>>[0] | '';
+                    if (mode) props.onArrange?.(mode);
+                  }}
+                >
+                  <option value="">Arrange</option>
+                  <option value="align-middle">Line up in a row</option>
+                  <option value="align-center">Line up in a column</option>
+                  <option value="distribute-horizontal">Space evenly in a row</option>
+                  <option value="distribute-vertical">Space evenly in a column</option>
+                </Select>
+              )}
+              {selectedIds.some((id) => props.aims?.has(id)) && (
+                <button type="button" title="Point the selected lights back the default way" onClick={() => void props.onAim?.(selectedIds, null)}>
+                  Clear aim
+                </button>
+              )}
               <button type="button" title="Duplicate (⌘D / Ctrl+D)" onClick={() => props.onDuplicate?.()}>
                 Duplicate
               </button>

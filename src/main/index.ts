@@ -374,6 +374,10 @@ import {
   setInstanceElevation,
   setElevations,
   elevationOverrides,
+  aimOverrides,
+  setAim,
+  overrideKeysById,
+  rekeyOverrides,
   setPendingCeilingHeight,
   sightlineMarkers,
   updatePlanBackground,
@@ -2326,6 +2330,8 @@ const RESULT_CHANNELS = new Set([
   'plan:selection-elevations',
   'plan:set-elevations',
   'plan:elevation-overrides',
+  'plan:aims',
+  'plan:set-aim',
   'plan:chairs-of-tables',
   'plan:check-clearance',
   'plan:linked-set',
@@ -2798,7 +2804,10 @@ function applyEdit(
   s.checkpoint();
   let result: EditRunResult;
   try {
+    // Heights, aims and labels follow an item that moves (they are keyed by position).
+    const keyed = options?.sidecarOnly ? null : overrideKeysById(s);
     result = run(s);
+    if (result.ok && keyed) rekeyOverrides(s, keyed);
     if (!result.ok) {
       // Nothing changed; drop both halves of the transaction. The rollback
       // puts the side state (links, room model, dimension links) back too.
@@ -8497,12 +8506,18 @@ function seedSeatingTemplate(
     }),
   );
 
-  handle('plan:add-cable-path', (_event, name: string, points: Array<{ x: number; y: number }>, kind?: CableKind) =>
+  handle('plan:add-cable-path', (_event, name: string, points: Array<{ x: number; y: number; z?: number }>, kind?: CableKind) =>
     applyEdit((s) =>
       addCablePath(
         s,
         typeof name === 'string' ? name : 'Power run',
-        Array.isArray(points) ? points : [],
+        Array.isArray(points)
+          ? points.map((p: { x: number; y: number; z?: number }) => ({
+              x: Number(p.x),
+              y: Number(p.y),
+              ...(Number.isFinite(Number(p.z)) && Number(p.z) > 0 ? { z: Number(p.z) } : {}),
+            }))
+          : [],
         typeof kind === 'string' ? kind : undefined,
       ),
     ),
@@ -8631,6 +8646,40 @@ function seedSeatingTemplate(
   });
 
   handle('plan:elevation-overrides', () => (session ? elevationOverrides(session) : []));
+
+  /** Where lights are pointed, by id, for the 3D view's beams. */
+  handle('plan:aims', () => (session ? aimOverrides(session) : []));
+
+  /** Point lights at a plan point and height (one undo step), or clear their aim with null. */
+  handle('plan:set-aim', async (_event, ids: number[], target: { x: number; y: number; z: number } | null) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: 'Nothing selected. Select a light first.' };
+    const clean =
+      target && [target.x, target.y, target.z].every((n) => Number.isFinite(Number(n)))
+        ? { x: Number(target.x), y: Number(target.y), z: Math.max(0, Number(target.z)) }
+        : null;
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setAim(s, ids.map(Number).filter(Number.isFinite), clean, unitSystem());
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    try {
+      await savePlanModel(s.path, s.savedArchiveBody());
+      planSidecarPending = false;
+    } catch (error) {
+      planSidecarPending = true;
+      schedulePlanRecovery(s);
+      console.error('[groundplan] could not save aim:', error);
+    }
+    return { ok: true, note, doc: describe(s) };
+  });
 
   /** Chairs that follow the selected tables when they move or turn (for live previews). */
   handle('plan:chairs-of-tables', (_event, ids: number[]) =>

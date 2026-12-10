@@ -28,9 +28,9 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 - Stage: add_stage with the CENTRE, size and facing (where the audience is: "top" by default, "bottom" for a stage near the top wall). It returns the deck and leg build list.
 - Gear: place_items (up to 200 per call, rotation optional). Items that would overlap are refused with what they hit: move them, or set allowOverlap for things that sit on others (a podium on a stage).
 - Drape and truss runs: place one section, then add_section on it (count for a straight run, turnDeg to turn a corner about the joint). get_object shows a section's joints and run. Where a family has no joints yet, array_grid with gapXFt 0 lays sections end to end.
-- AV: calculate_projection (screen size for the back row, throw distances per lens, brightness, sight-line warnings), place_projector (at the right throw from a screen), add_led_wall, add_cable_run (power, audio, video, network, fiber, dmx).
+- AV: calculate_projection (screen size for the back row, throw distances per lens, brightness, sight-line warnings), place_projector (at the right throw from a screen), add_led_wall, add_cable_run (power, audio, video, network, fiber, dmx; a point's heightFt counts a rise up a truss in the length).
 - Editing: set_object (exact centre, facing, size, name), move_objects / rotate_objects / set_height / duplicate_objects / delete_objects, align_objects, flip_objects, set_stacking, group_objects / ungroup_objects, set_color, set_wall_distance, copy_objects + paste_objects (also between windows).
-- Lights hang on truss or a light tree when moved onto it (move_objects to its centre line); moved off, they stand on the floor. check_clearance lists overlaps and blocked exits before you hand a plan back.
+- Lights hang on truss or a light tree when moved onto it (move_objects to its centre line); moved off, they stand on the floor. check_clearance lists overlaps and blocked exits before you hand a plan back. aim_lights points lights at a spot (beams show in 3D).
 - Text: add_label, then edit_text for size (points), bold, rotation. Dimensions: add_dimension.
 - Layers: list_layers, set_layer (show, hide, lock, leave off print, or show one layer only). set_object_state hides or locks single objects. Objects land on a layer by what they are; your tools can still edit locked layers.
 - Show paperwork: set_show_info (client, venue, dates, headcount) prints in the title block and drives the reports.
@@ -78,6 +78,7 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 | `rotate_objects` | edits | Rotate each object about its own centre, clockwise, in degrees. |
 | `set_height` | edits | Set how high objects sit: the underside's height above the floor, in feet (a truss trim, a monitor on a shelf, a speaker flown overhead). 0 stands them on the floor; clear: true goes back to the usual height for that kind of gear. One undo step for all of them. The 3D view, elevations and reports use it. |
 | `duplicate_objects` | edits | Copy objects, offset by a distance in feet. Copied tables bring their chairs. Returns the new ids. |
+| `aim_lights` | edits | Point lights (or speakers) at a spot: plan position in feet and height above the floor (default 0, the floor; use the deck height to aim at a stage). The 3D view turns them and draws the beams. clear: true puts them back to the default. |
 | `check_clearance` | reads | List items that overlap other gear or stand within 3 ft of a door (blocking an exit path). Omit ids to check the whole plan. Flown gear (lights, truss) is not counted. |
 | `array_grid` | edits | Repeat one object in a grid of columns × rows (including the original). Gaps are the space between copies in feet; omit for a tight grid. |
 | `copy_objects` | edits | Copy objects (ids from get_plan) to the clipboard that every VenueDraft window shares, ready to paste into this plan or another one (see use_window). |

@@ -31,6 +31,7 @@ import type { UnitSystem } from '../../format/units.js';
 import { collectJointItems, connectedRun, drapePivot, snapDrapeJoints, snapSwing, type JointItem } from './item-joints.js';
 import { applySnap, collectSnapSegments, editSnapStep, snapScalar, type Bounds, type SnapFeatures, type SnapGuides } from './snap.js';
 import { formatLength, parseLength } from '../../format/units.js';
+import { cableSpec, type CableKind } from '../../format/cable.js';
 
 /** One drawn copy of an item: an instance of a shared model, or a mesh of its own. */
 interface Drawn {
@@ -146,6 +147,12 @@ export interface EditActions {
   move: (dx: number, dy: number) => Promise<unknown>;
   /** Place a copy of the selection (and its chairs) a plan-unit delta away. */
   copy?: (dx: number, dy: number) => Promise<unknown>;
+  /** Point lights at a plan point and height (plan units). */
+  aim?: (ids: number[], target: { x: number; y: number; z: number }) => Promise<unknown>;
+  /** Draw a cable run through these plan points (z above the floor, all plan units). */
+  cable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>) => Promise<unknown>;
+  /** Where a light points now (plan units), if it has been aimed. */
+  aimOf?: (id: number) => { x: number; y: number; z: number } | null;
   /** Turn the selection (plan degrees, +x towards +y); a pivot turns one drape section about its joint. */
   rotate: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
   /** The one selected item's own frame (plan units, angle of its width axis in degrees), for size handles. */
@@ -245,6 +252,7 @@ type Drag =
       grab: number;
       moved: boolean;
     }
+  | { kind: 'aim'; id: number; from: THREE.Vector3; target: THREE.Vector3; moved: boolean }
   | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; add: boolean; moved: boolean }
   | { kind: 'menu'; client: { x: number; y: number } };
 
@@ -259,6 +267,10 @@ export interface PlanEdit {
   baseOf: (id: number) => number;
   /** Selection boxes after any preview transform. */
   boxOf: (id: number) => THREE.Box3 | null;
+  /** Start drawing a cable run: click points on the floor, gear or truss; Enter or double-click finishes. */
+  startCable: (kind: CableKind) => void;
+  /** Stop drawing without placing anything. */
+  cancelCable: () => void;
   detach: () => void;
 }
 
@@ -334,9 +346,24 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     sizeHits.push(hitMesh);
     sizeGroup.add(knobMesh, hitMesh);
   }
-  handles.add(turn, lift, sizeGroup);
+  // Aim: a target on the floor or stage for one selected light, tied to it by a line.
+  const aimGeo = new THREE.TorusGeometry(0.16, 0.025, 8, 40);
+  aimGeo.rotateX(Math.PI / 2);
+  const aimDotGeo = new THREE.SphereGeometry(0.05, 12, 8);
+  const aimHitGeo = new THREE.SphereGeometry(0.26, 10, 8);
+  const aimRing = new THREE.Mesh(aimGeo, handleMat);
+  const aimDot = new THREE.Mesh(aimDotGeo, handleMat);
+  const aimHit = new THREE.Mesh(aimHitGeo, new THREE.MeshBasicMaterial({ visible: false }));
+  aimHit.userData.handle = 'aim';
+  const aimLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const aimLineMat = new THREE.LineDashedMaterial({ color: HANDLE_COLOR, dashSize: 0.15, gapSize: 0.1, depthTest: false, transparent: true });
+  const aimLine = new THREE.Line(aimLineGeo, aimLineMat);
+  const aimGroup = new THREE.Group();
+  aimGroup.add(aimRing, aimDot, aimHit);
+  for (const m of [aimRing, aimDot, aimLine]) m.renderOrder = 30;
+  handles.add(turn, lift, sizeGroup, aimGroup, aimLine);
   for (const m of [ring, knob, shaft, head, tail]) m.renderOrder = 30;
-  const handleHits = [...sizeHits, ringHit, knob, liftHit];
+  const handleHits = [...sizeHits, ringHit, knob, liftHit, aimHit];
 
   const ndcOf = (e: { clientX: number; clientY: number }): THREE.Vector2 => {
     const r = canvas.getBoundingClientRect();
@@ -626,6 +653,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     dx: number,
     dy: number,
     off: boolean,
+    ray?: THREE.Raycaster,
   ): { snap: { dx: number; dy: number } | null; rise: number; text: string } | null => {
     const built = host.built();
     if (dragIds.length !== 1 || !built?.hangers?.length || !built.fixtures?.has(dragIds[0]!)) return null;
@@ -636,7 +664,22 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     const x0 = c.x / M;
     const y0 = c.z / M;
     const was = hangAt(built.hangers, x0, y0);
-    const now = off ? null : hangAt(built.hangers, x0 + dx, y0 + dy);
+    // Pointing at the truss itself counts, not only the floor below it: from a
+    // raised camera the floor under the pointer lies well past the truss.
+    let now = off ? null : hangAt(built.hangers, x0 + dx, y0 + dy);
+    if (!off && !now && ray) {
+      let best = Infinity;
+      for (const h of built.hangers) {
+        const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -h.bar), new THREE.Vector3());
+        if (!at) continue;
+        const caught = hangAt([h], at.x / M, at.z / M);
+        const d = at.distanceTo(ray.ray.origin);
+        if (caught && d < best) {
+          best = d;
+          now = caught;
+        }
+      }
+    }
     const tall = box.max.y - box.min.y;
     if (now) {
       const target = now.hanger.under ? now.hanger.bar - tall : now.hanger.bar;
@@ -659,6 +702,23 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       .makeTranslation(pivot.x, 0, pivot.z)
       .multiply(new THREE.Matrix4().makeRotationY(a))
       .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, 0, -pivot.z));
+  };
+
+  /** A light's aim point in the world: its saved aim, or the floor 2 m out from under it toward the room's middle. */
+  const aimWorld = (id: number, from: THREE.Vector3): THREE.Vector3 => {
+    const a = actions.aimOf?.(id);
+    if (a) return new THREE.Vector3(a.x * M, a.z * M, a.y * M);
+    const built = host.built();
+    const mid = new THREE.Vector3();
+    if (built) {
+      const all = new THREE.Box3();
+      for (const b of built.footprints.values()) all.union(b);
+      if (!all.isEmpty()) all.getCenter(mid);
+    }
+    const dir = new THREE.Vector3(mid.x - from.x, 0, mid.z - from.z);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+    dir.normalize().multiplyScalar(2);
+    return new THREE.Vector3(from.x + dir.x, 0.01, from.z + dir.z);
   };
 
   const placeHandles = () => {
@@ -715,6 +775,22 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
         sizeHits[i]!.scale.setScalar(k);
       });
     }
+    // Aim target for one light: where it points, or a spot on the floor below it.
+    const light = ids.length === 1 && !!actions.aim && host.built()?.fixtures?.has(ids[0]!) ? ids[0]! : null;
+    aimGroup.visible = aimLine.visible = light != null;
+    if (light != null) {
+      const from = new THREE.Vector3(c.x, (box.min.y + box.max.y) / 2, c.z);
+      const t = drag?.kind === 'aim' ? drag.target : aimWorld(light, from);
+      aimGroup.position.copy(t);
+      aimGroup.scale.setScalar(k);
+      aimLine.geometry.setFromPoints([from, t]);
+      aimLine.computeLineDistances();
+      // The light's own handles would clutter its beam: keep only the aim and lift.
+      turn.visible = false;
+      sizeGroup.visible = false;
+    } else {
+      turn.visible = true;
+    }
     handles.updateMatrixWorld(true);
     // Matrices are frozen elsewhere in the room; keep these live.
     handles.traverse((o) => {
@@ -722,14 +798,15 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     });
   };
 
-  const hot = (which: 'turn' | 'lift' | 'size' | null) => {
+  const hot = (which: 'turn' | 'lift' | 'size' | 'aim' | null) => {
     for (const m of sizeKnobs) m.material = which === 'size' ? handleHot : handleMat;
     for (const m of [ring, knob]) m.material = which === 'turn' ? handleHot : handleMat;
     for (const m of [shaft, head, tail]) m.material = which === 'lift' ? handleHot : handleMat;
+    for (const m of [aimRing, aimDot]) m.material = which === 'aim' ? handleHot : handleMat;
   };
 
   let sizeSide: { which: 'w' | 'h'; sign: number } | null = null;
-  const handleAt = (ray: THREE.Raycaster): 'turn' | 'lift' | 'size' | null => {
+  const handleAt = (ray: THREE.Raycaster): 'turn' | 'lift' | 'size' | 'aim' | null => {
     if (!handles.visible) return null;
     const hit = ray.intersectObjects(
       handleHits.filter((h) => h.parent !== sizeGroup || sizeGroup.visible),
@@ -744,7 +821,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       if (top && actions.selection().includes(top.id) && top.point.distanceTo(ray.ray.origin) < hit.distance) return null;
     }
     sizeSide = (hit?.object.userData.side as typeof sizeSide) ?? null;
-    return (hit?.object.userData.handle as 'turn' | 'lift' | 'size' | undefined) ?? null;
+    return (hit?.object.userData.handle as 'turn' | 'lift' | 'size' | 'aim' | undefined) ?? null;
   };
 
   const fmtDeg = (d: number) => `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}°`;
@@ -759,8 +836,94 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
 
   let rightDown: { x: number; y: number } | null = null;
 
+  // Cable drawing: points placed by clicks, a live line to the pointer.
+  let cable: { kind: CableKind; pts: THREE.Vector3[]; hover: THREE.Vector3 | null; down: { x: number; y: number } | null } | null = null;
+  const cableMat = new THREE.LineBasicMaterial({ color: '#b3453a', depthTest: false, transparent: true });
+  const cableLine = new THREE.Line(new THREE.BufferGeometry(), cableMat);
+  cableLine.renderOrder = 32;
+  const cableDotGeo = new THREE.SphereGeometry(0.05, 10, 8);
+  const cableDotMat = new THREE.MeshBasicMaterial({ color: '#b3453a', depthTest: false, transparent: true });
+  const cableDots = new THREE.Group();
+  cableDots.renderOrder = 32;
+  const cablePoint = (e: { clientX: number; clientY: number }): THREE.Vector3 | null => {
+    const ray = rayOf(e);
+    const built = host.built();
+    // Land on gear or truss under the pointer, else the floor.
+    const hit = built ? stackAt(ray, built.pick)[0] : undefined;
+    const p = hit?.point ?? ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    return p ? p.clone().setY(Math.max(0.01, p.y)) : null;
+  };
+  const cableLength = (pts: THREE.Vector3[]) => pts.slice(1).reduce((sum, p, i) => sum + p.distanceTo(pts[i]!), 0);
+  const drawCable = () => {
+    const built = host.built();
+    if (!cable || !built) {
+      cableLine.removeFromParent();
+      cableDots.removeFromParent();
+      return;
+    }
+    if (cableLine.parent !== built.scene) built.scene.add(cableLine, cableDots);
+    const pts = cable.hover ? [...cable.pts, cable.hover] : cable.pts;
+    cableLine.geometry.dispose();
+    cableLine.geometry = new THREE.BufferGeometry().setFromPoints(pts.length > 1 ? pts : []);
+    for (const c of [...cableDots.children]) cableDots.remove(c);
+    for (const p of cable.pts) {
+      const dot = new THREE.Mesh(cableDotGeo, cableDotMat);
+      dot.position.copy(p);
+      dot.scale.setScalar(Math.max(0.6, Math.min(4, camera.position.distanceTo(p) / 10)));
+      cableDots.add(dot);
+    }
+    for (const o of [cableLine, cableDots, ...cableDots.children]) {
+      o.matrixAutoUpdate = true;
+      o.updateMatrixWorld(true);
+    }
+    const spec = cableSpec(cable.kind);
+    const { units } = actions.snap();
+    const length = cableLength(pts) / M;
+    actions.readout({
+      text: `${spec.label} run · ${formatLength(length, units)}${cable.pts.length < 2 ? ' · click points' : ' · Enter to finish'}`,
+    });
+    host.request();
+  };
+  const endCable = async (place: boolean) => {
+    const c = cable;
+    cable = null;
+    canvas.style.cursor = '';
+    drawCable();
+    actions.readout(null);
+    if (place && c && c.pts.length >= 2 && actions.cable) {
+      await actions.cable(
+        c.kind,
+        c.pts.map((p) => ({ x: p.x / M, y: p.z / M, z: Math.max(0, p.y / M) })),
+      );
+    }
+  };
+  const onCableDown = (e: PointerEvent) => {
+    if (!cable || e.button !== 0) return false;
+    cable.down = { x: e.clientX, y: e.clientY };
+    // Leave the drag to the camera; a click (no drag) places a point on release.
+    return true;
+  };
+  const onCableUp = (e: PointerEvent) => {
+    if (!cable?.down || e.button !== 0) return false;
+    const moved = Math.hypot(e.clientX - cable.down.x, e.clientY - cable.down.y);
+    cable.down = null;
+    if (moved > 4) return true;
+    const p = cablePoint(e);
+    if (!p) return true;
+    const last = cable.pts[cable.pts.length - 1];
+    // A second click on the last point (a double-click) finishes the run.
+    if (last && last.distanceTo(p) < 0.05 && cable.pts.length >= 2) {
+      void endCable(true);
+      return true;
+    }
+    cable.pts.push(p);
+    drawCable();
+    return true;
+  };
+
   const onDown = (e: PointerEvent) => {
     if (host.busy?.() || space) return;
+    if (onCableDown(e)) return;
     if (e.button === 2) {
       // Right-drag pans; a right-click without a drag opens the menu on release.
       rightDown = { x: e.clientX, y: e.clientY };
@@ -813,7 +976,11 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const box = unionBox(ids)!;
       const c = box.getCenter(new THREE.Vector3());
       const f = which === 'size' ? actions.frame?.() : null;
-      if (which === 'size') {
+      if (which === 'aim') {
+        const id = ids[0]!;
+        const from = new THREE.Vector3(c.x, (box.min.y + box.max.y) / 2, c.z);
+        drag = { kind: 'aim', id, from, target: aimWorld(id, from), moved: false };
+      } else if (which === 'size') {
         if (!f || !sizeSide) return;
         const a = (f.angle * Math.PI) / 180;
         const axis =
@@ -912,6 +1079,14 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   };
 
   const onMove = (e: PointerEvent) => {
+    if (cable && !drag) {
+      if (!e.buttons) {
+        cable.hover = cablePoint(e);
+        canvas.style.cursor = 'crosshair';
+        drawCable();
+      }
+      return;
+    }
     if (!drag) {
       if (e.buttons || host.busy?.()) {
         setHover(null);
@@ -937,6 +1112,25 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       drag.y1 = e.clientY;
       drag.moved = drag.moved || Math.hypot(drag.x1 - drag.x0, drag.y1 - drag.y0) > 4;
       drawBand(drag.moved ? drag : null);
+      return;
+    }
+    if (drag.kind === 'aim') {
+      // The target lands on whatever is under the pointer (a stage deck, a
+      // table) other than the light itself, else on the floor.
+      const ray = rayOf(e);
+      const { units } = actions.snap();
+      const built = host.built();
+      const id = drag.id;
+      const hit = built ? stackAt(ray, built.pick).find((h) => h.id !== id) : undefined;
+      const onFloor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      const p = hit?.point ?? onFloor;
+      if (!p) return;
+      drag.target.copy(p).setY(p.y + 0.01);
+      drag.moved = true;
+      placeHandles();
+      host.request();
+      const throwM = drag.from.distanceTo(drag.target);
+      actions.readout({ text: `Aim · ${formatLength(throwM / M, units)} throw` });
       return;
     }
     const ray = rayOf(e);
@@ -972,7 +1166,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       }
       // A light dragged onto a truss or light tree snaps onto it and goes up;
       // pulled off one, it comes back down to the floor.
-      const hang = hangPreview(drag.ids, drag.dx, drag.dy, free || alt);
+      const hang = hangPreview(drag.ids, drag.dx, drag.dy, free || alt, ray);
       if (hang?.snap) {
         drag.dx = hang.snap.dx;
         drag.dy = hang.snap.dy;
@@ -1105,7 +1299,9 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     }
     const before = host.built();
     try {
-      if (d.kind === 'size') {
+      if (d.kind === 'aim') {
+        await actions.aim?.([d.id], { x: d.target.x / M, y: d.target.z / M, z: Math.max(0, d.target.y / M) });
+      } else if (d.kind === 'size') {
         await actions.resize?.(d.id, d.width, d.height);
       } else if (d.kind === 'move') {
         if (Math.abs(d.dx) < 0.5 && Math.abs(d.dy) < 0.5) {
@@ -1125,6 +1321,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   };
 
   const onUp = (e: PointerEvent) => {
+    if (onCableUp(e)) return;
     if (e.button === 2 && rightDown) {
       const moved = Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y);
       rightDown = null;
@@ -1161,6 +1358,30 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       d.dy = d.aim?.dy ?? d.dy;
     }
     applyTyped(d);
+  };
+  /** Enter finishes a cable run, Escape drops it, Backspace takes back the last point. */
+  const onCableKey = (e: KeyboardEvent) => {
+    if (cable) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        void endCable(true);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        void endCable(false);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cable.pts.pop();
+        drawCable();
+        return;
+      }
+    }
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.code === 'Space') space = e.type === 'keydown';
@@ -1220,6 +1441,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   wrap.addEventListener('pointerup', onUp, true);
   wrap.addEventListener('pointercancel', onCancel, true);
   window.addEventListener('keydown', onTypeDistance, true);
+  window.addEventListener('keydown', onCableKey, true);
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
   controls.addEventListener('change', onCamera);
@@ -1287,6 +1509,16 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       joints = collectJointItems(planScene.primitives.map((p) => ({ type: p.type, pts: p.pts, selectId: p.selectId, owner: p.owner, visible: true })));
       placeHandles();
     },
+    startCable(kind) {
+      cable = { kind, pts: [], hover: null, down: null };
+      cableMat.color.set(cableSpec(kind).stroke);
+      cableDotMat.color.set(cableSpec(kind).stroke);
+      canvas.style.cursor = 'crosshair';
+      drawCable();
+    },
+    cancelCable() {
+      if (cable) void endCable(false);
+    },
     setLifts(lifts) {
       const built = host.built();
       if (!built) return;
@@ -1337,6 +1569,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       wrap.removeEventListener('pointerup', onUp, true);
       wrap.removeEventListener('pointercancel', onCancel, true);
       window.removeEventListener('keydown', onTypeDistance, true);
+      window.removeEventListener('keydown', onCableKey, true);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       controls.removeEventListener('change', onCamera);
@@ -1358,7 +1591,13 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       clearClash();
       clashMat.dispose();
       handles.removeFromParent();
-      for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo]) g.dispose();
+      for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo, aimGeo, aimDotGeo, aimHitGeo, aimLineGeo]) g.dispose();
+      aimLineMat.dispose();
+      cableLine.geometry.dispose();
+      cableMat.dispose();
+      cableDotGeo.dispose();
+      cableDotMat.dispose();
+      (aimHit.material as THREE.Material).dispose();
       for (const h of sizeHits) (h.material as THREE.Material).dispose();
       handleMat.dispose();
       handleHot.dispose();

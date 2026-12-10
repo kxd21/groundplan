@@ -84,3 +84,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* Arrange and Cable run pickers in the edit bar: wide enough to read. */
+.plan-3d-edit .plan-3d-arrange {
+  min-width: 112px;
+}

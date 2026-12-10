@@ -1347,7 +1347,14 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               : kind === 'power'
                 ? 'Power run'
                 : 'Signal run';
-          return finish(await call('plan:add-cable-path', name, raw.map((p) => at(p.xFt, p.yFt)), kind));
+          return finish(
+            await call(
+              'plan:add-cable-path',
+              name,
+              raw.map((p) => ({ ...at(p.xFt, p.yFt), ...(finite(p.heightFt) && p.heightFt > 0 ? { z: feetToUnits(p.heightFt) } : {}) })),
+              kind,
+            ),
+          );
         }
 
         case 'move_objects': {
@@ -1383,6 +1390,15 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               withChairs: args.withChairs !== false,
             }),
           );
+        }
+
+        case 'aim_lights': {
+          needPlan();
+          if (args.clear === true) return finish(await call('plan:set-aim', idList(args.ids), null));
+          requireNumbers(args, ['xFt', 'yFt']);
+          const point = at(args.xFt, args.yFt);
+          const z = finite(args.heightFt) ? Math.max(0, feetToUnits(args.heightFt)) : 0;
+          return finish(await call('plan:set-aim', idList(args.ids), { x: point.x, y: point.y, z }));
         }
 
         case 'check_clearance': {

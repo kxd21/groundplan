@@ -4208,6 +4208,38 @@ export function App() {
     };
   }, [planView, doc]);
 
+  /** Where lights are pointed, read back after every plan change (3D beams). */
+  const [aims3d, setAims3d] = useState<ReadonlyMap<number, { x: number; y: number; z: number }>>(() => new Map());
+  useEffect(() => {
+    if (planView !== '3d' || !doc) return;
+    let live = true;
+    void api.aims().then((rows) => {
+      if (!live) return;
+      setAims3d((current) => {
+        const next = new Map(rows.map((r) => [r.id, { x: r.x, y: r.y, z: r.z }] as const));
+        const same =
+          next.size === current.size &&
+          [...next].every(([id, a]) => {
+            const b = current.get(id);
+            return !!b && b.x === a.x && b.y === a.y && b.z === a.z;
+          });
+        return same ? current : next;
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [planView, doc]);
+
+  /** Point lights from the 3D view: one undo step. */
+  const aimInThreeD = useCallback(
+    async (ids: number[], target: { x: number; y: number; z: number } | null) => {
+      if (!doc?.editable || !ids.length) return;
+      applied(await api.setAim(ids, target));
+    },
+    [doc?.editable, applied],
+  );
+
   /** Raise or lower items from the 3D view: one undo step for the lot. */
   const liftInThreeD = useCallback(
     async (ids: number[], elevation: number | null) => {
@@ -10684,6 +10716,14 @@ export function App() {
                     snapStep={snapStep}
                     objectSnap={objectSnap}
                     elevations={elevations3d}
+                    aims={aims3d}
+                    onArrange={(mode) => void arrangeSelection(mode)}
+                    onCable={async (kind, points) => {
+                      if (!doc?.editable) return;
+                      const label = kind === 'power' ? 'Power run' : `${kind === 'video' ? 'Video' : kind[0]!.toUpperCase() + kind.slice(1)} run`;
+                      applied(await api.placeCablePath(label, points, kind));
+                    }}
+                    onAim={(ids, target) => aimInThreeD(ids, target)}
                     onMove={(dx, dy) => moveSelection(dx, dy)}
                     onCopy={(dx, dy) => copySelectionBy(dx, dy)}
                     onRotate={(degrees, pivot) =>

@@ -75,7 +75,7 @@ export const CABLE_KINDS: CableSpec[] = [
   },
   {
     id: 'fiber',
-    label: 'Fibre',
+    label: 'Fiber',
     shortLabel: 'FIB',
     dash: [9, 2, 2, 2],
     strokePoints: 0.9,

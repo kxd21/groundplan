@@ -37,11 +37,15 @@ import {
   reshapeRoom,
   savePlanModel,
   setElevations,
+  setAim,
+  aimOverrides,
+  overrideKeysById,
+  rekeyOverrides,
 } from '../src/main/plan-model.js';
 import { companionPathFor } from '../src/main/companion-store.js';
 import { planIdentity } from '../src/format/plan-skeleton.js';
 import { verifyWritable } from '../src/format/write.js';
-import { measureNode } from '../src/format/edit.js';
+import { measureNode, moveNode } from '../src/format/edit.js';
 import { walk } from '../src/format/rv.js';
 import { UNITS_PER_FOOT, UNITS_PER_INCH } from '../src/format/rv.js';
 import { fixturePlanBuffer } from './test-fixture.js';
@@ -837,6 +841,41 @@ async function main(): Promise<void> {
     check('clearing it goes back to the default', cleared.ok && elevationOverrides(session).length === 0);
     const none = setElevations(session, [987654], 2 * F, 'imperial');
     check('an id that is not placed gear is refused', !none.ok);
+  }
+
+  console.log('\naiming lights from the 3D view\n');
+
+  {
+    const session = await open();
+    const ids = placedItems(session.loaded.document).map((i) => i.nodeId).slice(0, 1);
+    const target = { x: 120, y: -240, z: 24 * 10 };
+    commit(session, () => setElevations(session, ids, 10 * F, 'imperial'));
+    const aimed = commit(session, () => setAim(session, ids, target, 'imperial'));
+    check('a light is aimed', aimed.ok, aimed.reason);
+    const back = aimOverrides(session);
+    check('the aim reads back by id', back.length === 1 && back[0]!.id === ids[0] && back[0]!.x === 120 && back[0]!.z === 240, JSON.stringify(back));
+    check('aiming keeps the height', elevationOverrides(session).some((o) => o.id === ids[0] && o.elevation === 10 * F));
+    commit(session, () => setElevations(session, ids, 6 * F, 'imperial'));
+    check('changing the height keeps the aim', aimOverrides(session).length === 1);
+    commit(session, () => setAim(session, ids, null, 'imperial'));
+    check('clearing the aim', aimOverrides(session).length === 0 && elevationOverrides(session).length === 1);
+  }
+
+  console.log('\nheights and aims follow a moved item\n');
+
+  {
+    const session = await open();
+    const ids = placedItems(session.loaded.document).map((i) => i.nodeId).slice(0, 1);
+    commit(session, () => setElevations(session, ids, 8 * F, 'imperial'));
+    commit(session, () => setAim(session, ids, { x: 0, y: 0, z: 0 }, 'imperial'));
+    const before = overrideKeysById(session)!;
+    const node = session.index.byId.get(ids[0]!)!;
+    moveNode(session.loaded.document, node, 10 * F, 0);
+    session.refresh();
+    check('the move changes the item key', placedItems(session.loaded.document).find((i) => i.nodeId === ids[0])!.key !== before.get(ids[0]!));
+    check('one override follows it', rekeyOverrides(session, before) === 1);
+    check('its height is still there', elevationOverrides(session).some((o) => o.id === ids[0] && o.elevation === 8 * F));
+    check('its aim is still there', aimOverrides(session).some((o) => o.id === ids[0]));
   }
 
  } finally {
