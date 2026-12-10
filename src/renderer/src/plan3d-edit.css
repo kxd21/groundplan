@@ -102,3 +102,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* The seat view bar takes the top edge: the edit bar sits just under it. */
+.plan-3d:has(.seat-bar.is-top) .plan-3d-hud.plan-3d-edit {
+  top: 66px;
+}

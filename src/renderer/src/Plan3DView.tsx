@@ -43,6 +43,8 @@ import { Select } from './ui/Select.js';
 import type { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { cableGeometry, cablePickGeometry, cableRadius, cableStroke, routeCable } from './cable3d.js';
 import { CABLE_KINDS, type CableKind } from '../../format/cable.js';
+import { rateSeats, screenTargets, seatEye, type Moved } from './seat-sightlines.js';
+import type { SeatRating } from './seat-ratings.js';
 import './plan3d-edit.css';
 
 /** Plan units (tenths of an inch) to metres. */
@@ -698,6 +700,86 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
 /** A run the cable tool drew ends in its kind's short label: "Power run (PWR)". */
 const CABLE_NAME = new RegExp(`\\((${CABLE_KINDS.map((k) => k.shortLabel).join('|')})\\)\\s*$`, 'i');
 
+/** Seat ratings for the room as built, kept until it is rebuilt. */
+const baselines = new WeakMap<object, Map<number, SeatRating>>();
+
+/**
+ * Which seats lose their view if these items move by `move` (world metres).
+ * Only chairs whose line to a screen (or the stage) passes near the items,
+ * where they are or where they would go, are rated again, so this is cheap
+ * enough to run during a drag.
+ */
+function sightlineCheck(
+  built: Built,
+  room: Room3D,
+  ids: number[],
+  move: Moved,
+): { seats: number[]; blocker?: string } | null {
+  let base = baselines.get(built);
+  if (!base) {
+    base = rateSeats({ room, footprints: built.footprints, pick: built.pick });
+    baselines.set(built, base);
+  }
+  if (!base.size) return null;
+  const moving = new Set(ids);
+  const zone: THREE.Box3[] = [];
+  for (const id of ids) {
+    const box = built.footprints.get(id);
+    if (!box) continue;
+    zone.push(box.clone().expandByScalar(0.3));
+    zone.push(box.clone().translate(new THREE.Vector3(move.dx, move.dy ?? 0, move.dz)).expandByScalar(0.3));
+  }
+  if (!zone.length) return null;
+  const targets = screenTargets(room, built.footprints).map((t) => t.c);
+  if (!targets.length) {
+    // No screens: the stage middle, at a standing presenter's head.
+    const deck = new THREE.Box3();
+    for (const it of room.items) if (it.kind === 'riser') deck.union(built.footprints.get(it.id) ?? new THREE.Box3());
+    if (deck.isEmpty()) return null;
+    targets.push(deck.getCenter(new THREE.Vector3()).setY(deck.max.y + 1.6));
+  }
+  const ray = new THREE.Ray();
+  const at = new THREE.Vector3();
+  const only: number[] = [];
+  for (const it of room.items) {
+    if (it.kind !== 'chair' || !base.has(it.id)) continue;
+    const box = built.footprints.get(it.id);
+    if (!box) continue;
+    if (moving.has(it.id)) {
+      only.push(it.id);
+      continue;
+    }
+    const eye = seatEye(it, Math.max(0, box.min.y));
+    const near = targets.some((t) => {
+      const far = eye.distanceTo(t);
+      ray.set(eye, t.clone().sub(eye).normalize());
+      return zone.some((z) => ray.intersectBox(z, at) && at.distanceTo(eye) < far);
+    });
+    if (near) only.push(it.id);
+  }
+  if (!only.length) return { seats: [] };
+  const moved = new Map<number, Moved>(ids.map((id) => [id, move]));
+  const now = rateSeats({ room, footprints: built.footprints, pick: built.pick, moved, only });
+  // Only what the moved gear itself does counts: a seat that rates worse for
+  // some other reason (a head in front) is not this move's fault.
+  const names = room.items
+    .filter((it) => moving.has(it.id) && it.kind !== 'chair')
+    .map((it) => (it.name.trim().length > 28 ? `${it.name.trim().slice(0, 27)}…` : it.name.trim()))
+    .filter(Boolean);
+  const seats: number[] = [];
+  let blocker: string | undefined;
+  for (const id of only) {
+    const before = base.get(id);
+    const after = now.get(id);
+    if (!before || !after || after.grade <= before.grade) continue;
+    const why = after.reasons.find((r) => names.some((n) => r.startsWith(n)));
+    if (!why && !moving.has(id)) continue;
+    seats.push(id);
+    blocker ??= why;
+  }
+  return { seats, blocker };
+}
+
 /**
  * Cable runs as real cable: a tube that lies on the floor, climbs straight up
  * where the run rises to a truss or gear, and bends round its corners. Each
@@ -1115,6 +1197,12 @@ export function Plan3DView(props: Props) {
         rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
         aim: async (ids, target) => live.current.props.onAim?.(ids, target),
         cable: async (kind, points, ends) => live.current.props.onCable?.(kind, points, ends),
+        sightlines: (ids, move) => {
+          const st = stateRef.current;
+          const room = st?.room;
+          if (!st?.built || !room) return null;
+          return sightlineCheck(st.built, room, ids, move);
+        },
         cableMode: (kind) => {
           setCableKind(kind);
           if (!kind) live.current.props.onCableDone?.();
@@ -1195,6 +1283,10 @@ export function Plan3DView(props: Props) {
         request,
         seat,
         built: () => stateRef.current?.built,
+        sight: (ids: number[], move: Moved) => {
+          const st = stateRef.current;
+          return st?.built && st.room ? sightlineCheck(st.built, st.room, ids, move) : null;
+        },
         idsAt: (x: number, y: number) => {
           const rect = canvas.getBoundingClientRect();
           const ray = new THREE.Raycaster();
