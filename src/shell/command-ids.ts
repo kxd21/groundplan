@@ -209,8 +209,8 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'edit.group', title: 'Group selection', section: 'Edit', shortcut: '⌘G' },
   { id: 'edit.ungroup', title: 'Ungroup selection', section: 'Edit', shortcut: '⌘⇧G' },
   { id: 'edit.select-all', title: 'Select all', section: 'Edit', shortcut: '⌘A' },
-  { id: 'guide.open', title: 'Guide: draw a diagram step by step', section: 'Help' },
-  { id: 'ai.draw', title: 'Ask AI to draw', section: 'Help' },
+  { id: 'guide.open', title: 'Take the tour: draw a plan step by step', section: 'Help' },
+  { id: 'ai.draw', title: 'Quick actions', section: 'Help' },
   { id: 'plan.reload-gear', title: 'Reload gear and shapes', section: 'Plan' },
 ];
 

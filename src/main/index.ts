@@ -5349,11 +5349,11 @@ function buildMenu(): void {
         },
         ...(isMac ? [{ label: "What's New…", click: () => sendWhatsNew() }] : []),
         {
-          label: 'Guide: Draw a Diagram…',
+          label: 'Take the Tour…',
           click: () => focusedPlanWindow()?.webContents.send('menu:guide'),
         },
         {
-          label: 'Ask AI to Draw…',
+          label: 'Quick Actions…',
           click: () => focusedPlanWindow()?.webContents.send('menu:ai-draw'),
         },
         // On a Mac these three live in the VenueDraft menu, where macOS apps
@@ -8995,6 +8995,10 @@ function seedSeatingTemplate(
       const folder = resolvePlansFolder(app.getPath('documents'));
       await mkdir(folder, { recursive: true });
       let candidate = join(folder, suggested);
+      // A second "Ballroom plan" becomes "Ballroom plan 2", not a timestamp.
+      for (let n = 2; existsSync(candidate) && n < 1000; n++) {
+        candidate = join(folder, vdFileName(`${planBaseName(safeBase)} ${n}`));
+      }
       if (existsSync(candidate)) {
         const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
         candidate = join(folder, vdFileName(`${planBaseName(safeBase)} ${stamp}`));

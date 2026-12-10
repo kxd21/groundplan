@@ -31,8 +31,9 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 - Wrong scale: scale_plan {dimensionId, lengthFt} rescales the whole plan to one known dimension.
 - Stacks and stairs: stacks attach / attach-stairs so things move together; detach to free them.
 - Saved seating looks: seating_presets list, or delete one by name.
+- Teaching the user: point them to Help in the title bar (the tour, every tool, keyboard shortcuts, Quick actions, connecting their AI). run_command guide.open opens the tour; help.shortcuts opens the shortcut list.
 - Schedule fields: schedule_field fills purpose, channel, power or notes on an item's schedule row.
-- Layout kits: layout_kits list, apply {id} builds a saved setup into this room, save {name} keeps this plan's setup for reuse.
+- Layout kits: layout_kits list (its suggested kit matches the brief's headcount and layout, else the biggest kit that fits the room), apply {id} builds a saved setup into this room, save {name} keeps this plan's setup for reuse.
 - Plan folders: plan_folders list/create/rename/move/remove, add-current files the open plan; files never leave the disk.
 - Gear inventory: edit_gear add/update/duplicate/remove changes the shop's own list; quantityOwned drives pull sheet shortfalls. Ask before removing.
 - Room: new_plan (rectangle, rounded, circle, L, U), set_room, set_room_outline (any polygon), add_columns, draw_arc for curved walls, dimension_room.

@@ -83,6 +83,8 @@ interface Props {
   onOpenGear?: () => void;
   kits?: ShowKitInfo[];
   kitsBusy?: boolean;
+  /** The kit already applied to this plan, if any: it is preselected. */
+  appliedKitId?: string;
   roomWidthFt?: number;
   roomDepthFt?: number;
   onRefreshKits?: () => void;
@@ -147,6 +149,7 @@ export default function ShowSetupPanel({
   onOpenGear,
   kits = [],
   kitsBusy,
+  appliedKitId,
   roomWidthFt,
   roomDepthFt,
   onRefreshKits,
@@ -192,9 +195,14 @@ export default function ShowSetupPanel({
   useEffect(() => {
     setSelectedKit((current) => {
       if (current && kits.some((kit) => kit.id === current)) return current;
+      if (appliedKitId && kits.some((kit) => kit.id === appliedKitId)) return appliedKitId;
       return suggestedKit ?? kits[0]?.id ?? '';
     });
-  }, [kits, suggestedKit]);
+  }, [kits, suggestedKit, appliedKitId]);
+
+  useEffect(() => {
+    if (appliedKitId) setSelectedKit(appliedKitId);
+  }, [appliedKitId]);
 
   const selected = kits.find((kit) => kit.id === selectedKit);
   const roomStatus = drawingRoomOutline ? 'drawing' : hasRoom ? 'ready' : 'needed';
@@ -336,7 +344,9 @@ export default function ShowSetupPanel({
               <div>
                 <strong>Start from a layout kit</strong>
                 <small>
-                  {suggestion && suggestion.kitId === selectedKit
+                  {appliedKitId && appliedKitId === selectedKit
+                    ? 'On this plan now'
+                    : suggestion && suggestion.kitId === selectedKit
                     ? suggestion.reason
                     : brief?.targetAttendance || brief?.layoutType
                       ? 'Matched against the brief'

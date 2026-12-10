@@ -1,0 +1,131 @@
+/*
+ * Ease of use (audit package A, Dec 10): first-run Home, one Help button,
+ * the calmer New plan start step. Loads after design.css and brand.css and
+ * uses the same id-level boost so older long selectors don't win.
+ */
+
+/* ---- Home: New plan is a black primary, like every main button ---------- */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-nav > button.welcome-new {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-nav > button.welcome-new:hover {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary-hover);
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-nav > button.welcome-new {
+  color: #0a0a0a;
+  background: #fafafa;
+  border-color: #fafafa;
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-nav > button.welcome-new:hover {
+  background: #e5e5e5;
+}
+
+/* ---- Home on first run: three clear ways in ---------------------------- */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--ds-space-4);
+  margin: var(--ds-space-2) 0 var(--ds-space-8);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  min-height: 168px;
+  padding: var(--ds-space-6);
+  text-align: left;
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card:hover {
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card:focus-visible {
+  outline: 2px solid var(--ds-selection);
+  outline-offset: 2px;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card strong {
+  margin-top: var(--ds-space-2);
+  font-size: var(--ds-font-title);
+  font-weight: 600;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card small {
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font);
+  line-height: 1.45;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+  border-radius: var(--ds-radius);
+}
+/* The one primary choice: black, like the New plan button beside it. */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card.is-primary {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card.is-primary small {
+  color: color-mix(in srgb, var(--ds-primary-fg) 72%, transparent);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card.is-primary .welcome-start-icon {
+  color: var(--ds-primary-fg);
+  background: color-mix(in srgb, var(--ds-primary-fg) 14%, transparent);
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-start-card.is-primary {
+  color: #0a0a0a;
+  background: #fafafa;
+  border-color: #fafafa;
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-start-card.is-primary small {
+  color: #525252;
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-start-card.is-primary .welcome-start-icon {
+  color: #0a0a0a;
+  background: #ebebeb;
+}
+
+/* ---- Title bar Help ------------------------------------------------------ */
+:is(.app, :root)[data-theme]:not(#vd) .titlebar-pill.titlebar-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- New plan: one height for every step, show details folded --------- */
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet {
+  height: min(720px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet > :is(.new-plan-start-step, .new-plan-body, .new-plan-review) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-more {
+  margin-top: var(--ds-space-4);
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-more > summary small {
+  margin-left: var(--ds-space-2);
+  color: var(--ds-muted-fg);
+  font-weight: 400;
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-more[open] .new-plan-brief {
+  margin-top: var(--ds-space-3);
+}

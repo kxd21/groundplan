@@ -110,7 +110,7 @@ const QUICK_START: Array<{
   {
     id: 'boardroom',
     label: 'Boardroom',
-    detail: "20' × 16', 10' ceiling · kit · ~20",
+    detail: "20' × 16' · seats about 20",
     width: 20,
     depth: 16,
     ceilingFt: 10,
@@ -119,7 +119,7 @@ const QUICK_START: Array<{
   {
     id: 'meeting',
     label: 'Meeting',
-    detail: "30' × 20', 12' ceiling · kit · ~40",
+    detail: "30' × 20' · seats about 40",
     width: 30,
     depth: 20,
     ceilingFt: 12,
@@ -128,7 +128,7 @@ const QUICK_START: Array<{
   {
     id: 'ballroom',
     label: 'Ballroom',
-    detail: "60' × 40', 18' ceiling · kit · ~120",
+    detail: "60' × 40' · seats about 120",
     width: 60,
     depth: 40,
     ceilingFt: 18,
@@ -137,7 +137,7 @@ const QUICK_START: Array<{
   {
     id: 'concert',
     label: 'Concert floor',
-    detail: "200' × 120', 40' ceiling · kit",
+    detail: "200' × 120' · arena floor",
     width: 200,
     depth: 120,
     ceilingFt: 40,
@@ -146,14 +146,14 @@ const QUICK_START: Array<{
   {
     id: 'custom',
     label: 'Draw custom',
-    detail: 'Trace walls on a blank sheet',
+    detail: 'Draw the walls yourself',
     custom: true,
     ceilingFt: 14,
   },
   {
     id: 'site',
     label: 'From site plan',
-    detail: 'CAD / PDF underlay + outline',
+    detail: 'Trace over a PDF or CAD file',
     sitePlan: true,
     custom: true,
     ceilingFt: 14,
@@ -357,7 +357,6 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
   const [showClient, setShowClient] = useState('');
   const [showVenue, setShowVenue] = useState('');
   const [showLayout, setShowLayout] = useState<ShowBrief['layoutType'] | ''>('');
-  const [briefSkipped, setBriefSkipped] = useState(false);
   const [step, setStep] = useState<NewPlanStep>('start');
   const [startChoice, setStartChoice] = useState('ballroom');
   const [suggestedKitId, setSuggestedKitId] = useState<string | undefined>('bundled:banquet-120');
@@ -376,11 +375,12 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
   useEffect(() => {
     setName((current) => {
       if (current !== 'Untitled plan' && current !== nameFollowRef.current) return current;
-      const next = showName.trim() || 'Untitled plan';
+      const room = QUICK_START.find((item) => item.id === startChoice);
+      const next = showName.trim() || showVenue.trim() || (room && !room.custom && !room.sitePlan ? `${room.label} plan` : 'Untitled plan');
       nameFollowRef.current = next;
       return next;
     });
-  }, [showName]);
+  }, [showName, showVenue, startChoice]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -622,14 +622,14 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
         <SheetHeader
           eyebrow="New plan"
           title={
-            step === 'start' ? 'What is the show?' : step === 'room' ? 'Define the room' : 'Review and create'
+            step === 'start' ? 'Pick a room' : step === 'room' ? 'Check the size' : 'Name and create'
           }
           subtitle={
             step === 'start'
-              ? 'Optional. The plan is checked against it.'
+              ? 'Start from a common size. Everything stays editable.'
               : step === 'room'
-                ? 'Check the shape and size.'
-                : 'Name it and pick a starting point.'
+                ? 'Shape, size and ceiling height.'
+                : 'Name it and pick a starting layout.'
           }
           titleId="new-plan-title"
           mark={<IconPlus size={18} />}
@@ -639,7 +639,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
 
         <ol className="new-plan-steps" aria-label="New plan progress">
           {([
-            ['start', '1', 'Show'],
+            ['start', '1', 'Start'],
             ['room', '2', 'Room'],
             ['review', '3', 'Create'],
           ] as const).map(([id, number, label]) => {
@@ -656,29 +656,73 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
         </ol>
 
         {step === 'start' && <div className="new-plan-start-step">
-        <section className="new-plan-brief" aria-label="Show brief">
-          <div className="new-plan-brief-head">
-            <div>
-              <strong>Show brief</strong>
-              <small>You can change this later in Show Setup.</small>
-            </div>
+        <div className="new-plan-quick-start" role="radiogroup" aria-label="Pick a room">
+          {QUICK_START.map((item) => (
             <button
+              key={item.id}
               type="button"
-              className="link-btn"
+              role="radio"
+              aria-checked={startChoice === item.id}
+              className={startChoice === item.id ? 'is-on' : undefined}
               disabled={busy}
-              onClick={() => {
-                setShowName('');
-                setShowClient('');
-                setShowVenue('');
-                setShowLayout('');
-                setGuestTarget('');
-                setBriefSkipped(true);
-                setStep('room');
-              }}
+              onClick={() => quickStart(item)}
             >
-              Skip for now
+              <strong>{item.label}</strong>
+              <small>{item.detail}</small>
             </button>
-          </div>
+          ))}
+        </div>
+
+        <div className="new-plan-guest-row">
+          <label htmlFor="new-plan-guests">
+            Target attendance
+            <input
+              id="new-plan-guests"
+              className="num"
+              type="number"
+              min={1}
+              max={5000}
+              placeholder="e.g. 120"
+              value={guestTarget}
+              disabled={busy}
+              onChange={(e) => setGuestTarget(e.target.value)}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn-solid"
+            disabled={busy || !(Number(guestTarget) > 0)}
+            onClick={() => {
+              const guests = Math.floor(Number(guestTarget));
+              if (!(guests > 0)) return;
+              const pick = suggestQuickStartForGuests(guests);
+              setStartChoice('headcount');
+              setSuggestedKitId(pick.kitId);
+              setLayoutStart('kit');
+              setOpenBackgroundAfterCreate(false);
+              setShape('rectangle');
+              setWallTreatment('straight');
+              setWidth(formatLength(pick.width * FT, units));
+              setDepth(formatLength(pick.depth * FT, units));
+              setCeiling(formatLength(pick.ceilingFt * FT, units));
+            }}
+          >
+            {Number(guestTarget) > 0
+              ? `Use recommendation for ${Number(guestTarget).toLocaleString()} people`
+              : 'Use recommendation'}
+          </button>
+          {Number(guestTarget) > 0 ? (
+            <p className="hint">
+              Suggests {suggestQuickStartForGuests(Number(guestTarget)).label} (
+              {suggestQuickStartForGuests(Number(guestTarget)).width}′ ×{' '}
+              {suggestQuickStartForGuests(Number(guestTarget)).depth}′) with matching kit. The
+              number is kept as the show's target, and the seat count is checked against it.
+            </p>
+          ) : null}
+        </div>
+        <details className="ds-more new-plan-brief-more">
+          <summary>Show details <small>Optional. Add them now or later in Show Setup.</small></summary>
+        <section className="new-plan-brief" aria-label="Show brief">
           <div className="new-plan-brief-grid">
             <div className="brief-field">
               <label htmlFor="new-plan-show-name">Show name</label>
@@ -689,7 +733,6 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 placeholder="e.g. Spring Kickoff"
                 onChange={(e) => {
                   setShowName(e.target.value);
-                  setBriefSkipped(false);
                 }}
               />
             </div>
@@ -728,76 +771,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
             </div>
           </div>
         </section>
-
-        <div className="new-plan-quick-start" role="radiogroup" aria-label="Common rooms">
-          {QUICK_START.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-checked={startChoice === item.id}
-              className={startChoice === item.id ? 'is-on' : undefined}
-              disabled={busy}
-              onClick={() => quickStart(item)}
-            >
-              <strong>{item.label}</strong>
-              <small>{item.detail}</small>
-            </button>
-          ))}
-        </div>
-
-        <div className="new-plan-guest-row">
-          <label htmlFor="new-plan-guests">
-            Target attendance
-            <input
-              id="new-plan-guests"
-              className="num"
-              type="number"
-              min={1}
-              max={5000}
-              placeholder="e.g. 120"
-              value={guestTarget}
-              disabled={busy}
-              onChange={(e) => { setGuestTarget(e.target.value); setBriefSkipped(false); }}
-            />
-          </label>
-          <button
-            type="button"
-            className="btn-solid"
-            disabled={busy || !(Number(guestTarget) > 0)}
-            onClick={() => {
-              const guests = Math.floor(Number(guestTarget));
-              if (!(guests > 0)) return;
-              const pick = suggestQuickStartForGuests(guests);
-              setStartChoice('headcount');
-              setSuggestedKitId(pick.kitId);
-              setLayoutStart('kit');
-              setOpenBackgroundAfterCreate(false);
-              setShape('rectangle');
-              setWallTreatment('straight');
-              setWidth(formatLength(pick.width * FT, units));
-              setDepth(formatLength(pick.depth * FT, units));
-              setCeiling(formatLength(pick.ceilingFt * FT, units));
-            }}
-          >
-            {Number(guestTarget) > 0
-              ? `Use recommendation for ${Number(guestTarget).toLocaleString()} people`
-              : 'Use recommendation'}
-          </button>
-          {Number(guestTarget) > 0 ? (
-            <p className="hint">
-              Suggests {suggestQuickStartForGuests(Number(guestTarget)).label} (
-              {suggestQuickStartForGuests(Number(guestTarget)).width}′ ×{' '}
-              {suggestQuickStartForGuests(Number(guestTarget)).depth}′) with matching kit. The
-              number is kept as the show's target, and the seat count is checked against it.
-            </p>
-          ) : null}
-        </div>
-        <div className="new-plan-start-summary" role="status">
-          <span><strong>Selected</strong><small>{startChoice === 'headcount' ? 'Headcount recommendation' : QUICK_START.find((item) => item.id === startChoice)?.label}</small></span>
-          <span><strong>Room</strong><small>{customRoom ? (openBackgroundAfterCreate ? 'Trace from site plan' : 'Draw a custom outline') : `${width} × ${depth}`}</small></span>
-          <span><strong>Show</strong><small>{showName.trim() || (briefSkipped ? 'Skipped' : 'Unnamed')}{Number(guestTarget) > 0 ? ` · ${Number(guestTarget).toLocaleString()} people` : ''}</small></span>
-        </div>
+        </details>
         </div>}
 
         {step === 'room' && <div className="new-plan-body is-room-builder">
@@ -806,7 +780,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 <section className="new-plan-builder-section">
                   <div className="new-plan-section-title">
                     <span>1</span>
-                    <div><strong>Choose the boundary</strong><small>Or pick a ready-made size in Show.</small></div>
+                    <div><strong>Choose the boundary</strong><small>Or go back and pick a common room.</small></div>
                   </div>
                   <div className="new-plan-shape-grid is-primary" role="radiogroup" aria-label="Starting room shape">
                     {PRIMARY_SHAPES.map((item) => (
@@ -1307,7 +1281,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
               </div>
               <div>
                 <span className="new-plan-eyebrow">Room ready</span>
-                <h3>{customRoom ? (openBackgroundAfterCreate ? 'Site-plan trace' : 'Custom room outline') : SHAPES.find((item) => item.id === shape)?.label}</h3>
+                <h3>{customRoom ? (openBackgroundAfterCreate ? 'Site-plan trace' : 'Custom room outline') : QUICK_START.find((item) => item.id === startChoice && !item.custom && !item.sitePlan)?.label ?? SHAPES.find((item) => item.id === shape)?.label}</h3>
                 <p>{customRoom ? `${width} × ${depth} working area` : shape === 'circle' ? `${diameter} diameter` : `${width} × ${depth}`} · {ceiling} ceiling</p>
                 <button type="button" className="link-btn" onClick={() => setStep('room')}>Edit room details</button>
               </div>
@@ -1345,7 +1319,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
           <div className="new-plan-foot-meta">
             <span className="new-plan-foot-note">
               {step === 'start'
-                ? 'All optional. Nothing is created until the last step.'
+                ? 'Nothing is created until the last step.'
                 : step === 'room'
                   ? 'Room geometry stays fully editable after creation.'
                   : 'Creates an autosaved plan in Documents/VenueDraft.'}
@@ -1370,7 +1344,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
             disabled={busy || !roomReady}
           >
             {step === 'review' ? <IconPlus size={14} /> : null}
-            {busy ? 'Creating…' : step === 'start' ? 'Continue to room' : step === 'room' ? 'Review plan' : customRoom ? 'Create & continue…' : 'Create plan'}
+            {busy ? 'Creating…' : step === 'start' ? 'Continue' : step === 'room' ? 'Continue' : customRoom ? 'Create & continue…' : 'Create plan'}
           </button>
         </div>
       </div>

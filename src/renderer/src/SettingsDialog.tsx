@@ -163,6 +163,8 @@ interface Props {
   onAppPreferences: (patch: Partial<SettingsAppPreferences>) => void;
   onClose: () => void;
   onError: (message: string) => void;
+  /** The section to open on. Canvas and units when absent. */
+  initialSection?: SettingsPageId;
 }
 
 /**
@@ -358,8 +360,8 @@ const themeIcon = (value: string) =>
     </svg>
   );
 
-export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClose, onError }: Props) {
-  const [section, setSection] = useState<SettingsPageId>('canvas');
+export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClose, onError, initialSection }: Props) {
+  const [section, setSection] = useState<SettingsPageId>(initialSection ?? 'canvas');
   const [query, setQuery] = useState('');
   const [activeResult, setActiveResult] = useState(0);
   /** The setting the search just jumped to; it is scrolled to and highlighted. */

@@ -156,7 +156,7 @@ await measure('open-new-plan', 12000, async () => {
   if (await ev('!!document.querySelector("#new-plan-name")')) {
     await setInput('#new-plan-name', 'Usability Audit');
   }
-  const continued = await click({ match: '/^Continue to room$/i' }, null);
+  const continued = await click({ match: '/^Continue( to room)?$/i' }, null);
   if (continued) {
     record('plan:Continue to room', true, 'clicked');
   } else {
@@ -168,7 +168,7 @@ await measure('open-new-plan', 12000, async () => {
     await setInput('#new-plan-depth', "60'");
   }
   if (await ev('!!document.querySelector(".new-plan-sheet")')) {
-    const reviewed = await click({ match: '/^Review plan$/i' }, null);
+    const reviewed = await click({ match: '/^(Review plan|Continue)$/i' }, null);
     if (reviewed) {
       record('plan:Review plan', true, 'clicked');
       await sleep(300);

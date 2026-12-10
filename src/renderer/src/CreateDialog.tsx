@@ -72,6 +72,7 @@ interface Props {
   onNewItem?: () => void;
   kits?: ShowKitInfo[];
   kitsBusy?: boolean;
+  appliedKitId?: string;
   roomWidthFt?: number;
   roomDepthFt?: number;
   onRefreshKits?: () => void;
@@ -129,6 +130,7 @@ export default function CreateDialog({
   onOpenGear,
   kits,
   kitsBusy,
+  appliedKitId,
   roomWidthFt,
   roomDepthFt,
   onRefreshKits,
@@ -236,6 +238,7 @@ export default function CreateDialog({
           onOpenGear={onOpenGear}
           kits={kits}
           kitsBusy={kitsBusy}
+          appliedKitId={appliedKitId}
           roomWidthFt={roomWidthFt}
           roomDepthFt={roomDepthFt}
           onRefreshKits={onRefreshKits}

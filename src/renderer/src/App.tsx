@@ -184,6 +184,7 @@ import BackgroundLayerPanel from './BackgroundLayerPanel.js';
 import BackgroundImageDialog from './BackgroundImageDialog.js';
 import { scaleBackgroundToSegment } from './background-calibrate.js';
 import PlanFolderWorkspace from './PlanFolderWorkspace.js';
+import type { SettingsPageId } from './settings-index.js';
 import WelcomeHome from './WelcomeHome.js';
 import GuidePanel, { GUIDE_SEEN_KEY, type GuideTab } from './guide/GuidePanel.js';
 import type { GuideContext } from './guide/guide-content.js';
@@ -1100,11 +1101,12 @@ export function App() {
    * the right-click one, so every menu in the app reads and behaves alike.
    */
   const [toolbarMenu, setToolbarMenu] = useState<{
-    kind: 'view' | 'more';
+    kind: 'view' | 'more' | 'help';
     at: { x: number; y: number };
     anchor: HTMLElement;
   } | null>(null);
   const moreMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const helpMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const viewMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const [backgroundOpen, setBackgroundOpen] = useState(false);
   /** Two-point site-plan calibrate: collect plan points, then scale underlay. */
@@ -1354,6 +1356,8 @@ export function App() {
    */
   const [inventoryVersion, setInventoryVersion] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The Settings section to open on next; cleared when Settings closes. */
+  const [settingsSection, setSettingsSection] = useState<SettingsPageId | undefined>(undefined);
   /**
    * Bumped when settings are closed, so the defaults below are re-read.
    *
@@ -6140,6 +6144,8 @@ export function App() {
    */
   const applyingKitRef = useRef(false);
 
+  /** The kit last applied to each open plan, by path, for Show Setup. */
+  const [appliedKits, setAppliedKits] = useState<Record<string, string>>({});
   const applyShowKit = useCallback(
     async (
       kitId: string,
@@ -6199,6 +6205,9 @@ export function App() {
         });
         if (reply.ok && reply.doc) {
           setDoc(reply.doc as Doc);
+          // Show Setup then offers the kit that is on the plan, not a fresh guess.
+          const appliedPath = (reply.doc as Doc).path;
+          if (appliedPath) setAppliedKits((current) => ({ ...current, [appliedPath]: kitId }));
           setSetupCompleted((current) => ({
             ...current,
             stage: includeStage ? true : current.stage,
@@ -6500,7 +6509,7 @@ export function App() {
   };
 
   /** Opens (or, on a second click, closes) a top-bar menu under its button. */
-  const toggleToolbarMenu = (kind: 'view' | 'more', button: HTMLElement | null) => {
+  const toggleToolbarMenu = (kind: 'view' | 'more' | 'help', button: HTMLElement | null) => {
     if (!button) return;
     setToolbarMenu((open) => {
       if (open?.kind === kind) return null;
@@ -6509,7 +6518,7 @@ export function App() {
       // opens leftward from its right edge (the menu flips when it would clip).
       return {
         kind,
-        at: { x: Math.round(kind === 'more' ? rect.right : rect.left), y: Math.round(rect.bottom + 6) },
+        at: { x: Math.round(kind === 'view' ? rect.left : rect.right), y: Math.round(rect.bottom + 6) },
         anchor: button,
       };
     });
@@ -6825,6 +6834,38 @@ export function App() {
    * their own. Grouped under headings so it reads at a glance; the two
    * entries that both opened Settings are one entry now.
    */
+  /**
+   * Help: every way to learn VenueDraft behind one button, so the title bar
+   * and Home no longer carry Guide, Ask AI, tour and shortcut links side by side.
+   */
+  const helpMenuItems = (): PlanMenuEntry[] => [
+    { id: 'help-learn', heading: 'Learn' },
+    { id: 'help-tour', label: 'Take the tour', onSelect: () => void runCommand('guide.open') },
+    {
+      id: 'help-tools',
+      label: 'Tour every tool',
+      onSelect: () => {
+        setGuideTab('tools');
+        setGuideOpen(true);
+        setGuideSeen(true);
+      },
+    },
+    { id: 'help-shortcuts', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => void runCommand('help.shortcuts') },
+    { id: 'help-whats-new', label: "What's new", onSelect: () => void runCommand('help.whats-new') },
+    { id: 'help-sep', separator: true },
+    { id: 'help-do', heading: 'Get it done' },
+    { id: 'help-search', label: 'Search commands…', shortcut: shortcut('K'), onSelect: () => setCommandPaletteOpen(true) },
+    { id: 'help-quick', label: 'Quick actions', onSelect: () => void runCommand('ai.draw') },
+    {
+      id: 'help-ai',
+      label: 'Connect your own AI…',
+      onSelect: () => {
+        setSettingsSection('ai');
+        setSettingsOpen(true);
+      },
+    },
+  ];
+
   const moreMenuItems = (): PlanMenuEntry[] => {
     const onPlan = view === 'plan' && !!doc;
     return [
@@ -6846,7 +6887,7 @@ export function App() {
       { id: 'appearance', label: 'Dark interface', checked: darkMode, shortcut: hint('view.appearance'), onSelect: () => setAppearance(darkMode ? 'light' : 'dark') },
       { id: 'settings', label: 'Settings…', shortcut: hint('settings.open'), onSelect: () => setSettingsOpen(true) },
       { id: 'shortcuts', label: 'Keyboard shortcuts', shortcut: '?', onSelect: () => void runCommand('help.shortcuts') },
-      { id: 'guide', label: 'Guide: draw a diagram', onSelect: () => runCommand('guide.open') },
+      { id: 'guide', label: 'Take the tour', onSelect: () => runCommand('guide.open') },
     ];
   };
 
@@ -8137,6 +8178,11 @@ export function App() {
         context={guideContext}
         onRunCommand={runCommand}
         notify={notify}
+        platform={api.platform}
+        onConnectAi={() => {
+          setSettingsSection('ai');
+          setSettingsOpen(true);
+        }}
       />
       <CommandPalette
         open={commandPaletteOpen}
@@ -8530,9 +8576,11 @@ export function App() {
           }}
           onClose={() => {
             setSettingsOpen(false);
+            setSettingsSection(undefined);
             setSettingsVersion((v) => v + 1);
           }}
           onError={notify}
+          initialSection={settingsSection}
         />
       )}
 
@@ -8710,27 +8758,16 @@ export function App() {
 
           <div className="ribbon-title-actions">
             <button
+              ref={helpMenuButtonRef}
               type="button"
-              className={`titlebar-pill gp-guide-launcher${guideSeen ? '' : ' has-dot'}${guideOpen ? ' is-on' : ''}`}
-              data-tooltip="Guide: draw a diagram step by step and learn every tool"
-              aria-pressed={guideOpen}
-              onClick={() => {
-                setGuideOpen((open) => !open);
-                setGuideSeen(true);
-              }}
+              className={`titlebar-pill gp-guide-launcher titlebar-help${guideSeen ? '' : ' has-dot'}${guideOpen || toolbarMenu?.kind === 'help' ? ' is-on' : ''}`}
+              data-tooltip="Tour, shortcuts, quick actions and your own AI"
+              aria-haspopup="menu"
+              aria-expanded={toolbarMenu?.kind === 'help'}
+              onClick={() => toggleToolbarMenu('help', helpMenuButtonRef.current)}
             >
-              Guide
-            </button>
-            <button
-              type="button"
-              className="titlebar-pill titlebar-ask-ai"
-              data-tooltip="Use your own AI assistant to draw on the plan"
-              onClick={() => runCommand('ai.draw')}
-            >
-              <span className="titlebar-sparkle" aria-hidden>
-                ✦
-              </span>
-              Ask AI
+              <IconHelp size={14} />
+              Help
             </button>
             <button
               type="button"
@@ -11502,6 +11539,7 @@ export function App() {
               onOpenSettings={() => void runCommand('settings.open')}
               onOpenCommandPalette={() => void runCommand('palette.open')}
               onOpenGuide={() => void runCommand('guide.open')}
+              onOpenHelp={(anchor) => toggleToolbarMenu('help', anchor)}
               commandPaletteShortcut={shortcut('K')}
             />
           )}
@@ -12015,6 +12053,7 @@ export function App() {
           onNewItem={() => void openNewItemDialog()}
           kits={layoutKits}
           kitsBusy={kitsBusy}
+          appliedKitId={doc.path ? appliedKits[doc.path] : undefined}
           roomWidthFt={
             doc.scene.roomExtent
               ? (doc.scene.roomExtent.maxX - doc.scene.roomExtent.minX) / UNITS_PER_FOOT
@@ -14782,8 +14821,8 @@ export function App() {
             at={toolbarMenu.at}
             anchorEl={toolbarMenu.anchor}
             onClose={() => setToolbarMenu(null)}
-            label={toolbarMenu.kind === 'view' ? 'View' : 'More'}
-            items={toolbarMenu.kind === 'view' ? viewMenuItems() : moreMenuItems()}
+            label={toolbarMenu.kind === 'view' ? 'View' : toolbarMenu.kind === 'help' ? 'Help' : 'More'}
+            items={toolbarMenu.kind === 'view' ? viewMenuItems() : toolbarMenu.kind === 'help' ? helpMenuItems() : moreMenuItems()}
           />
         )}
 
