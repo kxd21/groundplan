@@ -431,7 +431,7 @@ import {
   type PlanWorkflowStatus,
 } from './plan-folders.js';
 import { agentBridgeStatus, startAgentBridge, stopAgentBridge, type AgentDispatch } from './agent-bridge.js';
-import { createAgentDispatcher } from './agent-tools.js';
+import { createAgentDispatcher, spatialItems } from './agent-tools.js';
 import { isAgentTool, type BridgeCallReply } from '../agent/protocol.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
 import { installShapeCatalog } from './shape-libraries.js';
@@ -2520,6 +2520,44 @@ const agentToolDispatch = createAgentDispatcher({
     if (!session) throw new Error('no plan is open');
     const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
     return scheduleToCsv(schedule, placementElevations(session));
+  },
+  gearState: () => gearState(),
+  allowFile: (path, extensions) => {
+    let target = String(path ?? '').trim();
+    if (target.startsWith('~/')) target = join(app.getPath('home'), target.slice(2));
+    if (!isAbsolute(target)) throw new Error('path must be a full path');
+    if (!extensions.includes(extname(target).toLowerCase())) throw new Error(`only ${extensions.join(', ')} files`);
+    if (!existsSync(target)) throw new Error('no file at that path');
+    return grantPath(target);
+  },
+  paperwork: async (kind, show) => {
+    if (!session) throw new Error('no plan is open');
+    const owned = inventory.items
+      .filter((item) => typeof item.quantityOwned === 'number')
+      .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
+    if (kind === 'hang-plot') {
+      const { hangPlotItems, hangPlotToCsv } = await import('../format/hang-plot.js');
+      const items = placedItems(session.loaded.document);
+      if (!hangPlotItems(items).length) {
+        throw new Error('nothing is flown yet; set heights on truss, lights or screens with set_elevation first');
+      }
+      return hangPlotToCsv(items);
+    }
+    if (kind === 'pull-sheet') {
+      const { buildPullSheet } = await import('../format/report.js');
+      return buildPullSheet(planAllocation(session, owned).lines);
+    }
+    return planReport(session, {
+      units: unitSystem(),
+      scale: settings?.print.scale ?? '1/8',
+      venue: show?.venue,
+      client: show?.client,
+      event: show?.event,
+      date: show?.date,
+      drawnBy: settings?.print.drawnBy || undefined,
+      revision: settings?.print.revision || undefined,
+      owned,
+    });
   },
   savePlanAs: async (path) => {
     if (!PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
@@ -6017,7 +6055,10 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         const childElev = selectionElevation(s, child);
         let note = 'Stacked: moves with parent';
         if (parentElev && childElev && parentElev.elevation >= 0) {
-          const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
+          // On top of the parent, not at its feet: a monitor on a table sits at the tabletop.
+          const parentItem = placedItems(s.loaded.document).find((item) => item.nodeId === parent);
+          const surface = parentItem && parentItem.top > parentElev.elevation ? parentItem.top : parentElev.elevation;
+          const elevResult = setInstanceElevation(s, childElev.key, surface, unitSystem());
           if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
           elevated = elevResult.ok;
         }
@@ -8739,6 +8780,17 @@ function seedSeatingTemplate(
       return { ok: true, text: 'Stage cleared' };
     });
   });
+
+  /** Overloads, gear on things not made to hold it, and 3D clashes, for the status bar. */
+  handle(
+    'plan:space-warnings',
+    async () => {
+      if (!session) return [];
+      const { spatialCheck, spaceWarnings } = await import('../format/load-check.js');
+      return spaceWarnings(spatialCheck(spatialItems(session)));
+    },
+    [],
+  );
 
   handle(
     'plan:allocation',

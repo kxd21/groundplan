@@ -235,6 +235,8 @@ const api = {
   scheduleKey: (name: string, x: number, y: number): Promise<string> =>
     ipcRenderer.invoke('schedule:key', name, x, y),
   scheduleExport: (summary: boolean): Promise<string | null> => ipcRenderer.invoke('schedule:export', summary),
+  spaceWarnings: (): Promise<Array<{ kind: 'load' | 'clash'; ids: number[]; text: string }>> =>
+    ipcRenderer.invoke('plan:space-warnings'),
   pullSheetExport: (
     owned: Array<{ name: string; quantity: number }>,
   ): Promise<{ ok: boolean; cancelled?: boolean; reason?: string; path?: string }> =>

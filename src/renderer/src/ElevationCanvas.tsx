@@ -63,6 +63,8 @@ interface Props {
   room?: ElevationRoom | null;
   /** White drawing sheet (as the plan uses in light mode or on paper). */
   paper?: boolean;
+  /** Items with an overload or a clash: outlined in red. */
+  warningIds?: number[];
 }
 
 interface ViewBox {
@@ -302,7 +304,7 @@ function toScreen(x: number, y: number, view: ViewBox): { x: number; y: number }
   return { x: x * view.scale + view.offsetX, y: -y * view.scale + view.offsetY };
 }
 
-export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false }: Props) {
+export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false, warningIds }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewRef = useRef<ViewBox>({ scale: 0.05, offsetX: 0, offsetY: 0 });
@@ -610,6 +612,23 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
       ctx.fillText(metric ? '2 m' : `10'`, bx + bw + 2, titleY + 6);
     }
 
+    // Overloads and clashes: a red dashed outline, as on the plan.
+    if (warningIds?.length) {
+      const warned = new Set(warningIds);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 59, 48, 0.95)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 3]);
+      for (const p of placed) {
+        if (!warned.has(p.id)) continue;
+        const b = bbox(p);
+        const a = S(b.x0, b.y1);
+        const c = S(b.x1, b.y0);
+        ctx.strokeRect(Math.min(a.x, c.x) - 3, Math.min(a.y, c.y) - 3, Math.abs(c.x - a.x) + 6, Math.abs(c.y - a.y) + 6);
+      }
+      ctx.restore();
+    }
+
     // Selected gear: name and height.
     ctx.font = `11px ${FONT}`;
     for (const p of placed) {
@@ -636,7 +655,7 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
       ctx.textAlign = 'center';
       ctx.fillText(label, (top.x + right.x) / 2, top.y - 6);
     }
-  }, [items, planView, selectedIds, room, units, paper]);
+  }, [items, planView, selectedIds, room, units, paper, warningIds]);
 
   // Refit only when the view or the room itself changes: the parent rebuilds
   // `room` and `items` on every render, and a refit then would undo zooming.

@@ -29,6 +29,19 @@ import {
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
+import { findDuplicateItems } from '../format/fix-show.js';
+import { SCHEDULE_FIELDS } from '../format/schedule.js';
+import { buildStableSchedule } from './schedule-metadata.js';
+import { toCsv, type GearItem, type GearList } from '../gear/model.js';
+import { releasesUpTo } from '../update/changelog.js';
+import { AI_FEATURES } from '../agent/coverage.js';
+import { placedItems } from './plan-model.js';
+import { CATEGORY_LABELS, classify } from '../inventory/classify.js';
+import { kindOf, ratingFor, spatialCheck, weightOf, type SpatialItem } from '../format/load-check.js';
+import { worldAabb } from './overlap-check.js';
+
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const VIEW_MODES = new Set(['top', 'front', 'side', '3d']);
 
 export interface AgentHostContext {
   /** Runs a registered IPC handler as if the window had called it. */
@@ -53,9 +66,15 @@ export interface AgentHostContext {
   printPdf?(request: Record<string, unknown>, path: string): Promise<{ fits: boolean; overBy: number; pages?: number }>;
   dxf?(): { text: string; blocks?: number; inserts?: number; loose?: number };
   scheduleCsv?(): Promise<string>;
+  /** Pull sheet, hang plot (CSV) or plan report (Markdown), counted against the stock the user owns. */
+  paperwork?(kind: 'pull-sheet' | 'hang-plot' | 'report', show?: Record<string, string | undefined>): Promise<string>;
   savePlanAs?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; cancelled?: boolean }>;
   commands?(): Array<{ id: string; title: string; section?: string }>;
   runCommand?(id: string): Promise<{ ok: boolean; reason?: string }>;
+  /** Lets the handlers read a file the assistant named (they only read files the user picked or allowed). */
+  allowFile?(path: string, extensions: string[]): string;
+  /** The open gear list document (Gear tab), or null. */
+  gearState?(): { path?: string; dirty: boolean; lists: GearList[] } | null;
   /** Objects that travel with this one (stage and its stairs, stacks). */
   linked?(id: number): number[];
 }
@@ -500,6 +519,64 @@ const ALIGN_MODES: Record<string, string> = {
   'distribute-vertical': 'distribute-vertical',
 };
 
+/** Every placed item as a box in space, for clash and load checks. */
+export function spatialItems(session: Session): SpatialItem[] {
+  const out: SpatialItem[] = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const node = session.index.byId.get(item.nodeId);
+    const box = node ? worldAabb(node) : null;
+    if (!box) continue;
+    const category = kindOf(item.name, classify(item.name).category);
+    out.push({
+      id: item.nodeId,
+      name: item.name,
+      category,
+      minX: box.minX,
+      minY: box.minY,
+      maxX: box.maxX,
+      maxY: box.maxY,
+      bottom: item.elevation,
+      top: Math.max(item.top, item.elevation),
+      weightLb: item.spec.weightLb ?? undefined,
+    });
+  }
+  return out;
+}
+
+/** What a placed item is, how big it is in 3D, what it weighs and carries, and what it hits. */
+function spaceFacts(items: SpatialItem[], id: number): Record<string, unknown> | null {
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item) return null;
+  const report = spatialCheck(items, new Set([id]));
+  const weight = weightOf(item);
+  const rating = ratingFor(item.name, item.category);
+  const load = report.loads.find((l) => l.id === id);
+  const restsOn = report.loads.filter((l) => l.carries.some((c) => c.id === id)).map((l) => ({ id: l.id, name: l.name }));
+  return {
+    whatItIs: item.category && item.category !== 'not-drawn' ? CATEGORY_LABELS[item.category] : undefined,
+    heightFt: unitsToFeet(item.top - item.bottom) || undefined,
+    topFt: unitsToFeet(item.top),
+    weightLb: weight.weightLb,
+    weightEstimated: weight.estimated || undefined,
+    rated: rating
+      ? {
+          loadLb: rating.ratedLb,
+          perSqFtLb: rating.perSqFtLb,
+          carriesOnly: rating.onlyCarries ? 'drape' : undefined,
+          notASupport: rating.notASupport || undefined,
+          basis: rating.basis,
+        }
+      : undefined,
+    restsOn: restsOn.length ? restsOn : undefined,
+    carrying: load ? { loadLb: load.loadLb, status: load.status, note: load.note, items: load.carries } : undefined,
+    clashesWith: report.conflicts.length
+      ? report.conflicts.map((c) => ({ id: c.a === id ? c.b : c.a, name: c.a === id ? c.bName : c.aName, hint: c.hint }))
+      : undefined,
+  };
+}
+
+const LENGTH_NOTE = 'Lengths in settings (snapStep, nudgeStep, fineNudgeStep) are in tenths of an inch: 120 = 1 ft.';
+
 export function createAgentDispatcher(ctx: AgentHostContext) {
   const call = async (channel: string, ...args: unknown[]): Promise<EditReply> => {
     try {
@@ -533,6 +610,54 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
     };
   };
 
+  /** What the shop owns, by name: the stock pull sheets count against. */
+  const ownedStock = async (): Promise<Array<{ name: string; quantity: number }>> => {
+    const state = (await ctx.invoke('inventory:list', '', null, null).catch(() => null)) as {
+      items?: Array<{ name: string; quantityOwned?: number | null }>;
+    } | null;
+    return (state?.items ?? [])
+      .filter((item) => typeof item.quantityOwned === 'number')
+      .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
+  };
+
+  /** Puts placed items at a height above the floor (null: back to their usual height). */
+  const setHeights = async (list: number[], height: number | null): Promise<BridgeCallReply> => {
+    const info = (await ctx.invoke('plan:selection-elevations', list)) as Array<{ id: number; key: string }>;
+    const done: number[] = [];
+    const refused: Array<{ id: number; reason: string }> = [];
+    let last: EditReply | null = null;
+    for (const row of info ?? []) {
+      if (!row.key) {
+        refused.push({ id: row.id, reason: 'not a placed item (labels, walls and lines have no height)' });
+        continue;
+      }
+      const reply = (await ctx.invoke('plan:set-elevation', row.key, height === null ? null : feetToUnits(height))) as EditReply;
+      if (reply.ok) {
+        done.push(row.id);
+        last = reply;
+      } else refused.push({ id: row.id, reason: reply.reason ?? 'refused' });
+    }
+    if (last?.doc) ctx.showDoc(last.doc, false);
+    if (!done.length) return { ok: false, reason: refused[0]?.reason ?? 'nothing to change' };
+    return { ok: true, result: { ok: true, set: done.length, heightFt: height, refused: refused.length ? refused : undefined } };
+  };
+
+  /** Heights above the floor for get_object, keyed by id (placed items only). */
+  const elevationsOf = async (list: number[]): Promise<Map<number, { elevationFt: number; elevationGuessed?: boolean }>> => {
+    const out = new Map<number, { elevationFt: number; elevationGuessed?: boolean }>();
+    const rows = (await ctx.invoke('plan:selection-elevations', list).catch(() => [])) as Array<{
+      id: number;
+      key: string;
+      elevation: number;
+      inferred: boolean;
+    }>;
+    for (const row of rows ?? []) {
+      if (!row?.key || !finite(row.elevation)) continue;
+      out.set(row.id, { elevationFt: unitsToFeet(row.elevation), elevationGuessed: row.inferred || undefined });
+    }
+    return out;
+  };
+
   const needPlan = (): Session => {
     const session = ctx.session();
     if (!session) throw new Error('no plan is open. Use new_plan or open_plan first');
@@ -560,6 +685,10 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
     'export_plan',
     'list_recent_plans',
     'run_command',
+    'get_settings',
+    'set_settings',
+    'get_app_info',
+    'control_surfaces',
     'help',
   ]);
 
@@ -601,6 +730,26 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         }
 
         case 'get_plan_image': {
+          if (typeof args.view === 'string' && args.view !== 'top') {
+            if (!VIEW_MODES.has(args.view)) throw new Error('view must be top, front, side or 3d');
+            needPlan();
+            const before = await ui('view.set', {});
+            await ui('view.set', { mode: args.view });
+            // Elevations draw at once; 3D builds its scene and eases the camera.
+            await pause(args.view === '3d' ? 1500 : 600);
+            const png = await ctx.capturePng();
+            if (args.keepView !== true && before.mode && before.mode !== args.view) await ui('view.set', { mode: before.mode });
+            if (!png) return { ok: false, reason: 'the VenueDraft window is not showing' };
+            return {
+              ok: true,
+              imagePng: png.toString('base64'),
+              result: {
+                ok: true,
+                what: `the ${args.view === '3d' ? '3D view' : `${args.view} elevation`} (a screenshot of the window)`,
+                note: args.view === '3d' ? 'Aim the camera with set_view camera / turnDeg / zoom, then look again.' : undefined,
+              },
+            };
+          }
           if (args.what === 'window' || !ctx.ui || !ctx.rasterize) {
             const png = await ctx.capturePng();
             if (!png) return { ok: false, reason: 'the VenueDraft window is not showing' };
@@ -636,9 +785,17 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const frame = frameOf(session);
           const joints = jointItems(session);
           const list = idList(args.ids).slice(0, 100);
+          const heights = await elevationsOf(list);
+          const space = spatialItems(session);
           return {
             ok: true,
-            result: { objects: list.map((id) => detailObject(session, id, frame, ctx.linked, joints)) },
+            result: {
+              objects: list.map((id) => ({
+                ...detailObject(session, id, frame, ctx.linked, joints),
+                ...heights.get(id),
+                ...spaceFacts(space, id),
+              })),
+            },
           };
         }
 
@@ -708,8 +865,13 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               return { ok: true, result: { kind: 'av', ...(((await ctx.invoke('plan:av-summary')) ?? {}) as object) } };
             case 'brief':
               return { ok: true, result: { kind: 'brief', ...(((await ctx.invoke('plan:show-brief')) ?? {}) as object) } };
+            case 'allocation':
+              return {
+                ok: true,
+                result: { kind: 'allocation', ...(((await ctx.invoke('plan:allocation', await ownedStock())) ?? {}) as object) },
+              };
             default:
-              throw new Error('kind must be counts, seating, load, cables, av or brief');
+              throw new Error('kind must be counts, seating, load, cables, av, brief or allocation');
           }
         }
 
@@ -768,13 +930,421 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         }
 
         case 'set_view': {
-          const sizeOnly = args.interfaceSize != null && args.fit !== true && !finite(args.rotationDeg);
+          const sizeOnly = args.interfaceSize != null && args.fit !== true && !finite(args.rotationDeg) && args.mode === undefined && args.present === undefined;
           if (!sizeOnly) needPlan();
-          if (args.fit !== true && !finite(args.rotationDeg) && args.interfaceSize == null) {
-            throw new Error('give fit: true, rotationDeg and/or interfaceSize');
+          const camera = ['camera', 'turnDeg', 'zoom', 'walls3d'].some((key) => args[key] !== undefined);
+          const any = args.fit === true || finite(args.rotationDeg) || typeof args.mode === 'string' || typeof args.present === 'boolean' || args.interfaceSize != null || camera;
+          if (!any) throw new Error('give at least one of fit, rotationDeg, interfaceSize, mode, camera, turnDeg, zoom, walls3d, present');
+          if (typeof args.mode === 'string' && !VIEW_MODES.has(args.mode)) throw new Error('mode must be top, front, side or 3d');
+          const { camera: cam, turnDeg, zoom, walls3d, ...rest } = args;
+          let view = await ui('view.set', rest);
+          if (camera) {
+            if (view.mode !== '3d') {
+              view = await ui('view.set', { mode: '3d' });
+              await pause(1200);
+            }
+            view = await ui('view.camera', { camera: cam, turnDeg, zoom, walls3d });
           }
-          const view = await ui('view.set', args);
           return { ok: true, result: { ok: true, ...view } };
+        }
+
+        case 'set_elevation': {
+          needPlan();
+          const list = idList(args.ids);
+          const height = args.heightFt === null ? null : finite(args.heightFt) ? args.heightFt : undefined;
+          if (height === undefined) throw new Error('heightFt must be a number of feet, or null to clear it');
+          if (height !== null && height < 0) throw new Error('heightFt cannot be below the floor');
+          return setHeights(list, height);
+        }
+
+        case 'check_space': {
+          const session = needPlan();
+          const items = spatialItems(session);
+          const focus = Array.isArray(args.ids) && args.ids.length ? new Set(idList(args.ids)) : undefined;
+          const report = spatialCheck(items, focus);
+          const problems = report.loads.filter((l) => l.status !== 'ok');
+          const limit = finite(args.limit) && args.limit > 0 ? Math.min(500, Math.floor(args.limit)) : 100;
+          return {
+            ok: true,
+            result: {
+              checked: focus ? focus.size : items.length,
+              clashes: report.conflicts.slice(0, limit).map((c) => ({ ...c })),
+              moreClashes: report.conflicts.length > limit ? report.conflicts.length - limit : undefined,
+              loadProblems: problems.slice(0, limit),
+              loadsOk: report.loads.filter((l) => l.status === 'ok').map((l) => ({ id: l.id, name: l.name, note: l.note })),
+              note:
+                'Planning check, not a rigging sign-off. Weights marked estimated are typical for the kind of item; ratings are conservative typical figures with their basis.',
+            },
+          };
+        }
+
+        case 'clear_plan': {
+          needPlan();
+          if (args.what === 'stage') return finish(await call('plan:stage-clear'));
+          if (args.what !== 'seating' && args.what !== 'gear' && args.what !== 'all') {
+            throw new Error('what must be seating, gear, all or stage');
+          }
+          return finish(await call('plan:clear-furniture', args.what));
+        }
+
+        case 'plan_versions': {
+          needPlan();
+          if (args.action === 'list') {
+            const list = ((await ctx.invoke('versions:list')) ?? []) as Array<Record<string, unknown>>;
+            return { ok: true, result: { versions: list } };
+          }
+          if (args.action === 'save') {
+            const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : 'Saved by AI assistant';
+            const reply = (await ctx.invoke('versions:save', name)) as EditReply & { version?: unknown };
+            return reply.ok ? { ok: true, result: { ok: true, saved: reply.version } } : finish(reply);
+          }
+          if (args.action === 'restore') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call plan_versions list first');
+            return finish(await call('versions:restore', args.id));
+          }
+          if (args.action === 'rename' || args.action === 'delete') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call plan_versions list first');
+            if (args.action === 'rename') {
+              const name = typeof args.name === 'string' ? args.name.trim() : '';
+              if (!name) throw new Error('name is required to rename a version');
+              const done = await ctx.invoke('versions:rename', args.id, name);
+              return done ? { ok: true, result: { ok: true } } : { ok: false, reason: 'no version with that id' };
+            }
+            const done = await ctx.invoke('versions:delete', args.id);
+            return done ? { ok: true, result: { ok: true } } : { ok: false, reason: 'no version with that id' };
+          }
+          throw new Error('action must be list, save, restore, rename or delete');
+        }
+
+        case 'fix_show': {
+          const session = needPlan();
+          const fixes = findDuplicateItems(session.scene);
+          if (args.apply !== true || !fixes.length) {
+            return { ok: true, result: { duplicates: fixes, note: fixes.length ? 'call again with apply true to remove them' : 'no items are drawn twice' } };
+          }
+          return finish(await call('edit:batch', 'delete', fixes.map((f) => f.id)), { removed: fixes });
+        }
+
+        case 'gear_list': {
+          const state = () => ctx.gearState?.() ?? null;
+          const summary = (gear: ReturnType<typeof state>) => {
+            if (!gear) return { open: false, note: 'no gear list is open; action "new" starts one' };
+            const rows = (items: GearItem[]): unknown[] =>
+              items.map((item) => ({
+                id: item.id,
+                quantity: item.quantity,
+                description: item.description,
+                checked: item.checked || undefined,
+                note: item.note || undefined,
+                package: item.children.length ? rows(item.children) : undefined,
+              }));
+            return {
+              open: true,
+              path: gear.path,
+              unsaved: gear.dirty,
+              lists: gear.lists.map((list, listIndex) => ({
+                listIndex,
+                title: list.title,
+                departments: list.departments.map((d) => ({ id: d.id, name: d.name, items: rows(d.items) })),
+              })),
+            };
+          };
+          const listIndex = finite(args.listIndex) ? Math.max(0, Math.floor(args.listIndex)) : 0;
+          const show = async (reply: { ok?: boolean; reason?: string; gear?: unknown; createdId?: string } | null) => {
+            if (!reply) return { ok: false, reason: 'the user cancelled' } as BridgeCallReply;
+            if (reply.ok === false) return { ok: false, reason: reply.reason ?? 'refused' } as BridgeCallReply;
+            const gear = (reply.gear ?? reply) as unknown;
+            await ctx.ui?.('gear.set', { gear }).catch(() => undefined);
+            return { ok: true, result: { ok: true, createdId: reply.createdId, ...summary(state()) } } as BridgeCallReply;
+          };
+          switch (args.action) {
+            case 'status':
+              return { ok: true, result: summary(state()) };
+            case 'new':
+              return show((await ctx.invoke('gear:new')) as never);
+            case 'add-department':
+              if (typeof args.name !== 'string' || !args.name.trim()) throw new Error('name is required');
+              return show((await ctx.invoke('gear:add-department', listIndex, args.name)) as never);
+            case 'add': {
+              const gear = state();
+              const list = gear?.lists[listIndex];
+              if (!list) throw new Error('no gear list is open; action "new" starts one');
+              const wanted = typeof args.department === 'string' ? args.department.trim().toLowerCase() : '';
+              const dept = list.departments.find((d) => d.id === args.department || d.name.toLowerCase() === wanted) ?? (!wanted ? list.departments[0] : undefined);
+              if (!dept) throw new Error(`no department "${String(args.department)}"; add it with action "add-department"`);
+              if (typeof args.description !== 'string' || !args.description.trim()) throw new Error('description is required');
+              const qty = finite(args.quantity) ? Math.max(0, Math.floor(args.quantity)) : 1;
+              const parent = typeof args.parentId === 'string' && args.parentId ? args.parentId : null;
+              return show((await ctx.invoke('gear:add', listIndex, dept.id, parent, args.description, qty)) as never);
+            }
+            case 'update': {
+              if (typeof args.itemId !== 'string' || !args.itemId) throw new Error('itemId is required: call status first');
+              const patch: Record<string, unknown> = {};
+              if (finite(args.quantity)) patch.quantity = Math.max(0, Math.floor(args.quantity));
+              if (typeof args.description === 'string') patch.description = args.description;
+              if (typeof args.checked === 'boolean') patch.checked = args.checked;
+              if (args.remove === true) patch.remove = true;
+              if (!Object.keys(patch).length) throw new Error('give quantity, description, checked or remove');
+              return show((await ctx.invoke('gear:update', listIndex, args.itemId, patch)) as never);
+            }
+            case 'duplicate':
+              if (typeof args.itemId !== 'string' || !args.itemId) throw new Error('itemId is required');
+              return show((await ctx.invoke('gear:duplicate', listIndex, args.itemId)) as never);
+            case 'open':
+            case 'import': {
+              if (!ctx.allowFile) throw new Error('opening files needs the VenueDraft app');
+              const path = ctx.allowFile(String(args.path ?? ''), args.action === 'open' ? ['.json'] : ['.pdf']);
+              return show((await ctx.invoke(args.action === 'open' ? 'gear:open-path' : 'gear:import-path', path)) as never);
+            }
+            case 'restore':
+              return show((await ctx.invoke('gear:restore-last')) as never);
+            case 'link': {
+              const reply = (await ctx.invoke('show:link-current', listIndex)) as { ok?: boolean; reason?: string } | null;
+              return reply?.ok === false ? { ok: false, reason: reply.reason ?? 'refused' } : { ok: true, result: { ok: true, linked: true } };
+            }
+            case 'compare':
+              needPlan();
+              return { ok: true, result: { report: (await ctx.invoke('gear:reconcile', listIndex)) ?? null } };
+            case 'save': {
+              const reply = (await ctx.invoke('gear:save', false)) as { ok?: boolean; reason?: string; path?: string; cancelled?: boolean } | null;
+              if (!reply || reply.cancelled) return { ok: false, reason: 'the user cancelled' };
+              return reply.ok === false ? { ok: false, reason: reply.reason ?? 'refused' } : { ok: true, result: { ok: true, path: reply.path } };
+            }
+            case 'export-csv': {
+              const list = state()?.lists[listIndex];
+              if (!list) throw new Error('no gear list is open');
+              if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
+              const path = ctx.outputPath(args.path, 'csv');
+              await ctx.writeFile(path, toCsv(list));
+              return { ok: true, result: { ok: true, path } };
+            }
+            default:
+              throw new Error('action must be status, new, open, import, add-department, add, update, duplicate, restore, compare, link, save or export-csv');
+          }
+        }
+
+        case 'scale_plan': {
+          needPlan();
+          if (!finite(args.dimensionId) || !finite(args.lengthFt) || args.lengthFt <= 0) {
+            throw new Error('dimensionId (a dimension line id from get_plan) and lengthFt (its real length) are required');
+          }
+          return finish(await call('edit:scale-to-dimension', args.dimensionId, feetToUnits(args.lengthFt)));
+        }
+
+        case 'seating_presets': {
+          if (args.action === 'list') return { ok: true, result: { presets: (await ctx.invoke('plan:list-bank-presets')) ?? [] } };
+          if (args.action === 'delete') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call list first');
+            await ctx.invoke('plan:delete-bank-preset', args.id);
+            return { ok: true, result: { ok: true } };
+          }
+          throw new Error('action must be list or delete');
+        }
+
+        case 'stacks': {
+          needPlan();
+          if (args.action === 'attach' || args.action === 'attach-stairs') {
+            if (!finite(args.parentId) || !finite(args.childId)) throw new Error('parentId and childId are object ids from get_plan');
+            const channel = args.action === 'attach' ? 'edit:attach-stack' : 'edit:attach-stairs';
+            return finish(await call(channel, args.parentId, args.childId));
+          }
+          if (args.action === 'detach') return finish(await call('edit:detach-stack', idList(args.ids)));
+          throw new Error('action must be attach, attach-stairs or detach');
+        }
+
+        case 'schedule_field': {
+          needPlan();
+          if (!finite(args.id)) throw new Error('id is an object id from get_plan');
+          if (typeof args.field !== 'string' || !args.field.trim()) throw new Error('field is required, e.g. "purpose", "channel"');
+          const session = needPlan();
+          const field = args.field.trim().toLowerCase();
+          if (!(SCHEDULE_FIELDS as readonly string[]).includes(field)) {
+            throw new Error(`field must be one of ${SCHEDULE_FIELDS.join(', ')}`);
+          }
+          const item = placedItems(session.loaded.document).find((p) => p.nodeId === args.id);
+          if (!item) return { ok: false, reason: 'not a placed item: labels, walls and lines have no schedule row' };
+          // Schedule rows have their own ids; find this one by name and spot (and which copy, if stacked).
+          const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
+          const rows = schedule.groups
+            .flatMap((group) => group.entries)
+            .filter((entry) => entry.name === item.name && entry.x === item.x && entry.y === item.y);
+          const copy = Number(/#(\d+)$/.exec(item.key)?.[1] ?? 1);
+          const key = rows[copy - 1]?.key ?? rows[0]?.key;
+          if (!key) return { ok: false, reason: 'that item has no schedule row yet; save the plan first' };
+          const reply = (await ctx.invoke('schedule:set-field', key, field, String(args.value ?? ''))) as EditReply;
+          return reply?.ok === false ? { ok: false, reason: reply.reason ?? 'refused' } : { ok: true, result: { ok: true } };
+        }
+
+        case 'layout_kits': {
+          if (args.action === 'list') {
+            return { ok: true, result: { kits: (await ctx.invoke('plan:list-layout-kits')) ?? [] } };
+          }
+          needPlan();
+          if (args.action === 'save') {
+            const name = typeof args.name === 'string' ? args.name.trim() : '';
+            if (!name) throw new Error('name is required to save a kit');
+            const reply = (await ctx.invoke('plan:save-open-as-kit', name)) as EditReply & { id?: string };
+            return reply && reply.ok !== false ? { ok: true, result: { ok: true, saved: reply } } : finish(reply);
+          }
+          if (args.action === 'apply') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call layout_kits list first');
+            const include = Array.isArray(args.include) ? (args.include as string[]) : null;
+            const has = (part: string) => (include ? include.includes(part) : undefined);
+            return finish(
+              await call('plan:apply-layout-recipe', args.id, {
+                kitId: args.id,
+                replaceExistingSeating: args.replaceSeating === true,
+                replaceExistingGear: args.replaceGear === true,
+                includeStage: has('stage'),
+                includeSeating: has('seating'),
+                includeGear: has('gear'),
+                includeAnnotations: has('notes'),
+              }),
+            );
+          }
+          throw new Error('action must be list, apply or save');
+        }
+
+        case 'edit_gear': {
+          const id = typeof args.id === 'string' ? args.id : '';
+          const needId = () => {
+            if (!id) throw new Error('id is required: find it with search_library');
+          };
+          let reply: EditReply & { id?: string; changed?: boolean };
+          if (args.action === 'add') {
+            const name = typeof args.name === 'string' ? args.name.trim() : '';
+            if (!name) throw new Error('name is required');
+            reply = (await ctx.invoke('inventory:add', name, typeof args.department === 'string' ? args.department : undefined)) as typeof reply;
+          } else if (args.action === 'update') {
+            needId();
+            const patch: Record<string, unknown> = {};
+            if (typeof args.name === 'string' && args.name.trim()) patch.name = args.name.trim();
+            if (typeof args.department === 'string') patch.department = args.department;
+            if (typeof args.notes === 'string') patch.notes = args.notes;
+            // Inventory sizes are in plan units: tenths of an inch.
+            if (finite(args.widthIn) && args.widthIn > 0) patch.width = args.widthIn * 10;
+            if (finite(args.depthIn) && args.depthIn > 0) patch.height = args.depthIn * 10;
+            if (args.quantityOwned === null || finite(args.quantityOwned)) patch.quantityOwned = args.quantityOwned;
+            if (!Object.keys(patch).length) throw new Error('give at least one of name, department, widthIn, depthIn, notes, quantityOwned');
+            reply = (await ctx.invoke('inventory:update', id, patch)) as typeof reply;
+          } else if (args.action === 'duplicate') {
+            needId();
+            reply = (await ctx.invoke('inventory:duplicate', id, typeof args.name === 'string' ? args.name : undefined)) as typeof reply;
+          } else if (args.action === 'remove') {
+            needId();
+            reply = (await ctx.invoke('inventory:remove', id)) as typeof reply;
+          } else if (args.action === 'restore') {
+            reply = (await ctx.invoke('inventory:restore-last')) as typeof reply;
+          } else {
+            throw new Error('action must be add, update, duplicate, remove or restore');
+          }
+          if (!reply?.ok) return { ok: false, reason: reply?.reason ?? 'refused' };
+          await ctx.ui?.('inventory.reload', {}).catch(() => undefined);
+          return { ok: true, result: { ok: true, id: reply.id ?? id, changed: reply.changed } };
+        }
+
+        case 'plan_folders': {
+          const id = typeof args.id === 'string' ? args.id : '';
+          const needId = () => {
+            if (!id) throw new Error('id is required: call plan_folders list first');
+          };
+          const parent = typeof args.parentId === 'string' && args.parentId ? args.parentId : null;
+          let reply: unknown;
+          switch (args.action) {
+            case 'list':
+              return { ok: true, result: (await ctx.invoke('plan-folders:list')) as object };
+            case 'create': {
+              const name = typeof args.name === 'string' ? args.name.trim() : '';
+              if (!name) throw new Error('name is required');
+              reply = await ctx.invoke('plan-folders:create', name, parent);
+              break;
+            }
+            case 'rename':
+              needId();
+              if (typeof args.name !== 'string' || !args.name.trim()) throw new Error('name is required');
+              reply = await ctx.invoke('plan-folders:rename', id, args.name.trim());
+              break;
+            case 'move':
+              needId();
+              reply = await ctx.invoke('plan-folders:move', id, parent);
+              break;
+            case 'remove':
+              needId();
+              reply = await ctx.invoke('plan-folders:remove', id);
+              break;
+            case 'add-current':
+              needId();
+              reply = await ctx.invoke('plan-folders:add-current', id);
+              break;
+            case 'cleanup-missing':
+              reply = await ctx.invoke('plan-folders:cleanup-missing', id || null);
+              break;
+            case 'remove-plan':
+              needId();
+              if (typeof args.path !== 'string' || !args.path) throw new Error('path is required');
+              reply = await ctx.invoke('plan-folders:remove-plan', id, args.path);
+              break;
+            default:
+              throw new Error('action must be list, create, rename, move, remove, add-current, remove-plan or cleanup-missing');
+          }
+          await ctx.ui?.('folders.reload', {}).catch(() => undefined);
+          const out = (reply ?? {}) as Record<string, unknown>;
+          if (out.ok === false) return { ok: false, reason: String(out.reason ?? 'refused') };
+          return { ok: true, result: { ok: true, ...out } };
+        }
+
+        case 'get_settings': {
+          const all = ((await ctx.invoke('settings:get')) ?? {}) as Record<string, unknown>;
+          const section = typeof args.section === 'string' ? args.section.trim() : '';
+          if (section) {
+            if (!(section in all)) throw new Error(`no settings section "${section}"; sections are ${Object.keys(all).join(', ')}`);
+            return { ok: true, result: { [section]: all[section], note: LENGTH_NOTE } };
+          }
+          return { ok: true, result: { ...all, note: LENGTH_NOTE } };
+        }
+
+        case 'set_settings': {
+          const patch = args.patch;
+          if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('patch must be an object of sections');
+          const current = ((await ctx.invoke('settings:get')) ?? {}) as Record<string, unknown>;
+          for (const [key, value] of Object.entries(patch as Record<string, unknown>)) {
+            if (key === 'assistants') throw new Error('only the user can change the AI assistants settings');
+            if (!(key in current)) throw new Error(`no settings section "${key}"; sections are ${Object.keys(current).join(', ')}`);
+            if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(`${key} must be an object of fields`);
+          }
+          const reply = (await ctx.invoke('settings:patch', patch)) as { ok?: boolean; settings?: Record<string, unknown> };
+          await ui('settings.reload').catch(() => undefined);
+          const changed = Object.fromEntries(Object.keys(patch as object).map((key) => [key, reply?.settings?.[key]]));
+          return { ok: true, result: { ok: true, changed } };
+        }
+
+        case 'get_app_info': {
+          const version = String((await ctx.invoke('app:version').catch(() => '')) ?? '');
+          if (args.checkForUpdate === true) await ctx.invoke('app:check-update').catch(() => undefined);
+          const count = finite(args.releases) && args.releases > 0 ? Math.min(20, Math.floor(args.releases)) : 3;
+          return {
+            ok: true,
+            result: {
+              version,
+              platform: process.platform,
+              checkedForUpdate: args.checkForUpdate === true ? 'asked; if one is available the app shows its update prompt' : undefined,
+              releases: (version ? releasesUpTo(version) : []).slice(0, count),
+              forAssistants: AI_FEATURES,
+            },
+          };
+        }
+
+        case 'control_surfaces': {
+          const channel = {
+            status: 'control-surface:status',
+            'install-stream-deck': 'control-surface:install-stream-deck',
+            'save-loupedeck': 'control-surface:save-loupedeck-profile',
+            'save-profiles': 'control-surface:save-deck-profiles',
+          }[String(args.action)];
+          if (!channel) throw new Error('action must be status, install-stream-deck, save-loupedeck or save-profiles');
+          const reply = (await ctx.invoke(channel)) as Record<string, unknown> | null;
+          if (reply && reply.ok === false) return { ok: false, reason: String(reply.reason ?? 'refused') };
+          return { ok: true, result: reply ?? { ok: true } };
         }
 
         case 'group_objects':
@@ -966,7 +1536,25 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const session = needPlan();
           if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
           const format = String(args.format ?? '');
-          if (!['pdf', 'svg', 'dxf', 'png', 'csv'].includes(format)) throw new Error('format must be pdf, svg, dxf, png or csv');
+          const PAPERWORK: Record<string, 'csv' | 'md'> = { 'pull-sheet': 'csv', 'hang-plot': 'csv', report: 'md' };
+          if (format in PAPERWORK) {
+            if (!ctx.paperwork) throw new Error('exporting needs the VenueDraft app');
+            const kind = format as 'pull-sheet' | 'hang-plot' | 'report';
+            const path = ctx.outputPath(args.path, PAPERWORK[kind]);
+            let show: Record<string, string | undefined> | undefined;
+            if (kind === 'report') {
+              const reply = (await ctx.invoke('plan:show-brief').catch(() => null)) as {
+                brief?: { name?: string; client?: string; venue?: string; eventStart?: string };
+              } | null;
+              const brief = reply?.brief;
+              show = { event: brief?.name || undefined, client: brief?.client, venue: brief?.venue, date: brief?.eventStart };
+            }
+            await ctx.writeFile(path, await ctx.paperwork(kind, show));
+            return { ok: true, result: { ok: true, path } };
+          }
+          if (!['pdf', 'svg', 'dxf', 'png', 'csv'].includes(format)) {
+            throw new Error('format must be pdf, svg, dxf, png, csv, pull-sheet, hang-plot or report');
+          }
           const path = ctx.outputPath(args.path, format);
           if (format === 'dxf') {
             const dxf = ctx.dxf!();
@@ -1078,6 +1666,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             view?: string;
             width?: number;
             height?: number;
+            quantityOwned?: number | null;
           };
           const state = (await ctx.invoke('inventory:list', '', null, null)) as { items?: Item[]; total?: number };
           // Elevations are drawings of the side of a thing; a top-down plan wants the plan view.
@@ -1095,8 +1684,10 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             .filter((r) => r.score >= Math.min(best, wanted.length))
             .slice(0, limit)
             .map(({ item }) => ({
+              id: item.id,
               name: item.name,
               department: item.department,
+              quantityOwned: typeof item.quantityOwned === 'number' ? item.quantityOwned : undefined,
               category: item.category,
               widthFt: finite(item.width) ? unitsToFeet(item.width) : undefined,
               depthFt: finite(item.height) ? unitsToFeet(item.height) : undefined,
@@ -1128,7 +1719,18 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               continue;
             }
             const point = at(item.xFt, item.yFt);
-            const overlap = item.allowOverlap === true || args.allowOverlap === true;
+            // Up in the air or on top of something: the floor-plan overlap check
+            // does not apply; check_space below looks at it in 3D instead.
+            let height: number | undefined = finite(item.elevationFt) && item.elevationFt >= 0 ? item.elevationFt : undefined;
+            if (finite(item.onTopOf)) {
+              const base = spatialItems(needPlan()).find((candidate) => candidate.id === item.onTopOf);
+              if (!base) {
+                results.push({ name, ok: false, reason: `onTopOf ${item.onTopOf} is not a placed item; use get_plan` });
+                continue;
+              }
+              height = unitsToFeet(base.top);
+            }
+            const overlap = item.allowOverlap === true || args.allowOverlap === true || (height ?? 0) > 0;
             const placed = overlap
               ? await call('plan:place-gear', name, point.x, point.y, { allowOverlap: true })
               : await call('plan:place-gear', name, point.x, point.y);
@@ -1142,14 +1744,32 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               const turned = await call('plan:rotate', id, item.rotationDeg);
               if (turned.doc) lastDoc = turned.doc;
             }
+            if (id != null && height != null && height > 0) {
+              if (lastDoc) ctx.showDoc(lastDoc, false);
+              const raised = await setHeights([id], height);
+              if (!raised.ok) results.push({ name, ok: true, id, how: placed.method, heightNote: raised.reason });
+              else results.push({ name, ok: true, id, how: placed.method, elevationFt: height });
+              continue;
+            }
             results.push({ name, ok: true, id, how: placed.method });
           }
           if (lastDoc) ctx.showDoc(lastDoc, false);
           const placedCount = results.filter((r) => r.ok).length;
+          // What the new items hit in 3D, and anything now carrying too much.
+          const newIds = results.map((r) => r.id).filter((id): id is number => finite(id));
+          const session = ctx.session();
+          const report = session && newIds.length ? spatialCheck(spatialItems(session), new Set(newIds)) : null;
+          const loadProblems = report?.loads.filter((l) => l.status !== 'ok' && l.status !== 'weights-unknown');
           return {
             ok: placedCount > 0,
             reason: placedCount ? undefined : 'nothing was placed: ' + JSON.stringify(results),
-            result: { placed: placedCount, of: list.length, results },
+            result: {
+              placed: placedCount,
+              of: list.length,
+              results,
+              clashes: report?.conflicts.length ? report.conflicts : undefined,
+              loadProblems: loadProblems?.length ? loadProblems : undefined,
+            },
           };
         }
 

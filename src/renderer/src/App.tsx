@@ -66,7 +66,7 @@ const Plan3DView = lazy(() => import('./Plan3DView.js').then((m) => ({ default: 
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
 import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
-import { planViewLabel, type PlanViewMode } from './plan-view.js';
+import { PLAN_3D_CAMERA_EVENT, planViewLabel, type PlanViewMode } from './plan-view.js';
 import { SettingsDialog, type SettingsAppPreferences } from './SettingsDialog.js';
 import { toSvg } from './svg.js';
 import {
@@ -5952,6 +5952,39 @@ export function App() {
     [doc?.scene.unresolved],
   );
 
+  /** Overloads and 3D clashes, rechecked shortly after each edit. */
+  const [spaceWarnings, setSpaceWarnings] = useState<Awaited<ReturnType<GroundplanApi['spaceWarnings']>>>([]);
+  const [spaceWarningsOpen, setSpaceWarningsOpen] = useState(false);
+  useEffect(() => {
+    if (!doc) {
+      setSpaceWarnings([]);
+      return;
+    }
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api
+        .spaceWarnings()
+        .then((list) => live && setSpaceWarnings(list ?? []))
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [doc]);
+  const spaceWarningIds = useMemo(() => [...new Set(spaceWarnings.flatMap((w) => w.ids))], [spaceWarnings]);
+  useEffect(() => {
+    if (!spaceWarnings.length) setSpaceWarningsOpen(false);
+  }, [spaceWarnings.length]);
+  useEffect(() => {
+    if (!spaceWarningsOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSpaceWarningsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [spaceWarningsOpen]);
+
   const furnitureCounts = useMemo(
     () => countFurniture(doc?.scene.inventory ?? []),
     [doc?.scene.inventory],
@@ -7738,6 +7771,12 @@ export function App() {
         return { ids };
       }
       case 'view.set': {
+        const mode = args.mode;
+        const nextMode =
+          mode === 'top' || mode === 'front' || mode === 'side' || mode === '3d' ? (mode as PlanViewMode) : planView;
+        if (nextMode !== planView) setPlanView(nextMode);
+        const nextChrome = typeof args.present === 'boolean' ? (args.present ? 'present' : 'normal') : chrome;
+        if (nextChrome !== chrome) setChrome(nextChrome);
         if (args.fit === true) setFitToken((t) => t + 1);
         if (typeof args.rotationDeg === 'number' && Number.isFinite(args.rotationDeg)) {
           announceTurn(turnView(args.rotationDeg));
@@ -7754,10 +7793,30 @@ export function App() {
             rotationDeg: viewRotationRef.current,
             interfaceSize: mode,
             interfaceZoomPercent: reply ? Math.round(reply.zoom * 100) : undefined,
+            mode: nextMode,
+            present: nextChrome === 'present',
           };
         }
-        return { rotationDeg: viewRotationRef.current, interfaceSize: uiScale };
+        return { rotationDeg: viewRotationRef.current, mode: nextMode, present: nextChrome === 'present', interfaceSize: uiScale };
       }
+      case 'view.camera': {
+        // Plan3DView listens for this; it is only mounted in the 3D view.
+        if (planView !== '3d') throw new Error('the 3D view is not showing; call set_view with mode "3d" first');
+        window.dispatchEvent(new CustomEvent(PLAN_3D_CAMERA_EVENT, { detail: args }));
+        return { mode: planView, present: chrome === 'present' };
+      }
+      case 'settings.reload':
+        setSettingsVersion((v) => v + 1);
+        return { reloaded: true };
+      case 'inventory.reload':
+        inventoryChanged();
+        return { reloaded: true };
+      case 'gear.set':
+        if (args.gear && typeof args.gear === 'object') setGear(args.gear as typeof gear);
+        return { set: true };
+      case 'folders.reload':
+        refreshPlanFolders();
+        return { reloaded: true };
       case 'drawing.svg': {
         if (!scene) throw new Error('no plan is open');
         const forSheet = args.sheet === true;
@@ -10711,6 +10770,7 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    warningIds={spaceWarningIds}
                     editable={doc.editable}
                     units={unitSystem}
                     snapStep={snapStep}
@@ -10770,6 +10830,7 @@ export function App() {
                   selectedIds={selectedIds}
                   units={unitSystem}
                   onSelect={setSelectedIds}
+                  warningIds={spaceWarningIds}
                   inventory={(inventory?.items ?? []).map((item) => ({
                     name: item.name,
                     view: item.view,
@@ -10909,6 +10970,7 @@ export function App() {
               }}
               onStackCycle={(message) => showStatus(message, 2800)}
               placeOnParentId={placeOnParentId}
+              warningIds={spaceWarningIds}
               placeOnLabel={placeOnParentName}
               stackSet={stackSet}
               showStackPeek={showStackPeek}
@@ -14689,6 +14751,45 @@ export function App() {
           >
             {missingLibraryItems ? `${missingLibraryItems} not found · Reload gear` : 'Reload gear'}
           </button>
+        )}
+        {view === 'plan' && doc && spaceWarnings.length > 0 && (
+          <span className="status-space">
+            <button
+              type="button"
+              className="status-space-button"
+              aria-expanded={spaceWarningsOpen}
+              onClick={() => setSpaceWarningsOpen((open) => !open)}
+              title="Overloaded supports and gear that runs into other gear"
+            >
+              {spaceWarnings.length} {spaceWarnings.length === 1 ? 'warning' : 'warnings'}
+            </button>
+            {spaceWarningsOpen && (
+              <div className="status-space-list" role="dialog" aria-label="Plan warnings">
+                <div className="status-space-head">
+                  <span>Plan warnings</span>
+                  <span className="status-space-sub">Planning check, not a rigging sign-off</span>
+                </div>
+                <ul>
+                  {spaceWarnings.map((warning, index) => (
+                    <li key={`${warning.kind}-${warning.ids.join('-')}-${index}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectionScope(null);
+                          setSelectedIds(warning.ids);
+                        }}
+                      >
+                        <span className={`status-space-kind is-${warning.kind}`}>
+                          {warning.kind === 'load' ? 'Load' : 'Clash'}
+                        </span>
+                        <span>{warning.text}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </span>
         )}
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (

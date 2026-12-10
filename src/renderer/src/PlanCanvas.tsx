@@ -176,6 +176,8 @@ interface Props {
   showStackPeek?: boolean;
   /** Surface armed for “Place next on this” — drawn as a warm target. */
   placeOnParentId?: number | null;
+  /** Items with an overload or a clash (status bar warnings): drawn with a red outline. */
+  warningIds?: number[];
   placeOnLabel?: string | null;
   /** Linked stack set for the current selection (parent + children). */
   stackSet?: Array<{ id: number; name: string; elevation: number; kind: string }> | null;
@@ -459,6 +461,7 @@ export function PlanCanvas({
   onStackCycle,
   showStackPeek = true,
   placeOnParentId = null,
+  warningIds,
   placeOnLabel = null,
   stackSet = null,
   onMoveSelection,
@@ -1523,6 +1526,9 @@ export function PlanCanvas({
       ctx.restore();
     }
 
+    // Overloads and clashes: a red outline, so problems show without the list.
+    if (warningIds?.length) drawWarningFrames(ctx, objectBounds, warningIds, view);
+
     // One editable object in select mode gets the real transform frame; every
     // other case keeps the plain highlight.
     const soloTransform = handlesLive && transformFrame && selection.length === 1;
@@ -1866,6 +1872,7 @@ export function PlanCanvas({
     wallDragPreview,
     placeOnParentId,
     placeOnLabel,
+    warningIds,
     stackSet,
     showStackPeek,
     handlesLive,
@@ -4043,6 +4050,30 @@ function drawTransformFrame(
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillText(label, chipX + 7, chipY + chipH / 2);
+  }
+  ctx.restore();
+}
+
+/** Red dashed outlines round items the plan warns about. */
+function drawWarningFrames(
+  ctx: CanvasRenderingContext2D,
+  bounds: Map<number, { minX: number; minY: number; maxX: number; maxY: number }>,
+  ids: number[],
+  view: View,
+): void {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 59, 48, 0.95)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  for (const id of ids) {
+    const b = bounds.get(id);
+    if (!b) continue;
+    const pad = 4;
+    const x0 = b.minX * view.scale + view.offsetX - pad;
+    const x1 = b.maxX * view.scale + view.offsetX + pad;
+    const y0 = screenY(view, b.maxY) - pad;
+    const y1 = screenY(view, b.minY) + pad;
+    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(x1 - x0), Math.round(y1 - y0));
   }
   ctx.restore();
 }
