@@ -53,7 +53,7 @@ const FALLBACK_SIZE: Record<string, [number, number]> = {
   'par-light': [10, 10],
   ellipsoidal: [10, 22],
   'light-batten': [48, 6],
-  'light-tree': [24, 24],
+  'light-tree': [36, 36],
   'lighting-console': [30, 20],
   speaker: [15, 18],
   subwoofer: [24, 24],
@@ -589,14 +589,46 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
       break;
     }
 
-    case 'truss-base':
-    case 'light-tree': {
-      // Base plate with the truss (or tree mast) standing on it.
+    case 'truss-base': {
+      // Base plate with the truss standing on it.
       paths.push(rect(-hw, -hd, hw, hd));
-      const mast = Math.min(hw, hd) * (category === 'light-tree' ? 0.33 : 0.57);
+      const mast = Math.min(hw, hd) * 0.57;
       paths.push(rect(-mast, -mast, mast, mast));
       paths.push(line(-mast, -mast, mast, mast));
       paths.push(line(-mast, mast, mast, -mast));
+      break;
+    }
+
+    case 'light-tree': {
+      // Seen from above: the base (crank-stand outriggers, a truss base
+      // plate, or a round pipe base), the crossbar across the width, and
+      // the lights hung under it, lenses to the front (+y).
+      const name = product.name ?? '';
+      const r = Math.min(hw, hd);
+      if (/\btruss\b/i.test(name)) {
+        paths.push(rect(-r, -r, r, r));
+        const m = r * 0.45;
+        paths.push(rect(-m, -m, m, m), line(-m, -m, m, m), line(-m, m, m, -m));
+      } else if (/\bpipe\b|\bsch(ed(ule)?)?\.?\s*40\b|\bboom\b|\bbase\b/i.test(name)) {
+        paths.push(circle(0, 0, r * 0.9), circle(0, 0, r * 0.12, 16));
+      } else {
+        for (const deg of [60, 180, 300]) {
+          const a = (deg * Math.PI) / 180;
+          const fx = Math.sin(a) * r * 0.95;
+          const fy = Math.cos(a) * r * 0.95;
+          paths.push(line(0, 0, fx, fy), circle(fx, fy, r * 0.07, 12));
+        }
+        const m = r * 0.12;
+        paths.push(rect(-m, -m, m, m));
+      }
+      paths.push(rect(-hw, -r * 0.04, hw, r * 0.04));
+      const n = Math.max(2, Math.min(4, Math.floor(width / (12 * INCH))));
+      const step = n > 1 ? (width * 0.8) / (n - 1) : 0;
+      const lw = Math.min(3 * INCH, step * 0.35 || 3 * INCH);
+      for (let i = 0; i < n; i++) {
+        const x = -width * 0.4 + i * step;
+        paths.push(rect(x - lw, -hd * 0.35, x + lw, hd * 0.55), rect(x - lw * 0.7, hd * 0.55, x + lw * 0.7, hd * 0.95));
+      }
       break;
     }
 

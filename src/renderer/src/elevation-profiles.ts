@@ -85,6 +85,27 @@ export function drapeHeight(name: string): number {
   return Math.min(drapeHeightAsNamed(name), DRAPE_MAX);
 }
 
+/**
+ * What a lighting tree is built from. A crank-up stand (a winch on a square
+ * telescoping mast) unless the name says truss, or pipe on a base
+ * (Schedule 40, boom).
+ */
+export type LightTreeStyle = 'crank' | 'truss' | 'pipe';
+export function lightTreeStyle(name: string): LightTreeStyle {
+  if (/\btruss\b/i.test(name)) return 'truss';
+  if (/\bpipe\b|\bsched(ule)?\.?\s*40\b|\bsch\s*40\b|\bboom\b|\bbase\b/i.test(name)) return 'pipe';
+  return 'crank';
+}
+
+/** Height of a lighting tree's top crossbar (plan units): the name's height, else 12′ (10′ for pipe). */
+export function lightTreeTop(name: string): number {
+  // A tree has one size worth naming: "Light Tree 16'" is its height.
+  const lone = name.match(/(\d+(?:\.\d+)?)\s*(?:['’]|ft|feet)(?!\s*[xX×])/);
+  const named = nameHeight(name) ?? (lone ? Number(lone[1]) * FT : null);
+  if (named != null && named >= 5 * FT && named <= 25 * FT) return named;
+  return lightTreeStyle(name) === 'pipe' ? 10 * FT : 12 * FT;
+}
+
 /** Drape stands at most 16′: uprights go no higher. */
 export const DRAPE_MAX = 16 * FT;
 /** A drape section is 10′ wide. */
@@ -859,12 +880,48 @@ export function elevationProfile(input: ProfileInput): Profile {
       break;
     }
     case 'light-tree': {
-      const h = given ?? 10 * FT;
-      ops.push(rect(mid - 18 * IN, 0, mid + 18 * IN, 1.5 * IN, 'sheet'));
-      ops.push(rect(mid - 1 * IN, 1.5 * IN, mid + 1 * IN, h, 'sheet'));
-      for (const y of [h - 6 * IN, h - 30 * IN]) {
-        ops.push(rect(mid - 18 * IN, y - 1 * IN, mid + 18 * IN, y, 'sheet'));
-        for (const dx of [-12 * IN, 12 * IN]) ops.push(rect(mid + dx - 4 * IN, y - 9 * IN, mid + dx + 4 * IN, y - 2 * IN, 'sheet'), line(mid + dx, y - 2 * IN, mid + dx, y - 1 * IN));
+      const style = lightTreeStyle(name);
+      const h = lightTreeTop(name);
+      const bar = Math.min(Math.max(span, 36 * IN), 96 * IN);
+      if (style === 'crank') {
+        // Outriggers, square telescoping mast, winch and crank.
+        for (const dx of [-30 * IN, 30 * IN]) ops.push(line(mid, 14 * IN, mid + dx, 3 * IN), rect(mid + dx - 2 * IN, 0, mid + dx + 2 * IN, 1 * IN, 'sheet'), line(mid + dx, 1 * IN, mid + dx, 3 * IN));
+        ops.push(rect(mid - 2.5 * IN, 0, mid + 2.5 * IN, 16 * IN, 'sheet'));
+        ops.push(rect(mid - 1.75 * IN, 16 * IN, mid + 1.75 * IN, h * 0.5, 'sheet'));
+        ops.push(rect(mid - 1.45 * IN, h * 0.5, mid + 1.45 * IN, h * 0.78, 'sheet'));
+        ops.push(rect(mid - 1.15 * IN, h * 0.78, mid + 1.15 * IN, h - 1.5 * IN, 'sheet'));
+        for (const y of [h * 0.5, h * 0.78]) ops.push(rect(mid - 2.2 * IN, y - 2 * IN, mid + 2.2 * IN, y, 'sheet'));
+        ops.push(rect(mid + 2 * IN, 30 * IN, mid + 6 * IN, 37 * IN, 'sheet'), line(mid + 6 * IN, 34 * IN, mid + 10 * IN, 34 * IN, mid + 10 * IN, 29 * IN));
+      } else if (style === 'truss') {
+        ops.push(rect(mid - 15 * IN, 0, mid + 15 * IN, 0.5 * IN, 'sheet'));
+        ops.push(...trussRun(mid - 6 * IN, 0.5 * IN, 12 * IN, h - 3 * IN, true));
+      } else {
+        ops.push(rect(mid - 12 * IN, 0, mid + 12 * IN, 1.25 * IN, 'sheet'), rect(mid - 2.5 * IN, 1.25 * IN, mid + 2.5 * IN, 3.5 * IN, 'sheet'));
+        ops.push(rect(mid - 0.95 * IN, 3.5 * IN, mid + 0.95 * IN, h + 2 * IN, 'sheet'));
+      }
+      // Crossbars with lights hung under them on yokes.
+      const bars: Array<[number, number]> = [[h, Math.max(2, Math.min(4, Math.floor(bar / (11 * IN))))]];
+      if (style === 'pipe') bars.push([h - 30 * IN, 2]);
+      for (const [y, n] of bars) {
+        if (facing === 'front') {
+          ops.push(rect(mid - bar / 2, y - 1 * IN, mid + bar / 2, y + 1 * IN, 'sheet'));
+          const step = n > 1 ? (bar * 0.8) / (n - 1) : 0;
+          for (let i = 0; i < n; i++) {
+            const x = mid - (bar * 0.8) / 2 + i * step;
+            ops.push(line(x, y - 1 * IN, x, y - 3 * IN), line(x - 5 * IN, y - 3 * IN, x + 5 * IN, y - 3 * IN), line(x - 5 * IN, y - 3 * IN, x - 5 * IN, y - 10 * IN), line(x + 5 * IN, y - 3 * IN, x + 5 * IN, y - 10 * IN));
+            ops.push(circle(x, y - 10 * IN, 4 * IN, 'sheet'), circle(x, y - 10 * IN, 2.5 * IN));
+          }
+        } else {
+          ops.push(circle(mid, y, 1 * IN, 'sheet'));
+          // One leko seen from the side, tipped 20° down toward the front (left).
+          const t = (20 * Math.PI) / 180;
+          const c = Math.cos(t);
+          const sn = Math.sin(t);
+          const at = (u: number, v: number): [number, number] => [mid + u * c - v * sn, y - 10 * IN + u * sn + v * c];
+          const body = [at(-11 * IN, -3 * IN), at(3 * IN, -4 * IN), at(10 * IN, -2 * IN), at(10 * IN, 2 * IN), at(3 * IN, 4 * IN), at(-11 * IN, 3 * IN)];
+          ops.push({ k: 'shape', fill: 'sheet', pts: body.flat() });
+          ops.push(line(mid, y - 1 * IN, mid, y - 10 * IN));
+        }
       }
       break;
     }

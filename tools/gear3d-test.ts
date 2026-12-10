@@ -12,8 +12,8 @@ import * as THREE from 'three';
 import { Kit } from '../src/renderer/src/gear3d/kit.js';
 import { isMouseWheel, orbitBy, panBy, panGrab, zoomAt } from '../src/renderer/src/plan3d-nav.js';
 import { chainDrape, mergeCollinear, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
-import { buildGear, drapeSection, drapeScreen, gearKind, liftTop } from '../src/renderer/src/gear3d/recipes.js';
-import { drapeHeight, elevationProfile, materialLiftTop } from '../src/renderer/src/elevation-profiles.js';
+import { buildGear, drapeSection, drapeScreen, gearKind, liftTop, treeBarUnder } from '../src/renderer/src/gear3d/recipes.js';
+import { drapeHeight, elevationProfile, lightTreeStyle, materialLiftTop } from '../src/renderer/src/elevation-profiles.js';
 import { gearSize } from '../src/format/place.js';
 import { findDuplicateItems, fixedCopyName } from '../src/format/fix-show.js';
 
@@ -560,6 +560,32 @@ assert.equal(throwRatio('Projector'), 1.5);
   assert.deepEqual(fixes.map((f) => [f.id, f.keeps]), [[2, 1]]);
   assert.equal(fixedCopyName('/a/b/Show.rv4'), '/a/b/Show (fixed).rv4');
   assert.equal(fixedCopyName('/a/b.c/VD.Show.vd'), '/a/b.c/VD.Show (fixed).vd');
+}
+
+// Lighting trees: a crank-up stand unless the name says truss or pipe. The
+// crossbar sits at 12 ft (pipe 10 ft) or the named height, and lights hang under it.
+{
+  assert.equal(lightTreeStyle('Light Tree'), 'crank');
+  assert.equal(lightTreeStyle('Truss Light Tree'), 'truss');
+  assert.equal(lightTreeStyle('Pipe Light Tree'), 'pipe');
+  assert.equal(lightTreeStyle('Sched 40 Light Tree w/ Base'), 'pipe');
+  assert.equal(gearKind('Truss Tree'), 'light-tree', 'a truss tree is a lighting tree, not a plant');
+  for (const [name, top] of [['Light Tree', 12], ['Truss Light Tree', 12], ['Pipe Light Tree', 10], ["Light Tree 16'", 16]] as const) {
+    const k = new Kit();
+    buildGear(k, { name, w: 0.9, d: 0.9 });
+    const b = k.build().box;
+    assert.ok(Math.abs(b.max.y - top * 0.3048) < 0.1, `${name} reaches ${top} ft (${(b.max.y / 0.3048).toFixed(2)})`);
+    assert.ok(treeBarUnder(name) < top * 0.3048 && treeBarUnder(name) > top * 0.3048 - 0.1, `${name} crossbar`);
+    const bare = new Kit();
+    buildGear(bare, { name, w: 0.9, d: 0.9, mounted: true });
+    assert.ok(bare.parts.length < k.parts.length, `${name} with the plan's own lights draws none of its own`);
+  }
+  // A leko hung on a tree tips down less than one under truss.
+  const tree = new Kit();
+  buildGear(tree, { name: 'Leko Light', w: 0.43, d: 0.66, hung: true, tilt: 20 });
+  const truss = new Kit();
+  buildGear(truss, { name: 'Leko Light', w: 0.43, d: 0.66, hung: true });
+  assert.ok(tree.build().box.min.y > truss.build().box.min.y, 'tree lights hang shallower');
 }
 
 console.log('gear3d tests passed');
