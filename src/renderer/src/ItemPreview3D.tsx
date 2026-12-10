@@ -65,7 +65,7 @@ export function ItemPreview3D({ name, width, depth, outline, dark }: Props) {
     const kit = new Kit();
     const w = Math.max(width, UNITS_PER_INCH) * M;
     const d = Math.max(depth, UNITS_PER_INCH) * M;
-    const ok = buildGear(kit, { name, w, d, outline: outline?.map(([x, y]) => [x * M, y * M] as [number, number]) });
+    const ok = buildGear(kit, { name, w, d, outline: outline?.map(([x, y]) => [x * M, -y * M] as [number, number]) });
     const box = new THREE.Box3();
     if (ok && kit.parts.length) {
       const model = kit.build();

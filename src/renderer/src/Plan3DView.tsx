@@ -32,7 +32,7 @@ import type { Scene } from '../../format/scene.js';
 import { formatLength, parseLength, UNITS_PER_INCH, type UnitSystem } from '../../format/units.js';
 import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
-import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
+import { readRoom, type DrapeRun, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, treeBarLength, treeBarUnder, trussSize } from './gear3d/recipes.js';
 import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
 import { SeatViewHud } from './SeatViewHud.js';
@@ -48,8 +48,7 @@ import { rateSeats, screenTargets, seatEye, type Moved } from './seat-sightlines
 import type { SeatRating } from './seat-ratings.js';
 import './plan3d-edit.css';
 
-/** Plan units (tenths of an inch) to metres. */
-const M = IN / UNITS_PER_INCH;
+import { M, planX, planY, worldZ, yawAlong, yawFacing } from './gear3d/frame.js';
 
 type WallMode = 'auto' | 'up' | 'low';
 
@@ -167,8 +166,22 @@ interface Built {
 const LOW_WALL = 3 * FT;
 
 function facingAngle(it: Item3D): number {
-  // Plan direction (cos, sin) maps to world (x, z); turn local +z onto it.
-  return Math.atan2(Math.cos(it.facing), Math.sin(it.facing));
+  // Turn local +z (the model's front) onto the plan direction.
+  return yawFacing(it.facing);
+}
+
+/** The same drape run walked from its other end (openings measured from there). */
+function reverseRun(run: DrapeRun): DrapeRun {
+  const a = run.joints[0];
+  const b = run.joints[run.joints.length - 1];
+  const len = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
+  return {
+    ...run,
+    joints: [...run.joints].reverse(),
+    sectionIds: [...run.sectionIds].reverse(),
+    sectionNames: [...run.sectionNames].reverse(),
+    openings: run.openings.map((o) => ({ ...o, at: len - o.at })).sort((p, q) => p.at - q.at),
+  };
 }
 
 /** How an item is held: on its own stand, on a lift ('m'), hung under truss ('h') or under a lighting tree's crossbar ('t'). */
@@ -204,7 +217,7 @@ function buildModel(it: Item3D, trim: number, ceiling: number, mount: Mount = ''
     // Outline in the item's own frame (undo the facing turn).
     outline: it.outline.map(([x, y]) => {
       const wx = x * M;
-      const wz = y * M;
+      const wz = worldZ(y);
       return [wx * c - wz * s, wx * s + wz * c] as [number, number];
     }),
   });
@@ -260,9 +273,9 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
   const trim = Math.min(16 * FT, ceiling - 2 * FT);
 
   const minX = room.minX * M;
-  const minZ = room.minY * M;
+  const minZ = worldZ(room.maxY);
   const maxX = room.maxX * M;
-  const maxZ = room.maxY * M;
+  const maxZ = worldZ(room.minY);
   const cx = (minX + maxX) / 2;
   const cz = (minZ + maxZ) / 2;
   const radius = Math.max(4, Math.hypot(maxX - minX, maxZ - minZ) / 2);
@@ -308,16 +321,16 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
       // the room centre.
       const n = new THREE.Vector3(-(bz - az), 0, bx - ax).normalize();
       if (outside) {
-        if (n.x * outside[0] + n.z * outside[1] < 0) n.negate();
+        if (n.x * outside[0] + n.z * -outside[1] < 0) n.negate();
       } else if (n.dot(new THREE.Vector3(mid.x - cx, 0, mid.z - cz)) < 0) n.negate();
       walls.push({ mesh, mid, out: n });
     }
   };
   for (const w of room.walls) {
     const ax = w.x0 * M;
-    const az = w.y0 * M;
+    const az = worldZ(w.y0);
     const bx = w.x1 * M;
-    const bz = w.y1 * M;
+    const bz = worldZ(w.y1);
     const t = w.thickness * M;
     const gaps = [...w.gaps].sort((a, b) => a[0] - b[0]);
     let from = 0;
@@ -358,9 +371,9 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     };
     for (const p of room.partitions) {
       const ax = p.x0 * M;
-      const az = p.y0 * M;
+      const az = worldZ(p.y0);
       const bx = p.x1 * M;
-      const bz = p.y1 * M;
+      const bz = worldZ(p.y1);
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.01) continue;
       const at = new THREE.Vector3((ax + bx) / 2, 0, (az + bz) / 2);
@@ -394,7 +407,7 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
   // on the floor as thin lines, like the 2D plan.
   if (room.floorLines.length > 0) {
     const pts: number[] = [];
-    for (const [a, b] of room.floorLines) pts.push(a[0] * M, 0.004, a[1] * M, b[0] * M, 0.004, b[1] * M);
+    for (const [a, b] of room.floorLines) pts.push(a[0] * M, 0.004, worldZ(a[1]), b[0] * M, 0.004, worldZ(b[1]));
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     const mat = new THREE.LineBasicMaterial({ color: paper ? '#3a3a3a' : '#e6e6e6', transparent: true, opacity: 0.55 });
@@ -591,7 +604,7 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
       const ids: number[] = [];
       list.forEach((it, i) => {
         q.setFromAxisAngle(up, facingAngle(it));
-        mtx.compose(new THREE.Vector3(it.x * M, deckUnder(it), it.y * M), q, one);
+        mtx.compose(new THREE.Vector3(it.x * M, deckUnder(it), worldZ(it.y)), q, one);
         mesh.setMatrixAt(i, mtx);
         ids.push(it.id);
       });
@@ -604,14 +617,18 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     for (const it of list) {
       const box = model.box.clone();
       const phi = facingAngle(it);
-      box.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(it.x * M, deckUnder(it), it.y * M), new THREE.Quaternion().setFromAxisAngle(up, phi), one));
+      box.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(it.x * M, deckUnder(it), worldZ(it.y)), new THREE.Quaternion().setFromAxisAngle(up, phi), one));
       footprints.set(it.id, box);
     }
   }
 
   // Pipe and drape: each joined run is one straight line; screens are cut in.
   const unit = new THREE.Vector3(1, 1, 1);
-  for (const run of room.drapes) {
+  for (const planRun of room.drapes) {
+    // The plan runs each leg with the drape's face on its left (towards the
+    // audience). In the 3D world's handedness a run's +z face is on its
+    // right, so build the run from its far end.
+    const run = reverseRun(planRun);
     const a = run.joints[0]!;
     const b = run.joints[run.joints.length - 1]!;
     const runLen = Math.hypot(b[0] - a[0], b[1] - a[1]) * M;
@@ -631,8 +648,8 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     // a 12″ valance dresses its top; otherwise the name's height, or 8′.
     // Drape stands 16′ at most (Prince, Dec 9).
     const h = Math.min(tallestScreen > 0 && !run.tech ? tallestScreen + 12 * IN : named, 16 * FT, ceiling - 1 * FT);
-    // Turn the run's local +x onto its direction; +z (drape face) to its left.
-    const turn = Math.atan2(-uy, ux);
+    // Turn the run's local +x onto its direction; +z (drape face) to the audience.
+    const turn = yawAlong(Math.atan2(uy, ux));
     const rot = new THREE.Quaternion().setFromAxisAngle(up, turn);
     let from = 0;
     run.sectionIds.forEach((id, i) => {
@@ -651,7 +668,7 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
         end: i === run.sectionIds.length - 1 && !inScreen(from + len),
       });
       const model = kit.build();
-      const origin = new THREE.Vector3(p[0] * M, 0, p[1] * M);
+      const origin = new THREE.Vector3(p[0] * M, 0, worldZ(p[1]));
       const placeAt = new THREE.Matrix4().compose(origin, rot, unit);
       for (const piece of model.pieces) {
         disposables.push(piece.geometry);
@@ -670,7 +687,7 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
       const kit = new Kit();
       drapeScreen(kit, o.width, o.bottom, Math.min(o.top, h - 0.05));
       const model = kit.build();
-      const centre = new THREE.Vector3((a[0] + ux * (o.at / M)) * M, 0, (a[1] + uy * (o.at / M)) * M);
+      const centre = new THREE.Vector3((a[0] + ux * (o.at / M)) * M, 0, worldZ(a[1] + uy * (o.at / M)));
       const placeAt = new THREE.Matrix4().compose(centre, rot, unit);
       for (const piece of model.pieces) {
         disposables.push(piece.geometry);
@@ -687,7 +704,8 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
 
   const viewFrom = new THREE.Vector2(0.28, 1);
   if (room.stage && room.audience) {
-    const v = new THREE.Vector2(room.audience[0] - room.stage[0], room.audience[1] - room.stage[1]);
+    // World (x, z) from the stage to the audience.
+    const v = new THREE.Vector2(room.audience[0] - room.stage[0], -(room.audience[1] - room.stage[1]));
     if (v.length() > 1) viewFrom.copy(v.normalize()).rotateAround(new THREE.Vector2(), 0.3);
   }
   viewFrom.normalize();
@@ -839,7 +857,7 @@ function addCables(
     const heights = z && z.length === count ? z : null;
     const points: THREE.Vector3[] = [];
     for (let i = 0; i < count; i++) {
-      points.push(new THREE.Vector3(run.pts[2 * i]! * M, (heights?.[i] ?? 0) * M, run.pts[2 * i + 1]! * M));
+      points.push(new THREE.Vector3(run.pts[2 * i]! * M, (heights?.[i] ?? 0) * M, worldZ(run.pts[2 * i + 1]!)));
     }
     const radius = cableRadius(spec.id);
     const path = routeCable(points, radius);
@@ -905,7 +923,7 @@ function addBeams(built: Built, aims: ReadonlyMap<number, { x: number; y: number
     const box = built.footprints.get(id);
     if (!box) continue;
     const from = box.getCenter(new THREE.Vector3());
-    const to = new THREE.Vector3(a.x * M, a.z * M, a.y * M);
+    const to = new THREE.Vector3(a.x * M, a.z * M, worldZ(a.y));
     const length = from.distanceTo(to);
     if (length < 0.2) continue;
     const geo = new THREE.ConeGeometry(Math.tan(BEAM_HALF) * length, length, 28, 1, true);
@@ -1750,8 +1768,8 @@ export function Plan3DView(props: Props) {
           ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), st.camera);
           const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
           if (at) {
-            const p = snapPlanPoint({ x: at.x / M, y: at.z / M }, props.snapStep ?? UNITS_PER_INCH, units, { shift: e.shiftKey, alt: e.altKey });
-            at.set(p.x * M, 0, p.y * M);
+            const p = snapPlanPoint({ x: planX(at.x), y: planY(at.z) }, props.snapStep ?? UNITS_PER_INCH, units, { shift: e.shiftKey, alt: e.altKey });
+            at.set(p.x * M, 0, worldZ(p.y));
           }
           dropGhost(dragging, at);
         }}
@@ -1770,7 +1788,7 @@ export function Plan3DView(props: Props) {
           ray.setFromCamera(ndc, st.camera);
           const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
           if (!at) return;
-          const p = snapPlanPoint({ x: at.x / M, y: at.z / M }, props.snapStep ?? UNITS_PER_INCH, units, { shift: e.shiftKey, alt: e.altKey });
+          const p = snapPlanPoint({ x: planX(at.x), y: planY(at.z) }, props.snapStep ?? UNITS_PER_INCH, units, { shift: e.shiftKey, alt: e.altKey });
           if (description && props.onDropGear) props.onDropGear(description, p.x, p.y);
           else if (id && props.onDropItem) props.onDropItem(id, p.x, p.y);
         }}

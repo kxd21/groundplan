@@ -36,8 +36,9 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-import { formatLength, UNITS_PER_INCH, type UnitSystem } from '../../format/units.js';
+import { formatLength, type UnitSystem } from '../../format/units.js';
 import { IN } from './gear3d/kit.js';
+import { M, planY, worldZ } from './gear3d/frame.js';
 import type { Item3D, Room3D } from './gear3d/placement.js';
 import { seatControl } from './seat-control.js';
 import type { SavedPin, SavedView } from '../../format/saved-views.js';
@@ -46,7 +47,8 @@ import { rateSeats, screenTargets } from './seat-sightlines.js';
 import { seatReportHtml, type ReportSeat } from './seat-report.js';
 
 /** Plan units (tenths of an inch) to metres. */
-const M = IN / UNITS_PER_INCH;
+// Plan y runs the other way to world z (gear3d/frame.ts).
+const wz = (y: number): number => worldZ(y);
 
 /** Seated eye height above the seat's floor (an adult in a banquet chair). */
 export const SEATED_EYE = 46 * IN;
@@ -187,7 +189,8 @@ export function tablePlaces(
   for (const [tableId, chairs] of at) {
     const t = tables.find((x) => x.id === tableId)!;
     const start = room.stage ? Math.atan2(room.stage[1] - t.y, room.stage[0] - t.x) : -Math.PI / 2;
-    const turn = (a: number) => (((a - start) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    // Clockwise on the plan (+y is up the page), so angles fall.
+    const turn = (a: number) => (((start - a) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
     chairs.sort((a, b) => turn(a.angle) - turn(b.angle));
     chairs.forEach((c, i) => out.set(c.id, `${named.get(tableId)}, seat ${i + 1}`));
   }
@@ -207,7 +210,7 @@ export function itemPolygon(it: Item3D): P[] {
     [-hd, -hw],
     [-hd, hw],
   ];
-  return corners.map(([a, b]) => [(it.x + a * c - b * s) * M, (it.y + a * s + b * c) * M]);
+  return corners.map(([a, b]) => [(it.x + a * c - b * s) * M, wz(it.y + a * s + b * c)]);
 }
 
 function boxPolygon(b: THREE.Box3): P[] {
@@ -543,7 +546,7 @@ export class SeatView {
 
   /** Measures between two plan points (plan units), on the floor (AI bridge). */
   measurePlanPoints(a: { x: number; y: number }, b: { x: number; y: number }): number {
-    return this.addMeasurement(new THREE.Vector3(a.x * M, 0.03, a.y * M), new THREE.Vector3(b.x * M, 0.03, b.y * M));
+    return this.addMeasurement(new THREE.Vector3(a.x * M, 0.03, wz(a.y)), new THREE.Vector3(b.x * M, 0.03, wz(b.y)));
   }
 
   /** Meeting mode: the 3D view fills the screen. */
@@ -668,10 +671,10 @@ export class SeatView {
     if (risers.length) {
       const area = (it: Item3D) => Math.max(1, it.w * it.d);
       const total = risers.reduce((a, it) => a + area(it), 0);
-      focus = [risers.reduce((a, it) => a + it.x * area(it), 0) * (M / total), risers.reduce((a, it) => a + it.y * area(it), 0) * (M / total)];
+      focus = [risers.reduce((a, it) => a + it.x * area(it), 0) * (M / total), wz(risers.reduce((a, it) => a + it.y * area(it), 0) / total)];
     } else if (screens.length) {
       focus = [screens.reduce((a, c) => a + c.x, 0) / screens.length, screens.reduce((a, c) => a + c.z, 0) / screens.length];
-    } else if (room.stage) focus = [room.stage[0] * M, room.stage[1] * M];
+    } else if (room.stage) focus = [room.stage[0] * M, wz(room.stage[1])];
     if (!focus) return;
     const sx = focus[0] - seat.x;
     const sz = focus[1] - seat.z;
@@ -896,7 +899,7 @@ export class SeatView {
       n: i + 1,
       name: seat.place ?? seat.name,
       x: seat.x / M,
-      y: seat.z / M,
+      y: planY(seat.z),
       rating: rated.get(seat.id),
     }));
   }
@@ -1044,7 +1047,7 @@ export class SeatView {
     if (target.id != null) seat = this.seats.find((s) => s.id === target.id);
     else if (target.number != null) seat = this.seats[Math.round(target.number) - 1];
     else if (target.x != null && target.y != null) {
-      const p: P = [target.x * M, target.y * M];
+      const p: P = [target.x * M, wz(target.y)];
       let best = Infinity;
       for (const s of this.seats) {
         const d = d2(p, [s.x, s.z]);
@@ -1191,12 +1194,12 @@ export class SeatView {
         id: it.id,
         name: it.name,
         x: it.x * M,
-        z: it.y * M,
+        z: wz(it.y),
         floor: Math.max(0, fp.get(it.id)!.min.y),
         fx: Math.cos(it.facing),
-        fz: Math.sin(it.facing),
+        fz: -Math.sin(it.facing),
       }));
-    const toWorld = (p: P | null): P | null => (p ? [p[0] * M, p[1] * M] : null);
+    const toWorld = (p: P | null): P | null => (p ? [p[0] * M, wz(p[1])] : null);
     this.seats = seatOrder(chairs, toWorld(room.stage), toWorld(room.audience));
     const places = tablePlaces(room, this.host.texts?.() ?? []);
     for (const s of this.seats) s.place = places.get(s.id);
