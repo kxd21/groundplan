@@ -175,6 +175,8 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'gear:export-csv', // gear_list export-csv writes the CSV itself (toCsv), no dialog
     'plan:fix-show', // fix_show finds and removes the doubles; save_plan writes the copy without a dialog
     'plan:space-warnings', // check_space (same check, with detail)
+    'plan:elevation-overrides', // get_object elevationFt (same heights)
+    'plan:chairs-of-tables', // move_objects / duplicate_objects withChairs
     'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
     'plan:hang-plot-export', // export_plan hang-plot
     'plan:report-export', // export_plan report

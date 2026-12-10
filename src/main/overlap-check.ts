@@ -12,6 +12,7 @@ import {
   besidePosition,
   describeOverlap,
   findOverlaps,
+  intersection,
   type Box,
   type Overlap,
   type OverlapCandidate,
@@ -49,6 +50,11 @@ export interface PlaceMoveOverlapOptions {
    * actually made (after overlap nudging) rather than the one asked for.
    */
   stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
+  /**
+   * Move / rotate: a table brings the chairs set around it, the ones nearer
+   * to it than to any other table, so moving a table never strands its seats.
+   */
+  withChairs?: boolean;
 }
 
 export type OverlapHit = Overlap;
@@ -273,4 +279,47 @@ export function decideOverlap(
     overlaps,
     suggested,
   };
+}
+
+export interface ClearanceIssue {
+  id: number;
+  name: string;
+  /** What it sits in, deepest first (deliberate stacks, like a projector on a table, are left out). */
+  overlaps: string[];
+  /** A door whose 3 ft clear space it stands in, so an exit path is blocked. */
+  blocksExit: string | null;
+}
+
+/** Clear space kept round a door and its swing (plan units, tenths of an inch). */
+const EXIT_CLEAR = 360;
+
+/**
+ * Items that overlap other gear or stand in a door's clear space. Checks
+ * `ids` (or every placed item) against the rest of the plan. Same footprint
+ * boxes as the place/move overlap check; doors and drape are never blockers.
+ */
+export function clearanceIssues(doc: RVDocument, ids?: Iterable<number>): ClearanceIssue[] {
+  const all = overlapCandidatesFromDocument(doc);
+  const kind = (name: string) => objectCategory(name);
+  // Flown and high gear (lights, truss, lifts) passes over the floor below it,
+  // so in a top-down check only doors and the floor's own things block.
+  const AIRBORNE = new Set<Category>(['moving-light', 'par-light', 'ellipsoidal', 'light-batten', 'truss', 'lift', 'light-tree', 'not-drawn']);
+  const passive = (name: string) => {
+    const k = kind(name);
+    return k === 'door' || k === 'drape' || k === 'drape-upright' || AIRBORNE.has(k);
+  };
+  const doors = all.filter((c) => kind(c.name) === 'door');
+  const others = all.filter((c) => !passive(c.name));
+  const wanted = ids ? new Set([...ids].map(Number)) : null;
+  const out: ClearanceIssue[] = [];
+  for (const subject of others) {
+    if (wanted && !wanted.has(subject.id)) continue;
+    const rest = others.filter((c) => c.id !== subject.id);
+    const overlaps = filterBlockingOverlaps(subject.name, findOverlaps(subject, rest), rest).map((o) => o.name);
+    const door = doors.find((d) =>
+      intersection(subject, { minX: d.minX - EXIT_CLEAR, minY: d.minY - EXIT_CLEAR, maxX: d.maxX + EXIT_CLEAR, maxY: d.maxY + EXIT_CLEAR }),
+    );
+    if (overlaps.length || door) out.push({ id: subject.id, name: subject.name, overlaps, blocksExit: door?.name ?? null });
+  }
+  return out;
 }

@@ -666,6 +666,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
 
   /** Tools that read or switch plans; everything else edits and reports its changes. */
   const READ_ONLY = new Set([
+    'check_clearance',
     'get_plan',
     'get_plan_image',
     'get_object',
@@ -1974,7 +1975,11 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'move_objects': {
           needPlan();
           requireNumbers(args, ['dxFt', 'dyFt']);
-          return finish(await call('edit:batch', 'move', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt)));
+          return finish(
+            await call('edit:batch', 'move', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt), {
+              withChairs: args.withChairs !== false,
+            }),
+          );
         }
 
         case 'rotate_objects': {
@@ -1983,12 +1988,30 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return finish(await call('edit:batch', 'rotate-each', idList(args.ids), args.degrees));
         }
 
+        case 'set_height': {
+          needPlan();
+          if (args.clear !== true) requireNumbers(args, ['heightFt']);
+          if (args.clear !== true && (args.heightFt as number) < 0) throw new Error('heightFt must be 0 or more');
+          return finish(
+            await call('plan:set-elevations', idList(args.ids), args.clear === true ? null : feetToUnits(args.heightFt as number)),
+          );
+        }
+
         case 'duplicate_objects': {
           needPlan();
           requireNumbers(args, ['dxFt', 'dyFt']);
           return finish(
-            await call('edit:batch', 'duplicate', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt)),
+            await call('edit:batch', 'duplicate', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt), {
+              withChairs: args.withChairs !== false,
+            }),
           );
+        }
+
+        case 'check_clearance': {
+          needPlan();
+          const ids = args.ids == null ? undefined : idList(args.ids);
+          const issues = (await call('plan:check-clearance', ids)) as unknown as Array<{ id: number; name: string; overlaps: string[]; blocksExit: string | null }>;
+          return { ok: true, result: { clear: issues.length === 0, issues } };
         }
 
         case 'array_grid': {
