@@ -33,7 +33,7 @@ import {
 } from '../format/av.js';
 import type { CompanionDocument, CompanionSeating, PlanBackground } from '../format/companion.js';
 import { createCompanion, parsePlanBackground } from '../format/companion.js';
-import { parseSavedViews, type SavedView } from '../format/saved-views.js';
+import { parsePins, parseSavedViews, type SavedPin, type SavedView } from '../format/saved-views.js';
 import { instanceKey, resolveInstances, SpecLibrary, type PlacedItem } from '../format/definition.js';
 import {
   angleDimension,
@@ -371,6 +371,7 @@ export async function savePlanModel(planPath: string, body: Buffer): Promise<voi
     // warning and nothing in the file to recover it from.
     !!companion.showBrief ||
     !!companion.savedViews?.length ||
+    !!companion.seatPins?.length ||
     companion.overrides.length > 0 ||
     companion.library.length > 0;
   if (!worthKeeping) return;
@@ -2641,6 +2642,27 @@ export function setSavedViews(session: Session, views: unknown, units: UnitSyste
   if (next.length) state.companion.savedViews = next;
   else delete state.companion.savedViews;
   return { ok: true, views: next };
+}
+
+/** Measurements kept in the 3D view. */
+export function planSeatPins(): SavedPin[] {
+  return state.companion?.seatPins ?? [];
+}
+
+/**
+ * Keeps the 3D view's measurements with the plan. Not an undo step: the 3D
+ * view owns them (Backspace and Clear all take them off), this only remembers.
+ */
+export async function setSeatPins(session: Session, pins: unknown, units: UnitSystem): Promise<SavedPin[]> {
+  const next = parsePins(pins);
+  if (!state.companion) {
+    if (!next.length) return next;
+    state.companion = createCompanion(session.loaded.document, units);
+  }
+  if (next.length) state.companion.seatPins = next;
+  else delete state.companion.seatPins;
+  await persistSavedViews(session);
+  return next;
 }
 
 /**

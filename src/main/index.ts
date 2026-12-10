@@ -350,6 +350,8 @@ import {
   planSavedViews,
   setSavedViews,
   persistSavedViews,
+  planSeatPins,
+  setSeatPins,
   planCableSchedule,
   planLegend,
   planLoad,
@@ -2253,6 +2255,8 @@ const RESULT_CHANNELS = new Set([
   'plan:show-brief-set',
   'plan:saved-views',
   'plan:set-saved-views',
+  'plan:seat-pins',
+  'plan:set-seat-pins',
   'plan:led-wall',
   'versions:list',
   'versions:save',
@@ -7934,6 +7938,11 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     if (reply.ok) await persistSavedViews(session);
     return { ...reply, views: next };
   });
+
+  handle('plan:seat-pins', () => (session ? planSeatPins() : []));
+  handle('plan:set-seat-pins', async (_event, pins: unknown) =>
+    session ? { ok: true, pins: await setSeatPins(session, pins, unitSystem()) } : { ok: false, reason: 'no plan is open' },
+  );
 
   handle('plan:cable-schedule', () => (session ? planCableSchedule(session) : null));
 

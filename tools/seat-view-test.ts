@@ -125,6 +125,17 @@ assert.equal(nextViewName(views), 'View 3');
   assert.equal(moved.reasons[0], 'speaker blocks the screen');
   // only: just the seats asked for.
   assert.equal(rateSeats({ ...input, only: [99] }).size, 0);
+  // A guest 3 ft in front, on the same floor: their head hides part of the picture.
+  const crowded = {
+    ...input,
+    room: { ...room, items: [...room.items, item(4, 'chair', 0, 27, 1.5, 1.5, -Math.PI / 2)] },
+    footprints: new Map([...fp, [4, box(0, 27, 1.5, 1.5, 0, 3)]]),
+  };
+  const behind = rateSeats(crowded).get(2)!;
+  assert.equal(behind.grade, 1);
+  assert.equal(behind.reasons[0], 'The guest in front blocks part of the screen');
+  assert.equal(rateSeats({ ...crowded, heads: false }).get(2)!.grade, 0);
+  assert.equal(rateSeats(crowded).get(4)!.grade, 0, 'the front guest sees fine');
 }
 
 console.log('seat-view-test: ok');

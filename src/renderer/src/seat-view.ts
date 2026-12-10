@@ -40,7 +40,7 @@ import { formatLength, UNITS_PER_INCH, type UnitSystem } from '../../format/unit
 import { IN } from './gear3d/kit.js';
 import type { Item3D, Room3D } from './gear3d/placement.js';
 import { seatControl } from './seat-control.js';
-import type { SavedView } from '../../format/saved-views.js';
+import type { SavedPin, SavedView } from '../../format/saved-views.js';
 import { GRADE_NAMES, ratingLine, type SeatRating } from './seat-ratings.js';
 import { rateSeats, screenTargets } from './seat-sightlines.js';
 
@@ -105,6 +105,10 @@ export interface SeatHost {
   footprints: () => Map<number, THREE.Box3>;
   room: () => Room3D | null;
   units: () => UnitSystem;
+  /** The kept measurements changed (to remember them with the plan). */
+  onPins?: (pins: SavedPin[]) => void;
+  /** Text labels of the plan (plan units), for table numbers. */
+  texts?: () => Array<{ x: number; y: number; text: string }>;
   /** Selects as a click in the 3D view would (extend: Shift or Cmd held). */
   select: (id: number | undefined, extend: boolean) => void;
 }
@@ -128,12 +132,61 @@ type P = [number, number];
 interface Seat {
   id: number;
   name: string;
+  /** "Table 12, seat 4" when the chair is at a numbered table. */
+  place?: string;
   x: number;
   z: number;
   floor: number;
   /** World direction the chair faces, on the floor. */
   fx: number;
   fz: number;
+}
+
+/**
+ * "Table 12, seat 4" for chairs at numbered tables (plan units in, ids out).
+ * A table's number is a short text label with a digit inside or just by the
+ * table; its seats count clockwise from the one nearest the stage.
+ */
+export function tablePlaces(
+  room: { items: Array<{ id: number; kind: string; x: number; y: number; w: number; d: number }>; stage: [number, number] | null },
+  texts: Array<{ x: number; y: number; text: string }>,
+): Map<number, string> {
+  const out = new Map<number, string>();
+  const tables = room.items.filter((it) => it.kind === 'table-round' || it.kind === 'table-rect');
+  const labels = texts.map((t) => ({ ...t, text: t.text.trim() })).filter((t) => t.text.length <= 8 && /\d/.test(t.text));
+  const named = new Map<number, string>();
+  for (const t of tables) {
+    const reach = Math.max(t.w, t.d) / 2 + 120;
+    let best: { text: string; d: number } | null = null;
+    for (const l of labels) {
+      const d = Math.hypot(l.x - t.x, l.y - t.y);
+      if (d <= reach && (!best || d < best.d)) best = { text: l.text, d };
+    }
+    if (best) named.set(t.id, /^\d+[a-z]?$/i.test(best.text) ? `Table ${best.text}` : best.text);
+  }
+  if (!named.size) return out;
+  const at = new Map<number, Array<{ id: number; angle: number }>>();
+  for (const c of room.items) {
+    if (c.kind !== 'chair') continue;
+    let best: { id: number; d: number } | null = null;
+    for (const t of tables) {
+      const d = Math.hypot(c.x - t.x, c.y - t.y);
+      if (d <= Math.max(t.w, t.d) / 2 + 360 && (!best || d < best.d)) best = { id: t.id, d };
+    }
+    if (!best || !named.has(best.id)) continue;
+    const t = tables.find((x) => x.id === best!.id)!;
+    const list = at.get(t.id) ?? [];
+    list.push({ id: c.id, angle: Math.atan2(c.y - t.y, c.x - t.x) });
+    at.set(t.id, list);
+  }
+  for (const [tableId, chairs] of at) {
+    const t = tables.find((x) => x.id === tableId)!;
+    const start = room.stage ? Math.atan2(room.stage[1] - t.y, room.stage[0] - t.x) : -Math.PI / 2;
+    const turn = (a: number) => (((a - start) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    chairs.sort((a, b) => turn(a.angle) - turn(b.angle));
+    chairs.forEach((c, i) => out.set(c.id, `${named.get(tableId)}, seat ${i + 1}`));
+  }
+  return out;
 }
 
 /** Plan rectangle of an item, in world metres (x, z). */
@@ -421,7 +474,26 @@ export class SeatView {
     this.first = null;
     this.clearRubber();
     this.set({ pins: 0, pending: false });
+    this.pinsChanged();
+  }
+
+  /** The kept measurements, as stored with the plan and in saved views. */
+  savedPins(): SavedPin[] {
+    const t = (v: THREE.Vector3): [number, number, number] => [Math.round(v.x * 1000) / 1000, Math.round(v.y * 1000) / 1000, Math.round(v.z * 1000) / 1000];
+    return this.pins.map((p) => ({ a: t(p.a), b: t(p.b) }));
+  }
+
+  /** Puts back measurements kept with the plan or a saved view (does not report them as changed). */
+  setPins(pins: SavedPin[]): void {
+    this.pins = pins.map((p) => ({ a: new THREE.Vector3(...p.a), b: new THREE.Vector3(...p.b) }));
+    this.set({ pins: this.pins.length });
     this.refreshOverlay();
+  }
+
+  private pinsChanged(): void {
+    this.set({ pins: this.pins.length });
+    this.refreshOverlay();
+    this.host.onPins?.(this.savedPins());
   }
 
   /** Takes off the last measurement (or the half-made one). */
@@ -430,16 +502,17 @@ export class SeatView {
       this.first = null;
       this.clearRubber();
       this.set({ pending: false });
-    } else this.pins.pop();
-    this.set({ pins: this.pins.length });
-    this.refreshOverlay();
+      this.refreshOverlay();
+      return;
+    }
+    this.pins.pop();
+    this.pinsChanged();
   }
 
   /** Adds a measurement between two world points. Returns its length in metres. */
   addMeasurement(a: THREE.Vector3, b: THREE.Vector3): number {
     this.pins.push({ a: a.clone(), b: b.clone() });
-    this.set({ pins: this.pins.length });
-    this.refreshOverlay();
+    this.pinsChanged();
     return Math.hypot(b.x - a.x, b.z - a.z);
   }
 
@@ -617,12 +690,20 @@ export class SeatView {
       target: [r(target.x), r(target.y), r(target.z)],
       fov: r(camera.fov),
       ...(this.seated && this.current ? { seatId: this.current.id } : {}),
+      ...(this.pins.length ? { pins: this.savedPins() } : {}),
     };
   }
 
   /** Goes to a saved view: sits in its chair, or glides the overview camera there. */
   goToView(view: SavedView): void {
     this.clearHover();
+    // A view saved with measurements shows them again (and they stay kept).
+    if (view.pins?.length) {
+      this.first = null;
+      this.clearRubber();
+      this.pins = view.pins.map((p) => ({ a: new THREE.Vector3(...p.a), b: new THREE.Vector3(...p.b) }));
+      this.pinsChanged();
+    }
     const target = new THREE.Vector3(...view.target);
     const fov = view.fov ?? (view.seatId != null ? SEAT_FOV : 40);
     if (view.seatId != null) {
@@ -718,7 +799,7 @@ export class SeatView {
     const one = (seat: Seat) => {
       const r = this.rated.get(seat.id);
       return r
-        ? { seat: this.seats.indexOf(seat) + 1, id: seat.id, name: seat.name, rating: GRADE_NAMES[r.grade].toLowerCase(), reasons: r.reasons }
+        ? { seat: this.seats.indexOf(seat) + 1, id: seat.id, name: seat.place ?? seat.name, rating: GRADE_NAMES[r.grade].toLowerCase(), reasons: r.reasons }
         : null;
     };
     const worst = this.seats
@@ -962,6 +1043,8 @@ export class SeatView {
       }));
     const toWorld = (p: P | null): P | null => (p ? [p[0] * M, p[1] * M] : null);
     this.seats = seatOrder(chairs, toWorld(room.stage), toWorld(room.audience));
+    const places = tablePlaces(room, this.host.texts?.() ?? []);
+    for (const s of this.seats) s.place = places.get(s.id);
     if (this.state.seats !== this.seats.length) this.set({ seats: this.seats.length });
   }
 
@@ -981,7 +1064,7 @@ export class SeatView {
     this.set({
       mode: 'seated',
       seat: this.seats.indexOf(seat) + 1,
-      seatName: seat.name,
+      seatName: seat.place ?? seat.name,
       hint: 'Drag to look around, or click another chair to move.',
       seatRating: this.state.ratings ? ratingLine(this.rated.get(seat.id) ?? null) : '',
     });
@@ -1484,8 +1567,7 @@ export class SeatView {
           x.addEventListener('click', (ev) => {
             ev.stopPropagation();
             this.pins.splice(pin, 1);
-            this.set({ pins: this.pins.length });
-            this.refreshOverlay();
+            this.pinsChanged();
           });
           el.appendChild(x);
         }

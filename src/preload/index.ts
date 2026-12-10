@@ -12,7 +12,7 @@ import type {
   ReloadShapesResult,
 } from '../main/index.js';
 import type { ShowBrief as ShowBriefView } from '../format/show-brief.js';
-import type { SavedView } from '../format/saved-views.js';
+import type { SavedPin, SavedView } from '../format/saved-views.js';
 import type { ShowLinkState } from '../main/show-project.js';
 import type { RecoveryEntry } from '../main/recovery.js';
 import type {
@@ -939,6 +939,12 @@ const api = {
 
   /** Replaces the plan's saved 3D views (one undo step). */
   setSavedViews: (views: SavedView[]): Promise<EditReply & { views?: SavedView[] }> => ipcRenderer.invoke('plan:set-saved-views', views),
+
+  /** Measurements kept in the 3D view. */
+  seatPins: (): Promise<SavedPin[]> => ipcRenderer.invoke('plan:seat-pins'),
+
+  /** Remembers the 3D view's measurements with the plan (written to the sidecar now). */
+  setSeatPins: (pins: SavedPin[]): Promise<{ ok: boolean; pins?: SavedPin[]; reason?: string }> => ipcRenderer.invoke('plan:set-seat-pins', pins),
 
   /** Cable footage by type, drawn and rounded to stock lengths. */
   cableSchedule: (): Promise<{

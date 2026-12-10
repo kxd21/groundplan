@@ -35,7 +35,7 @@ import type { RVDocument } from './rv.js';
 import type { AspectRatio, InstanceOverride, ItemSpec, Obstruction } from './definition.js';
 import type { RoomModel, WallSegment } from './room.js';
 import { parseShowBrief, type ShowBrief } from './show-brief.js';
-import { parseSavedViews, type SavedView } from './saved-views.js';
+import { parsePins, parseSavedViews, type SavedPin, type SavedView } from './saved-views.js';
 import type { SeatingStyle } from './seating-plan.js';
 import type { Rail, Ramp, StageBuild, StageLevel, Stair, StairEdge } from './stage.js';
 import type { UnitSystem } from './units.js';
@@ -161,6 +161,8 @@ export interface CompanionDocument {
   showBrief?: ShowBrief;
   /** Named 3D camera angles for walking a client through the room. */
   savedViews?: SavedView[];
+  /** Measurements kept on screen in the 3D view. */
+  seatPins?: SavedPin[];
 }
 
 /** The sidecar path for a plan. */
@@ -645,6 +647,7 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
   // Absent on every plan predating the brief, which must still open.
   const showBrief = parseShowBrief(value.showBrief);
   const savedViews = parseSavedViews(value.savedViews);
+  const seatPins = parsePins(value.seatPins);
   return {
     format: COMPANION_FORMAT,
     version: COMPANION_VERSION,
@@ -665,5 +668,6 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
     ...(value.roomIsDerived === true ? { roomIsDerived: true } : {}),
     ...(showBrief ? { showBrief } : {}),
     ...(savedViews.length ? { savedViews } : {}),
+    ...(seatPins.length ? { seatPins } : {}),
   };
 }

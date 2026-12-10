@@ -18,6 +18,31 @@ export interface SavedView {
   fov?: number;
   /** When set, the view is from this chair: going to it sits there (seat view). */
   seatId?: number;
+  /** Measurements on screen when it was saved; going to the view puts them back. */
+  pins?: SavedPin[];
+}
+
+/** A kept 3D measurement: two world points, metres. */
+export interface SavedPin {
+  a: [number, number, number];
+  b: [number, number, number];
+}
+
+/** Most measurements a plan keeps. */
+export const MAX_PINS = 100;
+
+/** Reads a list of measurements, dropping anything damaged. */
+export function parsePins(value: unknown): SavedPin[] {
+  if (!Array.isArray(value)) return [];
+  const out: SavedPin[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const a = triple((raw as Record<string, unknown>).a);
+    const b = triple((raw as Record<string, unknown>).b);
+    if (a && b) out.push({ a, b });
+    if (out.length >= MAX_PINS) break;
+  }
+  return out;
 }
 
 /** Most views a plan keeps; a list longer than this is a slide deck, not a plan. */
@@ -42,6 +67,7 @@ export function parseSavedView(value: unknown): SavedView | null {
     target,
     ...(typeof v.fov === 'number' && Number.isFinite(v.fov) && v.fov > 5 && v.fov < 120 ? { fov: v.fov } : {}),
     ...(typeof v.seatId === 'number' && Number.isSafeInteger(v.seatId) ? { seatId: v.seatId } : {}),
+    ...(parsePins(v.pins).length ? { pins: parsePins(v.pins) } : {}),
   };
 }
 

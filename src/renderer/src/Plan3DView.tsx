@@ -621,8 +621,9 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
   const viewsRef = useRef(views);
   viewsRef.current = views;
   // Seat view calls back into the latest props without re-creating the view.
-  const liveRef = useRef({ units, onSelect, selectedIds });
-  liveRef.current = { units, onSelect, selectedIds };
+  const pinsTimer = useRef(0);
+  const liveRef = useRef({ units, onSelect, selectedIds, planScene });
+  liveRef.current = { units, onSelect, selectedIds, planScene };
 
   // Renderer, camera and controls live as long as the view.
   useEffect(() => {
@@ -783,6 +784,14 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
         footprints: () => stateRef.current?.built?.footprints ?? new Map(),
         room: () => stateRef.current?.room ?? null,
         units: () => liveRef.current.units,
+        onPins: (pins) => {
+          window.clearTimeout(pinsTimer.current);
+          pinsTimer.current = window.setTimeout(() => void window.groundplan?.setSeatPins?.(pins).catch(() => undefined), 300);
+        },
+        texts: () =>
+          liveRef.current.planScene.primitives
+            .filter((p) => p.type === 'text' && p.text && p.pts.length >= 2)
+            .map((p) => ({ x: p.pts[0]!, y: p.pts[1]!, text: p.text! })),
         select: (id, extend) => {
           const { onSelect: select, selectedIds: ids } = liveRef.current;
           if (id == null) select([]);
@@ -889,6 +898,19 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
   useEffect(() => {
     stateRef.current?.seat.setViews(views);
   }, [views]);
+  // Measurements kept with the plan: put back when a plan opens here.
+  const pinsFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = planScene.title ?? '';
+    if (pinsFor.current === key) return;
+    pinsFor.current = key;
+    void window.groundplan
+      ?.seatPins?.()
+      .then((pins) => {
+        if (pinsFor.current === key && Array.isArray(pins)) stateRef.current?.seat.setPins(pins);
+      })
+      .catch(() => undefined);
+  }, [planScene]);
   const writeViews = async (next: SavedView[]): Promise<boolean> => {
     setViews(next);
     try {

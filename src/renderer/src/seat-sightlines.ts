@@ -48,7 +48,13 @@ export interface RateSeatsInput {
   moved?: Map<number, Moved>;
   /** Chair ids to rate; default all. */
   only?: number[];
+  /** Count the heads of guests in other chairs as in the way (default true). */
+  heads?: boolean;
 }
+
+/** A seated head, around the eye: centre a little over it, radius about 4.5 in. */
+const HEAD_UP = 0.06;
+const HEAD_R = 0.115;
 
 /** Where a seated guest's eye is, for a chair (world metres). */
 export function seatEye(it: { x: number; y: number; facing: number }, floor: number): THREE.Vector3 {
@@ -202,6 +208,35 @@ export function rateSeats(input: RateSeatsInput): Map<number, SeatRating> {
     }
     return null;
   };
+  // Guests' heads: a sphere over every other chair's eye.
+  const heads: Array<{ id: number; c: THREE.Vector3 }> = [];
+  if (input.heads !== false) {
+    for (const it of room.items) {
+      if (it.kind !== 'chair') continue;
+      const box = fp.get(it.id);
+      if (!box) continue;
+      const m = shift(it.id);
+      const c = seatEye(it, Math.max(0, box.min.y) + (m?.dy ?? 0));
+      if (m) c.add(new THREE.Vector3(m.dx, 0, m.dz));
+      c.y += HEAD_UP;
+      heads.push({ id: it.id, c });
+    }
+  }
+  const toHead = new THREE.Vector3();
+  /** True when a guest's head (not this seat's own) is on the line from eye to point. */
+  const headIn = (seatId: number, eye: THREE.Vector3, point: THREE.Vector3): boolean => {
+    dir.subVectors(point, eye);
+    const len = dir.length();
+    dir.divideScalar(len);
+    for (const h of heads) {
+      if (h.id === seatId) continue;
+      toHead.subVectors(h.c, eye);
+      const t = toHead.dot(dir);
+      if (t <= 0.2 || t >= len) continue;
+      if (toHead.lengthSq() - t * t < HEAD_R * HEAD_R) return true;
+    }
+    return false;
+  };
   const nameOf = (id: number) => {
     const n = byId.get(id)?.name?.trim();
     return n ? (n.length > 28 ? `${n.slice(0, 27)}…` : n) : 'Gear';
@@ -229,6 +264,7 @@ export function rateSeats(input: RateSeatsInput): Map<number, SeatRating> {
       const up = (Math.atan2(t.c.y - eye.y, flat) * 180) / Math.PI;
       let blocked: Sight['blocked'] = 'clear';
       let blocker: number | null = blockerOf(eye, t.c, t.id);
+      let byHead = false;
       if (blocker != null) blocked = 'blocked';
       else if (t.w > 0) {
         // The corners, a little in, for a view that is only partly cut off.
@@ -246,7 +282,18 @@ export function rateSeats(input: RateSeatsInput): Map<number, SeatRating> {
           }
         }
       }
-      sights.push({ target, distance: d, picture: t.h, offAxis, up, blocked, ...(blocker != null ? { blocker: nameOf(blocker) } : {}) });
+      // A head in front hides part of the picture at most: people lean.
+      if (blocked === 'clear' && heads.length) {
+        const pts = [t.c];
+        if (t.w > 0) {
+          // The bottom corners, where heads get in the way.
+          for (const sx of [-1, 1]) pts.push(new THREE.Vector3(t.c.x - t.nz * sx * t.w * 0.4, t.c.y - t.h * 0.4, t.c.z + t.nx * sx * t.w * 0.4));
+        }
+        byHead = pts.some((p) => headIn(it.id, eye, p));
+        if (byHead) blocked = 'partly';
+      }
+      const who = blocker != null ? nameOf(blocker) : byHead ? 'The guest in front' : undefined;
+      sights.push({ target, distance: d, picture: t.h, offAxis, up, blocked, ...(who ? { blocker: who } : {}) });
     }
     const r = rateSeat(sights);
     if (r) out.set(it.id, r);
