@@ -328,6 +328,21 @@ ${pages}
 }
 
 /**
+ * Prints a self-contained HTML page (its own @page size) to PDF, for reports
+ * the renderer builds, like the seat ratings page.
+ */
+export async function printHtmlToPdf(html: string, target: string): Promise<void> {
+  const win = new BrowserWindow({ show: false, webPreferences: { offscreen: true, javascript: false } });
+  try {
+    await win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    const pdf = await win.webContents.printToPDF({ preferCSSPageSize: true, printBackground: true });
+    await atomicWriteFile(target, pdf, { backupPath: existsSync(target) ? `${target}.bak` : undefined });
+  } finally {
+    win.destroy();
+  }
+}
+
+/**
  * Renders a sheet to PDF in an offscreen window.
  *
  * A hidden `BrowserWindow` is the only way to get Chromium's PDF engine, which

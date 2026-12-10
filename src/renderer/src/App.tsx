@@ -224,6 +224,8 @@ import type { GroundplanApi } from '../../preload/index.js';
 import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './view-rotation.js';
 import { Select } from './ui/Select.js';
 import { FileRow } from './ui/FileRow.js';
+import { seatControl } from './seat-control.js';
+import { findSavedView, parseSavedView } from '../../format/saved-views.js';
 
 declare global {
   interface Window {
@@ -7926,6 +7928,110 @@ export function App() {
           },
         };
       }
+      case 'seat.export': {
+        // The 3D view's picture, a video through the saved views, or the seat
+        // ratings page; the main process writes the file.
+        if (!scene) throw new Error('no plan is open');
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.current?.ready() && seatControl.views) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        const toBase64 = async (blob: Blob) => {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          let text = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          return btoa(text);
+        };
+        if (args.what === 'picture') return { ext: 'png', base64: await toBase64(await seat.snapshot()) };
+        if (args.what === 'video') {
+          const all = seatControl.views?.list() ?? [];
+          const names = Array.isArray(args.views) ? args.views.map(String) : null;
+          const chosen = names ? names.map((k) => findSavedView(all, k)).filter((v): v is NonNullable<typeof v> => !!v) : all;
+          if (!chosen.length) throw new Error(names ? 'none of those views are saved (list_views shows them)' : 'save a view first');
+          const hold = typeof args.holdSeconds === 'number' && args.holdSeconds > 0 ? Math.min(30, args.holdSeconds) * 1000 : undefined;
+          const { blob, ext } = await seat.recordTour(chosen, hold);
+          return { ext, base64: await toBase64(blob), views: chosen.map((v) => v.name) };
+        }
+        if (args.what === 'ratings') {
+          const name = (doc?.name ?? 'Plan').replace(/\.[^.]+$/, '');
+          return { ext: 'pdf', html: seat.reportHtml(name) };
+        }
+        throw new Error('what must be picture, video or ratings');
+      }
+      case 'views.save':
+      case 'views.go':
+      case 'views.reload': {
+        // Saved 3D views (seat-view.ts, Plan3DView): save the current camera,
+        // or fly to a saved one. reload re-reads the list after the AI deleted one.
+        if (!scene) throw new Error('no plan is open');
+        if (op === 'views.reload') {
+          seatControl.views?.reload();
+          return { ok: true };
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.current?.ready() && seatControl.views) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        const views = seatControl.views;
+        if (!seat || !views) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (op === 'views.save') {
+          const saved = await views.save(typeof args.name === 'string' && args.name.trim() ? args.name.trim() : undefined);
+          if (!saved) throw new Error('the view was not saved (a plan keeps at most 50 views)');
+          return { view: { id: saved.id, name: saved.name, fromSeat: saved.seatId ?? null } };
+        }
+        const view = parseSavedView(args.view);
+        if (!view) throw new Error('that saved view is damaged');
+        seat.goToView(view);
+        return { view: { id: view.id, name: view.name }, ...seat.report() };
+      }
+      case 'seat.set': {
+        // Seat view in the 3D view (seat-view.ts): sit in a chair and look
+        // from it, with distances to the screens, the stage and selected items.
+        if (!scene) throw new Error('no plan is open');
+        const action = String(args.action ?? 'status');
+        const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+        if (action === 'status' || action === 'exit' || (action === 'clear' && !seatControl.current)) {
+          const open = seatControl.current;
+          if (action === 'exit') open?.exit();
+          return open ? open.report() : { mode: 'off', view3d: false };
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!seatControl.current?.ready() && Date.now() - started < 20000) await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (typeof args.distances === 'boolean') seat.setDistances(args.distances);
+        if (args.show && typeof args.show === 'object') {
+          const show = args.show as Record<string, unknown>;
+          seat.setShow({
+            ...(typeof show.screens === 'boolean' ? { screens: show.screens } : {}),
+            ...(typeof show.stage === 'boolean' ? { stage: show.stage } : {}),
+            ...(typeof show.selected === 'boolean' ? { selected: show.selected } : {}),
+          });
+        }
+        if (typeof args.ratings === 'boolean') seat.setRatings(args.ratings);
+        if (action === 'rate') seat.setRatings(true);
+        else if (action === 'worst' && !seat.sitWorst()) throw new Error('no seat could be rated: add a screen or a stage');
+        if (action === 'measure') {
+          const pair = idsOf(args.ids);
+          const pts = Array.isArray(args.points) ? (args.points as Array<{ x: number; y: number }>) : [];
+          if (pair.length === 2) {
+            if (seat.measureObjects(pair[0]!, pair[1]!) == null) throw new Error('one of those objects is not in the 3D view');
+          } else if (pts.length === 2) seat.measurePlanPoints(pts[0]!, pts[1]!);
+          else throw new Error('measure needs two object ids or two points');
+        } else if (action === 'clear') seat.clearMeasurements();
+        if (action === 'sit') {
+          const found = seat.sitBy({ id: num(args.id), number: num(args.seat), x: num(args.x), y: num(args.y) });
+          if (!found) throw new Error('no chair there: give a chair id, a seat number from 1, or a point near a chair');
+        } else if (action === 'next') seat.step(1);
+        else if (action === 'previous') seat.step(-1);
+        else if (action === 'pick') seat.enter([]);
+        if (num(args.turnRightDeg) || num(args.turnUpDeg)) seat.turn(num(args.turnRightDeg) ?? 0, num(args.turnUpDeg) ?? 0);
+        return seat.report();
+      }
       default:
         throw new Error(`the window does not know "${op}"`);
     }
@@ -10851,9 +10957,9 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    units={unitSystem}
                     warningIds={spaceWarningIds}
                     editable={doc.editable}
-                    units={unitSystem}
                     snapStep={snapStep}
                     objectSnap={objectSnap}
                     elevations={elevations3d}

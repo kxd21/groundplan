@@ -30,6 +30,7 @@ import {
   type ViewingRule,
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
+import { findSavedView, parseSavedViews } from '../format/saved-views.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
 import { readRoom } from '../renderer/src/gear3d/placement.js';
 import { showHealth } from '../renderer/src/gear3d/show-health.js';
@@ -68,6 +69,8 @@ export interface AgentHostContext {
   outputPath?(path: unknown, extension: string): string;
   writeFile?(path: string, data: string | Buffer): Promise<void>;
   printPdf?(request: Record<string, unknown>, path: string): Promise<{ fits: boolean; overBy: number; pages?: number }>;
+  /** Prints a self-contained HTML page to PDF. */
+  printHtml?(html: string, path: string): Promise<void>;
   dxf?(): { text: string; blocks?: number; inserts?: number; loose?: number };
   scheduleCsv?(): Promise<string>;
   /** Pull sheet, hang plot (CSV) or plan report (Markdown), counted against the stock the user owns. */
@@ -955,6 +958,83 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             view = await ui('view.camera', { camera: cam, turnDeg, zoom, walls3d });
           }
           return { ok: true, result: { ok: true, ...view } };
+        }
+
+        case 'seat_view': {
+          needPlan();
+          const action = String(args.action ?? 'status');
+          const ask: Record<string, unknown> = {
+            action,
+            distances: args.distances,
+            turnRightDeg: args.turnRightDeg,
+            turnUpDeg: args.turnUpDeg,
+            show: args.show,
+            ratings: args.ratings,
+          };
+          if (action === 'measure') {
+            if (Array.isArray(args.ids) && args.ids.length === 2) ask.ids = idList(args.ids);
+            else if (Array.isArray(args.points) && args.points.length === 2) {
+              const pts = args.points as Array<Record<string, unknown>>;
+              pts.forEach((pt) => requireNumbers(pt, ['xFt', 'yFt']));
+              ask.points = pts.map((pt) => at(pt.xFt, pt.yFt));
+            } else throw new Error('measure needs ids (two objects) or points (two {xFt, yFt})');
+          }
+          if (action === 'sit') {
+            if (finite(args.id)) ask.id = Number(args.id);
+            else if (finite(args.seat)) ask.seat = Number(args.seat);
+            else if (finite(args.xFt) && finite(args.yFt)) Object.assign(ask, at(args.xFt, args.yFt));
+            else throw new Error('sit needs id, seat, or xFt and yFt');
+          }
+          const seen = await ui('seat.set', ask);
+          // Distances come back in metres from the 3D view; the bridge speaks feet.
+          const measurements = Array.isArray(seen.measurements)
+            ? (seen.measurements as Array<{ label: string; metres: number }>).map((m) => ({
+                label: m.label,
+                distanceFt: Math.round((m.metres / 0.3048) * 100) / 100,
+              }))
+            : [];
+          return { ok: true, result: { ok: true, ...seen, measurements } };
+        }
+
+        case 'export_3d': {
+          needPlan();
+          if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
+          const what = String(args.what ?? '');
+          if (!['picture', 'video', 'ratings'].includes(what)) throw new Error('what must be picture, video or ratings');
+          const made = (await ui('seat.export', { what, views: args.views, holdSeconds: args.holdSeconds })) as Record<string, unknown>;
+          const ext = String(made.ext ?? 'png');
+          const path = ctx.outputPath(args.path, ext);
+          if (typeof made.html === 'string') {
+            if (!ctx.printHtml) throw new Error('printing needs the VenueDraft app');
+            await ctx.printHtml(made.html, path);
+          } else await ctx.writeFile(path, Buffer.from(String(made.base64 ?? ''), 'base64'));
+          return { ok: true, result: { ok: true, path, ...(made.views ? { views: made.views } : {}) } };
+        }
+
+        case 'list_views': {
+          needPlan();
+          const views = parseSavedViews(await ctx.invoke('plan:saved-views'));
+          return { ok: true, result: { views: views.map((v) => ({ id: v.id, name: v.name, fromSeat: v.seatId ?? null })) } };
+        }
+
+        case 'save_view': {
+          needPlan();
+          const name = typeof args.name === 'string' ? args.name : undefined;
+          return { ok: true, result: { ok: true, ...(await ui('views.save', { name })) } };
+        }
+
+        case 'go_to_view':
+        case 'delete_view': {
+          needPlan();
+          const key = String(args.name ?? args.id ?? '').trim();
+          if (!key) throw new Error('give the view name or id (list_views shows them)');
+          const views = parseSavedViews(await ctx.invoke('plan:saved-views'));
+          const view = findSavedView(views, key);
+          if (!view) throw new Error(`no saved view "${key}" (list_views shows them)`);
+          if (tool === 'go_to_view') return { ok: true, result: { ok: true, ...(await ui('views.go', { view })) } };
+          const reply = await call('plan:set-saved-views', views.filter((v) => v.id !== view.id));
+          if (reply.ok) await ui('views.reload').catch(() => undefined);
+          return finish(reply);
         }
 
         case 'set_elevation': {

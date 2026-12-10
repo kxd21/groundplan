@@ -33,6 +33,10 @@ import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
+import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
+import { SeatViewHud } from './SeatViewHud.js';
+import { MAX_SAVED_VIEWS, newViewId, nextViewName, type SavedView } from '../../format/saved-views.js';
+import { seatControl } from './seat-control.js';
 import { attachPlanEdit, toggleKey, type Hanger, type PlanEdit } from './plan3d-edit.js';
 import { snapPlanPoint } from './snap.js';
 import { Select } from './ui/Select.js';
@@ -931,6 +935,9 @@ export function Plan3DView(props: Props) {
     controls: OrbitControls;
     env: THREE.Texture;
     built: Built | null;
+    room: Room3D | null;
+    /** Seat view: sit in a chair, look around, distances (seat-view.ts). */
+    seat: SeatView;
     selection: Array<THREE.Box3Helper | THREE.Mesh | Line2>;
     request: () => void;
     fit: () => void;
@@ -940,6 +947,15 @@ export function Plan3DView(props: Props) {
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
+  const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
+  // Saved views live with the plan (its sidecar), so undo and reopen keep them.
+  const [views, setViews] = useState<SavedView[]>([]);
+  const viewsRef = useRef(views);
+  viewsRef.current = views;
+  // Seat view calls back into the latest props without re-creating the view.
+  const pinsTimer = useRef(0);
+  const liveRef = useRef({ units, onSelect, selectedIds, planScene });
+  liveRef.current = { units, onSelect, selectedIds, planScene };
 
   // Renderer, camera and controls live as long as the view.
   useEffect(() => {
@@ -994,12 +1010,14 @@ export function Plan3DView(props: Props) {
       const st = stateRef.current;
       if (!st || !st.built) return;
       drawing = true;
-      const moving = controls.update();
+      // Seated, the eye belongs to seat view and the orbit controls rest.
+      const moving = st.seat.takesControl() ? st.seat.tick() : controls.update();
       drawing = false;
-      if (updateWalls(st.built, camera, wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
+      if (updateWalls(st.built, camera, st.seat.seated ? 'up' : wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
       const t0 = performance.now();
       renderer.render(st.built.scene, camera);
       const took = performance.now() - t0;
+      st.seat.afterRender();
       if ((gesture || moving) && took > 14 && !slow && fullRatio > 1) {
         slow = true;
         renderer.setPixelRatio(1);
@@ -1081,8 +1099,8 @@ export function Plan3DView(props: Props) {
         renderer,
         request,
         built: () => stateRef.current?.built ?? null,
-        // Seat view (when present) has the pointer while you pick a seat or sit.
-        busy: () => !!(stateRef.current as { seat?: { active?: boolean } } | null)?.seat?.active,
+        // Seat view has the pointer while you pick a seat, sit, or measure.
+        busy: () => !!stateRef.current?.seat && (stateRef.current.seat.active || stateRef.current.seat.measuring),
       },
       {
         M,
@@ -1132,12 +1150,50 @@ export function Plan3DView(props: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
 
-    stateRef.current = { renderer, camera, controls, env, built: null, selection: [], request, fit, view, nudge };
+    const seat = new SeatView(
+      {
+        canvas,
+        wrap,
+        camera,
+        controls,
+        request,
+        scene: () => stateRef.current?.built?.scene ?? null,
+        pick: () => stateRef.current?.built?.pick ?? [],
+        surfaces: () => stateRef.current?.built?.walls.map((w) => w.mesh) ?? [],
+        footprints: () => stateRef.current?.built?.footprints ?? new Map(),
+        room: () => stateRef.current?.room ?? null,
+        units: () => liveRef.current.units,
+        onPins: (pins) => {
+          window.clearTimeout(pinsTimer.current);
+          pinsTimer.current = window.setTimeout(() => void window.groundplan?.setSeatPins?.(pins).catch(() => undefined), 300);
+        },
+        texts: () =>
+          liveRef.current.planScene.primitives
+            .filter((p) => p.type === 'text' && p.text && p.pts.length >= 2)
+            .map((p) => ({ x: p.pts[0]!, y: p.pts[1]!, text: p.text! })),
+        select: (id, extend) => {
+          const { onSelect: select, selectedIds: ids } = liveRef.current;
+          if (id == null) select([]);
+          else if (extend) select(ids.includes(id) ? ids.filter((s) => s !== id) : [...ids, id]);
+          else select([id]);
+        },
+      },
+      setSeatState,
+    );
+    // Measurements kept with the plan (also put back when another plan opens; see below).
+    void window.groundplan
+      ?.seatPins?.()
+      .then((pins) => {
+        if (Array.isArray(pins) && pins.length && stateRef.current?.seat === seat) seat.setPins(pins);
+      })
+      .catch(() => undefined);
+    stateRef.current = { renderer, camera, controls, env, built: null, room: null, seat, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
     if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = {
         camera,
         controls,
         request,
+        seat,
         built: () => stateRef.current?.built,
         idsAt: (x: number, y: number) => {
           const rect = canvas.getBoundingClientRect();
@@ -1153,6 +1209,7 @@ export function Plan3DView(props: Props) {
       edit.detach();
       editRef.current = null;
       detachNav();
+      seat.dispose();
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       stateRef.current?.built?.dispose();
@@ -1214,7 +1271,9 @@ export function Plan3DView(props: Props) {
     st.renderer.shadowMap.needsUpdate = true;
     st.built?.dispose();
     st.built = built;
+    st.room = room;
     st.selection = [];
+    st.seat.rebuilt();
     editRef.current?.rebuilt(planScene);
     editRef.current?.setLifts(lifts.current);
     if (firstBuild.current) {
@@ -1248,6 +1307,12 @@ export function Plan3DView(props: Props) {
     }
     st.request();
   }, [warningIds, planScene, ceiling, paper, hiddenIds]);
+  // Seated, the view is the guest's: the red warning boxes stay in the overview.
+  const seatedNow = seatState.mode === 'seated';
+  useEffect(() => {
+    for (const h of warningBoxes.current) h.visible = !seatedNow;
+    stateRef.current?.request();
+  }, [seatedNow, warningIds, planScene]);
 
   useEffect(() => {
     const st = stateRef.current;
@@ -1347,10 +1412,115 @@ export function Plan3DView(props: Props) {
     stateRef.current?.request();
   }, [wallMode]);
 
+  useEffect(() => {
+    stateRef.current?.seat.setSelection(selectedIds);
+  }, [selectedIds]);
+
+  // Read the views again whenever the plan changes: undo, redo and the AI can
+  // change them too.
+  const [viewsToken, setViewsToken] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void window.groundplan
+      ?.savedViews?.()
+      .then((list) => {
+        if (live) setViews(Array.isArray(list) ? list : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [planScene, viewsToken]);
+  useEffect(() => {
+    stateRef.current?.seat.setViews(views);
+  }, [views]);
+  // Measurements kept with the plan: put back when a plan opens here.
+  const pinsFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = planScene.title ?? '';
+    if (pinsFor.current === key) return;
+    pinsFor.current = key;
+    void window.groundplan
+      ?.seatPins?.()
+      .then((pins) => {
+        if (pinsFor.current === key && Array.isArray(pins)) stateRef.current?.seat.setPins(pins);
+      })
+      .catch(() => undefined);
+  }, [planScene]);
+  const writeViews = async (next: SavedView[]): Promise<boolean> => {
+    setViews(next);
+    try {
+      const reply = await window.groundplan?.setSavedViews?.(next);
+      if (reply?.ok && Array.isArray(reply.views)) setViews(reply.views);
+      return !!reply?.ok;
+    } catch {
+      return false;
+    }
+  };
+  const saveView = async (name?: string): Promise<SavedView | null> => {
+    const seat = stateRef.current?.seat;
+    const list = viewsRef.current;
+    if (!seat || list.length >= MAX_SAVED_VIEWS) return null;
+    const view: SavedView = { id: newViewId(), name: name?.trim() || nextViewName(list), ...seat.capturePose() };
+    return (await writeViews([...list, view])) ? view : null;
+  };
+  const planName = () => (planScene.title || 'Plan').replace(/\.[^.]+$/, '').replace(/^VD\./, '');
+  const shareFailed = (error: unknown) => {
+    const seat = stateRef.current?.seat;
+    seat?.say(error instanceof Error ? error.message : String(error));
+  };
+  const sharePicture = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      const blob = await seat.snapshot();
+      await window.groundplan?.saveSeatFile?.({ kind: 'png', suggestedName: `${planName()} 3D.png`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const shareTour = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      const { blob, ext } = await seat.recordTour(viewsRef.current);
+      await window.groundplan?.saveSeatFile?.({ kind: ext, suggestedName: `${planName()} views.${ext}`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const shareRatings = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      await window.groundplan?.saveSeatFile?.({ kind: 'pdf', suggestedName: `${planName()} seat views.pdf`, html: seat.reportHtml(planName()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const saveViewRef = useRef(saveView);
+  saveViewRef.current = saveView;
+  // The window's AI bridge reaches saved views through this.
+  useEffect(() => {
+    seatControl.views = { save: (name) => saveViewRef.current(name), reload: () => setViewsToken((t) => t + 1), list: () => viewsRef.current };
+    return () => {
+      seatControl.views = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    stateRef.current?.seat.refreshOverlay();
+  }, [units]);
+
   const down = useRef<{ x: number; y: number } | null>(null);
 
   return (
-    <div className="plan-3d" ref={wrapRef} role="application" aria-label="3D view of the plan">
+    <div
+      className={`plan-3d${seatState.mode === 'seated' ? ' is-seated' : seatState.mode === 'pick' ? ' is-picking' : ''}${seatState.measuring ? ' is-measuring' : ''}${seatState.presenting ? ' is-presenting' : ''}`}
+      ref={wrapRef}
+      role="application"
+      aria-label="3D view of the plan"
+    >
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -1381,6 +1551,8 @@ export function Plan3DView(props: Props) {
           const hit = ray.intersectObjects(st.built.pick, false)[0];
           const ids = hit?.object.userData.ids as number[] | undefined;
           const id = hit && ids ? ids[hit.instanceId ?? 0] : undefined;
+          // Picking a seat: a chair click sits in it.
+          if (st.seat.click(id, e.shiftKey || e.metaKey)) return;
           if (id == null) {
             onSelect([]);
             return;
@@ -1625,6 +1797,38 @@ export function Plan3DView(props: Props) {
           </button>
         ))}
       </div>
+      {failed ? null : (
+        <SeatViewHud
+          state={seatState}
+          act={{
+            enter: () => stateRef.current?.seat.enter(selectedIds),
+            exit: () => stateRef.current?.seat.exit(),
+            step: (dir) => stateRef.current?.seat.step(dir),
+            lookAhead: () => stateRef.current?.seat.resetLook(),
+            distances: (on) => stateRef.current?.seat.setDistances(on),
+            show: (patch) => stateRef.current?.seat.setShow(patch),
+            measuring: (on) => stateRef.current?.seat.setMeasuring(on),
+            undo: () => stateRef.current?.seat.undoMeasurement(),
+            clear: () => stateRef.current?.seat.clearMeasurements(),
+            present: () => stateRef.current?.seat.togglePresent(),
+            help: (on) => stateRef.current?.seat.toggleHelp(on),
+            ratings: (on) => stateRef.current?.seat.setRatings(on),
+            worst: () => stateRef.current?.seat.sitWorst(),
+            picture: () => void sharePicture(),
+            tour: () => void shareTour(),
+            stopTour: () => stateRef.current?.seat.stopTour(),
+            ratingsPdf: () => void shareRatings(),
+            saveView: (name) => void saveView(name),
+            goView: (id) => {
+              const view = viewsRef.current.find((v) => v.id === id);
+              if (view) stateRef.current?.seat.goToView(view);
+            },
+            renameView: (id, name) => void writeViews(viewsRef.current.map((v) => (v.id === id ? { ...v, name } : v))),
+            deleteView: (id) => void writeViews(viewsRef.current.filter((v) => v.id !== id)),
+          }}
+          views={views}
+        />
+      )}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import type {
   ReloadShapesResult,
 } from '../main/index.js';
 import type { ShowBrief as ShowBriefView } from '../format/show-brief.js';
+import type { SavedPin, SavedView } from '../format/saved-views.js';
 import type { ShowLinkState } from '../main/show-project.js';
 import type { RecoveryEntry } from '../main/recovery.js';
 import type {
@@ -940,6 +941,22 @@ const api = {
     patch: Partial<ShowBriefView>,
   ): Promise<EditReply & { brief?: ShowBriefView | null }> =>
     ipcRenderer.invoke('plan:show-brief-set', patch),
+
+  /** The plan's saved 3D views. */
+  savedViews: (): Promise<SavedView[]> => ipcRenderer.invoke('plan:saved-views'),
+
+  /** Replaces the plan's saved 3D views (one undo step). */
+  setSavedViews: (views: SavedView[]): Promise<EditReply & { views?: SavedView[] }> => ipcRenderer.invoke('plan:set-saved-views', views),
+
+  /** Saves the 3D view's picture or tour video (bytes) or seat ratings page (HTML, printed to PDF), asking where. */
+  saveSeatFile: (payload: { kind: 'png' | 'mp4' | 'webm' | 'pdf'; suggestedName: string; data?: Uint8Array; html?: string }): Promise<string | null> =>
+    ipcRenderer.invoke('export:seat-file', payload),
+
+  /** Measurements kept in the 3D view. */
+  seatPins: (): Promise<SavedPin[]> => ipcRenderer.invoke('plan:seat-pins'),
+
+  /** Remembers the 3D view's measurements with the plan (written to the sidecar now). */
+  setSeatPins: (pins: SavedPin[]): Promise<{ ok: boolean; pins?: SavedPin[]; reason?: string }> => ipcRenderer.invoke('plan:set-seat-pins', pins),
 
   /** Cable footage by type, drawn and rounded to stock lengths. */
   cableSchedule: (): Promise<{

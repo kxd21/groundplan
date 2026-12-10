@@ -220,7 +220,7 @@ import {
   VD_EXTENSION,
   vdFileName,
 } from './brand.js';
-import { printPlanToPdf, SCALES, type PrintRequest } from './print.js';
+import { printHtmlToPdf, printPlanToPdf, SCALES, type PrintRequest } from './print.js';
 import { scheduleToCsv, scheduleSummaryCsv, entryKey, type Schedule } from '../format/schedule.js';
 import { importGearPdf } from '../gear/import-pdf.js';
 import { loadGearFileWithStatus, saveGearFile, GEAR_EXTENSION } from '../gear/store.js';
@@ -348,6 +348,11 @@ import {
   planShowBrief,
   setShowBrief,
   persistShowBrief,
+  planSavedViews,
+  setSavedViews,
+  persistSavedViews,
+  planSeatPins,
+  setSeatPins,
   planCableSchedule,
   planLegend,
   planLoad,
@@ -2301,6 +2306,10 @@ const RESULT_CHANNELS = new Set([
   'plan:cable-schedule',
   'plan:show-brief',
   'plan:show-brief-set',
+  'plan:saved-views',
+  'plan:set-saved-views',
+  'plan:seat-pins',
+  'plan:set-seat-pins',
   'plan:led-wall',
   'versions:list',
   'versions:save',
@@ -2419,7 +2428,8 @@ function agentUiRequest(op: string, args: Record<string, unknown>): Promise<unkn
     const timer = setTimeout(() => {
       agentUiWaits.delete(id);
       reject(new Error('the window did not answer in time'));
-    }, 20_000);
+      // A tour video plays through every saved view in real time.
+    }, op === 'seat.export' ? 10 * 60_000 : 20_000);
     agentUiWaits.set(id, (reply) => {
       clearTimeout(timer);
       agentUiWaits.delete(id);
@@ -2515,6 +2525,10 @@ const agentToolDispatch = createAgentDispatcher({
     );
     grantPath(path);
     return fit;
+  },
+  printHtml: async (html, path) => {
+    await printHtmlToPdf(html, path);
+    grantPath(path);
   },
   dxf: () => {
     if (!session) throw new Error('no plan is open');
@@ -8026,6 +8040,31 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     return { ...reply, brief };
   });
 
+  /* ── Saved 3D views ───────────────────────────────────────────────────── */
+
+  handle('plan:saved-views', () => (session ? planSavedViews() : []));
+
+  handle('plan:set-saved-views', async (_event, views: unknown) => {
+    if (!session) return { ok: false, reason: 'no plan is open' };
+    let next: unknown = [];
+    // Sidecar-only, but through applyEdit so Save view and Delete take an undo step.
+    const reply = applyEdit(
+      (s) => {
+        const result = setSavedViews(s, views, unitSystem());
+        next = result.views ?? [];
+        return { ok: true, text: 'Views updated' };
+      },
+      { sidecarOnly: true },
+    );
+    if (reply.ok) await persistSavedViews(session);
+    return { ...reply, views: next };
+  });
+
+  handle('plan:seat-pins', () => (session ? planSeatPins() : []));
+  handle('plan:set-seat-pins', async (_event, pins: unknown) =>
+    session ? { ok: true, pins: await setSeatPins(session, pins, unitSystem()) } : { ok: false, reason: 'no plan is open' },
+  );
+
   handle('plan:cable-schedule', () => (session ? planCableSchedule(session) : null));
 
   handle('plan:load-summary', () => {
@@ -10021,6 +10060,36 @@ function seedSeatingTemplate(
     });
     return grantPath(result.filePath);
   });
+
+  /* The 3D view's picture, tour video and seat ratings page (seat view). */
+  handle(
+    'export:seat-file',
+    async (_event, payload: { kind: 'png' | 'mp4' | 'webm' | 'pdf'; suggestedName: string; data?: Uint8Array; html?: string }) => {
+      const kinds = {
+        png: { title: 'Save picture', name: 'PNG image' },
+        mp4: { title: 'Save video', name: 'MP4 video' },
+        webm: { title: 'Save video', name: 'WebM video' },
+        pdf: { title: 'Save seat ratings', name: 'PDF' },
+      } as const;
+      const kind = kinds[payload?.kind];
+      if (!kind || typeof payload.suggestedName !== 'string') throw new Error('invalid export');
+      if (payload.kind === 'pdf' ? typeof payload.html !== 'string' || payload.html.length > 50 * 1024 * 1024 : !(payload.data instanceof Uint8Array) || payload.data.byteLength > 500 * 1024 * 1024) {
+        throw new Error('invalid or oversized export');
+      }
+      const result = await dialog.showSaveDialog({
+        title: kind.title,
+        defaultPath: payload.suggestedName,
+        filters: [{ name: kind.name, extensions: [payload.kind] }],
+      });
+      if (result.canceled || !result.filePath) return null;
+      if (payload.kind === 'pdf') await printHtmlToPdf(payload.html!, result.filePath);
+      else
+        await atomicWriteFile(result.filePath, Buffer.from(payload.data!), {
+          backupPath: existsSync(result.filePath) ? `${result.filePath}.bak` : undefined,
+        });
+      return grantPath(result.filePath);
+    },
+  );
 
   handle('schedule:build', async (): Promise<Schedule | null> => {
     if (!session) return null;

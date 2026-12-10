@@ -790,6 +790,90 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'seat_view',
+    description:
+      'Seat view, for showing a client what a guest sees: the 3D view opens and the camera sits in a chair at seated ' +
+      'eye height, turned to the stage. action "sit" takes a chair id (from get_plan), a seat number (1 = front row, ' +
+      'left as the audience sees it) or xFt/yFt (the nearest chair). "next"/"previous" step seat by seat, row by row. ' +
+      '"pick" asks the user to click a chair, "exit" goes back to the overview, "status" reports without changing ' +
+      'anything. "measure" pins a red measurement on screen between two objects (ids: the clear gap) or two points ' +
+      '(points: [{xFt, yFt}, {xFt, yFt}]); "clear" removes them. Good for answering "how far is it from here to ' +
+      'there?" in a meeting. distances: true draws and returns the distances from the seat to each screen (eye to ' +
+      'the middle of the picture), to the stage edge and to any selected objects; outside seat view, the clear gaps ' +
+      'between the selected objects in turn. show picks which of those. turnRightDeg/turnUpDeg turn the eye. "rate" ' +
+      'colors every chair good/fair/poor by its view of the screens (distance in picture heights, angle off the screen, ' +
+      'gear in the way; with no screens, the stage) and returns the counts, the current seat\'s rating and the worst ' +
+      'seats with reasons; "worst" sits in the worst one. ratings: false turns the colors off.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status', 'measure', 'clear', 'rate', 'worst'] },
+        ratings: { type: 'boolean', description: 'Turn seat ratings on or off' },
+        ids: { type: 'array', items: { type: 'number' }, description: 'measure: two object ids' },
+        points: {
+          type: 'array',
+          items: { type: 'object', properties: { xFt: { type: 'number' }, yFt: { type: 'number' } } },
+          description: 'measure: two points, feet from the top-left of the room',
+        },
+        show: {
+          type: 'object',
+          description: 'Which distances the distances toggle draws',
+          properties: { screens: { type: 'boolean' }, stage: { type: 'boolean' }, selected: { type: 'boolean' } },
+        },
+        id: num('Chair id to sit in'),
+        seat: num('Seat number, from 1, in seat order'),
+        xFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),
+        yFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),
+        distances: { type: 'boolean', description: 'Show distances (and return them)' },
+        turnRightDeg: num('Turn the eye right (negative: left), degrees'),
+        turnUpDeg: num('Tilt the eye up (negative: down), degrees'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'export_3d',
+    description:
+      'Write a client handout from the 3D view, without any dialog. what: "picture" (PNG of the 3D view as it is now, ' +
+      'measurements included), "video" (MP4, or WebM where MP4 is not available, gliding through saved views; views ' +
+      'names them, default all; holdSeconds per view, default 2.5), or "ratings" (PDF: a top-down seat map in green, ' +
+      'amber and red with the seats to check and why). path is the full file path; ask the user where if they did not say.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        what: { type: 'string', enum: ['picture', 'video', 'ratings'] },
+        path: { type: 'string' },
+        views: { type: 'array', items: { type: 'string' }, description: 'video: saved view names or ids, in order' },
+        holdSeconds: num('video: seconds to hold on each view'),
+      },
+      required: ['what', 'path'],
+    },
+  },
+  {
+    name: 'list_views',
+    description:
+      'Saved 3D views kept with the plan (named camera angles such as "From FOH" or "CEO table"), in order. fromSeat is ' +
+      'the chair id when the view was saved sitting in a chair.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'save_view',
+    description:
+      'Save what the 3D view shows now as a named view (it opens 3D if needed). Sit first with seat_view to save the ' +
+      'view from a chair. Undo removes it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Name, e.g. "From FOH"; default "View N"' } } },
+  },
+  {
+    name: 'go_to_view',
+    description: 'Fly the 3D view to a saved view, by name or id (it opens 3D if needed). A view from a chair sits in it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, id: { type: 'string' } } },
+  },
+  {
+    name: 'delete_view',
+    description: 'Delete a saved view, by name or id. Undo brings it back.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, id: { type: 'string' } } },
+  },
+  {
     name: 'group_objects',
     description: 'Group objects so they move, turn and copy together (like ⌘G). Returns the group in changes.',
     inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
