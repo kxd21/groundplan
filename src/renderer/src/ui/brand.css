@@ -90,6 +90,14 @@
   opacity: 1;
 }
 
+/* Old title bar rules size every svg in .brand to 22 px, which blew the mark
+   up past its 18 px tile and cropped it. The mark always fills 72% of its
+   tile, whatever the surrounding rules say. */
+:is(.app, :root)[data-theme]:not(#vd) .vd-tile > svg {
+  width: 72%;
+  height: 72%;
+}
+
 /* ---- Ask AI sparkle ----------------------------------------------------- */
 
 :is(.app, :root)[data-theme]:not(#vd) .titlebar-sparkle {
