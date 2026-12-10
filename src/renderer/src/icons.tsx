@@ -354,17 +354,17 @@ export function Mark({ size = 18, className }: IconProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={big ? 0.6 : 1}
+      strokeWidth={big ? 0.6 : 1.1}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
       aria-hidden
       focusable={false}
     >
-      <path d="M2.5 2.59h11M2.5 2.04V3.14M13.5 2.04V3.14" />
-      <rect x="2.5" y="4.2" width="11" height="10.24" rx="0.5" />
       {big ? (
         <>
+          <path d="M2.5 2.59h11M2.5 2.04V3.14M13.5 2.04V3.14" />
+          <rect x="2.5" y="4.2" width="11" height="10.24" rx="0.5" />
           <path d="M4.83 5.6H11.17" />
           {MARK_LIGHTS.map((x) => (
             <circle key={x} cx={x} cy="5.6" r="0.32" fill="currentColor" />
@@ -376,9 +376,17 @@ export function Mark({ size = 18, className }: IconProps) {
           ))}
         </>
       ) : (
+        // Small sizes (title bar, Home, lists): bigger shapes and wider gaps
+        // so the room, stage and table still read at 18 px.
         <>
-          <rect x="5.46" y="5.89" width="5.08" height="1.48" rx="0.3" />
-          <circle cx="8" cy="11.18" r="1.69" />
+          <path d="M1.75 1.7h12.5M1.75 0.9v1.6M14.25 0.9v1.6" />
+          <rect x="1.75" y="4" width="12.5" height="10.6" rx="1" />
+          <rect x="4.9" y="5.7" width="6.2" height="1.7" rx="0.5" fill="currentColor" stroke="none" />
+          <circle cx="8" cy="10.9" r="1.75" />
+          <circle cx="5.65" cy="8.55" r="0.62" fill="currentColor" stroke="none" />
+          <circle cx="10.35" cy="8.55" r="0.62" fill="currentColor" stroke="none" />
+          <circle cx="5.65" cy="13.25" r="0.62" fill="currentColor" stroke="none" />
+          <circle cx="10.35" cy="13.25" r="0.62" fill="currentColor" stroke="none" />
         </>
       )}
     </svg>
@@ -398,7 +406,7 @@ export function BrandTile({ size = 24, className }: IconProps) {
       style={{ width: size, height: size, borderRadius: Math.round(size * 0.225) }}
       aria-hidden
     >
-      <Mark size={Math.round(size * 0.72)} />
+      <Mark size={Math.round(size * 0.8)} />
     </span>
   );
 }
