@@ -96,7 +96,7 @@ for (const path of sample) {
     if (run.sectionIds.length === 1) problems.loneDrape.push(`${file}: ${run.sectionNames[0]}`);
   }
   // Chairs: is the nearest table in front of the chair?
-  const tables = room.items.filter((it) => it.kind.startsWith('table') || it.kind === 'desk');
+  const tables = room.items.filter((it) => (it.kind.startsWith('table') || it.kind === 'desk') && !/\bcart\b|\bhigh\s*boy|\bcocktail\b/i.test(it.name) && Math.max(it.w, it.d) >= 400);
   for (const c of room.items.filter((it) => it.kind === 'chair')) {
     chairs++;
     let best: Item3D | null = null;

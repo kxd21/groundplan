@@ -24,10 +24,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import type { Scene } from '../../format/scene.js';
 import { UNITS_PER_INCH } from '../../format/units.js';
-import { LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
+import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
-import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, trussSize } from './gear3d/recipes.js';
+import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -316,6 +316,25 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     for (const l of lifts) {
       if (l.id !== it.id && insideRect(l, it.x, it.y)) onLift.set(it.id, liftTop(l.name, trim));
     }
+  }
+  // Ground stacks (Prince, Dec 10): subs drawn over subs stack up, and a
+  // speaker drawn over a sub sits on top of the stack instead of a tripod.
+  const subs = visible.filter((it) => it.kind === 'subwoofer' && !onLift.has(it.id)).sort((a, b) => a.id - b.id);
+  const subTop = new Map<number, number>();
+  for (const sb of subs) {
+    let base = 0;
+    for (const lower of subs) {
+      if (lower === sb) break;
+      if (insideRect(lower, sb.x, sb.y)) base = Math.max(base, subTop.get(lower.id)!);
+    }
+    if (base > 0) onLift.set(sb.id, base);
+    subTop.set(sb.id, base + subwooferHeight(sb.w * M));
+  }
+  for (const it of visible) {
+    if (it.kind !== 'speaker' || onLift.has(it.id) || flown.has(it.id) || LINE_ARRAY.test(it.name) || COLUMN_SPEAKER.test(it.name)) continue;
+    let top = 0;
+    for (const sb of subs) if (insideRect(sb, it.x, it.y)) top = Math.max(top, subTop.get(sb.id)!);
+    if (top > 0) onLift.set(it.id, top);
   }
   // A flown array hangs from the arm's tip, in front of the mast, and the
   // lift turns so its arm points the way the array faces.

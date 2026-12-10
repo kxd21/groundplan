@@ -15,6 +15,7 @@ import { chainDrape, mergeCollinear, minAreaRect, readRoom, throwRatio } from '.
 import { buildGear, drapeSection, drapeScreen, gearKind, liftTop } from '../src/renderer/src/gear3d/recipes.js';
 import { drapeHeight, elevationProfile, materialLiftTop } from '../src/renderer/src/elevation-profiles.js';
 import { gearSize } from '../src/format/place.js';
+import { findDuplicateItems, fixedCopyName } from '../src/format/fix-show.js';
 
 const IN = 10;
 const FT = 12 * IN;
@@ -510,6 +511,9 @@ assert.equal(throwRatio('Projector'), 1.5);
     ["Tripod 8'x8'", 'screen'],
     ["Oval 6'x5'", 'table-round'],
     ['Genie Lift', 'lift'],
+    ["4' x 4'", 'riser'],
+    ["3' x 3' (P)", 'riser'],
+    ['6\' x 30"', 'table-rect'],
     ["P&D 12'", 'drape'],
     ["P&amp;D 12'", 'drape'],
   ];
@@ -535,6 +539,23 @@ assert.equal(throwRatio('Projector'), 1.5);
   buildGear(k, { name: 'Kiva II x8', w: 0.53, d: 0.33, mounted: true, mountTop: 15 * 0.3048 });
   const b = k.build().box;
   assert.ok(b.max.y <= 15 * 0.3048 && b.min.y >= 0.8, `flown from the arm (${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)})`);
+}
+
+// Fix this show: an item drawn twice on the same spot is found; the copy keeps its folder.
+{
+  const sq = (id: number, owner: string, x: number, y: number, w = 180) =>
+    ({ id, nodeId: id, selectId: id, type: 'polygon', pts: [x, y, x + w, y, x + w, y + w, x, y + w], color: 0, cls: 'RVShape', layer: 'furniture', discipline: 'Staging', owner }) as ScenePrimitive;
+  const scene: Scene = {
+    primitives: [sq(1, 'Standard 18"x18"', 0, 0), sq(2, 'Standard 18"x18"', 2, 1), sq(3, 'Standard 18"x18"', 400, 0), sq(4, 'Round 72"', 0, 0)],
+    extent: { minX: 0, minY: 0, maxX: 600, maxY: 600 },
+    roomExtent: { minX: 0, minY: 0, maxX: 600, maxY: 600 },
+    counts: {},
+    inventory: [],
+  };
+  const fixes = findDuplicateItems(scene);
+  assert.deepEqual(fixes.map((f) => [f.id, f.keeps]), [[2, 1]]);
+  assert.equal(fixedCopyName('/a/b/Show.rv4'), '/a/b/Show (fixed).rv4');
+  assert.equal(fixedCopyName('/a/b.c/VD.Show.vd'), '/a/b.c/VD.Show (fixed).vd');
 }
 
 console.log('gear3d tests passed');

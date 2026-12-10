@@ -284,6 +284,9 @@ export function elevationCategory(name: string): Category {
   // "P&D 12'" (pipe and drape), as Scott's plans name it; RV text can carry "&amp;".
   if (/\bp\s*(&|&amp;|and|n)\s*d\b|\bpipe\s*(&|&amp;|and|n)\s*drape/i.test(name)) return 'drape';
   if (/\bstage\b|\briser\b|\bdeck\b|\bplatform\b/i.test(name)) return 'riser';
+  // Scott's bare "4' x 4'" and "3' x 3'" (and "(P)") are stage decks (Prince, Dec 10).
+  const deck = /^\s*(\d+(?:\.\d+)?)\s*['’]\s*x\s*(\d+(?:\.\d+)?)\s*['’]\s*(?:\(p\))?\s*$/i.exec(name);
+  if (deck && Number(deck[1]) <= 8 && Number(deck[2]) <= 8) return 'riser';
   if (/projector|\bbarco\b|\bchristie\b|\bpanasonic pt|\bepson\b|\blumens?\b|\bdlp\b|\bsanyo\b|\beiki\b|\bplc-/i.test(name)) return 'projector';
   // Old Room Viewer lighting names.
   if (/cyberlight|\bvl\s?\d|\bmac\s?\d{3}/i.test(name)) return 'moving-light';
