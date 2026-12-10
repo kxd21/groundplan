@@ -21909,3 +21909,33 @@ svg.add-item-preview {
 .settings-nav-group { margin-top: 10px; }
 .settings-result.is-shown { border-color: transparent; }
 .settings-result.is-shown strong { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Sections drawn by their own component (AI assistants, Stream Deck and
+   Loupedeck) sit flat in the section like the rest: no second box, and no
+   second title, since the section heading already names them. */
+.settings-embedded > .settings-card,
+.settings-embedded > .settings-card.ai-card,
+.app[data-theme='dark'] .settings-embedded > .settings-card,
+.app[data-theme='dark'] .settings-embedded > .settings-card.ai-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.settings-embedded > .settings-card > .settings-card-title,
+.settings-embedded > .settings-card > .ai-card-head {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.settings-embedded .control-surface-block + .control-surface-block {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line, #e2e2e2);
+}
+.settings-embedded .control-surface-block > strong { font-size: 13.5px; }

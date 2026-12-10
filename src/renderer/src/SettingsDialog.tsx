@@ -900,7 +900,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
         );
       case 'ai':
         return (
-          <div data-setting-id="ai-assistants">
+          <div data-setting-id="ai-assistants" className="settings-embedded">
             <AiAssistantSettings
               enabled={settings.assistants?.allowLocalAgents === true}
               onChange={(allowLocalAgents) => void patch({ assistants: { allowLocalAgents } })}
@@ -909,7 +909,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
         );
       case 'controls':
         return (
-          <div data-setting-id="control-surfaces">
+          <div data-setting-id="control-surfaces" className="settings-embedded">
             <ControlSurfaceSettings />
           </div>
         );
