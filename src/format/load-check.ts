@@ -279,6 +279,21 @@ export function publishedWeightLb(
 ): number | undefined {
   const n = item.name;
   const lower = n.toLowerCase();
+  // Corner blocks: Global Truss F34 corner box 5.6 kg; DuraTruss GP 20.5 6-way block 35 lb.
+  if (/truss/.test(lower) && /\b(corner|block)\b/.test(lower) && !/\b(base|tower|tree|lift)\b/.test(lower)) {
+    if (/\b20(\.5)?\s*("|in|inch)/i.test(n) || /\bgp\s*20/i.test(n)) return 35;
+    if (/\bf34\b|\b12\s*("|in|inch)/i.test(n)) return 12.3;
+    return undefined;
+  }
+  // Velour drape: 16 oz per linear yard on 54 in goods, so 1 lb per 13.5 sq ft, hung flat.
+  if (/velour/i.test(n)) {
+    const size = /(\d+)'\s*(?:(\d+)")?\s*H\s*x\s*(\d+)'\s*(?:(\d+)")?\s*W/i.exec(n);
+    if (size) {
+      const h = Number(size[1]) + Number(size[2] ?? 0) / 12;
+      const w = Number(size[3]) + Number(size[4] ?? 0) / 12;
+      return Math.round(((h * w) / 13.5) * 10) / 10;
+    }
+  }
   if (/truss/.test(lower) && !/\b(corner|block|base|tower|tree|plate|lift)\b/.test(lower)) {
     const rate = TRUSS_LB_PER_FT.find(([re]) => re.test(n))?.[1];
     if (!rate) return undefined;

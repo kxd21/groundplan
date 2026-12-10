@@ -98,7 +98,6 @@ const w20 = weightOf(box('20.5" Box Truss 10 ft', 'truss', 0, 0, 10, 2, 0, 2));
 check('a 10 ft 20.5" box truss weighs 88 lb from the sheet', w20.weightLb === 88 && !w20.estimated, w20);
 check('a 10 ft 12" box truss weighs 42 lb', publishedWeightLb(box('12" Box Truss 10 ft', 'truss', 0, 0, 10, 1, 0, 1)) === 42);
 check('a 10 ft 12" circle truss is weighed by its arc', publishedWeightLb(box('12" Circle Truss 10 ft Full Circle', 'truss', 0, 0, 10, 10, 0, 1)) === 132);
-check('a corner block has no per-foot weight', publishedWeightLb(box('12" Box Truss Corner Block 2-Way Corner', 'truss', 0, 0, 1, 1, 0, 1)) === undefined);
 check('a 7\'8" x 13\'8" Fast-Fold kit weighs 94 lb', publishedWeightLb(box('Fastfold 16:9 7\'8" x 13\'8"', 'screen', 0, 0, 14, 1, 0, 9)) === 94);
 check('a plain truss name keeps the typical estimate', weightOf(box('Truss 10\'', 'truss', 0, 0, 10, 1, 0, 1)).estimated);
 
@@ -107,6 +106,10 @@ report = spatialCheck([box('Chair', 'chair', 0, 0, 1.7, 1.9, 0, 3), box('Chair',
 check('banquet chairs that tuck together are not a clash', report.conflicts.length === 0, report.conflicts);
 report = spatialCheck([box('L-Acoustics K2', 'speaker', 0, 0, 4.4, 1.7, 10, 12), box('L-Acoustics K2', 'speaker', 0, 0, 4.4, 1.7, 11, 13)]);
 check('boxes of one line array are not a clash', report.conflicts.length === 0, report.conflicts);
+
+check('a 12" box corner block weighs 12.3 lb (F34 corner box)', publishedWeightLb(box('12" Box Truss Corner Block 2-Way Corner', 'truss', 0, 0, 1, 1, 0, 1)) === 12.3);
+check('a 20.5" corner block weighs 35 lb', publishedWeightLb(box('20.5" Box Truss Corner Block 6-Way Block', 'truss', 0, 0, 2, 2, 0, 2)) === 35);
+check('a 16 x 14\'6" velour panel weighs about 17 lb', publishedWeightLb(box('Velour Drape 16\'H x 14\'6"W', 'drape', 0, 0, 14.5, 0.2, 0, 16)) === 17.2);
 
 console.log(`\nload check: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

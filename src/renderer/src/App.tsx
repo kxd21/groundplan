@@ -5898,6 +5898,7 @@ export function App() {
       window.clearTimeout(timer);
     };
   }, [doc]);
+  const spaceWarningIds = useMemo(() => [...new Set(spaceWarnings.flatMap((w) => w.ids))], [spaceWarnings]);
   useEffect(() => {
     if (!spaceWarnings.length) setSpaceWarningsOpen(false);
   }, [spaceWarnings.length]);
@@ -7720,6 +7721,9 @@ export function App() {
       case 'inventory.reload':
         inventoryChanged();
         return { reloaded: true };
+      case 'gear.set':
+        if (args.gear && typeof args.gear === 'object') setGear(args.gear as typeof gear);
+        return { set: true };
       case 'folders.reload':
         refreshPlanFolders();
         return { reloaded: true };
@@ -10674,6 +10678,7 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    warningIds={spaceWarningIds}
                   />
                 </Suspense>
               ) : planView !== 'top' && doc ? (
@@ -10827,6 +10832,7 @@ export function App() {
               }}
               onStackCycle={(message) => showStatus(message, 2800)}
               placeOnParentId={placeOnParentId}
+              warningIds={spaceWarningIds}
               placeOnLabel={placeOnParentName}
               stackSet={stackSet}
               showStackPeek={showStackPeek}

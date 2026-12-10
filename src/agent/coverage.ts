@@ -40,6 +40,8 @@ export const AI_FEATURES: readonly string[] = [
   'Plan versions: save, restore, rename and delete snapshots (plan_versions).',
   'Layout kits: apply a saved room setup or save this one (layout_kits).',
   'Fix old Room Viewer shows: remove items drawn twice on one spot (fix_show).',
+  'Gear list document: departments, packages, prep ticks, compare with the plan, CSV (gear_list).',
+  'Stacks and stairs that move together (stacks); schedule row fields (schedule_field).',
   'Plan folders on the Plans page (plan_folders).',
   'Gear inventory edits: add, rename, resize, set quantity owned, duplicate, remove (edit_gear).',
   'Settings: units, snapping, print title block, default colors (get_settings / set_settings).',
@@ -169,6 +171,7 @@ export const COMMAND_BRIDGE: Readonly<Record<string, string>> = {
 export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
   'reached another way (a tool does this through another handler or the host)': [
     'command:list', // run_command list
+    'gear:export-csv', // gear_list export-csv writes the CSV itself (toCsv), no dialog
     'plan:fix-show', // fix_show finds and removes the doubles; save_plan writes the copy without a dialog
     'plan:space-warnings', // check_space (same check, with detail)
     'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
@@ -266,9 +269,6 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'app:update-from-usb',
   ],
   'not yet for AI (open gaps: add a tool when one is asked for)': [
-    'edit:attach-stack',
-    'edit:detach-stack',
-    'edit:attach-stairs',
     'edit:scale-to-dimension',
     'plan:background-set',
     'plan:export-layout-recipe',
@@ -279,20 +279,11 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'plan:save-bank-preset',
     'plan:delete-bank-preset',
     'schedule:key',
-    'schedule:set-field',
     'show:link-current',
-    'gear:new',
     'gear:open',
     'gear:open-path',
-    'gear:save',
-    'gear:add',
-    'gear:add-department',
-    'gear:update',
-    'gear:duplicate',
     'gear:import',
     'gear:import-path',
-    'gear:export-csv',
-    'gear:reconcile',
     'gear:restore-last',
     'inventory:add-traced',
     'inventory:restore-last',

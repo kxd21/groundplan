@@ -44,6 +44,8 @@ interface Props {
   onSelect: (ids: number[]) => void;
   /** Hidden layers' items are left out. */
   hiddenIds?: ReadonlySet<number>;
+  /** Items with an overload or a clash: drawn with a red box. */
+  warningIds?: number[];
 }
 
 interface Built {
@@ -587,7 +589,8 @@ function addLights(scene: THREE.Scene, bounds: THREE.Box3): void {
   scene.add(hemi, sun, sun.target, fill);
 }
 
-export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds }: Props) {
+export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds, warningIds }: Props) {
+  const warningBoxes = useRef<THREE.Box3Helper[]>([]);
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [wallMode, setWallMode] = useState<WallMode>('auto');
@@ -816,6 +819,29 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
   }, [planScene, ceiling, paper, hiddenIds]);
 
   // Selection: a thin accent box around each selected item.
+  // Warnings: a red box round each item that is overloaded or runs into another.
+  useEffect(() => {
+    const st = stateRef.current;
+    for (const h of warningBoxes.current) {
+      h.removeFromParent();
+      h.geometry.dispose();
+      (h.material as THREE.Material).dispose();
+    }
+    warningBoxes.current = [];
+    if (!st?.built) return;
+    for (const id of warningIds ?? []) {
+      const box = st.built.footprints.get(id);
+      if (!box) continue;
+      const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.06), new THREE.Color('#ff3b30'));
+      (helper.material as THREE.LineBasicMaterial).depthTest = false;
+      helper.renderOrder = 9;
+      st.built.scene.add(helper);
+      helper.updateMatrixWorld(true);
+      warningBoxes.current.push(helper);
+    }
+    st.request();
+  }, [warningIds, planScene, ceiling, paper, hiddenIds]);
+
   useEffect(() => {
     const st = stateRef.current;
     if (!st?.built) return;

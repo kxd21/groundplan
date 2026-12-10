@@ -30,6 +30,9 @@ import {
 import { PROJECTORS } from '../format/projector-lenses.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
 import { findDuplicateItems } from '../format/fix-show.js';
+import { SCHEDULE_FIELDS } from '../format/schedule.js';
+import { buildStableSchedule } from './schedule-metadata.js';
+import { toCsv, type GearItem, type GearList } from '../gear/model.js';
 import { releasesUpTo } from '../update/changelog.js';
 import { AI_FEATURES } from '../agent/coverage.js';
 import { placedItems } from './plan-model.js';
@@ -68,6 +71,8 @@ export interface AgentHostContext {
   savePlanAs?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; cancelled?: boolean }>;
   commands?(): Array<{ id: string; title: string; section?: string }>;
   runCommand?(id: string): Promise<{ ok: boolean; reason?: string }>;
+  /** The open gear list document (Gear tab), or null. */
+  gearState?(): { path?: string; dirty: boolean; lists: GearList[] } | null;
   /** Objects that travel with this one (stage and its stairs, stacks). */
   linked?(id: number): number[];
 }
@@ -1016,6 +1021,126 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return finish(await call('edit:batch', 'delete', fixes.map((f) => f.id)), { removed: fixes });
         }
 
+        case 'gear_list': {
+          const state = () => ctx.gearState?.() ?? null;
+          const summary = (gear: ReturnType<typeof state>) => {
+            if (!gear) return { open: false, note: 'no gear list is open; action "new" starts one' };
+            const rows = (items: GearItem[]): unknown[] =>
+              items.map((item) => ({
+                id: item.id,
+                quantity: item.quantity,
+                description: item.description,
+                checked: item.checked || undefined,
+                note: item.note || undefined,
+                package: item.children.length ? rows(item.children) : undefined,
+              }));
+            return {
+              open: true,
+              path: gear.path,
+              unsaved: gear.dirty,
+              lists: gear.lists.map((list, listIndex) => ({
+                listIndex,
+                title: list.title,
+                departments: list.departments.map((d) => ({ id: d.id, name: d.name, items: rows(d.items) })),
+              })),
+            };
+          };
+          const listIndex = finite(args.listIndex) ? Math.max(0, Math.floor(args.listIndex)) : 0;
+          const show = async (reply: { ok?: boolean; reason?: string; gear?: unknown; createdId?: string } | null) => {
+            if (!reply) return { ok: false, reason: 'the user cancelled' } as BridgeCallReply;
+            if (reply.ok === false) return { ok: false, reason: reply.reason ?? 'refused' } as BridgeCallReply;
+            const gear = (reply.gear ?? reply) as unknown;
+            await ctx.ui?.('gear.set', { gear }).catch(() => undefined);
+            return { ok: true, result: { ok: true, createdId: reply.createdId, ...summary(state()) } } as BridgeCallReply;
+          };
+          switch (args.action) {
+            case 'status':
+              return { ok: true, result: summary(state()) };
+            case 'new':
+              return show((await ctx.invoke('gear:new')) as never);
+            case 'add-department':
+              if (typeof args.name !== 'string' || !args.name.trim()) throw new Error('name is required');
+              return show((await ctx.invoke('gear:add-department', listIndex, args.name)) as never);
+            case 'add': {
+              const gear = state();
+              const list = gear?.lists[listIndex];
+              if (!list) throw new Error('no gear list is open; action "new" starts one');
+              const wanted = typeof args.department === 'string' ? args.department.trim().toLowerCase() : '';
+              const dept = list.departments.find((d) => d.id === args.department || d.name.toLowerCase() === wanted) ?? (!wanted ? list.departments[0] : undefined);
+              if (!dept) throw new Error(`no department "${String(args.department)}"; add it with action "add-department"`);
+              if (typeof args.description !== 'string' || !args.description.trim()) throw new Error('description is required');
+              const qty = finite(args.quantity) ? Math.max(0, Math.floor(args.quantity)) : 1;
+              const parent = typeof args.parentId === 'string' && args.parentId ? args.parentId : null;
+              return show((await ctx.invoke('gear:add', listIndex, dept.id, parent, args.description, qty)) as never);
+            }
+            case 'update': {
+              if (typeof args.itemId !== 'string' || !args.itemId) throw new Error('itemId is required: call status first');
+              const patch: Record<string, unknown> = {};
+              if (finite(args.quantity)) patch.quantity = Math.max(0, Math.floor(args.quantity));
+              if (typeof args.description === 'string') patch.description = args.description;
+              if (typeof args.checked === 'boolean') patch.checked = args.checked;
+              if (args.remove === true) patch.remove = true;
+              if (!Object.keys(patch).length) throw new Error('give quantity, description, checked or remove');
+              return show((await ctx.invoke('gear:update', listIndex, args.itemId, patch)) as never);
+            }
+            case 'duplicate':
+              if (typeof args.itemId !== 'string' || !args.itemId) throw new Error('itemId is required');
+              return show((await ctx.invoke('gear:duplicate', listIndex, args.itemId)) as never);
+            case 'compare':
+              needPlan();
+              return { ok: true, result: { report: (await ctx.invoke('gear:reconcile', listIndex)) ?? null } };
+            case 'save': {
+              const reply = (await ctx.invoke('gear:save', false)) as { ok?: boolean; reason?: string; path?: string; cancelled?: boolean } | null;
+              if (!reply || reply.cancelled) return { ok: false, reason: 'the user cancelled' };
+              return reply.ok === false ? { ok: false, reason: reply.reason ?? 'refused' } : { ok: true, result: { ok: true, path: reply.path } };
+            }
+            case 'export-csv': {
+              const list = state()?.lists[listIndex];
+              if (!list) throw new Error('no gear list is open');
+              if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
+              const path = ctx.outputPath(args.path, 'csv');
+              await ctx.writeFile(path, toCsv(list));
+              return { ok: true, result: { ok: true, path } };
+            }
+            default:
+              throw new Error('action must be status, new, add-department, add, update, duplicate, compare, save or export-csv');
+          }
+        }
+
+        case 'stacks': {
+          needPlan();
+          if (args.action === 'attach' || args.action === 'attach-stairs') {
+            if (!finite(args.parentId) || !finite(args.childId)) throw new Error('parentId and childId are object ids from get_plan');
+            const channel = args.action === 'attach' ? 'edit:attach-stack' : 'edit:attach-stairs';
+            return finish(await call(channel, args.parentId, args.childId));
+          }
+          if (args.action === 'detach') return finish(await call('edit:detach-stack', idList(args.ids)));
+          throw new Error('action must be attach, attach-stairs or detach');
+        }
+
+        case 'schedule_field': {
+          needPlan();
+          if (!finite(args.id)) throw new Error('id is an object id from get_plan');
+          if (typeof args.field !== 'string' || !args.field.trim()) throw new Error('field is required, e.g. "purpose", "channel"');
+          const session = needPlan();
+          const field = args.field.trim().toLowerCase();
+          if (!(SCHEDULE_FIELDS as readonly string[]).includes(field)) {
+            throw new Error(`field must be one of ${SCHEDULE_FIELDS.join(', ')}`);
+          }
+          const item = placedItems(session.loaded.document).find((p) => p.nodeId === args.id);
+          if (!item) return { ok: false, reason: 'not a placed item: labels, walls and lines have no schedule row' };
+          // Schedule rows have their own ids; find this one by name and spot (and which copy, if stacked).
+          const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
+          const rows = schedule.groups
+            .flatMap((group) => group.entries)
+            .filter((entry) => entry.name === item.name && entry.x === item.x && entry.y === item.y);
+          const copy = Number(/#(\d+)$/.exec(item.key)?.[1] ?? 1);
+          const key = rows[copy - 1]?.key ?? rows[0]?.key;
+          if (!key) return { ok: false, reason: 'that item has no schedule row yet; save the plan first' };
+          const reply = (await ctx.invoke('schedule:set-field', key, field, String(args.value ?? ''))) as EditReply;
+          return reply?.ok === false ? { ok: false, reason: reply.reason ?? 'refused' } : { ok: true, result: { ok: true } };
+        }
+
         case 'layout_kits': {
           if (args.action === 'list') {
             return { ok: true, result: { kits: (await ctx.invoke('plan:list-layout-kits')) ?? [] } };
@@ -1596,21 +1721,6 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const session = ctx.session();
           const report = session && newIds.length ? spatialCheck(spatialItems(session), new Set(newIds)) : null;
           const loadProblems = report?.loads.filter((l) => l.status !== 'ok' && l.status !== 'weights-unknown');
-          // Same name at the same spot is one placement to the plan file, so
-          // those copies share one height; say so instead of failing quietly.
-          const raisedIds = results.filter((r) => r.elevationFt != null).map((r) => r.id as number);
-          let sharedHeights: string | undefined;
-          if (raisedIds.length > 1) {
-            const keys = ((await ctx.invoke('plan:selection-elevations', raisedIds)) ?? []) as Array<{ id: number; key: string }>;
-            const seen = new Map<string, number[]>();
-            for (const row of keys) if (row.key) seen.set(row.key, [...(seen.get(row.key) ?? []), row.id]);
-            const doubled = [...seen.values()].filter((group) => group.length > 1);
-            if (doubled.length) {
-              sharedHeights =
-                `ids ${doubled.map((group) => group.join(', ')).join('; ')} have the same name at the same x/y, so they share one height. ` +
-                'Offset each by at least an inch (e.g. a line array: one object for the hang, or nudge each box) to give each its own height.';
-            }
-          }
           return {
             ok: placedCount > 0,
             reason: placedCount ? undefined : 'nothing was placed: ' + JSON.stringify(results),
@@ -1618,7 +1728,6 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               placed: placedCount,
               of: list.length,
               results,
-              sharedHeights,
               clashes: report?.conflicts.length ? report.conflicts : undefined,
               loadProblems: loadProblems?.length ? loadProblems : undefined,
             },

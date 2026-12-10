@@ -22,7 +22,7 @@
 
 import { walk, type RVDocument, type RVNode } from './rv.js';
 import type { Scene, ScenePrimitive } from './scene.js';
-import { instanceKey } from './definition.js';
+import { instanceKey, instanceKeysById } from './definition.js';
 
 /** Logical units are tenths of an inch; DXF goes out in inches. */
 const UNITS_PER_INCH = 10;
@@ -175,6 +175,7 @@ function textEntity(layer: string, x: number, y: number, height: number, value: 
 export function toDxf(doc: RVDocument, scene: Scene, options: DxfOptions = {}): DxfResult {
   const visible = options.visible;
   const isVisible = (p: ScenePrimitive): boolean => !visible || visible.has(p.discipline);
+  const keysById = instanceKeysById(doc);
   const elevLookup = (key: string): number => {
     if (!options.elevations) return 0;
     if (options.elevations instanceof Map) return options.elevations.get(key) ?? 0;
@@ -270,7 +271,7 @@ export function toDxf(doc: RVDocument, scene: Scene, options: DxfOptions = {}): 
 
     for (const placement of group) {
       consumed.add(placement.node.id);
-      const elev = elevLookup(instanceKey(placement.name, placement.x, placement.y));
+      const elev = elevLookup(keysById.get(placement.node.id) ?? instanceKey(placement.name, placement.x, placement.y));
       entities.push(
         [0, 'INSERT'],
         [8, BLOCK_LAYER],

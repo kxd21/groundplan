@@ -2453,6 +2453,7 @@ const agentToolDispatch = createAgentDispatcher({
     const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
     return scheduleToCsv(schedule, placementElevations(session));
   },
+  gearState: () => gearState(),
   paperwork: async (kind, show) => {
     if (!session) throw new Error('no plan is open');
     const owned = inventory.items

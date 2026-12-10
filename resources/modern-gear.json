@@ -2011,6 +2011,7 @@
     "manufacturer": "Generic",
     "model": "Velour drape 16'H x 14.5'W",
     "name": "Velour Drape 16'H x 14'6\"W",
+    "weightLb": 17.2,
     "category": "drape",
     "dimensions": {
       "width": 1740.0,
@@ -2027,6 +2028,7 @@
     "manufacturer": "Generic",
     "model": "Velour drape 16'H x 5'W",
     "name": "Velour Drape 16'H x 5'W",
+    "weightLb": 5.9,
     "category": "drape",
     "dimensions": {
       "width": 600,
@@ -2043,6 +2045,7 @@
     "manufacturer": "Generic",
     "model": "Velour skirt 7'H x 14'W",
     "name": "Velour Skirt Drape 7'H x 14'W",
+    "weightLb": 7.3,
     "category": "drape",
     "dimensions": {
       "width": 1680,
@@ -2335,6 +2338,7 @@
     "department": "Rigging",
     "model": "12in box truss 2-way corner",
     "name": "12\" Box Truss Corner Block 2-Way Corner",
+    "weightLb": 12.3,
     "dimensions": {
       "width": 120,
       "depth": 120,
@@ -2367,6 +2371,7 @@
     "department": "Rigging",
     "model": "12in box truss 3-way corner",
     "name": "12\" Box Truss Corner Block 3-Way Corner",
+    "weightLb": 12.3,
     "dimensions": {
       "width": 120,
       "depth": 120,
@@ -2400,6 +2405,7 @@
     "department": "Rigging",
     "model": "12in box truss 4-way tee",
     "name": "12\" Box Truss Corner Block 4-Way Tee",
+    "weightLb": 12.3,
     "dimensions": {
       "width": 120,
       "depth": 120,
@@ -2434,6 +2440,7 @@
     "department": "Rigging",
     "model": "12in box truss 6-way block",
     "name": "12\" Box Truss Corner Block 6-Way Block",
+    "weightLb": 12.3,
     "dimensions": {
       "width": 120,
       "depth": 120,
@@ -3115,6 +3122,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 2-way corner",
     "name": "20.5\" Box Truss Corner Block 2-Way Corner",
+    "weightLb": 35,
     "dimensions": {
       "width": 205,
       "depth": 205,
@@ -3147,6 +3155,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 3-way corner",
     "name": "20.5\" Box Truss Corner Block 3-Way Corner",
+    "weightLb": 35,
     "dimensions": {
       "width": 205,
       "depth": 205,
@@ -3180,6 +3189,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 4-way tee",
     "name": "20.5\" Box Truss Corner Block 4-Way Tee",
+    "weightLb": 35,
     "dimensions": {
       "width": 205,
       "depth": 205,
@@ -3214,6 +3224,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 6-way block",
     "name": "20.5\" Box Truss Corner Block 6-Way Block",
+    "weightLb": 35,
     "dimensions": {
       "width": 205,
       "depth": 205,

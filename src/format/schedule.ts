@@ -54,6 +54,8 @@ export function entryKey(name: string, x: number, y: number): string {
 export function buildSchedule(doc: RVDocument, data?: Record<string, Record<string, string>>): Schedule {
   const groups = new Map<string, ScheduleGroup>();
   let total = 0;
+  // Copies at one spot get #2, #3, as placement heights do (definition.ts keyCounter).
+  const seen = new Map<string, number>();
 
   for (const node of walk(doc)) {
     if (node.cls !== 'RVShape') continue;
@@ -66,7 +68,10 @@ export function buildSchedule(doc: RVDocument, data?: Record<string, Record<stri
       x: (node.bounds.left + node.bounds.right) / 2,
       y: (node.bounds.top + node.bounds.bottom) / 2,
     };
-    const key = entryKey(name, at.x, at.y);
+    const base = entryKey(name, at.x, at.y);
+    const copy = (seen.get(base) ?? 0) + 1;
+    seen.set(base, copy);
+    const key = copy === 1 ? base : `${base}#${copy}`;
     const degrees = node.angle != null ? Math.round((node.angle * 180) / Math.PI) : 0;
 
     const entry: ScheduleEntry = {

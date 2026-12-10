@@ -980,6 +980,62 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'gear_list',
+    description:
+      'The Gear tab\'s gear list document (a show\'s pull list by department, with packages and prep ticks). ' +
+      'action "status" shows departments and rows with ids; "new" starts a list; "add-department" {name}; "add" ' +
+      '{department, description, quantity, parentId for a package piece}; "update" {itemId, quantity, description, ' +
+      'checked, remove}; "duplicate" {itemId}; "compare" checks it against the open plan; "save" saves it; ' +
+      '"export-csv" {path} writes a CSV without a dialog.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['status', 'new', 'add-department', 'add', 'update', 'duplicate', 'compare', 'save', 'export-csv'],
+        },
+        listIndex: num('Which list in the document (default 0)'),
+        department: str('Department name or id, for add'),
+        name: str('Department name, for add-department'),
+        description: str('Row text, e.g. "Shure ULXD2 handheld"'),
+        quantity: num('How many'),
+        parentId: str('add: put the row inside this package row'),
+        itemId: str('Row id from status'),
+        checked: { type: 'boolean', description: 'update: ticked off in prep' },
+        remove: { type: 'boolean', description: 'update: delete the row (ask the user first)' },
+        path: str('export-csv: full path of the CSV to write'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'stacks',
+    description:
+      'Link objects so they move together: "attach" puts childId on parentId (a monitor on a table, a speaker on ' +
+      'a deck), "attach-stairs" joins stairs (childId) to a stage (parentId), "detach" unlinks ids.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['attach', 'attach-stairs', 'detach'] },
+        parentId: num('Object id of the stage or the item underneath'),
+        childId: num('Object id of the stairs or the item on top'),
+        ids,
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'schedule_field',
+    description:
+      'Fill a field on one placed item\'s schedule row (what the CSV schedule and Vectorworks worksheets read): ' +
+      'purpose, channel, circuit, weight, power or notes.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: num('Object id from get_plan'), field: { type: 'string', enum: ['purpose', 'channel', 'circuit', 'weight', 'power', 'notes'] }, value: str('Value; empty clears it') },
+      required: ['id', 'field'],
+    },
+  },
+  {
     name: 'fix_show',
     description:
       'Fix this show (Plan menu): finds items drawn twice on the same spot in old Room Viewer plans, which ' +
@@ -1174,7 +1230,7 @@ export const READ_ONLY_TOOLS = new Set([
 ]);
 
 /** Tools that take work away (the user can still Undo). */
-const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats', 'edit_gear', 'plan_folders', 'layout_kits']);
+const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats', 'edit_gear', 'plan_folders', 'layout_kits', 'gear_list']);
 
 for (const tool of AGENT_TOOLS) {
   tool.annotations = {
