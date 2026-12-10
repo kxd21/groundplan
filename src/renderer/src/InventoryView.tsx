@@ -373,7 +373,7 @@ export function InventoryView({
       onChanged();
       if (reply.cancelled) {
         onStatus(
-          `Scan cancelled after ${reply.processed ?? reply.scanned} of ${reply.plans} plans: kept ${reply.added} new symbols`,
+          `Scan canceled after ${reply.processed ?? reply.scanned} of ${reply.plans} plans: kept ${reply.added} new symbols`,
         );
       } else {
         onStatus(

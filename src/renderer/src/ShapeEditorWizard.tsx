@@ -94,7 +94,7 @@ const OUTLINE_BASES: Array<{ id: OutlineBase; label: string; detail: string; ico
   { id: 'circle', label: 'Round', detail: 'Oval / circle', icon: 'ellipse' },
   { id: 'stadium', label: 'Stadium', detail: 'Rounded ends', icon: 'ellipse' },
   { id: 'l-shape', label: 'L-shape', detail: 'One recess', icon: 'polygon' },
-  { id: 'u-shape', label: 'U-shape', detail: 'Centred recess', icon: 'polygon' },
+  { id: 'u-shape', label: 'U-shape', detail: 'Centered recess', icon: 'polygon' },
 ];
 
 const ANGLE_LOCKS: Array<{ id: CustomRoomAngleLock; label: string }> = [

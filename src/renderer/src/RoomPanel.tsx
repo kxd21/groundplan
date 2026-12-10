@@ -188,7 +188,7 @@ function LengthField({
         placeholder={units === 'metric' ? 'e.g. 120cm' : "e.g. 4' 6\""}
         title={
           units === 'metric'
-            ? 'Metres or centimetres (bare number = metres). ft/in suffixes also work.'
+            ? 'Meters or centimeters (bare number = meters). ft/in suffixes also work.'
             : 'Feet or inches (bare number = feet). cm/m/mm suffixes also work.'
         }
         aria-invalid={field.text.trim() !== '' && !field.valid}
@@ -1522,7 +1522,7 @@ export default function RoomPanel({
                   )}
                   {curveMethod === 'sagitta' && (
                     <div className="field-row is-single">
-                      <LengthField id="curve-sagitta" label="Bow depth at centre" field={curveSagitta} units={units} disabled={!editable} />
+                      <LengthField id="curve-sagitta" label="Bow depth at center" field={curveSagitta} units={units} disabled={!editable} />
                     </div>
                   )}
                   {curveMethod === 'angle' && (
@@ -2100,7 +2100,7 @@ export default function RoomPanel({
                     value={stampTableSpacing.text}
                     onChange={(e) => stampTableSpacing.setText(e.target.value)}
                     disabled={!editable || stampGridColumns * stampGridRows < 2}
-                    title="Centre-to-centre distance between tables"
+                    title="Center-to-center distance between tables"
                   />
                 </div>
               </div>
@@ -2572,7 +2572,7 @@ export default function RoomPanel({
                 onChange={(next) => setTablesAcross(Math.max(0, next))}
               />
               <SnappySlider
-                label="Section centre"
+                label="Section center"
                 values={[0, 4, 8, 12, 20, 40]}
                 defaultValue={0}
                 min={0}
@@ -2633,7 +2633,7 @@ export default function RoomPanel({
                 Chairs both sides (block)
               </label>
             )}
-            <p className="hint">Section centre/wing counts enable sectioning when either is greater than zero.</p>
+            <p className="hint">Section center/wing counts enable sectioning when either is greater than zero.</p>
           </>
         )}
 

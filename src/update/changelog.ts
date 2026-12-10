@@ -86,7 +86,7 @@ export const CHANGELOG: ReleaseEntry[] = [
       { kind: 'new', text: 'Stream Deck and Loupedeck set up in one click, with a profile on each deck.' },
       { kind: 'new', text: '12″ and 20.5″ box truss, corner blocks and circle truss that snap at their joints.' },
       { kind: 'improved', text: 'Pipe and drape sections lock together at their uprights and stay level.' },
-      { kind: 'improved', text: 'Measure lines are red with arrowheads, and default colours live in Settings.' },
+      { kind: 'improved', text: 'Measure lines are red with arrowheads, and default colors live in Settings.' },
       { kind: 'new', text: 'Connect an AI app in one click, and your own AI can do everything a person can.' },
       { kind: 'improved', text: 'Drag to draw, hints on locked items, Export that fits the page, and better search.' },
       { kind: 'improved', text: 'Items turn and face the way Room Viewer does.' },

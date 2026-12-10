@@ -625,7 +625,7 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'edit.align-center',
-    title: 'Align centres horizontally',
+    title: 'Align centers horizontally',
     section: 'Edit',
     when: (c) => c.hasDoc && c.editable && c.workspace === 'plan',
   },

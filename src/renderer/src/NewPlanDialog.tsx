@@ -173,7 +173,7 @@ const SHAPES: Array<{
   { id: 'rounded', label: 'Rounded', detail: 'True-radius corners', icon: 'rect', advanced: true },
   { id: 'stadium', label: 'Stadium', detail: 'Two semicircular ends', icon: 'ellipse', advanced: true },
   { id: 'l-shape', label: 'L-shaped', detail: 'One recessed corner', icon: 'polygon', advanced: true },
-  { id: 'u-shape', label: 'U-shaped', detail: 'Centred floor recess', icon: 'polygon', advanced: true },
+  { id: 'u-shape', label: 'U-shaped', detail: 'Centered floor recess', icon: 'polygon', advanced: true },
 ];
 
 const PRIMARY_SHAPES = SHAPES.filter((shape) => !shape.advanced);
@@ -597,7 +597,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
   const curveInputLabel = curveMethod === 'radius'
     ? 'Arc radius'
     : curveMethod === 'sagitta'
-      ? 'Bow depth at centre'
+      ? 'Bow depth at center'
       : curveMethod === 'angle'
         ? 'Included angle (degrees)'
         : 'Finished wall length';

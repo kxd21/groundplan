@@ -352,13 +352,13 @@ export default function LensCalculator({ units, seed, onPlace, placeHint }: Prop
               ? calc.shiftOk
                 ? `needs ${Math.round(Math.abs(calc.needed) * 100)}% ${calc.needed >= 0 ? 'up' : 'down'} shift`
                 : `${Math.round(Math.abs(calc.needed) * 100)}% ${calc.needed >= 0 ? 'up' : 'down'} shift is past the lens`
-              : `centred at ${formatLength(calc.window.centred, units)}; shift +${Math.round(calc.limits.up * 100)}% / −${Math.round(calc.limits.down * 100)}%`}
+              : `centered at ${formatLength(calc.window.centred, units)}; shift +${Math.round(calc.limits.up * 100)}% / −${Math.round(calc.limits.down * 100)}%`}
           </span>
         </article>
         <article>
           <small>Side to side</small>
           <strong>± {formatLength(calc.window.lensSide, units)}</strong>
-          <span>lens off the image centre (±{Math.round(calc.limits.side * 100)}%)</span>
+          <span>lens off the image center (±{Math.round(calc.limits.side * 100)}%)</span>
         </article>
         <article>
           <small>Brightness</small>

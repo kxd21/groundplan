@@ -104,7 +104,7 @@ export function inventoryHealth(inventory: Inventory): InventoryHealthReport {
     }
     if (coverage.matched < coverage.total) {
       const pct = Math.round((coverage.matched / Math.max(1, coverage.total)) * 100);
-      issues.push(`Insert matches ${coverage.matched}/${coverage.total} catalogue items (${pct}%).`);
+      issues.push(`Insert matches ${coverage.matched}/${coverage.total} catalog items (${pct}%).`);
     }
   }
 
