@@ -7,6 +7,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseContext, softwareRenderer } from './gear3d/software-gl.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
@@ -29,6 +30,8 @@ interface Props {
 export function ItemPreview3D({ name, width, depth, outline, dark }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  // Bumped when graphics come back after a reset, to build the preview again.
+  const [glEpoch, setGlEpoch] = useState(0);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -40,10 +43,15 @@ export function ItemPreview3D({ name, width, depth, outline, dark }: Props) {
       setFailed(err instanceof Error ? err.message : String(err));
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const software = softwareRenderer(renderer);
+    renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !software;
+    const onLost = (e: Event) => e.preventDefault();
+    const onRestored = () => setGlEpoch((n) => n + 1);
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     const scene = new THREE.Scene();
@@ -110,7 +118,7 @@ export function ItemPreview3D({ name, width, depth, outline, dark }: Props) {
 
     const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 200);
     const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true;
+    controls.enableDamping = !software;
     controls.target.copy(centre);
     controls.maxPolarAngle = Math.PI * 0.495;
     const dist = r / Math.tan((35 * Math.PI) / 360) * 1.25;
@@ -150,9 +158,12 @@ export function ItemPreview3D({ name, width, depth, outline, dark }: Props) {
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       for (const d of disposables) d.dispose();
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
       renderer.dispose();
+      releaseContext(renderer, canvas);
     };
-  }, [name, width, depth, outline, dark]);
+  }, [name, width, depth, outline, dark, glEpoch]);
 
   if (failed) return <p className="hint item-view-empty">3D is not available here: {failed}</p>;
   return <canvas ref={canvasRef} className="item-view-3d" aria-label={`3D view of ${name}. Drag to turn, scroll to zoom.`} />;

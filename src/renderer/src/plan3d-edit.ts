@@ -155,6 +155,12 @@ export interface EditActions {
   aim?: (ids: number[], target: { x: number; y: number; z: number }) => Promise<unknown>;
   /** Draw a cable run through these plan points (z above the floor, all plan units). */
   cable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>, ends: { from?: string; to?: string }) => Promise<unknown>;
+  /**
+   * Seats whose view of the screens (or stage) gets worse if these items move
+   * by this much (world metres), with the main reason. Null when there is
+   * nothing to rate.
+   */
+  sightlines?: (ids: number[], move: { dx: number; dz: number; dy?: number }) => { seats: number[]; blocker?: string } | null;
   /** The cable tool turned on (with its kind) or off. */
   cableMode?: (kind: CableKind | null) => void;
   /** Where a light points now (plan units), if it has been aimed. */
@@ -587,6 +593,61 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       (c as THREE.Box3Helper).geometry.dispose();
     }
     if (clashGroup.parent) clashGroup.parent.remove(clashGroup);
+  };
+  // Seats a move would cost their view: amber boxes, found a beat after the pointer stops.
+  const sightMat = new THREE.LineBasicMaterial({ color: '#ff9f0a', transparent: true, opacity: 0.95, depthTest: false });
+  const sightGroup = new THREE.Group();
+  sightGroup.renderOrder = 31;
+  let sight: { key: string; seats: number[]; blocker?: string } | null = null;
+  let sightTimer = 0;
+  /** Whether the move readout is showing something more urgent (a clash, a hang). */
+  let moveNote = false;
+  const clearSight = () => {
+    window.clearTimeout(sightTimer);
+    sight = null;
+    for (const c of [...sightGroup.children]) {
+      sightGroup.remove(c);
+      (c as THREE.Box3Helper).geometry.dispose();
+    }
+    sightGroup.removeFromParent();
+  };
+  const sightText = (seats: number[], blocker?: string) =>
+    `⚠ Blocks the view from ${seats.length === 1 ? '1 seat' : `${seats.length} seats`}${blocker ? ` · ${blocker}` : ''}`;
+  const sightKey = (ids: number[], dx: number, dy: number, rise: number) => `${ids.join(',')}|${Math.round(dx)}|${Math.round(dy)}|${Math.round(rise * 100)}`;
+  /** Rate the seats this move could affect, once the pointer rests for a moment. */
+  const checkSight = (ids: number[], dx: number, dy: number, rise: number) => {
+    if (!actions.sightlines) return;
+    const key = sightKey(ids, dx, dy, rise);
+    if (sight?.key === key) return;
+    window.clearTimeout(sightTimer);
+    sightTimer = window.setTimeout(() => {
+      if (drag?.kind !== 'move' && drag?.kind !== 'lift') return;
+      const r = actions.sightlines?.(ids, { dx: dx * M, dz: dy * M, dy: rise });
+      for (const c of [...sightGroup.children]) {
+        sightGroup.remove(c);
+        (c as THREE.Box3Helper).geometry.dispose();
+      }
+      sight = { key, seats: r?.seats ?? [], blocker: r?.blocker };
+      const built = host.built();
+      if (built && sight.seats.length) {
+        for (const id of sight.seats) {
+          const b = built.footprints.get(id);
+          if (!b) continue;
+          const h = new THREE.Box3Helper(b.clone().expandByScalar(0.02), new THREE.Color('#ff9f0a'));
+          h.material = sightMat;
+          h.renderOrder = 31;
+          sightGroup.add(h);
+        }
+        built.scene.add(sightGroup);
+        sightGroup.updateMatrixWorld(true);
+      } else sightGroup.removeFromParent();
+      if (drag.kind === 'lift') {
+        const { units } = actions.snap();
+        const h = drag.elevation > 0.5 ? formatLength(drag.elevation, units) : '0 (floor)';
+        actions.readout(sight.seats.length ? { text: `Height ${h} · ${sightText(sight.seats, sight.blocker)}` } : { elevation: drag.elevation });
+      } else if (!moveNote) actions.readout(sight.seats.length ? { text: sightText(sight.seats, sight.blocker) } : null);
+      host.request();
+    }, 140);
   };
   const clashBox = (b: THREE.Box3) => {
     const h = new THREE.Box3Helper(b, new THREE.Color('#d93025'));
@@ -1352,11 +1413,17 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const clash = drag.copy ? checkClash(drag.ids, drag.dx, drag.dy, hang?.rise ?? 0) : checkClash(drag.shown, drag.dx, drag.dy, hang?.rise ?? 0);
       if (hang?.snap) clearGuides();
       else showGuides(snapped.guides, Math.max(0, Math.min(...drag.ids.map(baseOf))));
+      moveNote = !!(hang || clash);
+      const rated = drag.copy ? drag.ids : drag.shown;
+      const seatsHurt = sight?.key === sightKey(rated, drag.dx, drag.dy, hang?.rise ?? 0) ? sight.seats : null;
+      checkSight(rated, drag.dx, drag.dy, hang?.rise ?? 0);
       actions.readout(
         hang
           ? { text: hang.text }
           : clash
             ? { text: `⚠ ${clash}` }
+          : seatsHurt?.length
+            ? { text: sightText(seatsHurt, sight?.blocker) }
           : drag.copy
             ? { text: 'Copy · release to place it' }
             : joint
@@ -1412,7 +1479,10 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       // Each item rises by the same amount it would end at.
       const dy = elevation * M - drag.base;
       setPreview(drag.ids, new THREE.Matrix4().makeTranslation(0, dy, 0));
-      actions.readout({ elevation });
+      const hurt = sight?.key === sightKey(drag.ids, 0, 0, dy) ? sight.seats : null;
+      const { units: u } = actions.snap();
+      actions.readout(hurt?.length ? { text: `Height ${elevation > 0.5 ? formatLength(elevation, u) : '0 (floor)'} · ${sightText(hurt, sight?.blocker)}` } : { elevation });
+      checkSight(drag.ids, 0, 0, dy);
     }
   };
 
@@ -1422,6 +1492,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     drag = null;
     clearGuides();
     clearClash();
+    clearSight();
     e.preventDefault();
     e.stopImmediatePropagation();
     controls.enabled = true;
@@ -1567,6 +1638,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       drawBand(null);
       clearGuides();
       clearClash();
+      clearSight();
       controls.enabled = true;
       setPreview([], null);
       actions.readout(null);
@@ -1772,7 +1844,9 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       hoverBox.geometry.dispose();
       hoverMat.dispose();
       clearClash();
+      clearSight();
       clashMat.dispose();
+      sightMat.dispose();
       handles.removeFromParent();
       for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo, aimGeo, aimDotGeo, aimHitGeo, aimLineGeo]) g.dispose();
       aimLineMat.dispose();

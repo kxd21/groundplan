@@ -22,6 +22,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseContext, softwareRenderer } from './gear3d/software-gl.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { attachNav, orbitBy, presetDirection, zoomAt, type ViewPreset } from './plan3d-nav.js';
 import { PLAN_3D_CAMERA_EVENT } from './plan-view.js';
@@ -43,6 +44,8 @@ import { Select } from './ui/Select.js';
 import type { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { cableGeometry, cablePickGeometry, cableRadius, cableStroke, routeCable } from './cable3d.js';
 import { CABLE_KINDS, type CableKind } from '../../format/cable.js';
+import { rateSeats, screenTargets, seatEye, type Moved } from './seat-sightlines.js';
+import type { SeatRating } from './seat-ratings.js';
 import './plan3d-edit.css';
 
 /** Plan units (tenths of an inch) to metres. */
@@ -698,6 +701,86 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
 /** A run the cable tool drew ends in its kind's short label: "Power run (PWR)". */
 const CABLE_NAME = new RegExp(`\\((${CABLE_KINDS.map((k) => k.shortLabel).join('|')})\\)\\s*$`, 'i');
 
+/** Seat ratings for the room as built, kept until it is rebuilt. */
+const baselines = new WeakMap<object, Map<number, SeatRating>>();
+
+/**
+ * Which seats lose their view if these items move by `move` (world metres).
+ * Only chairs whose line to a screen (or the stage) passes near the items,
+ * where they are or where they would go, are rated again, so this is cheap
+ * enough to run during a drag.
+ */
+function sightlineCheck(
+  built: Built,
+  room: Room3D,
+  ids: number[],
+  move: Moved,
+): { seats: number[]; blocker?: string } | null {
+  let base = baselines.get(built);
+  if (!base) {
+    base = rateSeats({ room, footprints: built.footprints, pick: built.pick });
+    baselines.set(built, base);
+  }
+  if (!base.size) return null;
+  const moving = new Set(ids);
+  const zone: THREE.Box3[] = [];
+  for (const id of ids) {
+    const box = built.footprints.get(id);
+    if (!box) continue;
+    zone.push(box.clone().expandByScalar(0.3));
+    zone.push(box.clone().translate(new THREE.Vector3(move.dx, move.dy ?? 0, move.dz)).expandByScalar(0.3));
+  }
+  if (!zone.length) return null;
+  const targets = screenTargets(room, built.footprints).map((t) => t.c);
+  if (!targets.length) {
+    // No screens: the stage middle, at a standing presenter's head.
+    const deck = new THREE.Box3();
+    for (const it of room.items) if (it.kind === 'riser') deck.union(built.footprints.get(it.id) ?? new THREE.Box3());
+    if (deck.isEmpty()) return null;
+    targets.push(deck.getCenter(new THREE.Vector3()).setY(deck.max.y + 1.6));
+  }
+  const ray = new THREE.Ray();
+  const at = new THREE.Vector3();
+  const only: number[] = [];
+  for (const it of room.items) {
+    if (it.kind !== 'chair' || !base.has(it.id)) continue;
+    const box = built.footprints.get(it.id);
+    if (!box) continue;
+    if (moving.has(it.id)) {
+      only.push(it.id);
+      continue;
+    }
+    const eye = seatEye(it, Math.max(0, box.min.y));
+    const near = targets.some((t) => {
+      const far = eye.distanceTo(t);
+      ray.set(eye, t.clone().sub(eye).normalize());
+      return zone.some((z) => ray.intersectBox(z, at) && at.distanceTo(eye) < far);
+    });
+    if (near) only.push(it.id);
+  }
+  if (!only.length) return { seats: [] };
+  const moved = new Map<number, Moved>(ids.map((id) => [id, move]));
+  const now = rateSeats({ room, footprints: built.footprints, pick: built.pick, moved, only });
+  // Only what the moved gear itself does counts: a seat that rates worse for
+  // some other reason (a head in front) is not this move's fault.
+  const names = room.items
+    .filter((it) => moving.has(it.id) && it.kind !== 'chair')
+    .map((it) => (it.name.trim().length > 28 ? `${it.name.trim().slice(0, 27)}…` : it.name.trim()))
+    .filter(Boolean);
+  const seats: number[] = [];
+  let blocker: string | undefined;
+  for (const id of only) {
+    const before = base.get(id);
+    const after = now.get(id);
+    if (!before || !after || after.grade <= before.grade) continue;
+    const why = after.reasons.find((r) => names.some((n) => r.startsWith(n)));
+    if (!why && !moving.has(id)) continue;
+    seats.push(id);
+    blocker ??= why;
+  }
+  return { seats, blocker };
+}
+
 /**
  * Cable runs as real cable: a tube that lies on the floor, climbs straight up
  * where the run rises to a truss or gear, and bends round its corners. Each
@@ -935,6 +1018,8 @@ export function Plan3DView(props: Props) {
     controls: OrbitControls;
     env: THREE.Texture;
     built: Built | null;
+    /** The room just replaced, freed after the new one first draws (see draw). */
+    retired: Built | null;
     room: Room3D | null;
     /** Seat view: sit in a chair, look around, distances (seat-view.ts). */
     seat: SeatView;
@@ -947,6 +1032,8 @@ export function Plan3DView(props: Props) {
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
+  const [glLost, setGlLost] = useState(false);
+  const [glEpoch, setGlEpoch] = useState(0);
   const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
   // Saved views live with the plan (its sidecar), so undo and reopen keep them.
   const [views, setViews] = useState<SavedView[]>([]);
@@ -969,23 +1056,58 @@ export function Plan3DView(props: Props) {
       setFailed(err instanceof Error ? err.message : String(err));
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // No graphics card (a remote desktop, a virtual machine, a test box): the
+    // computer draws in software, many times slower. Skip the shadows and the
+    // sharp-screen resolution there, or one frame can take so long that the
+    // browser gives up on graphics and the view goes blank.
+    const software = softwareRenderer(renderer);
+    renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !software;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     // The room does not move while you look around it: draw the shadows once
     // per change instead of every frame, which keeps panning smooth.
     renderer.shadowMap.autoUpdate = false;
-    const fullRatio = Math.min(window.devicePixelRatio || 1, 2);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    const fullRatio = software ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const makeEnv = () => {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+      return texture;
+    };
+    let env = makeEnv();
+    // Graphics can be reset under us (the GPU switches, the Mac wakes, the
+    // driver restarts). Keep the context restorable, pause drawing, and
+    // rebuild the room when it comes back instead of leaving a blank view.
+    let lost = false;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      lost = true;
+      inFlight = null;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      setGlLost(true);
+    };
+    const onRestored = () => {
+      lost = false;
+      env.dispose();
+      env = makeEnv();
+      const st = stateRef.current;
+      if (st) st.env = env;
+      renderer.shadowMap.needsUpdate = true;
+      setGlLost(false);
+      setGlEpoch((n) => n + 1);
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 2000);
     const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true;
+    // Easing counts in frames; at a few frames a second it would drift on
+    // for a minute, so slow graphics stop where the hand stops.
+    controls.enableDamping = !software;
     controls.dampingFactor = 0.2;
     controls.screenSpacePanning = true;
     controls.rotateSpeed = 0.8;
@@ -1005,10 +1127,23 @@ export function Plan3DView(props: Props) {
     // frame comes back when it rests.
     let gesture = false;
     let slow = false;
+    // Keep at most one frame in flight. Without this, a fast hand on slow
+    // graphics queues frames faster than they are drawn, until one wait runs
+    // so long that the browser resets graphics (a blank view).
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    let inFlight: WebGLSync | null = null;
     const draw = () => {
       frame = 0;
       const st = stateRef.current;
-      if (!st || !st.built) return;
+      if (!st || !st.built || lost) return;
+      if (inFlight) {
+        if (gl.getSyncParameter(inFlight, gl.SYNC_STATUS) !== gl.SIGNALED) {
+          frame = requestAnimationFrame(draw);
+          return;
+        }
+        gl.deleteSync(inFlight);
+        inFlight = null;
+      }
       drawing = true;
       // Seated, the eye belongs to seat view and the orbit controls rest.
       const moving = st.seat.takesControl() ? st.seat.tick() : controls.update();
@@ -1017,6 +1152,14 @@ export function Plan3DView(props: Props) {
       const t0 = performance.now();
       renderer.render(st.built.scene, camera);
       const took = performance.now() - t0;
+      inFlight = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      // Free the old room only now: its shaders are still cached for the new
+      // one, so a rebuild does not recompile every material in one frame.
+      if (st.retired) {
+        st.retired.dispose();
+        st.retired = null;
+      }
       st.seat.afterRender();
       if ((gesture || moving) && took > 14 && !slow && fullRatio > 1) {
         slow = true;
@@ -1115,6 +1258,12 @@ export function Plan3DView(props: Props) {
         rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
         aim: async (ids, target) => live.current.props.onAim?.(ids, target),
         cable: async (kind, points, ends) => live.current.props.onCable?.(kind, points, ends),
+        sightlines: (ids, move) => {
+          const st = stateRef.current;
+          const room = st?.room;
+          if (!st?.built || !room) return null;
+          return sightlineCheck(st.built, room, ids, move);
+        },
         cableMode: (kind) => {
           setCableKind(kind);
           if (!kind) live.current.props.onCableDone?.();
@@ -1187,14 +1336,19 @@ export function Plan3DView(props: Props) {
         if (Array.isArray(pins) && pins.length && stateRef.current?.seat === seat) seat.setPins(pins);
       })
       .catch(() => undefined);
-    stateRef.current = { renderer, camera, controls, env, built: null, room: null, seat, selection: [], request, fit, view, nudge };
+    stateRef.current = { renderer, camera, controls, env, built: null, retired: null, room: null, seat, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
     if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = {
         camera,
+        renderer,
         controls,
         request,
         seat,
         built: () => stateRef.current?.built,
+        sight: (ids: number[], move: Moved) => {
+          const st = stateRef.current;
+          return st?.built && st.room ? sightlineCheck(st.built, st.room, ids, move) : null;
+        },
         idsAt: (x: number, y: number) => {
           const rect = canvas.getBoundingClientRect();
           const ray = new THREE.Raycaster();
@@ -1213,8 +1367,12 @@ export function Plan3DView(props: Props) {
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       stateRef.current?.built?.dispose();
+      stateRef.current?.retired?.dispose();
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
       env.dispose();
       renderer.dispose();
+      releaseContext(renderer, canvas);
       stateRef.current = null;
     };
   }, []);
@@ -1269,7 +1427,8 @@ export function Plan3DView(props: Props) {
     });
     built.scene.updateMatrixWorld(true);
     st.renderer.shadowMap.needsUpdate = true;
-    st.built?.dispose();
+    st.retired?.dispose();
+    st.retired = st.built;
     st.built = built;
     st.room = room;
     st.selection = [];
@@ -1281,7 +1440,7 @@ export function Plan3DView(props: Props) {
       st.fit();
     }
     st.request();
-  }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises]);
+  }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises, glEpoch]);
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
@@ -1605,6 +1764,11 @@ export function Plan3DView(props: Props) {
       {failed ? (
         <div className="plan-3d-note" role="alert">
           3D needs WebGL, which is not available here ({failed}).
+        </div>
+      ) : null}
+      {glLost && !failed ? (
+        <div className="plan-3d-note" role="status">
+          Graphics reset. Redrawing…
         </div>
       ) : null}
       {canEdit && !failed ? (
