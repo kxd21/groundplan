@@ -937,8 +937,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Check the plan in 3D: objects that clash (their footprints overlap AND their heights overlap: a speaker inside a ' +
       'stage deck, a projector hung through truss), and loads: what each stage deck, lift, truss, stand, table or drape ' +
-      'carries against what that kind of thing is rated for (a Genie lift 650 lb, a deck 125 lb per square foot, drape ' +
-      'carries fabric only). Weights come from the library, or a typical weight marked estimated. Give ids to check ' +
+      'carries against its maker\'s rating: Genie SLA-5/10 1,000 lb, SLA-15/20 800 lb, SLA-25 and ST-25 650 lb (an ' +
+      'unnamed Genie lift counts as 650), Sumner by model, scissor lift 500 lb, stage deck 150 lb per square foot, tripod ' +
+      'stand 150 lb, truss runs by span from the F34 / F33 / 20.5 in load tables (a lift under a truss carries its share ' +
+      'of everything hung on the run), drape carries fabric only. Weights come from the library, or a typical weight ' +
+      'marked estimated. Give ids to check ' +
       'just those. Run it after placing gear in the air or on other gear, and tell the user about anything over.',
     inputSchema: {
       type: 'object',

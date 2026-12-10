@@ -3,7 +3,7 @@
  *
  *   npx tsx tools/load-check-test.ts
  */
-import { spatialCheck, weightOf, type SpatialItem } from '../src/format/load-check.js';
+import { ratingFor, spatialCheck, trussCapacity, weightOf, type SpatialItem } from '../src/format/load-check.js';
 
 let passed = 0;
 let failed = 0;
@@ -36,7 +36,7 @@ let report = spatialCheck([stage, sunk, podium]);
 check('a speaker inside a deck is a clash', report.conflicts.some((c) => [c.a, c.b].includes(sunk.id) && c.hint.includes('2 ft')), report.conflicts);
 check('a podium on the deck is not a clash', !report.conflicts.some((c) => [c.a, c.b].includes(podium.id)));
 const deckLoad = report.loads.find((l) => l.id === stage.id);
-check('the deck carries the podium against 125 lb/sq ft', deckLoad?.ratedLb === 4000 && deckLoad.status === 'ok', deckLoad);
+check('the deck carries the podium against 150 lb/sq ft', deckLoad?.ratedLb === 4800 && deckLoad.status === 'ok', deckLoad);
 
 // Three line-array boxes on one Genie lift: over 650 lb.
 const lift = box('Genie Lift', 'lift', 20, 20, 7, 4, 0, 20);
@@ -68,6 +68,30 @@ const far = box('Speaker C', 'speaker', 90, 0, 2, 2, 0, 4);
 const s3 = box('Speaker D', 'speaker', 90.5, 0, 2, 2, 0, 4);
 check('two speakers in one place clash', spatialCheck([s1, s2]).conflicts.length === 1);
 check('ids limit the report to those items', spatialCheck([s1, s2, far, s3], new Set([s1.id])).conflicts.length === 1);
+
+// Named models get their maker's rating.
+check('an SLA-10 carries 1,000 lb', ratingFor('Genie SLA-10', 'lift')?.ratedLb === 1000);
+check('a Sumner 2020 carries 800 lb', ratingFor('Sumner 2020 Lift', 'lift')?.ratedLb === 800);
+check('a GS-1930 scissor lift carries 500 lb', ratingFor('Genie GS-1930', 'lift')?.ratedLb === 500);
+check('a tripod screen is not a stand', ratingFor("Tripod 6'x6'", 'screen')?.notASupport === true);
+check('F34 at 40 ft allows 1,326 lb', trussCapacity('Global Truss F34 12"', 39)?.udlLb === 1326);
+check('20.5 in box at 30 ft allows 3,715 lb', trussCapacity('Box Truss 20.5" 10\'', 30)?.udlLb === 3715);
+check('past the table there is no figure', trussCapacity('Global Truss F34 12"', 60).udlLb === undefined);
+
+// Four 10 ft sections make one 40 ft run; 1,600 lb of lights on it is over 1,326 lb.
+const run = [0, 1, 2, 3].map((i) => box('Global Truss F34 12" 10\'', 'truss', 100 + i * 10, 50, 10, 1, 20, 21));
+const lights = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => box('Moving head', 'moving-light', 101 + i * 5, 50, 1, 1, 18, 20, 200));
+report = spatialCheck([...run, ...lights]);
+const runLoad = report.loads.find((l) => l.name.includes('run of 4'));
+check('touching truss sections are one run with one span', !!runLoad && runLoad.ratedLb === 1326, report.loads);
+check('1,600 lb hung on a 40 ft F34 run is over', runLoad?.status === 'over', runLoad);
+
+// That run on two lifts: each lift carries half the run and its lights.
+const liftL = box('Genie SLA-25', 'lift', 99, 49, 3, 3, 0, 20);
+const liftR = box('Genie SLA-25', 'lift', 138, 49, 3, 3, 0, 20);
+report = spatialCheck([...run, ...lights, liftL, liftR]);
+const left = report.loads.find((l) => l.id === liftL.id);
+check('a lift under a truss run carries its share of the lights', !!left && left.loadLb > 800 && left.status === 'over', left);
 
 console.log(`\nload check: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
