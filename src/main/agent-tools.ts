@@ -781,7 +781,16 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             distances: args.distances,
             turnRightDeg: args.turnRightDeg,
             turnUpDeg: args.turnUpDeg,
+            show: args.show,
           };
+          if (action === 'measure') {
+            if (Array.isArray(args.ids) && args.ids.length === 2) ask.ids = idList(args.ids);
+            else if (Array.isArray(args.points) && args.points.length === 2) {
+              const pts = args.points as Array<Record<string, unknown>>;
+              pts.forEach((pt) => requireNumbers(pt, ['xFt', 'yFt']));
+              ask.points = pts.map((pt) => at(pt.xFt, pt.yFt));
+            } else throw new Error('measure needs ids (two objects) or points (two {xFt, yFt})');
+          }
           if (action === 'sit') {
             if (finite(args.id)) ask.id = Number(args.id);
             else if (finite(args.seat)) ask.seat = Number(args.seat);

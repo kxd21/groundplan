@@ -12,12 +12,20 @@
  *   arrow keys                    look around; R (or double-click) looks at the stage again
  *   [ and ]                       previous and next seat, row by row from the stage
  *   click another chair           sit there
- *   M                             distances on and off
  *   Esc                           back to the overview, where you left it
  *
- * Distances draw red lines with labels: from the seat to each screen (eye to
- * the middle of the picture), to the stage edge and to anything selected; and
- * outside seat view, between items selected in turn (clear gap on the floor).
+ * Measuring, in seat view and in the overview, is made for talking a client
+ * through the room in a meeting:
+ *
+ *   M          Measure: click two spots (floor, gear, walls) for the distance
+ *              between them. Measurements stay until cleared; Backspace takes
+ *              the last one off, a label's × removes that one, Esc stops.
+ *   D          Distances: red lines from the seat to each screen (eye to the
+ *              middle of the picture), the stage edge and selected items; in
+ *              the overview, the clear gap between items selected in turn.
+ *              Its menu picks which.
+ *   F          Present: the 3D view fills the screen, with larger labels.
+ *   ?          the keys, on screen.
  *
  * The 3D view keeps its renderer and scene; this only takes over the camera
  * while seated (OrbitControls is switched off) and adds an overlay group.
@@ -41,9 +49,27 @@ const RED = '#e5484d';
 
 export type SeatMode = 'off' | 'pick' | 'seated';
 
+export interface DistanceKinds {
+  screens: boolean;
+  stage: boolean;
+  selected: boolean;
+}
+
 export interface SeatState {
   mode: SeatMode;
   distances: boolean;
+  /** Which distances the Distances toggle draws. */
+  show: DistanceKinds;
+  /** Click-to-measure is on. */
+  measuring: boolean;
+  /** Measurements kept on screen. */
+  pins: number;
+  /** The first spot of a measurement is placed; the next click ends it. */
+  pending: boolean;
+  /** The 3D view fills the screen (meeting mode). */
+  presenting: boolean;
+  /** The keys card is open. */
+  help: boolean;
   /** 1-based position of the current seat in seat order, 0 when not seated. */
   seat: number;
   seats: number;
@@ -60,6 +86,8 @@ export interface SeatHost {
   request: () => void;
   scene: () => THREE.Scene | null;
   pick: () => THREE.Object3D[];
+  /** Walls and other surfaces a measurement can start or end on. */
+  surfaces: () => THREE.Object3D[];
   footprints: () => Map<number, THREE.Box3>;
   room: () => Room3D | null;
   units: () => UnitSystem;
@@ -204,6 +232,22 @@ export interface SeatMeasure {
   metres: number;
 }
 
+/** Seat view before anything happens. */
+export const SEAT_START: SeatState = {
+  mode: 'off',
+  distances: false,
+  show: { screens: true, stage: true, selected: true },
+  measuring: false,
+  pins: 0,
+  pending: false,
+  presenting: false,
+  help: false,
+  seat: 0,
+  seats: 0,
+  seatName: '',
+  hint: '',
+};
+
 function ease(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 }
@@ -211,14 +255,7 @@ function ease(t: number): number {
 export class SeatView {
   private host: SeatHost;
   private onChange: (s: SeatState) => void;
-  private state: SeatState = {
-    mode: 'off',
-    distances: false,
-    seat: 0,
-    seats: 0,
-    seatName: '',
-    hint: '',
-  };
+  private state: SeatState = { ...SEAT_START, show: { ...SEAT_START.show } };
   private seats: Seat[] = [];
   private current: Seat | null = null;
   private yaw = 0;
@@ -243,6 +280,15 @@ export class SeatView {
   } | null = null;
   private hoverFrame = 0;
   private detach: () => void;
+  /** Kept measurements: two world points each. */
+  private pins: Array<{ a: THREE.Vector3; b: THREE.Vector3 }> = [];
+  /** First spot of the measurement being made. */
+  private first: THREE.Vector3 | null = null;
+  /** The live line from the first spot to the pointer. */
+  private rubber: { line: THREE.Line; el: HTMLDivElement; at: THREE.Vector3 } | null = null;
+  private rubberFrame = 0;
+  /** A press in the overview while measuring: a click if it does not move. */
+  private press: { id: number; x: number; y: number } | null = null;
   private measures: SeatMeasure[] = [];
 
   constructor(host: SeatHost, onChange: (s: SeatState) => void) {
@@ -282,7 +328,7 @@ export class SeatView {
   enter(selected: number[] = this.selection): void {
     this.collectSeats();
     if (!this.seats.length) {
-      this.set({ mode: 'off', hint: 'This plan has no chairs to sit in.' });
+      this.set({ mode: 'off', hint: 'This plan has no chairs yet, so add seating first.' });
       return;
     }
     const chosen = selected.map((id) => this.seats.find((s) => s.id === id)).find(Boolean);
@@ -326,6 +372,159 @@ export class SeatView {
   setDistances(on: boolean): void {
     this.set({ distances: on });
     this.refreshOverlay();
+  }
+
+  /** Chooses which distances the Distances toggle draws. */
+  setShow(patch: Partial<DistanceKinds>): void {
+    this.set({ show: { ...this.state.show, ...patch } });
+    this.refreshOverlay();
+  }
+
+  /** Click-to-measure on or off. Turning it off keeps the measurements. */
+  setMeasuring(on: boolean): void {
+    this.first = null;
+    this.clearRubber();
+    this.set({ measuring: on, pending: false });
+    if (on) this.host.canvas.focus({ preventScroll: true });
+    this.refreshOverlay();
+  }
+
+  /** Removes every measurement. */
+  clearMeasurements(): void {
+    this.pins = [];
+    this.first = null;
+    this.clearRubber();
+    this.set({ pins: 0, pending: false });
+    this.refreshOverlay();
+  }
+
+  /** Takes off the last measurement (or the half-made one). */
+  undoMeasurement(): void {
+    if (this.first) {
+      this.first = null;
+      this.clearRubber();
+      this.set({ pending: false });
+    } else this.pins.pop();
+    this.set({ pins: this.pins.length });
+    this.refreshOverlay();
+  }
+
+  /** Adds a measurement between two world points. Returns its length in metres. */
+  addMeasurement(a: THREE.Vector3, b: THREE.Vector3): number {
+    this.pins.push({ a: a.clone(), b: b.clone() });
+    this.set({ pins: this.pins.length });
+    this.refreshOverlay();
+    return Math.hypot(b.x - a.x, b.z - a.z);
+  }
+
+  /** Measures the clear gap between two objects on the floor (AI bridge). */
+  measureObjects(a: number, b: number): number | null {
+    const pa = this.shapeOf(a);
+    const pb = this.shapeOf(b);
+    if (!pa || !pb) return null;
+    const g = gapBetween(pa, pb);
+    return this.addMeasurement(new THREE.Vector3(g.from[0], 0.03, g.from[1]), new THREE.Vector3(g.to[0], 0.03, g.to[1]));
+  }
+
+  /** Measures between two plan points (plan units), on the floor (AI bridge). */
+  measurePlanPoints(a: { x: number; y: number }, b: { x: number; y: number }): number {
+    return this.addMeasurement(new THREE.Vector3(a.x * M, 0.03, a.y * M), new THREE.Vector3(b.x * M, 0.03, b.y * M));
+  }
+
+  /** Meeting mode: the 3D view fills the screen. */
+  togglePresent(): void {
+    const wrap = this.host.wrap;
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    else void wrap.requestFullscreen?.().catch(() => this.set({ hint: 'Full screen is off here, so resize the window instead.' }));
+  }
+
+  toggleHelp(on = !this.state.help): void {
+    this.set({ help: on });
+  }
+
+  private shapeOf(id: number): P[] | null {
+    const it = this.host.room()?.items.find((i) => i.id === id);
+    if (it) return itemPolygon(it);
+    const b = this.host.footprints().get(id);
+    return b ? boxPolygon(b) : null;
+  }
+
+  /** The spot under a screen point: gear, a wall, else the floor. */
+  pointAt(clientX: number, clientY: number): THREE.Vector3 | null {
+    const { canvas, camera } = this.host;
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects([...this.host.pick(), ...this.host.surfaces()], false)[0];
+    if (hit) return hit.point.clone();
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+  }
+
+  /** A click while measuring: first spot, then the second ends the measurement. */
+  private measureClick(clientX: number, clientY: number): void {
+    const p = this.pointAt(clientX, clientY);
+    if (!p) return;
+    if (!this.first) {
+      this.first = p;
+      this.set({ pending: true });
+      this.updateRubber(clientX, clientY);
+      return;
+    }
+    const a = this.first;
+    this.first = null;
+    this.clearRubber();
+    this.set({ pending: false });
+    this.addMeasurement(a, p);
+  }
+
+  private label(a: THREE.Vector3, b: THREE.Vector3): string {
+    const fmt = (m: number) => formatLength(m / M, this.host.units(), { precision: 0 });
+    const flat = Math.hypot(b.x - a.x, b.z - a.z);
+    const rise = Math.abs(b.y - a.y);
+    // Floor plans are about distance across the floor; a big change in
+    // height (to a screen, up a truss) is said too.
+    return rise > 0.3 && flat > 0.05 ? `${fmt(flat)} · ${fmt(rise)} up` : rise > 0.3 ? `${fmt(rise)} up` : fmt(flat);
+  }
+
+  private updateRubber(clientX: number, clientY: number): void {
+    const a = this.first;
+    const scene = this.host.scene();
+    if (!a || !scene) return;
+    const b = this.pointAt(clientX, clientY) ?? a;
+    if (!this.rubber) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0], 3));
+      const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: RED, depthTest: false, transparent: true, opacity: 0.7 }));
+      line.renderOrder = 22;
+      line.frustumCulled = false;
+      scene.add(line);
+      const el = document.createElement('div');
+      el.className = 'seat-measure-label is-live';
+      this.layer.appendChild(el);
+      this.rubber = { line, el, at: new THREE.Vector3() };
+      this.labels.push({ el, at: this.rubber.at });
+    }
+    const pos = this.rubber.line.geometry.getAttribute('position') as THREE.BufferAttribute;
+    pos.setXYZ(0, a.x, a.y, a.z);
+    pos.setXYZ(1, b.x, b.y, b.z);
+    pos.needsUpdate = true;
+    this.rubber.line.updateMatrixWorld(true);
+    this.rubber.at.copy(a).lerp(b, 0.5);
+    this.rubber.el.textContent = this.label(a, b);
+    this.host.request();
+  }
+
+  private clearRubber(): void {
+    window.cancelAnimationFrame(this.rubberFrame);
+    if (!this.rubber) return;
+    this.rubber.line.removeFromParent();
+    this.rubber.line.geometry.dispose();
+    (this.rubber.line.material as THREE.Material).dispose();
+    this.rubber.el.remove();
+    this.labels = this.labels.filter((l) => l.el !== this.rubber!.el);
+    this.rubber = null;
+    this.host.request();
   }
 
   /** Looks at the stage from the seat again, at the normal field of view. */
@@ -377,6 +576,7 @@ export class SeatView {
       seatId: this.current?.id ?? null,
       seatName: s.seatName || null,
       distances: s.distances,
+      measuring: s.measuring,
       measurements: this.measures.map((m) => ({ label: m.label, metres: m.metres })),
     };
   }
@@ -432,6 +632,8 @@ export class SeatView {
    * a chair), false to let the view select as usual.
    */
   click(id: number | undefined, extend: boolean): boolean {
+    // Measuring took this click already (see listen()).
+    if (this.state.measuring) return true;
     if (this.state.mode === 'off' || extend) return false;
     const seat = id == null ? undefined : this.seats.find((s) => s.id === id);
     if (seat) {
@@ -440,7 +642,7 @@ export class SeatView {
     }
     if (this.state.mode === 'pick') {
       this.set({
-        hint: id == null ? 'Click a chair to sit in it.' : 'That is not a chair. Click a chair to sit in it.',
+        hint: id == null ? 'Click a chair to sit in it.' : 'That is not a chair, so click a chair instead.',
       });
       return true;
     }
@@ -450,6 +652,10 @@ export class SeatView {
   /** Called after the scene was rebuilt (the plan changed). */
   rebuilt(): void {
     this.clearHover();
+    // The live line lived in the old scene.
+    this.first = null;
+    this.clearRubber();
+    if (this.state.pending) this.set({ pending: false });
     this.collectSeats();
     if (this.current) {
       const again = this.seats.find((s) => s.id === this.current!.id);
@@ -553,7 +759,7 @@ export class SeatView {
       mode: 'seated',
       seat: this.seats.indexOf(seat) + 1,
       seatName: seat.name,
-      hint: 'Drag or scroll to look around. Click another chair to move.',
+      hint: 'Drag to look around, or click another chair to move.',
     });
     this.startGlide(this.seatPose(seat, SEAT_FOV));
     this.refreshOverlay();
@@ -650,6 +856,10 @@ export class SeatView {
     // orbit controls and the view's own pan drags must not move the eye.
     const ours = (e: Event) => this.seated && e.target === canvas;
     const onDown = (e: PointerEvent) => {
+      // Measuring in the overview: orbit drags still work, a still click measures.
+      if (!this.seated && this.state.measuring && e.target === canvas && e.button === 0) {
+        this.press = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      }
       if (!ours(e)) return;
       e.stopPropagation();
       canvas.focus({ preventScroll: true });
@@ -673,15 +883,33 @@ export class SeatView {
         return;
       }
       if (ours(e)) e.stopPropagation();
-      if (this.active && e.target === canvas && e.buttons === 0) this.queueHover(e.clientX, e.clientY);
+      if (this.first && e.target === canvas && e.buttons === 0) {
+        const x = e.clientX;
+        const y = e.clientY;
+        window.cancelAnimationFrame(this.rubberFrame);
+        this.rubberFrame = window.requestAnimationFrame(() => this.updateRubber(x, y));
+        return;
+      }
+      if (this.active && !this.state.measuring && e.target === canvas && e.buttons === 0) this.queueHover(e.clientX, e.clientY);
     };
     const onUp = (e: PointerEvent) => {
+      const pr = this.press;
+      if (pr && e.pointerId === pr.id) {
+        this.press = null;
+        if (e.type === 'pointerup' && this.state.measuring && Math.hypot(e.clientX - pr.x, e.clientY - pr.y) <= 4) {
+          // The event goes on, so the orbit controls see their drag end;
+          // click() tells the view's own click handler not to select.
+          this.measureClick(e.clientX, e.clientY);
+          return;
+        }
+      }
       const d = this.drag;
       if (!ours(e) && !(d && e.pointerId === d.id)) return;
       e.stopPropagation();
       if (!d || e.pointerId !== d.id) return;
       this.drag = null;
       if (e.type !== 'pointerup' || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 4) return;
+      if (this.state.measuring) return this.measureClick(e.clientX, e.clientY);
       const id = this.itemAt(e.clientX, e.clientY);
       const extend = e.shiftKey || e.metaKey;
       if (!this.click(id, extend)) this.host.select(id, extend);
@@ -695,56 +923,92 @@ export class SeatView {
     const onLeave = () => this.clearHover();
 
     const onKey = (e: KeyboardEvent) => {
-      if (!this.active || e.metaKey || e.ctrlKey) return;
+      if (e.metaKey || e.ctrlKey) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      const turn = e.shiftKey ? 0.35 : 0.1;
+      const st = this.state;
       let used = true;
+      // Keys that work in the overview as in seat view.
       switch (e.key) {
-        case 'Escape':
-          this.exit();
-          break;
-        case 'ArrowLeft':
-          this.look(turn, 0);
-          break;
-        case 'ArrowRight':
-          this.look(-turn, 0);
-          break;
-        case 'ArrowUp':
-          this.look(0, turn * 0.7);
-          break;
-        case 'ArrowDown':
-          this.look(0, -turn * 0.7);
-          break;
-        case ']':
-          this.step(1);
-          break;
-        case '[':
-          this.step(-1);
-          break;
         case 'm':
         case 'M':
-          this.setDistances(!this.state.distances);
+          this.setMeasuring(!st.measuring);
           break;
-        case 'r':
-        case 'R':
-          this.resetLook();
+        case 'd':
+        case 'D':
+          this.setDistances(!st.distances);
           break;
-        case '+':
-        case '=':
-          this.zoom(0.85);
+        case 'f':
+        case 'F':
+          this.togglePresent();
           break;
-        case '-':
-        case '_':
-          this.zoom(1 / 0.85);
+        case '?':
+          this.toggleHelp();
+          break;
+        case 'Backspace':
+        case 'Delete':
+          if (st.measuring && (this.first || this.pins.length)) this.undoMeasurement();
+          else used = false;
+          break;
+        case 'Escape':
+          // One thing at a time: the keys card, the half-made measurement,
+          // measuring, then seat view.
+          if (st.help) this.toggleHelp(false);
+          else if (this.first) this.undoMeasurement();
+          else if (st.measuring) this.setMeasuring(false);
+          else if (this.active) this.exit();
+          else used = false;
           break;
         default:
           used = false;
+      }
+      if (!used && this.seated) {
+        const turn = e.shiftKey ? 0.35 : 0.1;
+        used = true;
+        switch (e.key) {
+          case 'ArrowLeft':
+            this.look(turn, 0);
+            break;
+          case 'ArrowRight':
+            this.look(-turn, 0);
+            break;
+          case 'ArrowUp':
+            this.look(0, turn * 0.7);
+            break;
+          case 'ArrowDown':
+            this.look(0, -turn * 0.7);
+            break;
+          case ']':
+            this.step(1);
+            break;
+          case '[':
+            this.step(-1);
+            break;
+          case 'r':
+          case 'R':
+            this.resetLook();
+            break;
+          case '+':
+          case '=':
+            this.zoom(0.85);
+            break;
+          case '-':
+          case '_':
+            this.zoom(1 / 0.85);
+            break;
+          default:
+            used = false;
+        }
       }
       if (used) {
         // Keep the orbit keys and the app's shortcuts (Escape deselects) out of it.
         e.preventDefault();
         e.stopPropagation();
       }
+    };
+    const onFullscreen = () => {
+      this.set({ presenting: document.fullscreenElement === wrap });
+      // Labels follow the new size on the next frame.
+      this.host.request();
     };
 
     // Capture on the wrapper runs before the canvas's own listeners.
@@ -755,6 +1019,7 @@ export class SeatView {
     wrap.addEventListener('pointerup', onUp, { capture: true });
     wrap.addEventListener('pointercancel', onUp, { capture: true });
     wrap.addEventListener('dblclick', onDouble, { capture: true });
+    document.addEventListener('fullscreenchange', onFullscreen);
     canvas.addEventListener('pointerleave', onLeave);
     return () => {
       wrap.removeEventListener('wheel', onWheel, { capture: true });
@@ -764,6 +1029,7 @@ export class SeatView {
       wrap.removeEventListener('pointerup', onUp, { capture: true });
       wrap.removeEventListener('pointercancel', onUp, { capture: true });
       wrap.removeEventListener('dblclick', onDouble, { capture: true });
+      document.removeEventListener('fullscreenchange', onFullscreen);
       canvas.removeEventListener('pointerleave', onLeave);
     };
   }
@@ -826,8 +1092,10 @@ export class SeatView {
       (m.material as THREE.Material | undefined)?.dispose();
     }
     this.overlay.clear();
-    for (const l of this.labels) l.el.remove();
-    this.labels = [];
+    // The live measuring line keeps its label.
+    const live = this.rubber?.el;
+    for (const l of this.labels) if (l.el !== live) l.el.remove();
+    this.labels = this.labels.filter((l) => l.el === live);
     this.measures = [];
   }
 
@@ -836,15 +1104,17 @@ export class SeatView {
     this.clearOverlay();
     const scene = this.host.scene();
     const room = this.host.room();
-    if (!this.state.distances || !scene || !room) {
+    if (!scene || !room || (!this.state.distances && !this.pins.length)) {
+      this.set({ hint: this.seated ? this.state.hint : '' });
       this.host.request();
       return;
     }
+    const show = this.state.distances ? this.state.show : { screens: false, stage: false, selected: false };
     const units = this.host.units();
     const fmt = (m: number) => formatLength(m / M, units, { precision: 0 });
     // `label` is where along the line its label sits: lines from the seat
     // start under the eye, so theirs go out toward the far end.
-    const segs: Array<{ a: THREE.Vector3; b: THREE.Vector3; text: string; metres: number; label?: number }> = [];
+    const segs: Array<{ a: THREE.Vector3; b: THREE.Vector3; text: string; metres: number; label?: number; pin?: number }> = [];
     const fp = this.host.footprints();
     const byId = new Map(room.items.map((it) => [it.id, it]));
     const shapeOf = (id: number): P[] | null => {
@@ -866,7 +1136,7 @@ export class SeatView {
         .map((c) => ({ c, d: c.distanceTo(eye) }))
         .sort((a, b) => a.d - b.d)
         .slice(0, 3);
-      for (const s of screens) segs.push({ a: eye, b: s.c, text: `Screen ${fmt(s.d)}`, metres: s.d, label: 0.85 });
+      if (show.screens) for (const s of screens) segs.push({ a: eye, b: s.c, text: `Screen ${fmt(s.d)}`, metres: s.d, label: 0.85 });
       // Stage edge: the nearest edge of any riser, along the floor.
       let stage: { p: P; d: number; top: number } | null = null;
       for (const it of room.items) {
@@ -880,7 +1150,7 @@ export class SeatView {
         const d = Math.sqrt(d2(at, p));
         if (!stage || d < stage.d) stage = { p, d, top: fp.get(it.id)?.max.y ?? 0 };
       }
-      if (stage) {
+      if (stage && show.stage) {
         segs.push({
           a: new THREE.Vector3(at[0], floorY, at[1]),
           b: new THREE.Vector3(stage.p[0], lift, stage.p[1]),
@@ -890,7 +1160,7 @@ export class SeatView {
         });
       }
       // Anything selected: seat to its nearest edge.
-      for (const id of this.selection) {
+      for (const id of show.selected ? this.selection : []) {
         if (id === seat.id) continue;
         const poly = shapeOf(id);
         if (!poly) continue;
@@ -907,7 +1177,7 @@ export class SeatView {
       }
     } else {
       // Between items selected in turn: the clear gap on the floor.
-      for (let i = 1; i < this.selection.length; i++) {
+      for (let i = 1; show.selected && i < this.selection.length; i++) {
         const a = shapeOf(this.selection[i - 1]!);
         const b = shapeOf(this.selection[i]!);
         if (!a || !b) continue;
@@ -926,6 +1196,10 @@ export class SeatView {
       }
     }
 
+    // Kept measurements, numbered so the client can be told "measurement 2".
+    this.pins.forEach((pin, i) => {
+      segs.push({ a: pin.a, b: pin.b, text: this.label(pin.a, pin.b), metres: Math.hypot(pin.b.x - pin.a.x, pin.b.z - pin.a.z), pin: i });
+    });
     this.measures = segs.map((sg) => ({ label: sg.text, metres: sg.metres }));
     if (segs.length) {
       const pts: number[] = [];
@@ -963,6 +1237,23 @@ export class SeatView {
         const el = document.createElement('div');
         el.className = 'seat-measure-label';
         el.textContent = s.text;
+        if (s.pin != null) {
+          const pin = s.pin;
+          el.classList.add('is-pin');
+          const x = document.createElement('button');
+          x.type = 'button';
+          x.className = 'seat-measure-remove';
+          x.textContent = '×';
+          x.title = 'Remove this measurement';
+          x.setAttribute('aria-label', `Remove measurement ${s.text}`);
+          x.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            this.pins.splice(pin, 1);
+            this.set({ pins: this.pins.length });
+            this.refreshOverlay();
+          });
+          el.appendChild(x);
+        }
         this.layer.appendChild(el);
         this.labels.push({ el, at: s.a.clone().lerp(s.b, s.label ?? 0.5) });
       }
@@ -970,7 +1261,12 @@ export class SeatView {
       this.overlay.updateMatrixWorld(true);
     }
     this.set({
-      hint: this.seated ? this.state.hint : this.selection.length < 2 ? 'Distances: Shift-click two or more items to measure between them.' : '',
+      hint:
+        this.seated || !this.state.distances || !show.selected || this.selection.length >= 2
+          ? this.seated
+            ? this.state.hint
+            : ''
+          : 'Shift-click two items to see the gap between them.',
     });
     this.host.request();
     // Labels need a frame to find their places.

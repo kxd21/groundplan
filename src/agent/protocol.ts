@@ -655,13 +655,26 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       'eye height, turned to the stage. action "sit" takes a chair id (from get_plan), a seat number (1 = front row, ' +
       'left as the audience sees it) or xFt/yFt (the nearest chair). "next"/"previous" step seat by seat, row by row. ' +
       '"pick" asks the user to click a chair, "exit" goes back to the overview, "status" reports without changing ' +
-      'anything. distances: true draws and returns the distances from the seat to each screen (eye to the middle of ' +
-      'the picture), to the stage edge and to any selected objects; outside seat view, the clear gaps between the ' +
-      'selected objects in turn. turnRightDeg/turnUpDeg turn the eye from where it looks.',
+      'anything. "measure" pins a red measurement on screen between two objects (ids: the clear gap) or two points ' +
+      '(points: [{xFt, yFt}, {xFt, yFt}]); "clear" removes them. Good for answering "how far is it from here to ' +
+      'there?" in a meeting. distances: true draws and returns the distances from the seat to each screen (eye to ' +
+      'the middle of the picture), to the stage edge and to any selected objects; outside seat view, the clear gaps ' +
+      'between the selected objects in turn. show picks which of those. turnRightDeg/turnUpDeg turn the eye.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status'] },
+        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status', 'measure', 'clear'] },
+        ids: { type: 'array', items: { type: 'number' }, description: 'measure: two object ids' },
+        points: {
+          type: 'array',
+          items: { type: 'object', properties: { xFt: { type: 'number' }, yFt: { type: 'number' } } },
+          description: 'measure: two points, feet from the top-left of the room',
+        },
+        show: {
+          type: 'object',
+          description: 'Which distances the distances toggle draws',
+          properties: { screens: { type: 'boolean' }, stage: { type: 'boolean' }, selected: { type: 'boolean' } },
+        },
         id: num('Chair id to sit in'),
         seat: num('Seat number, from 1, in seat order'),
         xFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),

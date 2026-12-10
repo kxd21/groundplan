@@ -7684,7 +7684,7 @@ export function App() {
         if (!scene) throw new Error('no plan is open');
         const action = String(args.action ?? 'status');
         const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
-        if (action === 'status' || action === 'exit') {
+        if (action === 'status' || action === 'exit' || (action === 'clear' && !seatControl.current)) {
           const open = seatControl.current;
           if (action === 'exit') open?.exit();
           return open ? open.report() : { mode: 'off', view3d: false };
@@ -7695,6 +7695,22 @@ export function App() {
         const seat = seatControl.current;
         if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
         if (typeof args.distances === 'boolean') seat.setDistances(args.distances);
+        if (args.show && typeof args.show === 'object') {
+          const show = args.show as Record<string, unknown>;
+          seat.setShow({
+            ...(typeof show.screens === 'boolean' ? { screens: show.screens } : {}),
+            ...(typeof show.stage === 'boolean' ? { stage: show.stage } : {}),
+            ...(typeof show.selected === 'boolean' ? { selected: show.selected } : {}),
+          });
+        }
+        if (action === 'measure') {
+          const pair = idsOf(args.ids);
+          const pts = Array.isArray(args.points) ? (args.points as Array<{ x: number; y: number }>) : [];
+          if (pair.length === 2) {
+            if (seat.measureObjects(pair[0]!, pair[1]!) == null) throw new Error('one of those objects is not in the 3D view');
+          } else if (pts.length === 2) seat.measurePlanPoints(pts[0]!, pts[1]!);
+          else throw new Error('measure needs two object ids or two points');
+        } else if (action === 'clear') seat.clearMeasurements();
         if (action === 'sit') {
           const found = seat.sitBy({ id: num(args.id), number: num(args.seat), x: num(args.x), y: num(args.y) });
           if (!found) throw new Error('no chair there: give a chair id, a seat number from 1, or a point near a chair');

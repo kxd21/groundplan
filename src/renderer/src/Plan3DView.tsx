@@ -29,7 +29,7 @@ import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName } from './gear3d/recipes.js';
 import type { UnitSystem } from '../../format/units.js';
-import { SeatView, type SeatState } from './seat-view.js';
+import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
 import { SeatViewHud } from './SeatViewHud.js';
 
 /** Plan units (tenths of an inch) to metres. */
@@ -462,7 +462,7 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
-  const [seatState, setSeatState] = useState<SeatState>({ mode: 'off', distances: false, seat: 0, seats: 0, seatName: '', hint: '' });
+  const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
   // Seat view calls back into the latest props without re-creating the view.
   const liveRef = useRef({ units, onSelect, selectedIds });
   liveRef.current = { units, onSelect, selectedIds };
@@ -612,6 +612,7 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
         request,
         scene: () => stateRef.current?.built?.scene ?? null,
         pick: () => stateRef.current?.built?.pick ?? [],
+        surfaces: () => stateRef.current?.built?.walls.map((w) => w.mesh) ?? [],
         footprints: () => stateRef.current?.built?.footprints ?? new Map(),
         room: () => stateRef.current?.room ?? null,
         units: () => liveRef.current.units,
@@ -711,7 +712,7 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
 
   return (
     <div
-      className={`plan-3d${seatState.mode === 'seated' ? ' is-seated' : seatState.mode === 'pick' ? ' is-picking' : ''}`}
+      className={`plan-3d${seatState.mode === 'seated' ? ' is-seated' : seatState.mode === 'pick' ? ' is-picking' : ''}${seatState.measuring ? ' is-measuring' : ''}${seatState.presenting ? ' is-presenting' : ''}`}
       ref={wrapRef}
       role="application"
       aria-label="3D view of the plan"
@@ -815,11 +816,19 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       {failed ? null : (
         <SeatViewHud
           state={seatState}
-          onEnter={() => stateRef.current?.seat.enter(selectedIds)}
-          onExit={() => stateRef.current?.seat.exit()}
-          onStep={(dir) => stateRef.current?.seat.step(dir)}
-          onDistances={(on) => stateRef.current?.seat.setDistances(on)}
-          onLookAhead={() => stateRef.current?.seat.resetLook()}
+          act={{
+            enter: () => stateRef.current?.seat.enter(selectedIds),
+            exit: () => stateRef.current?.seat.exit(),
+            step: (dir) => stateRef.current?.seat.step(dir),
+            lookAhead: () => stateRef.current?.seat.resetLook(),
+            distances: (on) => stateRef.current?.seat.setDistances(on),
+            show: (patch) => stateRef.current?.seat.setShow(patch),
+            measuring: (on) => stateRef.current?.seat.setMeasuring(on),
+            undo: () => stateRef.current?.seat.undoMeasurement(),
+            clear: () => stateRef.current?.seat.clearMeasurements(),
+            present: () => stateRef.current?.seat.togglePresent(),
+            help: (on) => stateRef.current?.seat.toggleHelp(on),
+          }}
         />
       )}
     </div>

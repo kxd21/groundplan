@@ -155,7 +155,7 @@
   right: 0;
   width: max-content;
   margin-inline: auto;
-  max-width: calc(100% - 360px);
+  max-width: calc(100% - 28px);
   padding: 8px 14px;
   border: 1px solid var(--seat-border);
   border-radius: 999px;
@@ -200,4 +200,235 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* Measuring and meeting mode. */
+.seat-bar .seat-outline[aria-pressed='true'] {
+  border-color: var(--seat-fg);
+}
+.seat-split {
+  position: relative;
+  display: inline-flex;
+}
+.seat-bar .seat-split .is-left {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.seat-bar .seat-split .is-right {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.seat-bar .seat-split .is-right.is-on {
+  border-left-color: rgba(255, 255, 255, 0.35);
+}
+.seat-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--seat-border);
+  border-radius: 10px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.seat-bar.is-seated .seat-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.seat-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.seat-menu-item:hover {
+  background: var(--seat-hover);
+}
+.seat-menu-item input {
+  margin: 2px 0 0;
+  accent-color: var(--seat-on);
+}
+.seat-menu-item span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.seat-menu-item small {
+  color: var(--seat-muted);
+  font-size: 11px;
+}
+
+.seat-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seat-banner.is-measure,
+.seat-banner:has(button) {
+  pointer-events: auto;
+}
+.seat-banner.is-measure > span {
+  font-weight: 600;
+}
+.seat-banner.is-quiet {
+  top: 14px;
+}
+.seat-link {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--seat-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.seat-link:hover {
+  color: var(--seat-fg);
+}
+.seat-link.is-strong {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--seat-primary);
+  color: var(--seat-primary-fg);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.plan-3d.is-measuring > canvas {
+  cursor: crosshair;
+}
+.seat-measure-label.is-live {
+  background: #fff;
+  color: #c4282d;
+  border: 1.5px solid #e5484d;
+}
+.seat-measure-label.is-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.seat-measure-remove {
+  display: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.seat-measure-label.is-pin:hover .seat-measure-remove,
+.seat-measure-remove:focus-visible {
+  display: inline-block;
+}
+
+.seat-keys {
+  position: absolute;
+  z-index: 6;
+  top: 64px;
+  right: 14px;
+  width: 260px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--seat-border);
+  border-radius: 12px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  font-size: 12.5px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.plan-3d.is-seated .seat-keys {
+  top: auto;
+  bottom: 110px;
+}
+.seat-keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.seat-keys-head .seat-icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--seat-fg);
+  cursor: pointer;
+}
+.seat-keys dl {
+  margin: 0;
+}
+.seat-keys dl > div {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--seat-border);
+}
+.seat-keys dt {
+  flex: 0 0 82px;
+}
+.seat-keys dd {
+  margin: 0;
+  color: var(--seat-muted);
+}
+.seat-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--seat-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 11.5px;
+}
+
+/* Present: the 3D view fills the screen; everything reads from across a table. */
+.plan-3d.is-presenting {
+  background: #0b0b0c;
+}
+.plan-3d.is-presenting .seat-bar {
+  font-size: 14px;
+}
+.plan-3d.is-presenting .seat-bar button {
+  height: 38px;
+  padding: 0 14px;
+}
+.plan-3d.is-presenting .seat-bar .seat-icon-btn,
+.plan-3d.is-presenting .seat-bar .seat-split .is-right {
+  width: 38px;
+  padding: 0;
+}
+.plan-3d.is-presenting .seat-measure-label {
+  padding: 5px 11px;
+  font-size: 16px;
+}
+.plan-3d.is-presenting .seat-banner {
+  font-size: 14px;
+}
+/* In the overview the tools bar holds the top; notes sit at the bottom,
+   above the view pills. */
+.plan-3d:not(.is-seated) .seat-banner {
+  top: auto;
+  bottom: 60px;
+}
+.seat-banner {
+  white-space: nowrap;
+}
+.seat-bar .seat-icon-btn:hover,
+.seat-bar .seat-icon-btn:focus-visible {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
 }
