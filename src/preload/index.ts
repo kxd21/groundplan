@@ -189,6 +189,9 @@ const api = {
   listDirectory: (path: string): Promise<DirectoryEntry[]> => ipcRenderer.invoke('dir:list', path),
   recentFiles: (): Promise<RecentFile[]> => ipcRenderer.invoke('app:recent'),
   recentRemove: (path: string): Promise<boolean> => ipcRenderer.invoke('app:recent-remove', path),
+  /** Interface size: 'auto' or a percentage. Answers the zoom now in use and what Auto would pick here. */
+  setUiScale: (mode: 'auto' | number): Promise<{ mode: 'auto' | number; zoom: number; auto: number }> =>
+    ipcRenderer.invoke('ui:scale', mode),
   planFoldersList: (): Promise<PlanFolderState> => ipcRenderer.invoke('plan-folders:list'),
   planFolderCreate: (name: string, parentId: string | null): Promise<PlanFolderReply> =>
     ipcRenderer.invoke('plan-folders:create', name, parentId),

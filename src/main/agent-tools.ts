@@ -767,8 +767,11 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         }
 
         case 'set_view': {
-          needPlan();
-          if (args.fit !== true && !finite(args.rotationDeg)) throw new Error('give fit: true and/or rotationDeg');
+          const sizeOnly = args.interfaceSize != null && args.fit !== true && !finite(args.rotationDeg);
+          if (!sizeOnly) needPlan();
+          if (args.fit !== true && !finite(args.rotationDeg) && args.interfaceSize == null) {
+            throw new Error('give fit: true, rotationDeg and/or interfaceSize');
+          }
           const view = await ui('view.set', args);
           return { ok: true, result: { ok: true, ...view } };
         }

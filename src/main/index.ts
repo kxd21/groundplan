@@ -17,6 +17,7 @@ import {
   saveVersion,
 } from './version-store.js';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
+import { autoUiScale, parseUiScaleMode, uiZoomFor, type UiScaleMode } from './ui-scale.js';
 import { join, dirname, basename, extname, isAbsolute } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync, renameSync, unlinkSync } from 'node:fs';
@@ -2287,6 +2288,18 @@ const RESULT_CHANNELS = new Set([
  * path, checks and Undo as the user's click.
  */
 const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
+
+const uiScaleModes = new Map<number, UiScaleMode>();
+const uiScaleWatched = new Set<number>();
+
+function applyUiScale(win: BrowserWindow): { mode: UiScaleMode; zoom: number; auto: number } {
+  const mode = uiScaleModes.get(win.webContents.id) ?? 'auto';
+  const { width, height } = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+  const content = win.getContentBounds();
+  const zoom = uiZoomFor(mode, width, height, content.width, content.height);
+  if (Math.abs(win.webContents.getZoomFactor() - zoom) > 0.001) win.webContents.setZoomFactor(zoom);
+  return { mode, zoom, auto: autoUiScale(width, height) };
+}
 
 function handle(
   channel: string,
@@ -9703,6 +9716,40 @@ function seedSeatingTemplate(
     },
     [],
   );
+
+  // Interface size (Settings → App). The renderer says which mode; the zoom
+  // follows the window's display, so dragging it to a bigger screen re-fits.
+  handle('ui:scale', (event, mode: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return { mode: 'auto', zoom: 1, auto: 1 };
+    uiScaleModes.set(win.webContents.id, parseUiScaleMode(mode));
+    if (!uiScaleWatched.has(win.webContents.id)) {
+      uiScaleWatched.add(win.webContents.id);
+      const id = win.webContents.id;
+      const reapply = () => {
+        if (!win.isDestroyed()) applyUiScale(win);
+      };
+      let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+      win.on('moved', reapply);
+      win.on('resize', () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(reapply, 180);
+      });
+      win.on('enter-full-screen', reapply);
+      win.on('leave-full-screen', reapply);
+      win.on('closed', () => {
+        uiScaleModes.delete(id);
+        uiScaleWatched.delete(id);
+      });
+    }
+    return applyUiScale(win);
+  });
+
+  screen.on('display-metrics-changed', () => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed() && uiScaleModes.has(win.webContents.id)) applyUiScale(win);
+    }
+  });
 
   // Forget one recent plan. The file itself is untouched.
   handle('app:recent-remove', (_event, path: string) => {
