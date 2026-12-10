@@ -28,6 +28,19 @@ export interface ReleaseEntry {
 
 export const CHANGELOG: ReleaseEntry[] = [
   {
+    version: '1.4.5',
+    date: '2026-12-10',
+    title: 'Real lighting trees, Loupedeck key icons, seat view always reachable',
+    changes: [
+      { kind: 'new', text: 'Lighting trees look like real ones: crank-up stand by default, or a truss or Schedule 40 pipe tree when the name says so. Lights hang under the crossbar.' },
+      { kind: 'new', text: "Set a tree's height in its name, such as Light Tree 16'." },
+      { kind: 'new', text: 'Loupedeck: an icon on every key and knob, and a Loupedeck Live preview in Settings. Knob 6 zooms and fits.' },
+      { kind: 'improved', text: 'Hung lekos look like Source Fours, and lights dragged onto a tree spread along the bar.' },
+      { kind: 'improved', text: 'Shorter Loupedeck setup steps.' },
+      { kind: 'fixed', text: 'In seat view, the Array bar no longer covers Face stage and Done on small windows.' },
+    ],
+  },
+  {
     version: '1.4.4',
     date: '2026-12-10',
     title: 'Seat view, aim lights and run cable in 3D, easier Settings, gear in crew order',
