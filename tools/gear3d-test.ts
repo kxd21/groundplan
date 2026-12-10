@@ -12,8 +12,8 @@ import * as THREE from 'three';
 import { Kit } from '../src/renderer/src/gear3d/kit.js';
 import { isMouseWheel, orbitBy, panBy, zoomAt } from '../src/renderer/src/plan3d-nav.js';
 import { chainDrape, minAreaRect, readRoom, throwRatio } from '../src/renderer/src/gear3d/placement.js';
-import { buildGear, drapeSection, drapeScreen, gearKind } from '../src/renderer/src/gear3d/recipes.js';
-import { drapeHeight } from '../src/renderer/src/elevation-profiles.js';
+import { buildGear, drapeSection, drapeScreen, gearKind, liftTop } from '../src/renderer/src/gear3d/recipes.js';
+import { drapeHeight, elevationProfile, materialLiftTop } from '../src/renderer/src/elevation-profiles.js';
 import { gearSize } from '../src/format/place.js';
 
 const IN = 10;
@@ -414,6 +414,36 @@ assert.equal(throwRatio('Projector'), 1.5);
   const k = new Kit();
   buildGear(k, { name: "8' x 4' Tech Drape", w: 8 * 0.3048, d: 0.45 });
   assert.ok(Math.abs(k.build().box.max.y - 4 * 0.3048) < 0.03, 'tech drape stands 4 ft');
+}
+
+// A Genie lift is a material lift (mast on outriggers that carries truss,
+// speakers or gear); scissor and personnel lifts stay their own thing.
+{
+  for (const n of ['Genie Lift', 'Genie Superlift', 'Sumner Lift', 'Material Lift']) assert.equal(gearKind(n), 'lift', n);
+  for (const n of ['Scissor Lift', 'Genie GS-1930', 'Personnel Lift', 'Boom Lift']) assert.equal(gearKind(n), 'scissor-lift', n);
+  const trim = 16 * 0.3048;
+  assert.ok(Math.abs(liftTop('Genie Lift', trim) - 15 * 0.3048) < 1e-6, 'forks sit a foot under trim');
+  assert.ok(Math.abs(liftTop("Genie Lift 12' high", trim) - 12 * 0.3048) < 1e-6, 'a height in the name wins');
+  assert.equal(materialLiftTop('Genie Lift', 16 * FT), 15 * FT, 'same rule in Front/Side');
+  const k = new Kit();
+  buildGear(k, { name: 'Genie Lift', w: 83 * 0.0254, d: 46 * 0.0254, trim });
+  const box = k.build().box;
+  assert.ok(Math.abs(box.max.y - 15 * 0.3048) < 0.1, `mast reaches the forks (${box.max.y})`);
+  assert.ok(box.max.x - box.min.x > 1.8, 'outriggers reach the footprint');
+  const s = new Kit();
+  buildGear(s, { name: 'Scissor Lift', w: 1.8, d: 0.8 });
+  assert.ok(s.build().box.max.y < 3, 'a scissor lift stays a low platform');
+  // A speaker on a lift has no tripod of its own.
+  const free = new Kit();
+  buildGear(free, { name: 'JBL Speaker', w: 0.5, d: 0.4 });
+  const mounted = new Kit();
+  buildGear(mounted, { name: 'JBL Speaker', w: 0.5, d: 0.4, mounted: true });
+  assert.ok(mounted.build().box.min.y > -0.01 && mounted.build().box.max.y < free.build().box.max.y - 0.5, 'mounted speaker drops its stand');
+  // Front view: material lift is tall, scissor lift is short.
+  const genie = elevationProfile({ name: 'Genie Lift', span: 83 * IN, across: 46 * IN, facing: 'front', trimHeight: 16 * FT });
+  assert.ok(genie.height >= 15 * FT - 1 && genie.height < 16 * FT, `genie elevation reaches the forks (${genie.height})`);
+  const scissor = elevationProfile({ name: 'Scissor Lift', span: 70 * IN, across: 30 * IN, facing: 'front', trimHeight: 16 * FT });
+  assert.ok(scissor.height < 10 * FT);
 }
 
 console.log('gear3d tests passed');

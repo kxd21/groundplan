@@ -24,10 +24,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import type { Scene } from '../../format/scene.js';
 import { UNITS_PER_INCH } from '../../format/units.js';
-import { drapeHeight } from './elevation-profiles.js';
+import { LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
-import { buildGear, drapeScreen, drapeSection, heightFromName } from './gear3d/recipes.js';
+import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, trussSize } from './gear3d/recipes.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -64,13 +64,16 @@ function facingAngle(it: Item3D): number {
   return Math.atan2(Math.cos(it.facing), Math.sin(it.facing));
 }
 
-function modelKey(it: Item3D): string {
+function modelKey(it: Item3D, mounted: boolean): string {
   if (it.kind === 'generic') return `generic#${it.id}`;
   const r = (v: number) => Math.round(v * M * 100);
-  return `${it.kind}|${it.name}|${r(it.w)}|${r(it.d)}`;
+  return `${it.kind}|${it.name}|${r(it.w)}|${r(it.d)}|${mounted ? 'm' : ''}`;
 }
 
-function buildModel(it: Item3D, trim: number, ceiling: number): BuiltModel | null {
+/** Gear a material lift can carry on its forks, drawn without its own stand. */
+const LIFTABLE = new Set<string>(['speaker', 'moving-light', 'par-light', 'ellipsoidal', 'light-batten', 'generic']);
+
+function buildModel(it: Item3D, trim: number, ceiling: number, mounted = false): BuiltModel | null {
   const kit = new Kit();
   const phi = facingAngle(it);
   const c = Math.cos(phi);
@@ -81,6 +84,7 @@ function buildModel(it: Item3D, trim: number, ceiling: number): BuiltModel | nul
     d: it.d * M,
     trim,
     ceiling,
+    mounted,
     // Outline in the item's own frame (undo the facing turn).
     outline: it.outline.map(([x, y]) => {
       const wx = x * M;
@@ -259,7 +263,27 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
   // Items.
   const visible = room.items.filter((it) => !hidden?.has(it.id));
   const risers = visible.filter((it) => it.kind === 'riser');
+  // Gear placed over a material lift (Genie) rides on its forks.
+  const lifts = visible.filter((it) => it.kind === 'lift');
+  const onLift = new Map<number, number>();
+  for (const it of visible) {
+    if (!LIFTABLE.has(it.kind) || LINE_ARRAY.test(it.name)) continue;
+    for (const l of lifts) {
+      if (l.id !== it.id && insideRect(l, it.x, it.y)) onLift.set(it.id, liftTop(l.name, trim));
+    }
+  }
+  // Truss carried by lifts (usually one at each end) sits on their forks
+  // instead of hanging at trim. Its recipe flies it with its bottom at
+  // trim - size, so the value here is the shift.
+  for (const it of visible) {
+    if (it.kind !== 'truss' || !lifts.length) continue;
+    let top = -Infinity;
+    for (const l of lifts) if (insideRect(it, l.x, l.y) || insideRect(l, it.x, it.y)) top = Math.max(top, liftTop(l.name, trim));
+    if (top > -Infinity) onLift.set(it.id, top - (trim - trussSize(it.name, it.w * M, it.d * M)));
+  }
   const deckUnder = (it: Item3D): number => {
+    const lifted = onLift.get(it.id);
+    if (lifted != null) return lifted;
     if (it.kind === 'riser' || it.kind === 'stairs' || it.kind === 'truss' || it.kind === 'truss-base') return 0;
     let top = 0;
     for (const r of risers) {
@@ -270,7 +294,7 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
 
   const groups = new Map<string, Item3D[]>();
   for (const it of visible) {
-    const key = modelKey(it);
+    const key = modelKey(it, onLift.has(it.id));
     const list = groups.get(key) ?? [];
     list.push(it);
     groups.set(key, list);
@@ -283,7 +307,7 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
   const one = new THREE.Vector3(1, 1, 1);
   for (const list of groups.values()) {
     const first = list[0]!;
-    const model = buildModel(first, trim, ceiling);
+    const model = buildModel(first, trim, ceiling, onLift.has(first.id));
     if (!model) continue;
     for (const piece of model.pieces) {
       disposables.push(piece.geometry);

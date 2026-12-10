@@ -12,10 +12,11 @@
 
 import { UNITS_PER_INCH } from '../../../format/units.js';
 import type { Category } from '../../../inventory/classify.js';
-import { COLUMN_SPEAKER, LINE_ARRAY, columnSpeakerSize, drapeHeight, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
+import { COLUMN_SPEAKER, LINE_ARRAY, SCISSOR_LIFT, columnSpeakerSize, drapeHeight, elevationCategory, lineArrayHang, nameHeight } from '../elevation-profiles.js';
 import { FT, IN, Kit } from './kit.js';
 
-export type GearKind = Category | 'confidence-monitor' | 'rack' | 'stage-box' | 'mic-stand' | 'column' | 'plant' | 'generic';
+export type GearKind = Category | 'confidence-monitor' | 'rack' | 'stage-box' | 'mic-stand' | 'column' | 'plant' | 'scissor-lift' | 'generic';
+
 
 /** Building columns and posts in old Room Viewer plans (not column speakers). */
 const BUILDING_COLUMN = /^\s*(column|post|pillar|pilaster)\b|\b(building|structural|room|square|round)\s+(column|post|pillar)\b/i;
@@ -43,6 +44,8 @@ export interface RecipeInput {
   trim?: number;
   /** Room ceiling, metres: building columns run up to it. */
   ceiling?: number;
+  /** Carried on a lift: drawn without its own stand or tripod. */
+  mounted?: boolean;
 }
 
 /** Height the name gives, in metres, or null. */
@@ -54,6 +57,7 @@ export function heightFromName(name: string): number | null {
 export function gearKind(name: string): GearKind {
   if (CONFIDENCE.test(name)) return 'confidence-monitor';
   if (LOUNGE.test(name)) return 'chair';
+  if (SCISSOR_LIFT.test(name)) return 'scissor-lift';
   if (BUILDING_COLUMN.test(name) && !COLUMN_SPEAKER.test(name)) return 'column';
   if (PLANT.test(name)) return 'plant';
   if (LINE_ARRAY.test(name) || COLUMN_SPEAKER.test(name)) return 'speaker';
@@ -125,6 +129,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
     case 'speaker':
       if (LINE_ARRAY.test(name)) lineArray(k, w, d, name, input.trim ?? 16 * FT);
       else if (COLUMN_SPEAKER.test(name)) columnSpeaker(k, w, d, name);
+      else if (input.mounted) speakerCabinet(k, w, Math.max(Math.min(w, d) * 1.6, 20 * IN), d);
       else speaker(k, w, d);
       return true;
     case 'subwoofer':
@@ -145,7 +150,8 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       return true;
     case 'par-light':
     case 'ellipsoidal':
-      fixtureOnStand(k, w, d, kind === 'ellipsoidal');
+      if (input.mounted) k.group({ at: [0, -6 * FT, 0] }, (k) => fixtureOnStand(k, w, d, kind === 'ellipsoidal', true));
+      else fixtureOnStand(k, w, d, kind === 'ellipsoidal');
       return true;
     case 'light-batten':
       batten(k, w, d);
@@ -154,7 +160,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       lightTree(k, w, d);
       return true;
     case 'truss':
-      truss(k, w, d, input.trim ?? 16 * FT, name);
+      truss(k, w, d, input.trim ?? 16 * FT, name, input.mounted);
       return true;
     case 'truss-base':
       trussTower(k, w, d, input.trim ?? 16 * FT);
@@ -166,6 +172,9 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
       upright(k, heightFromName(name) ?? 8 * FT);
       return true;
     case 'lift':
+      materialLift(k, w, d, liftTop(name, input.trim ?? 16 * FT));
+      return true;
+    case 'scissor-lift':
       lift(k, w, d);
       return true;
     case 'ladder':
@@ -632,11 +641,11 @@ function movingLight(k: Kit, w: number, d: number): void {
 }
 
 /** The plan draws the fixture body: its length is the barrel, its width the lens. */
-function fixtureOnStand(k: Kit, w: number, d: number, leko: boolean): void {
+function fixtureOnStand(k: Kit, w: number, d: number, leko: boolean, noStand = false): void {
   const top = 6 * FT;
   const len = Math.max(d, 0.15);
   const r = Math.max(w * (leko ? 0.4 : 0.5), 0.05);
-  k.tripod(top, Math.max(0.6, Math.min(0.9, len * 1.6)));
+  if (!noStand) k.tripod(top, Math.max(0.6, Math.min(0.9, len * 1.6)));
   k.group({ at: [0, top + 0.05, 0], rot: [-20, 0, 0] }, (k) => {
     k.group({ rot: [90, 0, 0] }, (k) => k.cyl(r, len, { at: [0, -len / 2, 0], mat: 'satin:black' }));
     k.group({ at: [0, 0, len / 2 + 0.002], rot: [90, 0, 0] }, (k) => k.cyl(r * 0.85, 0.004, { mat: 'glow:lamp' }));
@@ -665,10 +674,15 @@ function lightTree(k: Kit, w: number, d: number): void {
 }
 
 /** Box truss: four chords with zig-zag webbing, flown along its long side. */
-function truss(k: Kit, w: number, d: number, trim: number, name: string): void {
-  const along = Math.max(w, d);
+/** Box truss section size (m): 12, 16 or 20.5 in. */
+export function trussSize(name: string, w: number, d: number): number {
   const across = Math.max(Math.min(w, d), 12 * IN);
-  const size = /20\.5/.test(name) ? 20.5 * IN : /16/.test(name) ? 16 * IN : Math.min(across, 20.5 * IN);
+  return /20\.5/.test(name) ? 20.5 * IN : /16/.test(name) ? 16 * IN : Math.min(across, 20.5 * IN);
+}
+
+function truss(k: Kit, w: number, d: number, trim: number, name: string, mounted = false): void {
+  const along = Math.max(w, d);
+  const size = trussSize(name, w, d);
   const turn = d > w ? 90 : 0;
   const half = size / 2 - 0.025;
   k.group({ at: [0, trim - size, 0], ry: turn }, (k) => {
@@ -690,8 +704,8 @@ function truss(k: Kit, w: number, d: number, trim: number, name: string): void {
       k.rod([x0, size / 2 + half, half], [x1, size / 2 + half, -half], 0.01, { mat: 'metal:aluminium' });
       k.rod([x0, size / 2 - half, -half], [x1, size / 2 - half, half], 0.01, { mat: 'metal:aluminium' });
     }
-    // Chain hoists at the ends, up towards the ceiling.
-    for (const x of [-along / 2 + size, along / 2 - size]) {
+    // Chain hoists at the ends, up towards the ceiling (none when lifts carry it).
+    if (!mounted) for (const x of [-along / 2 + size, along / 2 - size]) {
       k.rod([x, size, 0], [x, size + 1.2, 0], 0.005, { mat: 'metal:silver' });
       k.box(0.18, 0.28, 0.2, { at: [x, size + 1.2, 0], mat: 'matte:black', r: 0.02 });
     }
@@ -728,14 +742,81 @@ function pipeAndDrape(k: Kit, w: number, d: number, h: number): void {
   });
 }
 
+/** Height of a material lift's forks: the name's height, else a foot under trim (truss sits on them). */
+export function liftTop(name: string, trim: number): number {
+  // Same rule as the Front/Side views (materialLiftTop), in metres.
+  return heightFromName(name) ?? Math.max(trim - 12 * IN, 6 * FT);
+}
+
+/**
+ * Material lift (Genie Superlift and the like), as in Prince's photos: a black
+ * winch mast of nested sections on a small chassis with casters, four
+ * outrigger legs with levelling jacks spanning the plan footprint, and forks
+ * at `top` that carry truss, a speaker or gear. Forks point to +z.
+ */
+function materialLift(k: Kit, w: number, d: number, top: number): void {
+  const reachX = Math.max(w, 1.2) / 2;
+  const reachZ = Math.max(d, 1.0) / 2;
+  const base = 0.22;
+  // Chassis on four casters.
+  k.box(0.5, 0.12, 0.42, { at: [0, base - 0.06, 0], mat: 'matte:#6f7378', r: 0.01 });
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+    k.cyl(0.045, 0.03, { at: [sx * 0.2, 0.045, sz * 0.16], rot: [0, 0, 90], mat: 'rubber:#222' });
+    k.cyl(0.012, base - 0.09, { at: [sx * 0.2, 0.09, sz * 0.16], mat: 'metal:grey' });
+  }
+  // Outriggers to the footprint corners, each with a jack foot and a caster.
+  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
+    const fx = sx * (reachX - 0.05);
+    const fz = sz * (reachZ - 0.05);
+    k.rod([sx * 0.22, base - 0.04, sz * 0.18], [fx, 0.16, fz], 0.025, { mat: 'metal:#9aa0a6' });
+    k.cyl(0.01, 0.3, { at: [fx, 0.02, fz], mat: 'metal:#9aa0a6' });
+    k.cyl(0.04, 0.012, { at: [fx, 0, fz], mat: 'metal:#9aa0a6' });
+  }
+  // Mast: an outer black section to about 6 ft, then nested sections to the forks.
+  const outer = Math.min(6 * FT, top - 0.2);
+  k.box(0.22, outer, 0.14, { at: [0, base, -0.06], mat: 'satin:#151617', r: 0.008 });
+  const inner = top - base - outer;
+  if (inner > 0.05) {
+    const n = Math.max(1, Math.ceil(inner / (5 * FT)));
+    for (let i = 0; i < n; i++) {
+      const y0 = base + outer + (inner * i) / n - 0.05;
+      k.box(0.19 - i * 0.02, inner / n + 0.05, 0.11 - i * 0.012, { at: [0, y0, -0.06], mat: i % 2 ? 'satin:#1d1e20' : 'metal:aluminium', r: 0.006 });
+    }
+  }
+  // Winch and handle on the side.
+  k.cyl(0.07, 0.08, { at: [0.15, base + 0.9, -0.06], rot: [0, 0, 90], mat: 'matte:#2b2b2b' });
+  k.rod([0.2, base + 0.9, -0.06], [0.24, base + 1.0, 0.06], 0.01, { mat: 'metal:silver' });
+  // Carriage and forks at the top.
+  k.box(0.5, 0.12, 0.08, { at: [0, top - 0.12, 0.04], mat: 'metal:#9aa0a6', r: 0.006 });
+  k.mirrorX((k) => k.box(0.06, 0.04, 0.75, { at: [0.18, top - 0.04, 0.42], mat: 'metal:#9aa0a6', r: 0.004 }));
+}
+
+/** Scissor lift (Genie GS-1930 style): wheeled base, scissor stack, railed deck. */
 function lift(k: Kit, w: number, d: number): void {
-  const bw = Math.min(w, 0.8);
-  const bd = Math.min(d, 1.4);
-  k.box(bw, 0.5, bd, { mat: 'matte:#d9822b', r: 0.02 });
-  k.box(0.2, 4, 0.2, { at: [0, 0.5, -bd * 0.2], mat: 'metal:aluminium' });
-  k.box(0.7, 0.05, 0.7, { at: [0, 4.4, 0], mat: 'matte:#d9822b' });
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.rod([sx * 0.33, 4.45, sz * 0.33], [sx * 0.33, 5.5, sz * 0.33], 0.015, { mat: 'metal:#d9822b' });
-  k.mirrorX((k) => k.rod([0.33, 5.5, -0.33], [0.33, 5.5, 0.33], 0.015, { mat: 'metal:#d9822b' }));
+  const bw = Math.min(Math.max(w, 0.7), 0.9);
+  const bd = Math.min(Math.max(d, 1.4), 2.5);
+  const deckY = 1.5;
+  k.box(bw, 0.35, bd, { at: [0, 0.1, 0], mat: 'matte:#d9822b', r: 0.02 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(0.13, 0.12, { at: [sx * (bw / 2 - 0.02), 0, sz * (bd / 2 - 0.2)], mat: 'matte:#202020' });
+  // Scissor arms, two crossings each side.
+  const levels = 2;
+  const lh = (deckY - 0.45) / levels;
+  for (const sx of [-1, 1]) {
+    for (let i = 0; i < levels; i++) {
+      const y0 = 0.45 + i * lh;
+      k.rod([sx * (bw / 2 - 0.05), y0, -bd * 0.4], [sx * (bw / 2 - 0.05), y0 + lh, bd * 0.4], 0.03, { mat: 'metal:#3a3a3a' });
+      k.rod([sx * (bw / 2 - 0.05), y0, bd * 0.4], [sx * (bw / 2 - 0.05), y0 + lh, -bd * 0.4], 0.03, { mat: 'metal:#3a3a3a' });
+    }
+  }
+  k.box(bw + 0.04, 0.08, bd + 0.04, { at: [0, deckY, 0], mat: 'matte:#d9822b' });
+  // Guard rails: posts, mid rail and top rail.
+  const rx = bw / 2;
+  const rz = bd / 2;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.rod([sx * rx, deckY + 0.08, sz * rz], [sx * rx, deckY + 1.1, sz * rz], 0.02, { mat: 'metal:#d9822b' });
+  for (const y of [deckY + 0.6, deckY + 1.1]) {
+    k.mirrorX((k) => k.rod([rx, y, -rz], [rx, y, rz], 0.018, { mat: 'metal:#d9822b' }));
+    for (const sz of [-1, 1]) k.rod([-rx, y, sz * rz], [rx, y, sz * rz], 0.018, { mat: 'metal:#d9822b' });
+  }
 }
 
 function ladder(k: Kit, w: number, _d: number, h: number): void {
