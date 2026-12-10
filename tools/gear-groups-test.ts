@@ -8,6 +8,7 @@ import {
   isPlanDrawing,
   sortByGearGroup,
 } from "../src/inventory/groups.js";
+import { mountingOf } from "../src/inventory/mounting.js";
 
 let failed = 0;
 function check(name: string, ok: boolean, detail = ""): void {
@@ -173,6 +174,40 @@ check(
   sortByGearGroup(["LIGHTING", "Video", "AUDIO", "Labor", "Projection", "Staging"], departmentGroup).join(",") ===
     "Staging,AUDIO,Video,Projection,LIGHTING,Labor",
 );
+
+// Ground supported vs flown (Prince: a floor Kiva and a flown Kiva are separate sections).
+for (const [name, category, want] of [
+  ["L-Acoustics Kiva II", "speaker", "flown"],
+  ["L-Acoustics Kiva II Ground Stack", "speaker", "ground"],
+  ["Meyer Sound LEOPARD Ground Stack", "speaker", "ground"],
+  ["RCF EVOX 12 Array System", "speaker", "ground"],
+  ["QSC K8.2 Flown", "speaker", "flown"],
+  ["EAW KF850 on Genie Lift", "speaker", "ground"],
+  ["Genie Lift", "lift", "ground"],
+  ['20.5" Box Truss Tower with 36" Base', "truss-base", "ground"],
+  ['12" Box Truss 10 ft', "truss", "flown"],
+  ["Fastfold 16:9 10'6\" x 18'8\"", "screen", "ground"],
+  ["Tripod 6'x6'", "not-drawn", "ground"],
+  ["Flown Screen 12x21", "screen", "flown"],
+  ['55" Display on Floor Stand', "flat-panel", "ground"],
+  ['Plasma - 50" Wall Mount', "flat-panel", "flown"],
+  ["Chauvet Freedom Flex H4 IP", "par-light", "ground"],
+  ["Chauvet Maverick MK3 Spot", "moving-light", null],
+  ["Chauvet Maverick MK3 Spot on Truss", "moving-light", "flown"],
+  ["Source Four on Floor Stand", "ellipsoidal", "ground"],
+  ["Light Tree", "light-tree", "ground"],
+  ["Pipe and Drape", "drape", "ground"],
+  ["Kabuki Drop", "drape", "flown"],
+  ["Barco UDX-4K32", "projector", null],
+  ["Barco UDX-4K32 Flown", "projector", "flown"],
+  ["Chiavari Chair", "chair", null],
+  ["CM Lodestar 1 Ton Chain Motor", "not-drawn", "flown"],
+] as const) {
+  check(`mounting: ${name} is ${want ?? "unsaid"}`, mountingOf({ name, category }) === want, String(mountingOf({ name, category })));
+}
+for (const name of ["L-Acoustics Kiva II Ground Stack", "L-Acoustics K2 Ground Stack", "Meyer Sound LEOPARD Ground Stack"]) {
+  check(`starter has ${name}`, starter.items.some((i) => i.name === name));
+}
 
 console.log([...counts.entries()].map(([g, n]) => `${g} ${n}`).join(" · "));
 

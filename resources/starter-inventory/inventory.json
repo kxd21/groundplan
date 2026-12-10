@@ -53581,6 +53581,165 @@
       "addedAt": "2026-07-29T16:31:28.030Z"
     },
     {
+      "id": "li_gear_1tfyhth",
+      "name": "L-Acoustics K2 Ground Stack",
+      "department": "Audio",
+      "category": "speaker",
+      "view": "plan",
+      "width": 531.5,
+      "height": 204.7,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "L-Acoustics K2 (ground stacked). Type: 3-way active line array Low frequency: Dual 12 inch Max SPL: 147 dB Source: L-Acoustics K2 specifications — 1350 x 350 x 520 mm, 56 kg Mounting: Ground stacked on its bumper or a sub, on the floor or the deck Weight: 123.2 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -207.3,
+              -102.3,
+              207.3,
+              -102.3,
+              265.8,
+              102.4,
+              -265.7,
+              102.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -252.5,
+              88,
+              252.5,
+              88
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -203.1,
+              -102.3,
+              -186.6,
+              -102.3,
+              -244.5,
+              81.9,
+              -263.1,
+              81.9
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -102.2,
+              46.1,
+              -104.5,
+              57.8,
+              -111.2,
+              67.8,
+              -121.1,
+              74.4,
+              -132.9,
+              76.8,
+              -144.6,
+              74.4,
+              -154.6,
+              67.8,
+              -161.2,
+              57.8,
+              -163.6,
+              46.1,
+              -161.2,
+              34.3,
+              -154.6,
+              24.3,
+              -144.6,
+              17.7,
+              -132.9,
+              15.4,
+              -121.1,
+              17.7,
+              -111.2,
+              24.3,
+              -104.5,
+              34.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              203.1,
+              -102.3,
+              186.6,
+              -102.3,
+              244.5,
+              81.9,
+              263.1,
+              81.9
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              163.6,
+              46.1,
+              161.2,
+              57.8,
+              154.6,
+              67.8,
+              144.6,
+              74.4,
+              132.9,
+              76.8,
+              121.1,
+              74.4,
+              111.2,
+              67.8,
+              104.5,
+              57.8,
+              102.2,
+              46.1,
+              104.5,
+              34.3,
+              111.2,
+              24.3,
+              121.1,
+              17.7,
+              132.9,
+              15.4,
+              144.6,
+              17.7,
+              154.6,
+              24.3,
+              161.2,
+              34.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -21.3,
+              -20.5,
+              21.3,
+              -20.5,
+              21.3,
+              88,
+              -21.3,
+              88
+            ],
+            "closed": true
+          }
+        ],
+        "width": 531.5,
+        "height": 204.7
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
       "id": "li_gear_dawa89",
       "name": "L-Acoustics Kiva II",
       "department": "Audio",
@@ -53594,6 +53753,165 @@
       "provenanceIds": [],
       "peakQuantity": 0,
       "notes": "L-Acoustics Kiva II. Type: Line-array cabinet, 2 x 6.5in + 1 x 1.75in Source: L-Acoustics Kiva II spec sheet - 520 x 168 x 400 mm, 14 kg Weight: 30.9 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -79.8,
+              -78.7,
+              79.8,
+              -78.7,
+              102.4,
+              78.8,
+              -102.3,
+              78.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -97.2,
+              67.7,
+              97.2,
+              67.7
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -78.2,
+              -78.7,
+              -71.8,
+              -78.7,
+              -94.2,
+              63,
+              -101.3,
+              63
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -28.7,
+              35.4,
+              -30.4,
+              44.1,
+              -35.3,
+              51.4,
+              -42.6,
+              56.2,
+              -51.2,
+              58,
+              -59.8,
+              56.2,
+              -67.1,
+              51.4,
+              -72,
+              44.1,
+              -73.7,
+              35.4,
+              -72,
+              26.8,
+              -67.1,
+              19.5,
+              -59.8,
+              14.6,
+              -51.2,
+              12.9,
+              -42.6,
+              14.6,
+              -35.3,
+              19.5,
+              -30.4,
+              26.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              78.2,
+              -78.7,
+              71.8,
+              -78.7,
+              94.2,
+              63,
+              101.3,
+              63
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              73.7,
+              35.4,
+              72,
+              44.1,
+              67.1,
+              51.4,
+              59.8,
+              56.2,
+              51.2,
+              58,
+              42.6,
+              56.2,
+              35.3,
+              51.4,
+              30.4,
+              44.1,
+              28.7,
+              35.4,
+              30.4,
+              26.8,
+              35.3,
+              19.5,
+              42.6,
+              14.6,
+              51.2,
+              12.9,
+              59.8,
+              14.6,
+              67.1,
+              19.5,
+              72,
+              26.8
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -8.2,
+              -15.7,
+              8.2,
+              -15.7,
+              8.2,
+              67.7,
+              -8.2,
+              67.7
+            ],
+            "closed": true
+          }
+        ],
+        "width": 204.7,
+        "height": 157.5
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_12yvgme",
+      "name": "L-Acoustics Kiva II Ground Stack",
+      "department": "Audio",
+      "category": "speaker",
+      "view": "plan",
+      "width": 204.7,
+      "height": 157.5,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "L-Acoustics Kiva II (ground stacked). Type: Line-array cabinet, 2 x 6.5in + 1 x 1.75in Source: L-Acoustics Kiva II spec sheet - 520 x 168 x 400 mm, 14 kg Mounting: Ground stacked on its bumper or a sub, on the floor or the deck Weight: 30.9 lb",
       "tracedIcon": {
         "paths": [
           {
@@ -58678,6 +58996,165 @@
       "provenanceIds": [],
       "peakQuantity": 0,
       "notes": "Meyer Sound LEOPARD. Type: Compact linear line array Power: Self-powered Source: Meyer Sound LEOPARD datasheet — 26.93 x 11.11 x 21.66 in, 75 lb Weight: 75 lb",
+      "tracedIcon": {
+        "paths": [
+          {
+            "points": [
+              -105,
+              -108.3,
+              105,
+              -108.3,
+              134.7,
+              108.3,
+              -134.6,
+              108.3
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -127.9,
+              93.1,
+              127.9,
+              93.1
+            ],
+            "closed": false
+          },
+          {
+            "points": [
+              -102.9,
+              -108.3,
+              -94.5,
+              -108.3,
+              -123.9,
+              86.6,
+              -133.3,
+              86.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -37.7,
+              48.7,
+              -40,
+              60.1,
+              -46.4,
+              69.7,
+              -56,
+              76.1,
+              -67.3,
+              78.4,
+              -78.7,
+              76.1,
+              -88.3,
+              69.7,
+              -94.7,
+              60.1,
+              -96.9,
+              48.7,
+              -94.7,
+              37.4,
+              -88.3,
+              27.8,
+              -78.7,
+              21.4,
+              -67.3,
+              19.1,
+              -56,
+              21.4,
+              -46.4,
+              27.8,
+              -40,
+              37.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              102.9,
+              -108.3,
+              94.5,
+              -108.3,
+              123.9,
+              86.6,
+              133.3,
+              86.6
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              96.9,
+              48.7,
+              94.7,
+              60.1,
+              88.3,
+              69.7,
+              78.7,
+              76.1,
+              67.3,
+              78.4,
+              56,
+              76.1,
+              46.4,
+              69.7,
+              40,
+              60.1,
+              37.7,
+              48.7,
+              40,
+              37.4,
+              46.4,
+              27.8,
+              56,
+              21.4,
+              67.3,
+              19.1,
+              78.7,
+              21.4,
+              88.3,
+              27.8,
+              94.7,
+              37.4
+            ],
+            "closed": true
+          },
+          {
+            "points": [
+              -10.8,
+              -21.7,
+              10.8,
+              -21.7,
+              10.8,
+              93.1,
+              -10.8,
+              93.1
+            ],
+            "closed": true
+          }
+        ],
+        "width": 269.3,
+        "height": 216.6
+      },
+      "mappedBy": "user",
+      "mapReason": "Groundplan modern gear",
+      "addedAt": "2026-07-29T16:31:28.030Z"
+    },
+    {
+      "id": "li_gear_1dtxtn0",
+      "name": "Meyer Sound LEOPARD Ground Stack",
+      "department": "Audio",
+      "category": "speaker",
+      "view": "plan",
+      "width": 269.3,
+      "height": 216.6,
+      "sizeSource": "symbol",
+      "timesSeen": 0,
+      "legacyTimesSeen": 0,
+      "provenanceIds": [],
+      "peakQuantity": 0,
+      "notes": "Meyer Sound LEOPARD (ground stacked). Type: Compact linear line array Power: Self-powered Source: Meyer Sound LEOPARD datasheet — 26.93 x 11.11 x 21.66 in, 75 lb Mounting: Ground stacked on its bumper or a sub, on the floor or the deck Weight: 75 lb",
       "tracedIcon": {
         "paths": [
           {

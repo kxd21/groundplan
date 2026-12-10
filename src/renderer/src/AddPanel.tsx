@@ -17,6 +17,7 @@ import {
 } from './add-categories.js';
 import { IconCheck, IconEdit, IconPlus, IconSearch } from './icons.js';
 import { GEAR_GROUPS, gearGroup, type GearGroup } from '../../inventory/groups.js';
+import { MOUNTING_LABELS, mountingOf, mountingRank } from '../../inventory/mounting.js';
 
 export type PlanViewMode = 'top' | 'front' | 'side';
 
@@ -290,21 +291,28 @@ export function AddPanel({
   // long alphabetical list. A search or a category chip still gives the flat list.
   const grouped = useMemo(() => {
     if (query.trim() || (category && category !== 'all')) return null;
-    const byGroup = new Map<GearGroup, Array<{ item: AddPanelItem; subgroup: string }>>();
+    const byGroup = new Map<GearGroup, Array<{ item: AddPanelItem; subgroup: string; base: string; mount: number }>>();
     for (const item of filtered) {
       const { group, subgroup } = gearGroup({
         name: item.name,
         category: item.category ?? null,
         department: item.department ?? null,
       });
-      const label = subgroupLabel(subgroup === group ? itemLabel(item) : subgroup);
+      const base = subgroupLabel(subgroup === group ? itemLabel(item) : subgroup);
+      // A ground-stacked Kiva and a flown one are different jobs: split them.
+      const mounting = mountingOf({ name: item.name, category: item.category ?? null });
+      const label = mounting ? `${base} · ${MOUNTING_LABELS[mounting].toLowerCase()}` : base;
+      const row = { item, subgroup: label, base, mount: mountingRank(mounting) };
       const list = byGroup.get(group);
-      if (list) list.push({ item, subgroup: label });
-      else byGroup.set(group, [{ item, subgroup: label }]);
+      if (list) list.push(row);
+      else byGroup.set(group, [row]);
     }
     return GEAR_GROUPS.filter((group) => byGroup.has(group)).map((group) => {
       const rows = byGroup.get(group)!;
-      rows.sort((a, b) => a.subgroup.localeCompare(b.subgroup) || a.item.name.localeCompare(b.item.name));
+      rows.sort(
+        (a, b) =>
+          a.base.localeCompare(b.base) || a.mount - b.mount || a.item.name.localeCompare(b.item.name),
+      );
       return { group, rows, items: rows.map((row) => row.item) };
     });
   }, [filtered, query, category]);

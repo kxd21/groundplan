@@ -15,6 +15,7 @@ import {
 import InventoryItemEditor from './InventoryItemEditor.js';
 import ItemViews from './ItemViews.js';
 import { gearGroup, gearGroupRank } from '../../inventory/groups.js';
+import { MOUNTING_LABELS, mountingOf, mountingRank, type Mounting } from '../../inventory/mounting.js';
 import AddGearPanel from './AddGearPanel.js';
 
 const api = window.groundplan;
@@ -229,6 +230,7 @@ export function InventoryView({
   const [readiness, setReadiness] = useState<InventoryReadiness>('all');
   const [sort, setSort] = useState<InventorySort>(() => readSort());
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [mountFilter, setMountFilter] = useState<Mounting | 'all'>('all');
   const changeSort = (next: InventorySort) => {
     setSort(next);
     try {
@@ -241,7 +243,7 @@ export function InventoryView({
   useEffect(() => {
     setEditing(null);
     setVisibleCount(PAGE_SIZE);
-  }, [query, department, readiness]);
+  }, [query, department, readiness, mountFilter]);
   // Picking a department or searching from the rail goes back to the list.
   useEffect(() => setDetailId(null), [query, department]);
 
@@ -251,15 +253,23 @@ export function InventoryView({
   // Grouped the way the rail and the plan's Gear tab are (Venue, Staging,
   // Drape, Tables, Seating, Audio, Video…), then by department, then name.
   const groupOf = useMemo(() => {
-    const map = new Map<string, { group: string; rank: number; department: string }>();
+    const map = new Map<string, { group: string; rank: number; department: string; mounting: Mounting | null }>();
     for (const item of items) {
       const { group } = gearGroup(item);
-      map.set(item.id, { group, rank: gearGroupRank(group), department: item.department ?? 'Unfiled' });
+      map.set(item.id, {
+        group,
+        rank: gearGroupRank(group),
+        department: item.department ?? 'Unfiled',
+        mounting: mountingOf(item),
+      });
     }
     return map;
   }, [items]);
   const filteredItems = useMemo(() => {
-    const kept = items.filter((item) => matchesReadiness(item, readiness));
+    const kept = items.filter(
+      (item) =>
+        matchesReadiness(item, readiness) && (mountFilter === 'all' || groupOf.get(item.id)?.mounting === mountFilter),
+    );
     if (sort === 'name') return kept;
     return [...kept].sort((a, b) => {
       const ga = groupOf.get(a.id)!;
@@ -267,16 +277,27 @@ export function InventoryView({
       return (
         ga.rank - gb.rank ||
         ga.department.localeCompare(gb.department) ||
+        mountingRank(ga.mounting) - mountingRank(gb.mounting) ||
         a.name.localeCompare(b.name, undefined, { numeric: true })
       );
     });
-  }, [items, readiness, sort, groupOf]);
+  }, [items, readiness, sort, groupOf, mountFilter]);
+  const mountCounts = useMemo(() => {
+    const counts = { ground: 0, flown: 0 };
+    for (const item of items) {
+      const m = groupOf.get(item.id)?.mounting;
+      if (m) counts[m]++;
+    }
+    return counts;
+  }, [items, groupOf]);
   const sectionCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const item of filteredItems) {
       const g = groupOf.get(item.id)!;
       const key = `${g.group}\u0000${g.department}`;
       counts.set(key, (counts.get(key) ?? 0) + 1);
+      const mkey = `${key}\u0000${g.mounting ?? ''}`;
+      counts.set(mkey, (counts.get(mkey) ?? 0) + 1);
     }
     return counts;
   }, [filteredItems, groupOf]);
@@ -386,6 +407,25 @@ export function InventoryView({
     if (reply.ok) {
       onChanged();
       onStatus(`Copied ${item.name}: rename the copy to tell them apart`);
+      if (reply.id) setDetailId(reply.id);
+    } else if (reply.reason) onError(reply.reason);
+  };
+
+  /** Copies an item as its floor or flown twin, and opens the copy. */
+  const otherMounting = async (item: InventoryItem, current: Mounting) => {
+    const base = item.name.replace(/\s+(flown|ground\s*stack(ed)?|ground\s*supported)$/i, '');
+    const speakerArray = /\bkiva\b|\bkara\b|\bk[123]\b|\bvtx\b|\bleopard\b|line\s*array/i.test(base);
+    const name =
+      current === 'flown' ? `${base} ${speakerArray ? 'Ground Stack' : 'Ground Supported'}` : `${base} Flown`;
+    const existing = items.find((row) => row.name.trim().toLowerCase() === name.toLowerCase());
+    if (existing) {
+      setDetailId(existing.id);
+      return;
+    }
+    const reply = await api.inventoryDuplicate(item.id, name);
+    if (reply.ok) {
+      onChanged();
+      onStatus(`Added ${name}`);
       if (reply.id) setDetailId(reply.id);
     } else if (reply.reason) onError(reply.reason);
   };
@@ -607,6 +647,7 @@ export function InventoryView({
             g?.group,
             detailItem.department !== g?.group ? detailItem.department : undefined,
             detailItem.category?.replace(/-/g, ' '),
+            g?.mounting ? MOUNTING_LABELS[g.mounting].toLowerCase() : undefined,
             `used on ${detailItem.timesSeen} job${detailItem.timesSeen === 1 ? '' : 's'}`,
           ]
             .filter(Boolean)
@@ -633,6 +674,20 @@ export function InventoryView({
               <button type="button" className="btn-outline" onClick={() => void duplicate(detailItem)}>
                 <IconPlus size={13} /> Variation
               </button>
+              {g?.mounting && (
+                <button
+                  type="button"
+                  className="btn-outline"
+                  title={
+                    g.mounting === 'flown'
+                      ? 'Add a copy of this item that stands on the floor (stack, stand or lift), filed under Ground supported'
+                      : 'Add a copy of this item that hangs from truss or motors, filed under Flown'
+                  }
+                  onClick={() => void otherMounting(detailItem, g.mounting!)}
+                >
+                  {g.mounting === 'flown' ? 'Ground-supported version' : 'Flown version'}
+                </button>
+              )}
               <button type="button" className="btn-outline btn-danger" onClick={() => void remove(detailItem)}>
                 <IconTrash size={13} /> Remove
               </button>
@@ -767,6 +822,27 @@ export function InventoryView({
             <small className="num">{readinessCounts.get(filter.id) ?? 0}</small>
           </button>
         ))}
+        <div className="seg inventory-mount" role="group" aria-label="Filter by mounting">
+          {(
+            [
+              ['all', 'Any mounting', 'Floor and flown gear'],
+              ['ground', `${MOUNTING_LABELS.ground}`, 'On the floor: stacks, stands, tripods, fast-folds, trees, Genie lifts, towers'],
+              ['flown', MOUNTING_LABELS.flown, 'Hung from truss, a bumper, motors or a clamp'],
+            ] as const
+          ).map(([id, label, tip]) => (
+            <button
+              key={id}
+              type="button"
+              className={mountFilter === id ? 'is-on' : ''}
+              aria-pressed={mountFilter === id}
+              title={tip}
+              onClick={() => setMountFilter(id)}
+            >
+              {label}
+              {id !== 'all' && <small className="num">{mountCounts[id]}</small>}
+            </button>
+          ))}
+        </div>
         <div className="seg inventory-sort" role="group" aria-label="Sort inventory">
           <button
             type="button"
@@ -829,6 +905,8 @@ export function InventoryView({
             const prev = index > 0 ? groupOf.get(shownItems[index - 1]!.id) : undefined;
             const newGroup = sort === 'department' && (!prev || prev.group !== g.group);
             const newDept = sort === 'department' && (newGroup || prev!.department !== g.department);
+            const newMount =
+              sort === 'department' && g.mounting !== null && (newDept || prev!.mounting !== g.mounting);
             return [
               newGroup && (
                 <div className="inv-group-head" key={`g:${g.group}`} role="heading" aria-level={2}>
@@ -839,6 +917,14 @@ export function InventoryView({
                 <div className="inv-dept-head" key={`d:${g.group}:${g.department}`} role="heading" aria-level={3}>
                   <span>{g.department}</span>
                   <span className="num">{sectionCounts.get(`${g.group}\u0000${g.department}`) ?? 0}</span>
+                </div>
+              ),
+              newMount && (
+                <div className={`inv-mount-head is-${g.mounting}`} key={`m:${g.group}:${g.department}:${g.mounting}`}>
+                  <span>{MOUNTING_LABELS[g.mounting!]}</span>
+                  <span className="num">
+                    {sectionCounts.get(`${g.group}\u0000${g.department}\u0000${g.mounting}`) ?? 0}
+                  </span>
                 </div>
               ),
             <div

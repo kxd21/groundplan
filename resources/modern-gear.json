@@ -959,6 +959,49 @@
     }
   },
   {
+    "id": "gp:speaker:l-acoustics-k2-ground-stack",
+    "manufacturer": "L-Acoustics",
+    "model": "K2 (ground stacked)",
+    "name": "L-Acoustics K2 Ground Stack",
+    "category": "speaker",
+    "dimensions": {
+      "width": 531.5,
+      "depth": 204.7,
+      "height": 137.8
+    },
+    "weightLb": 123.2,
+    "specifications": {
+      "Type": "3-way active line array",
+      "Low frequency": "Dual 12 inch",
+      "Max SPL": "147 dB",
+      "Source": "L-Acoustics K2 specifications — 1350 x 350 x 520 mm, 56 kg",
+      "Mounting": "Ground stacked on its bumper or a sub, on the floor or the deck"
+    },
+    "tags": [
+      "researched",
+      "line-array"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -265.75,
+            -102.35,
+            265.75,
+            -102.35,
+            164.765,
+            102.35,
+            -164.765,
+            102.35
+          ],
+          "closed": true
+        }
+      ],
+      "width": 531.5,
+      "height": 204.7
+    }
+  },
+  {
     "id": "gp:speaker:meyer-sound-leopard",
     "manufacturer": "Meyer Sound",
     "model": "LEOPARD",
@@ -974,6 +1017,48 @@
       "Type": "Compact linear line array",
       "Power": "Self-powered",
       "Source": "Meyer Sound LEOPARD datasheet — 26.93 x 11.11 x 21.66 in, 75 lb"
+    },
+    "tags": [
+      "researched",
+      "line-array"
+    ],
+    "icon": {
+      "paths": [
+        {
+          "points": [
+            -134.65,
+            -108.3,
+            134.65,
+            -108.3,
+            83.483,
+            108.3,
+            -83.483,
+            108.3
+          ],
+          "closed": true
+        }
+      ],
+      "width": 269.3,
+      "height": 216.6
+    }
+  },
+  {
+    "id": "gp:speaker:meyer-sound-leopard-ground-stack",
+    "manufacturer": "Meyer Sound",
+    "model": "LEOPARD (ground stacked)",
+    "name": "Meyer Sound LEOPARD Ground Stack",
+    "category": "speaker",
+    "dimensions": {
+      "width": 269.3,
+      "depth": 216.6,
+      "height": 111.1
+    },
+    "weightLb": 75,
+    "specifications": {
+      "Type": "Compact linear line array",
+      "Power": "Self-powered",
+      "Source": "Meyer Sound LEOPARD datasheet — 26.93 x 11.11 x 21.66 in, 75 lb",
+      "Mounting": "Ground stacked on its bumper or a sub, on the floor or the deck"
     },
     "tags": [
       "researched",
@@ -3879,6 +3964,25 @@
     "specifications": {
       "Type": "Line-array cabinet, 2 x 6.5in + 1 x 1.75in",
       "Source": "L-Acoustics Kiva II spec sheet - 520 x 168 x 400 mm, 14 kg"
+    },
+    "department": "Audio"
+  },
+  {
+    "id": "gp:speaker:l-acoustics-kiva-ii-ground-stack",
+    "manufacturer": "L-Acoustics",
+    "model": "Kiva II (ground stacked)",
+    "name": "L-Acoustics Kiva II Ground Stack",
+    "category": "speaker",
+    "dimensions": {
+      "width": 204.7,
+      "depth": 157.5,
+      "height": 66.1
+    },
+    "weightLb": 30.9,
+    "specifications": {
+      "Type": "Line-array cabinet, 2 x 6.5in + 1 x 1.75in",
+      "Source": "L-Acoustics Kiva II spec sheet - 520 x 168 x 400 mm, 14 kg",
+      "Mounting": "Ground stacked on its bumper or a sub, on the floor or the deck"
     },
     "department": "Audio"
   },

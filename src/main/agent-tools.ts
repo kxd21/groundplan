@@ -17,6 +17,7 @@ import { measureNode, nodeCentre, shapeFacing } from '../format/edit.js';
 import { buildSchedule } from '../format/schedule.js';
 import { feetToUnits, unitsToFeet, type BridgeCallReply } from '../agent/protocol.js';
 import { gearGroup, gearGroupRank } from '../inventory/groups.js';
+import { mountingOf } from '../inventory/mounting.js';
 import { AGENT_GUIDE } from '../agent/guide.js';
 import { JOINT_FAMILIES, collectJointItems, connectedRun, nextSectionOffset, joinedJoints } from '../renderer/src/item-joints.js';
 import {
@@ -1101,15 +1102,18 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             widthFt: finite(item.width) ? unitsToFeet(item.width) : undefined,
             depthFt: finite(item.height) ? unitsToFeet(item.height) : undefined,
             owned: item.quantityOwned ?? undefined,
+            mounting: mountingOf(item) ?? undefined,
           });
 
           if (tool === 'list_inventory') {
             const by = args.by === 'category' ? 'category' : 'department';
             const group = typeof args.group === 'string' ? args.group : '';
             const department = typeof args.department === 'string' ? args.department : '';
+            const mounting = args.mounting === 'ground' || args.mounting === 'flown' ? args.mounting : '';
             const limit = finite(args.limit) && args.limit > 0 ? Math.min(500, Math.floor(args.limit)) : 100;
-            if (group || department) {
+            if (group || department || mounting) {
               const picked = rows
+                .filter((item) => !mounting || mountingOf(item) === mounting)
                 .filter((item) => !department || same(item.department ?? 'Unfiled', department))
                 .filter((item) => !group || same(gearGroup(item).group, group))
                 .sort(
@@ -1123,6 +1127,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
                 result: {
                   group: group || undefined,
                   department: department || undefined,
+                  mounting: mounting || undefined,
                   found: picked.length,
                   items: picked.slice(0, limit).map(brief),
                   note: picked.length ? undefined : 'nothing there; call list_inventory with no arguments for the groups and departments',

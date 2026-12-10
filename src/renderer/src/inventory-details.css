@@ -29,10 +29,10 @@
 .inv-row.is-openable { cursor: pointer; }
 .inv-row.is-openable .inv-name { cursor: pointer; }
 
-.inventory-readiness .inventory-sort {
-  margin-left: auto;
-  flex: none;
-}
+.inventory-readiness .inventory-mount { margin-left: auto; flex: none; }
+.inventory-readiness .inventory-mount button { padding-inline: 10px; display: inline-flex; gap: 5px; align-items: baseline; }
+.inventory-readiness .inventory-mount small { color: var(--ink-3); }
+.inventory-readiness .inventory-sort { flex: none; }
 .inventory-readiness .inventory-sort button { padding-inline: 10px; }
 
 /* ---- Details page ---- */
@@ -232,3 +232,34 @@ canvas.item-view-3d:active { cursor: grabbing; }
   font-weight: 600;
   background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
+
+.inventory-readiness .inventory-mount button.is-on {
+  color: var(--ink);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+/* Ground supported / Flown split inside a department. */
+.inv-mount-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 16px 4px 28px;
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.inv-mount-head::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ink-3);
+  align-self: center;
+}
+.inv-mount-head.is-flown::before {
+  border-radius: 1px;
+  background: transparent;
+  border: 1.5px solid var(--ink-2);
+}
+.inv-mount-head .num { color: var(--ink-3); font-weight: 500; }
