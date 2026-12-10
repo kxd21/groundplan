@@ -19,6 +19,8 @@ export type PlaceMoveOverlapOptions = {
   pivot?: { x: number; y: number };
   /** Degrees to turn a freshly placed item (the "turn while placing" angle). */
   rotate?: number;
+  /** Move / rotate: tables bring the chairs set around them. */
+  withChairs?: boolean;
 };
 
 export type CollisionChoice = 'nudge' | 'allow' | 'cancel';

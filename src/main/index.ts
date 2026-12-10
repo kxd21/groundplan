@@ -204,6 +204,7 @@ import {
   overlapCandidatesFromDocument,
   translateBox,
   worldAabb,
+  clearanceIssues,
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
 import { Session, type SideStateHooks } from './session.js';
@@ -371,6 +372,8 @@ import {
   scaleCompanionBackground,
   selectionElevation,
   setInstanceElevation,
+  setElevations,
+  elevationOverrides,
   setPendingCeilingHeight,
   sightlineMarkers,
   updatePlanBackground,
@@ -1108,6 +1111,54 @@ function expandLinkedIds(ids: number[]): number[] {
       if (out.has(partner)) continue;
       out.add(partner);
       queue.push(partner);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Chairs that belong to the tables among `ids`: linked chairs, else chairs
+ * set around the table that sit nearer to it than to any other table. Chairs
+ * already in `ids` are left as they are.
+ */
+function chairsOfTables(s: Session, ids: number[]): number[] {
+  const picked = new Set(ids);
+  const tables = [...s.index.byId.values()].filter((n) => isTableNode(n));
+  if (!tables.length) return [];
+  const centres = new Map<number, { x: number; y: number }>();
+  for (const t of tables) {
+    const c = nodeCentre(t);
+    if (c) centres.set(t.id, c);
+  }
+  const out = new Set<number>();
+  for (const id of ids) {
+    const table = s.index.byId.get(id);
+    if (!table || !isTableNode(table)) continue;
+    const linked = (objectLinks.get(id) ?? []).filter((c) => {
+      const n = s.index.byId.get(c);
+      return n != null && isChairNode(n);
+    });
+    const near = linked.length ? linked : nearbyChairIds(s.loaded.document, id);
+    for (const chairId of near) {
+      if (picked.has(chairId)) continue;
+      const chair = s.index.byId.get(chairId);
+      const at = chair ? nodeCentre(chair) : null;
+      if (!at) continue;
+      if (!linked.length) {
+        // Nearest table wins, so a tight banquet layout never takes a
+        // neighbour's chairs along.
+        let best = id;
+        let bestD = Infinity;
+        for (const [tid, c] of centres) {
+          const d = Math.hypot(c.x - at.x, c.y - at.y);
+          if (d < bestD) {
+            bestD = d;
+            best = tid;
+          }
+        }
+        if (best !== id) continue;
+      }
+      out.add(chairId);
     }
   }
   return [...out];
@@ -2273,6 +2324,10 @@ const RESULT_CHANNELS = new Set([
   'plan:set-elevation',
   'plan:selection-elevation',
   'plan:selection-elevations',
+  'plan:set-elevations',
+  'plan:elevation-overrides',
+  'plan:chairs-of-tables',
+  'plan:check-clearance',
   'plan:linked-set',
   'plan:sightline-markers',
   'plan:background-set',
@@ -8544,6 +8599,49 @@ function seedSeatingTemplate(
     return { ok: true, note, doc: describe(s) };
   });
 
+  handle('plan:set-elevations', async (_event, ids: number[], elevation: number | null) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: 'nothing selected' };
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setElevations(
+          s,
+          ids.map(Number).filter(Number.isFinite),
+          elevation == null || !Number.isFinite(Number(elevation)) ? null : Math.max(0, Number(elevation)),
+          unitSystem(),
+        );
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    try {
+      await savePlanModel(s.path, s.savedArchiveBody());
+      planSidecarPending = false;
+    } catch (error) {
+      planSidecarPending = true;
+      schedulePlanRecovery(s);
+      console.error('[groundplan] could not save elevation:', error);
+    }
+    return { ok: true, note, doc: describe(s) };
+  });
+
+  handle('plan:elevation-overrides', () => (session ? elevationOverrides(session) : []));
+
+  /** Chairs that follow the selected tables when they move or turn (for live previews). */
+  handle('plan:chairs-of-tables', (_event, ids: number[]) =>
+    session && Array.isArray(ids) ? chairsOfTables(session, ids.map(Number).filter(Number.isFinite)) : [],
+  );
+
+  /** Items that overlap other gear or block a door's clear space (all items, or just these ids). */
+  handle('plan:check-clearance', (_event, ids?: number[]) =>
+    session ? clearanceIssues(session.loaded.document, Array.isArray(ids) && ids.length ? ids.map(Number) : undefined) : [],
+  );
+
   handle('plan:selection-elevation', (_event, nodeId: number) =>
     session ? selectionElevation(session, Number(nodeId)) : null,
   );
@@ -8891,9 +8989,11 @@ function seedSeatingTemplate(
         // Linked sets (stage↔stairs, stack-on, groups) travel together on
         // move / rotate / delete / duplicate. rotate-each and orient spin only
         // the ids you picked (straighten a bank of chairs without orbiting).
+        const withChairs =
+          options?.withChairs && (kind === 'move' || kind === 'rotate' || kind === 'duplicate') ? chairsOfTables(s, ids) : [];
         const expanded =
           kind === 'move' || kind === 'delete' || kind === 'duplicate' || kind === 'rotate'
-            ? expandLinkedIds(ids)
+            ? expandLinkedIds([...ids, ...withChairs])
             : ids;
 
         let moveDx = a;
