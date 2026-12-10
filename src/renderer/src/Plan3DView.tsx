@@ -36,6 +36,8 @@ import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwoofe
 import { attachPlanEdit, toggleKey, type Hanger, type PlanEdit } from './plan3d-edit.js';
 import { snapPlanPoint } from './snap.js';
 import { Select } from './ui/Select.js';
+import type { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { cableGeometry, cablePickGeometry, cableRadius, cableStroke, routeCable } from './cable3d.js';
 import { CABLE_KINDS, type CableKind } from '../../format/cable.js';
 import './plan3d-edit.css';
 
@@ -64,10 +66,16 @@ interface Props {
   elevations?: ReadonlyMap<number, number>;
   /** Where lights are pointed (plan units; z above the floor). Turns them and draws their beams. */
   aims?: ReadonlyMap<number, { x: number; y: number; z: number }>;
+  /** Heights along cable runs that leave the floor, by run id (plan units per point). */
+  cableRises?: ReadonlyMap<number, readonly number[]>;
   /** Line up or space out the selection (the plan's own arrange commands). */
   onArrange?: (mode: 'align-center' | 'align-middle' | 'distribute-horizontal' | 'distribute-vertical') => void;
   /** Place a cable run drawn in 3D (plan units; z above the floor). */
-  onCable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>) => Promise<unknown> | void;
+  onCable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>, ends: { from?: string; to?: string }) => Promise<unknown> | void;
+  /** The plan's Power run / Signal run tool, used in 3D: draw that kind of run here. */
+  cableTool?: CableKind | null;
+  /** The 3D cable tool finished or was cancelled. */
+  onCableDone?: () => void;
   /** Point lights from the 3D view (plan units). */
   onAim?: (ids: number[], target: { x: number; y: number; z: number } | null) => Promise<unknown> | void;
   onMove?: (dx: number, dy: number) => Promise<unknown>;
@@ -144,6 +152,8 @@ interface Built {
   names: Map<number, string>;
   noClash: Set<number>;
   exits: Array<{ id: number; x: number; y: number; facing: number; w: number; d: number }>;
+  /** Placed cable runs by id, for selection. */
+  cables: Map<number, THREE.Mesh>;
   dispose: () => void;
 }
 
@@ -674,6 +684,7 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     names,
     noClash,
     exits,
+    cables: new Map(),
     dispose: () => {
       for (const d of disposables) d.dispose();
     },
@@ -683,53 +694,91 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
 /** A run the cable tool drew ends in its kind's short label: "Power run (PWR)". */
 const CABLE_NAME = new RegExp(`\\((${CABLE_KINDS.map((k) => k.shortLabel).join('|')})\\)\\s*$`, 'i');
 
-/** Cable runs on the floor, in their kind's colour, as thin tubes. */
-function addCables(built: Built, planScene: Scene): void {
-  const byOwner = new Map<string, number[][]>();
+/**
+ * Cable runs as real cable: a tube that lies on the floor, climbs straight up
+ * where the run rises to a truss or gear, and bends round its corners. Each
+ * run can be clicked to select it.
+ */
+function addCables(
+  built: Built,
+  planScene: Scene,
+  rises: ReadonlyMap<number, readonly number[]> | undefined,
+  hidden: ReadonlySet<number> | undefined,
+): void {
+  const byRun = new Map<number, { owner: string; pts: number[] }>();
   for (const prim of planScene.primitives) {
     const owner = prim.owner ?? '';
     if (!CABLE_NAME.test(owner)) continue;
     const pts = prim.pts as unknown as number[];
     if (!Array.isArray(pts) || pts.length < 4) continue;
-    const key = `${owner}#${prim.selectId}`;
-    const list = byOwner.get(key) ?? [];
-    list.push(pts);
-    byOwner.set(key, list);
+    const id = prim.selectId;
+    if (id == null || hidden?.has(id)) continue;
+    const run = byRun.get(id);
+    // A run drawn as several pieces: join them end to end.
+    if (run) run.pts.push(...pts);
+    else byRun.set(id, { owner, pts: [...pts] });
   }
-  if (!byOwner.size) return;
+  if (!byRun.size) return;
   const group = new THREE.Group();
   group.name = 'cables';
-  const geo = new THREE.CylinderGeometry(0.018, 0.018, 1, 8, 1);
   const mats = new Map<string, THREE.MeshStandardMaterial>();
-  for (const [key, lines] of byOwner) {
-    const short = CABLE_NAME.exec(key.split('#')[0]!)?.[1]?.toUpperCase();
+  const sleeveMat = new THREE.MeshBasicMaterial();
+  const strokes: Array<ReturnType<typeof cableStroke> & object> = [];
+  const tubes: THREE.BufferGeometry[] = [];
+  for (const [id, run] of byRun) {
+    const short = CABLE_NAME.exec(run.owner)?.[1]?.toUpperCase();
     const spec = CABLE_KINDS.find((k) => k.shortLabel === short) ?? CABLE_KINDS[0]!;
     let mat = mats.get(spec.id);
     if (!mat) {
-      mat = new THREE.MeshStandardMaterial({ color: spec.stroke, roughness: 0.6 });
+      mat = new THREE.MeshStandardMaterial({ color: spec.stroke, roughness: 0.55, metalness: 0.05 });
       mats.set(spec.id, mat);
     }
-    for (const pts of lines) {
-      for (let i = 0; i + 3 < pts.length; i += 2) {
-        const a = new THREE.Vector3(pts[i]! * M, 0.02, pts[i + 1]! * M);
-        const b = new THREE.Vector3(pts[i + 2]! * M, 0.02, pts[i + 3]! * M);
-        const len = a.distanceTo(b);
-        if (len < 0.01) continue;
-        const seg = new THREE.Mesh(geo, mat);
-        seg.position.copy(a).add(b).multiplyScalar(0.5);
-        seg.scale.set(1, len, 1);
-        seg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
-        seg.raycast = () => {};
-        group.add(seg);
-      }
+    const count = run.pts.length >> 1;
+    const z = rises?.get(id);
+    const heights = z && z.length === count ? z : null;
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i < count; i++) {
+      points.push(new THREE.Vector3(run.pts[2 * i]! * M, (heights?.[i] ?? 0) * M, run.pts[2 * i + 1]! * M));
     }
+    const radius = cableRadius(spec.id);
+    const path = routeCable(points, radius);
+    const geo = cableGeometry(path, radius);
+    const pickGeo = cablePickGeometry(path);
+    if (!geo || !pickGeo) continue;
+    const tube = new THREE.Mesh(geo, mat);
+    tube.castShadow = true;
+    tube.raycast = () => {};
+    group.add(tube);
+    // A few pixels wide from afar, where the real-size tube vanishes.
+    const stroke = cableStroke(path, spec.stroke, spec.id === 'power' ? 3 : 2.25);
+    if (stroke) {
+      group.add(stroke);
+      strokes.push(stroke);
+    }
+    // What a click hits: a fat invisible sleeve round the run.
+    const mesh = new THREE.Mesh(pickGeo, sleeveMat);
+    mesh.visible = false;
+    mesh.userData.ids = [id];
+    mesh.userData.cable = true;
+    mesh.userData.path = path;
+    mesh.userData.stroke = spec.stroke;
+    group.add(mesh);
+    built.pick.push(mesh);
+    built.cables.set(id, mesh);
+    tubes.push(geo);
   }
   built.scene.add(group);
   const dispose = built.dispose;
   built.dispose = () => {
-    geo.dispose();
-    for (const m of mats.values()) m.dispose();
     dispose();
+    for (const m of built.cables.values()) m.geometry.dispose();
+    for (const g of tubes) g.dispose();
+    for (const l of strokes) {
+      l.geometry.dispose();
+      l.material.dispose();
+    }
+    sleeveMat.dispose();
+    for (const m of mats.values()) m.dispose();
   };
 }
 
@@ -818,6 +867,7 @@ export function Plan3DView(props: Props) {
   });
   const editing = canEdit && editOn;
   const [readout, setReadout] = useState<{ text?: string; elevation?: number } | null>(null);
+  const [cableKind, setCableKind] = useState<CableKind | null>(null);
   const [heightDraft, setHeightDraft] = useState('');
   const [previewTick, setPreviewTick] = useState(0);
   // Read live by the edit layer's handlers, which outlive any one render.
@@ -881,7 +931,7 @@ export function Plan3DView(props: Props) {
     controls: OrbitControls;
     env: THREE.Texture;
     built: Built | null;
-    selection: THREE.Box3Helper[];
+    selection: Array<THREE.Box3Helper | THREE.Mesh | Line2>;
     request: () => void;
     fit: () => void;
     view: (preset: ViewPreset) => void;
@@ -1046,7 +1096,11 @@ export function Plan3DView(props: Props) {
         copy: async (dx, dy) => live.current.props.onCopy?.(dx, dy),
         rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
         aim: async (ids, target) => live.current.props.onAim?.(ids, target),
-        cable: async (kind, points) => live.current.props.onCable?.(kind, points),
+        cable: async (kind, points, ends) => live.current.props.onCable?.(kind, points, ends),
+        cableMode: (kind) => {
+          setCableKind(kind);
+          if (!kind) live.current.props.onCableDone?.();
+        },
         aimOf: (id) => live.current.props.aims?.get(id) ?? null,
         lift: async (ids, elevation) => {
           // Stand them at the new height straight away, so the rebuilt room
@@ -1080,7 +1134,18 @@ export function Plan3DView(props: Props) {
 
     stateRef.current = { renderer, camera, controls, env, built: null, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
-    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = { camera, controls, request };
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = {
+        camera,
+        controls,
+        request,
+        built: () => stateRef.current?.built,
+        idsAt: (x: number, y: number) => {
+          const rect = canvas.getBoundingClientRect();
+          const ray = new THREE.Raycaster();
+          ray.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), camera);
+          return ray.intersectObjects(stateRef.current?.built?.pick ?? [], false).map((h) => (h.object.userData.ids as number[] | undefined)?.[h.instanceId ?? 0]);
+        },
+      };
     resize();
     return () => {
       ro.disconnect();
@@ -1139,7 +1204,7 @@ export function Plan3DView(props: Props) {
     built.scene.background = new THREE.Color(paper ? '#f4f4f2' : '#0b0b0c');
     addLights(built.scene, built.bounds);
     addBeams(built, aims);
-    addCables(built, planScene);
+    addCables(built, planScene, live.current.props.cableRises, hiddenIds);
     // Nothing in the room moves on its own: skip the per-frame matrix work.
     built.scene.traverse((o) => {
       o.updateMatrix();
@@ -1157,7 +1222,7 @@ export function Plan3DView(props: Props) {
       st.fit();
     }
     st.request();
-  }, [planScene, ceiling, paper, hiddenIds, props.aims]);
+  }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises]);
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
@@ -1195,6 +1260,18 @@ export function Plan3DView(props: Props) {
     st.selection = [];
     const accent = getComputedStyle(wrapRef.current ?? document.documentElement).getPropertyValue('--accent').trim() || '#0a84ff';
     for (const id of selectedIds) {
+      const run = st.built.cables.get(id);
+      if (run) {
+        // A selected cable glows blue (selected) through whatever is in front.
+        const glow = cableStroke(run.userData.path as THREE.Vector3[], '#0a84ff', 6, { overlay: true, opacity: 0.6 });
+        if (glow) {
+          glow.renderOrder = 10;
+          st.built.scene.add(glow);
+          glow.updateMatrixWorld(true);
+          st.selection.push(glow);
+        }
+        continue;
+      }
       const box = editRef.current?.boxOf(id) ?? st.built.footprints.get(id);
       if (!box) continue;
       const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.03), new THREE.Color(accent));
@@ -1213,6 +1290,22 @@ export function Plan3DView(props: Props) {
     lifts.current = new Map(props.elevations ?? []);
     editRef.current?.setLifts(lifts.current);
   }, [props.elevations]);
+
+  // The rail's Power run / Signal run tools draw here when 3D is showing.
+  const cableTool = props.cableTool ?? null;
+  useEffect(() => {
+    if (!cableTool || !canEdit) return;
+    if (!editOn) {
+      setEditOn(true);
+      return;
+    }
+    editRef.current?.startCable(cableTool);
+  }, [cableTool, canEdit, editOn]);
+  useEffect(() => {
+    if (!cableTool && cableKind) editRef.current?.cancelCable();
+    // Only when the rail tool goes off, not when a run starts from the bar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cableTool]);
 
   useEffect(() => {
     try {
@@ -1353,7 +1446,33 @@ export function Plan3DView(props: Props) {
           >
             Edit
           </button>
-          {readout ? (
+          {cableKind ? (
+            <>
+              <span className="plan-3d-sep" aria-hidden="true" />
+              <Select
+                className="plan-3d-arrange"
+                aria-label="Cable type"
+                title="What this run carries"
+                value={cableKind}
+                onChange={(e) => editRef.current?.startCable(e.target.value as CableKind)}
+              >
+                {CABLE_KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </Select>
+              <span className="plan-3d-readout" aria-live="polite" title="Shift keeps 45° steps · Alt places exactly · Backspace takes back a point">
+                {readout?.text ?? ''}
+              </span>
+              <button type="button" className="plan-3d-primary" onClick={() => editRef.current?.finishCable()}>
+                Place run
+              </button>
+              <button type="button" onClick={() => editRef.current?.cancelCable()}>
+                Cancel
+              </button>
+            </>
+          ) : readout ? (
             <span className="plan-3d-readout" aria-live="polite">
               {readout.elevation != null ? `Height ${readout.elevation > 0.5 ? formatLength(readout.elevation, units) : '0 (floor)'}` : readout.text}
             </span>

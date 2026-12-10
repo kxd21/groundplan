@@ -2137,6 +2137,19 @@ export function aimOverrides(session: Session): Array<{ id: number; x: number; y
   return out;
 }
 
+/** Heights along each cable run that leaves the floor (id → z per point, plan units). */
+export function cableRises(session: Session): Array<{ id: number; z: number[] }> {
+  const byKey = new Map<string, number[]>();
+  for (const o of state.companion?.overrides ?? []) if (o.rise?.length) byKey.set(o.key, o.rise);
+  if (!byKey.size) return [];
+  const out: Array<{ id: number; z: number[] }> = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const z = byKey.get(item.key);
+    if (z) out.push({ id: item.nodeId, z });
+  }
+  return out;
+}
+
 /** Point lights at one spot (plan units, z above the floor), or clear their aim with null. */
 export function setAim(
   session: Session,
@@ -2234,7 +2247,12 @@ export function addCablePath(
   }
   state.companion.overrides = [
     ...state.companion.overrides.filter((o) => o.key !== instanceKey(label, cx, cy)),
-    { key: instanceKey(label, cx, cy), layer: 'power', label: `${(length / UNITS_PER_FOOT).toFixed(1)} ft` },
+    {
+      key: instanceKey(label, cx, cy),
+      layer: 'power',
+      label: `${(length / UNITS_PER_FOOT).toFixed(1)} ft`,
+      ...(points.some((p) => (p.z ?? 0) > 0) ? { rise: points.map((p) => Math.max(0, p.z ?? 0)) } : {}),
+    },
   ];
 
   return {

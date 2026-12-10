@@ -39,6 +39,8 @@ import {
   setElevations,
   setAim,
   aimOverrides,
+  cableRises,
+  addCablePath,
   overrideKeysById,
   rekeyOverrides,
 } from '../src/main/plan-model.js';
@@ -876,6 +878,31 @@ async function main(): Promise<void> {
     check('one override follows it', rekeyOverrides(session, before) === 1);
     check('its height is still there', elevationOverrides(session).some((o) => o.id === ids[0] && o.elevation === 8 * F));
     check('its aim is still there', aimOverrides(session).some((o) => o.id === ids[0]));
+  }
+
+  console.log('\ncable runs that climb a truss keep their heights\n');
+
+  {
+    const session = await open();
+    const run = commit(session, () =>
+      addCablePath(session, 'Power run', [{ x: 0, y: 0 }, { x: 20 * F, y: 0 }, { x: 20 * F, y: 0, z: 16 * F }], 'power'),
+    );
+    check('a climbing run is placed', run.ok, run.reason);
+    const rises = cableRises(session);
+    check('its heights read back by id', rises.length === 1 && rises[0]!.z[2] === 16 * F, JSON.stringify(rises));
+    const flat = commit(session, () => addCablePath(session, 'Audio run', [{ x: 0, y: 5 * F }, { x: 10 * F, y: 5 * F }], 'audio'));
+    check('a floor run stores no heights', flat.ok && cableRises(session).length === 1);
+    const named = commit(session, () =>
+      addCablePath(session, 'Power: to Barco LC w/1.2 Lens', [{ x: 0, y: 9 * F }, { x: 30 * F, y: 9 * F, z: 18 * F }], 'power'),
+    );
+    const keyed = overrideKeysById(session)!;
+    const viaEdit = commit(session, () => {
+      const r = addCablePath(session, 'Power: to Mac 500', [{ x: 0, y: 12 * F }, { x: 30 * F, y: 12 * F, z: 18 * F }], 'power');
+      if (r.ok) rekeyOverrides(session, keyed);
+      return r;
+    });
+    check('a run placed through the edit path keeps its heights', viaEdit.ok && cableRises(session).length === 3, JSON.stringify(cableRises(session).map((r) => r.id)));
+    check('a run named for its gear keeps its heights', named.ok && cableRises(session).length === 3, JSON.stringify(placedItems(session.loaded.document).map((i) => i.key).filter((k) => /power/i.test(k))));
   }
 
  } finally {

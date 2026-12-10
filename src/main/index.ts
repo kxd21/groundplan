@@ -376,6 +376,7 @@ import {
   setElevations,
   elevationOverrides,
   aimOverrides,
+  cableRises,
   setAim,
   overrideKeysById,
   rekeyOverrides,
@@ -2332,6 +2333,7 @@ const RESULT_CHANNELS = new Set([
   'plan:set-elevations',
   'plan:elevation-overrides',
   'plan:aims',
+  'plan:cable-rises',
   'plan:set-aim',
   'plan:chairs-of-tables',
   'plan:check-clearance',
@@ -8703,6 +8705,7 @@ function seedSeatingTemplate(
 
   /** Where lights are pointed, by id, for the 3D view's beams. */
   handle('plan:aims', () => (session ? aimOverrides(session) : []));
+  handle('plan:cable-rises', () => (session ? cableRises(session) : []));
 
   /** Point lights at a plan point and height (one undo step), or clear their aim with null. */
   handle('plan:set-aim', async (_event, ids: number[], target: { x: number; y: number; z: number } | null) => {

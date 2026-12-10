@@ -4246,6 +4246,23 @@ export function App() {
     };
   }, [planView, doc]);
 
+  /** Heights along cable runs that climb a truss or drop from gear (3D only). */
+  const [cableRises3d, setCableRises3d] = useState<ReadonlyMap<number, readonly number[]>>(() => new Map());
+  useEffect(() => {
+    if (planView !== '3d' || !doc) return;
+    let live = true;
+    void api.cableRises().then((rows) => {
+      if (!live) return;
+      setCableRises3d((current) => {
+        const same = rows.length === current.size && rows.every((r) => current.get(r.id)?.join() === r.z.join());
+        return same ? current : new Map(rows.map((r) => [r.id, r.z] as const));
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [planView, doc]);
+
   /** Point lights from the 3D view: one undo step. */
   const aimInThreeD = useCallback(
     async (ids: number[], target: { x: number; y: number; z: number } | null) => {
@@ -10812,8 +10829,16 @@ export function App() {
                     onArrange={(mode) => void arrangeSelection(mode)}
                     onCable={async (kind, points) => {
                       if (!doc?.editable) return;
-                      const label = kind === 'power' ? 'Power run' : `${kind === 'video' ? 'Video' : kind[0]!.toUpperCase() + kind.slice(1)} run`;
-                      applied(await api.placeCablePath(label, points, kind));
+                      // A plain name on purpose: a gear name in it ("to Truss") would
+                      // make counts and checks read the run as that gear.
+                      const base = kind === 'dmx' ? 'DMX' : kind === 'video' ? 'Video' : kind[0]!.toUpperCase() + kind.slice(1);
+                      applied(await api.placeCablePath(`${base} run`, points, kind));
+                    }}
+                    cableRises={cableRises3d}
+                    cableTool={isPressed(tool, powerCableChoice) ? 'power' : isPressed(tool, signalCableChoice) ? 'audio' : null}
+                    onCableDone={() => {
+                      const choice = isPressed(tool, powerCableChoice) ? powerCableChoice : isPressed(tool, signalCableChoice) ? signalCableChoice : null;
+                      if (choice) dispatchTool({ type: 'toggle', choice });
                     }}
                     onAim={(ids, target) => aimInThreeD(ids, target)}
                     onMove={(dx, dy) => moveSelection(dx, dy)}
@@ -11638,7 +11663,7 @@ export function App() {
               </section>
             </div>
           )}
-          {toolBannerState && (
+          {toolBannerState && !(planView === '3d' && (isPressed(tool, powerCableChoice) || isPressed(tool, signalCableChoice))) && (
             <div
               className={`arming${tool.tool.kind === 'path' ? ' is-path' : ''}${
                 tool.tool.kind === 'span' && tool.tool.span.what === 'measure' ? ' is-measure' : ''
