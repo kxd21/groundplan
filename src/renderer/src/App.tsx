@@ -66,7 +66,7 @@ const Plan3DView = lazy(() => import('./Plan3DView.js').then((m) => ({ default: 
 import { InspectorSection, classifySelectionKind } from './InspectorSections.js';
 import { useCollapsibleGroups } from './useCollapsibleGroups.js';
 import { formatCollisionPrompt, type OverlapHit } from './collision-ui.js';
-import { planViewLabel, type PlanViewMode } from './plan-view.js';
+import { PLAN_3D_CAMERA_EVENT, planViewLabel, type PlanViewMode } from './plan-view.js';
 import { SettingsDialog, type SettingsAppPreferences } from './SettingsDialog.js';
 import { toSvg } from './svg.js';
 import {
@@ -7636,12 +7636,27 @@ export function App() {
         return { ids };
       }
       case 'view.set': {
+        const mode = args.mode;
+        const nextMode =
+          mode === 'top' || mode === 'front' || mode === 'side' || mode === '3d' ? (mode as PlanViewMode) : planView;
+        if (nextMode !== planView) setPlanView(nextMode);
+        const nextChrome = typeof args.present === 'boolean' ? (args.present ? 'present' : 'normal') : chrome;
+        if (nextChrome !== chrome) setChrome(nextChrome);
         if (args.fit === true) setFitToken((t) => t + 1);
         if (typeof args.rotationDeg === 'number' && Number.isFinite(args.rotationDeg)) {
           announceTurn(turnView(args.rotationDeg));
         }
-        return { rotationDeg: viewRotationRef.current };
+        return { rotationDeg: viewRotationRef.current, mode: nextMode, present: nextChrome === 'present' };
       }
+      case 'view.camera': {
+        // Plan3DView listens for this; it is only mounted in the 3D view.
+        if (planView !== '3d') throw new Error('the 3D view is not showing; call set_view with mode "3d" first');
+        window.dispatchEvent(new CustomEvent(PLAN_3D_CAMERA_EVENT, { detail: args }));
+        return { mode: planView, present: chrome === 'present' };
+      }
+      case 'settings.reload':
+        setSettingsVersion((v) => v + 1);
+        return { reloaded: true };
       case 'drawing.svg': {
         if (!scene) throw new Error('no plan is open');
         const forSheet = args.sheet === true;

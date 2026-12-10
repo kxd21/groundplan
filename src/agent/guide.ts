@@ -13,11 +13,11 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 ## Coordinates
 - Every length is in FEET. Positions are measured from the top-left corner of the room as it looks on screen: x to the right, y DOWN.
 - The bottom wall is the default "front" (stage end). Seating faces it unless you say otherwise (fill_seating front: "top" | "left" | "right", or a point with faceXFt/faceYFt).
-- Positions you read (get_plan, get_object) and positions you set (place_items, set_object) are the centre of the object AS DRAWN, so a value you read can be written straight back.
+- Positions you read (get_plan, get_object) and positions you set (place_items, set_object) are the center of the object AS DRAWN, so a value you read can be written straight back.
 - rotationDeg is clockwise on screen. Labels and objects outside the walls (negative x or y) are fine: room names and "PRE FUNCTION" notes usually sit outside.
 
 ## How to work
-1. get_plan first. It gives the room size, counts by name and object ids. Use nameContains or nearXFt/nearYFt to look at part of a big plan.
+1. help once (you are reading it), then get_plan. It gives the room size, counts by name and object ids. Use nameContains or nearXFt/nearYFt to look at part of a big plan.
 2. search_library to find exact names ("60in round", "double door", "6ft x 30 table", "truss", "projector"). Use the name it returns; a made-up name is drawn as a labelled box.
 3. Build with the specific tools, and batch with run_steps (up to 100 calls in one round trip, each still its own Undo).
 4. Look at your work: get_plan_image returns a picture of the drawing. Give region to zoom in and labelIds: true to print ids on every object so you can fix the right one. Do this after every major step; it catches what numbers do not.
@@ -25,19 +25,26 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 6. save_plan when the user is happy (path makes a copy), export_plan for pdf/svg/dxf/png/csv without dialogs.
 
 ## Which tool for which job
+- Plans: new_plan, open_plan (list_recent_plans gives paths), save_plan. plan_versions save before a big change so the user can go back; restore brings a snapshot back as one Undo step.
 - Room: new_plan (rectangle, rounded, circle, L, U), set_room, set_room_outline (any polygon), add_columns, draw_arc for curved walls, dimension_room.
 - From a venue PDF: read_pdf_plan then build_from_pdf (walls at true size, PDF underneath, tables and airwalls).
-- Air walls and partitions: draw shape "line". Areas: draw "rect"/"ellipse".
+- Airwalls and doors are library items: search_library "airwall" (runs 4' to 40', 16' tall, a pass door panel, a panel stack), "roll-up door" and "sectional door" (hotel load-in doors, 8'x8' to 20'x16'). Doors file as doors, so 3D opens them in the wall. A plain divider line: draw shape "line". Areas: draw "rect"/"ellipse".
 - Seating: fill_seating for the whole floor (theatre, classroom, banquet, crescent, cabaret, U-shape, reception...). maxSeats caps it; seatsPerTable is the chairs actually set ("crescent rounds of 6" = 6). frontClearanceFt keeps rows off the stage end. Re-running it replaces the previous layout. For one block in one place, place one table + chairs and array_grid/duplicate_objects. set_table_seats and number_tables fix up tables afterwards.
-- Stage: add_stage with the CENTRE, size and facing (where the audience is: "top" by default, "bottom" for a stage near the top wall). It returns the deck and leg build list.
+- Stage: add_stage with the CENTER, size and facing (where the audience is: "top" by default, "bottom" for a stage near the top wall). It returns the deck and leg build list.
 - Gear: place_items (up to 200 per call, rotation optional). Items that would overlap are refused with what they hit: move them, or set allowOverlap for things that sit on others (a podium on a stage).
 - Drape and truss runs: place one section, then add_section on it (count for a straight run, turnDeg to turn a corner about the joint). get_object shows a section's joints and run. Where a family has no joints yet, array_grid with gapXFt 0 lays sections end to end.
+- Drape rules the app applies for you: a drape's height comes from its name (8 ft when the name gives none) and nothing stands over 16 ft; a placed section is 10 ft unless the name gives a length. Tech drape ("10' x 4' Tech Drape", 3-5 ft) masks a FOH or tech table: it never takes screens and does not join regular runs. A screen placed in a drape run is cut into it, and in 3D the drape line stands 12 in over the tallest screen with a valance above and a skirt below each screen.
+- Lifts: search_library "lift" (Genie personnel lifts; scissor lifts where the library has them) and place them like any gear; Front/Side and 3D show their height.
+- Heights: set_elevation puts objects at a height above the floor (a flown projector, a hung speaker, truss trim). get_object reports elevationFt (elevationGuessed means the app's usual height for that kind of thing).
 - AV: calculate_projection (screen size for the back row, throw distances per lens, brightness, sight-line warnings), place_projector (at the right throw from a screen), add_led_wall, add_cable_run (power, audio, video, network, fiber, dmx).
-- Editing: set_object (exact centre, facing, size, name), move_objects / rotate_objects / duplicate_objects / delete_objects, align_objects, flip_objects, set_stacking, group_objects / ungroup_objects, set_color, set_wall_distance, copy_objects + paste_objects (also between windows).
+- Editing: set_object (exact center, facing, size, name), move_objects / rotate_objects / duplicate_objects / delete_objects, align_objects, flip_objects, set_stacking, group_objects / ungroup_objects, set_color, set_wall_distance, copy_objects + paste_objects (also between windows).
 - Text: add_label, then edit_text for size (points), bold, rotation. Dimensions: add_dimension.
 - Layers: list_layers, set_layer (show, hide, lock, leave off print, or show one layer only). set_object_state hides or locks single objects. Objects land on a layer by what they are; your tools can still edit locked layers.
 - Show paperwork: set_show_info (client, venue, dates, headcount) prints in the title block and drives the reports.
-- The window: get_selection (what the user has selected, for "this" and "these"), select_objects (show the user what you mean), set_view (fit, turn the view), run_command (any menu command by id; "list" shows them), list_windows / use_window / open_plan_beside for two plans side by side.
+- Views: set_view mode "top" | "front" | "side" | "3d" switches what the window shows; in 3D, camera (fit, front, top, left, right), turnDeg and zoom aim it and walls3d sets how walls draw; present: true is Present mode for showing a client. get_plan_image view "front" | "side" | "3d" lets YOU see heights and the room in 3D (it switches back afterwards).
+- The window: get_selection (what the user has selected, for "this" and "these"), select_objects (show the user what you mean), set_view (fit, turn the view), run_command (any menu command by id; "list" shows them: panels, view.panels-reset puts docked panels back, layers, tools, calculators), list_windows / use_window / open_plan_beside for two plans side by side.
+- The app: get_settings / set_settings (units, snapping, print title block, default colors; the AI assistants section is the user's), get_app_info (version, what is new in recent releases, everything you can do; checkForUpdate asks for an update), control_surfaces (Stream Deck plugin and Loupedeck / deck profiles).
+- Starting over: clear_plan takes off all seating, gear, or the stage in one Undo step.
 - Mistakes: undo (steps) and redo, exactly like the user's Undo.
 
 ## Good habits

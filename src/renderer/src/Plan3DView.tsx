@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { attachNav, orbitBy, presetDirection, zoomAt, type ViewPreset } from './plan3d-nav.js';
+import { PLAN_3D_CAMERA_EVENT } from './plan-view.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import type { Scene } from '../../format/scene.js';
@@ -603,6 +604,26 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       renderer.dispose();
       stateRef.current = null;
     };
+  }, []);
+
+  // The user's AI assistant aims the camera (set_view camera / turnDeg / zoom / walls3d).
+  useEffect(() => {
+    const onCamera = (event: Event) => {
+      const detail = ((event as CustomEvent).detail ?? {}) as Record<string, unknown>;
+      if (detail.walls3d === 'auto' || detail.walls3d === 'up' || detail.walls3d === 'low') setWallMode(detail.walls3d);
+      const st = stateRef.current;
+      if (!st) return;
+      if (detail.camera === 'fit') st.fit();
+      else if (detail.camera === 'front' || detail.camera === 'top' || detail.camera === 'left' || detail.camera === 'right') {
+        st.view(detail.camera);
+      }
+      const turn = Number(detail.turnDeg);
+      if (Number.isFinite(turn) && turn) st.nudge((turn * Math.PI) / 180, 0);
+      const zoom = Number(detail.zoom);
+      if (Number.isFinite(zoom) && zoom > 0 && zoom !== 1) st.nudge(0, 1 / zoom);
+    };
+    window.addEventListener(PLAN_3D_CAMERA_EVENT, onCamera);
+    return () => window.removeEventListener(PLAN_3D_CAMERA_EVENT, onCamera);
   }, []);
 
   // Build the scene whenever the plan changes.

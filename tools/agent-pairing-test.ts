@@ -68,6 +68,22 @@ try {
   await disconnectApp('chatgpt', places);
   check('disconnecting ChatGPT leaves the rest', !readFileSync(codexFile, 'utf8').includes('venuedraft') && readFileSync(codexFile, 'utf8').includes('[mcp_servers.other]'));
 
+  // Gemini CLI keeps other settings in the same file; Copilot CLI wants type and tools.
+  const geminiFile = join(home, '.gemini', 'settings.json');
+  mkdirSync(join(home, '.gemini'), { recursive: true });
+  writeFileSync(geminiFile, JSON.stringify({ theme: 'Default', mcpServers: {} }));
+  check('Gemini CLI connects', (await connectApp('gemini-cli', places, launch)).ok);
+  const gemini = JSON.parse(readFileSync(geminiFile, 'utf8'));
+  check('Gemini keeps its settings and gets venuedraft', gemini.theme === 'Default' && gemini.mcpServers.venuedraft.command === launch.command);
+  check('Copilot CLI connects', (await connectApp('copilot-cli', places, launch)).ok);
+  const copilot = JSON.parse(readFileSync(join(home, '.copilot', 'mcp-config.json'), 'utf8'));
+  check('Copilot entry is a local server with every tool', copilot.mcpServers.venuedraft.type === 'local' && copilot.mcpServers.venuedraft.tools[0] === '*');
+  states = await pairingStates(places, launch);
+  check('Copilot reads as connected', states.find((s) => s.id === 'copilot-cli')!.connected);
+  check('Grok CLI writes a config.toml table', (await connectApp('grok-cli', places, launch)).ok && readFileSync(join(home, '.grok', 'config.toml'), 'utf8').includes('[mcp_servers.venuedraft]'));
+  check('LM Studio connects', (await connectApp('lm-studio', places, launch)).ok && existsSync(join(home, '.lmstudio', 'mcp.json')));
+  check('every app is offered', ['claude-desktop', 'chatgpt', 'cursor', 'windsurf', 'gemini-cli', 'grok-cli', 'copilot-cli', 'lm-studio'].every((id) => states.some((s) => s.id === id)));
+
   // A settings file that is not JSON is never overwritten.
   const cursorFile = join(home, '.cursor', 'mcp.json');
   mkdirSync(join(home, '.cursor'), { recursive: true });
