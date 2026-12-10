@@ -881,9 +881,9 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
             </div>
             {!appPreferences.toolDockOpen && (
               <p className="settings-note is-dependency-warning">
-                Turn on Draw under{' '}
+                The Draw panel is off. Turn it on in{' '}
                 <button type="button" className="settings-inline-link" onClick={() => goTo('panel-draw', true)}>Side panels</button>{' '}
-                to change its position or size.
+                to change these.
               </p>
             )}
           </section>
@@ -927,8 +927,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                   <span>
                     <strong>Go back to {revert.from}</strong>
                     <small>
-                      This copy updated to {revert.to} on {new Date(revert.at).toLocaleDateString()}. If that build is
-                      causing trouble, reinstall {revert.from} — plans, gear lists and inventory are not touched.
+                      Updated to {revert.to} on {new Date(revert.at).toLocaleDateString()}; plans and gear stay as they are.
                     </small>
                   </span>
                   <button type="button" onClick={() => void api.revertAppUpdate()}>Go back…</button>

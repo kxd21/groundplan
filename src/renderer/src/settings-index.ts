@@ -44,7 +44,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
     id: 'colours',
     level: 'plan',
     label: 'Default colors',
-    hint: 'The color new things are drawn in. Anything already in a plan keeps its color, and you can recolor any item after.',
+    hint: 'The color new items are drawn in; items already in a plan keep theirs.',
     terms: 'color colour',
   },
   { id: 'mouse', level: 'plan', label: 'Mouse and trackpad', hint: 'Map the mouse wheel or trackpad swipe on the plan.', terms: 'scroll wheel trackpad mouse' },
@@ -53,19 +53,19 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   { id: 'print', level: 'plan', label: 'Print', hint: 'Starting values for Print to PDF.', terms: 'print pdf' },
   { id: 'cad', level: 'plan', label: 'CAD export', hint: 'What goes with a DXF export.', terms: 'dxf cad export' },
   { id: 'appearance', level: 'app', label: 'Appearance', hint: 'Theme, information density and help cues.', terms: 'theme look' },
-  { id: 'panels', level: 'app', label: 'Side panels', hint: 'The panels open beside the plan. The side rail opens and closes them too.', terms: 'panel side rail' },
+  { id: 'panels', level: 'app', label: 'Side panels', hint: 'Which panels are open beside the plan.', terms: 'panel side rail' },
   { id: 'draw', level: 'app', label: 'Draw toolbar', hint: 'Where the Draw panel sits and how large it is.', terms: 'dock toolbar tools' },
-  { id: 'gear', level: 'app', label: 'Gear and inventory', hint: 'How imported gear becomes reusable plan objects.', terms: 'gear inventory assets' },
-  { id: 'ai', level: 'app', label: 'AI assistants', hint: 'Let the AI you already use draw for you. No key, no account, and nothing leaves this computer.', terms: 'ai claude chatgpt mcp' },
+  { id: 'gear', level: 'app', label: 'Gear and inventory', hint: 'How imported gear becomes reusable plan items.', terms: 'gear inventory assets equipment' },
+  { id: 'ai', level: 'app', label: 'AI assistants', hint: 'Let the AI you already use draw for you, with nothing leaving this computer.', terms: 'ai claude chatgpt mcp' },
   {
     id: 'controls',
     level: 'app',
     label: 'Stream Deck and Loupedeck',
-    hint: 'Put VenueDraft shortcuts on hardware buttons. A press brings VenueDraft forward and runs the command.',
+    hint: 'Put VenueDraft commands on hardware buttons.',
     terms: 'stream deck loupedeck buttons hardware profile elgato',
   },
   { id: 'app-updates', level: 'app', label: 'App updates', hint: 'New versions of VenueDraft itself.', terms: 'update version app' },
-  { id: 'catalog-updates', level: 'app', label: 'Catalog updates', hint: 'New gear in the equipment catalog.', terms: 'update catalog gear library' },
+  { id: 'catalog-updates', level: 'app', label: 'Catalog updates', hint: 'New items in the gear catalog.', terms: 'update catalog gear library equipment' },
 ];
 
 export interface SettingsEntry {
@@ -108,7 +108,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'bulk-delete', page: 'selection', label: 'Warn before bulk delete', hint: 'Ask before deleting this many items or more at once. 0 turns the warning off.', terms: 'delete warning confirm safety' },
   { id: 'object-snap', page: 'snap', label: 'Snap to nearby objects', hint: 'Align centers and edges while dragging.', terms: 'smart guides align object snap centres' },
   { id: 'open-properties', page: 'selection', label: 'Open Properties on selection', hint: 'Bring the inspector to the selected item.', terms: 'inspector properties select' },
-  { id: 'stack-markers', page: 'selection', label: 'Stack markers', hint: 'Hover card and numbered height tags for stacked pieces.', terms: 'stack height layers peek' },
+  { id: 'stack-markers', page: 'selection', label: 'Stack markers', hint: 'Hover card and numbered height tags for stacked items.', terms: 'stack height layers peek pieces' },
   { id: 'sightlines', page: 'selection', label: 'Sightline grades on seats', hint: 'Color every chair by its view of the screen. Off by default; very busy on large plans.', terms: 'sightline seats chairs view screen' },
 
   // Plan → Print / CAD export
@@ -146,7 +146,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'button-links', page: 'controls', label: 'Other button panels', hint: 'Copy a groundplan:// link for any other button panel (Logi Options+, Razer, X-keys, Companion).', terms: 'link url companion xkeys razer logi options copy buttons hardware shortcuts' },
 
   // App → Updates
-  { id: 'catalog-policy', page: 'catalog-updates', label: 'Catalog updates', hint: 'Whether new gear in the equipment catalog installs by itself, asks first, or waits for you.', terms: 'catalog gear library download update' },
+  { id: 'catalog-policy', page: 'catalog-updates', label: 'Catalog updates', hint: 'Whether new items in the gear catalog install by themselves, ask first, or wait for you.', terms: 'catalog gear library download update equipment' },
   { id: 'catalog-limit', page: 'catalog-updates', label: 'Small update limit', hint: 'With “Install small updates”, catalog updates up to this size install by themselves.', terms: 'catalog size mb update' },
   { id: 'catalog-interval', page: 'catalog-updates', label: 'Check interval', hint: 'How often to look for catalog updates.', terms: 'hours catalog check update' },
   { id: 'check-on-launch', page: 'app-updates', label: 'Check at launch', hint: 'Look for a new VenueDraft build shortly after startup. Check now looks straight away.', terms: 'app version update launch check now' },
