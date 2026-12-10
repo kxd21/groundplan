@@ -541,6 +541,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
 
   /** Tools that read or switch plans; everything else edits and reports its changes. */
   const READ_ONLY = new Set([
+    'check_clearance',
     'get_plan',
     'get_plan_image',
     'get_object',
@@ -1378,8 +1379,17 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           needPlan();
           requireNumbers(args, ['dxFt', 'dyFt']);
           return finish(
-            await call('edit:batch', 'duplicate', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt)),
+            await call('edit:batch', 'duplicate', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt), {
+              withChairs: args.withChairs !== false,
+            }),
           );
+        }
+
+        case 'check_clearance': {
+          needPlan();
+          const ids = args.ids == null ? undefined : idList(args.ids);
+          const issues = (await call('plan:check-clearance', ids)) as unknown as Array<{ id: number; name: string; overlaps: string[]; blocksExit: string | null }>;
+          return { ok: true, result: { clear: issues.length === 0, issues } };
         }
 
         case 'array_grid': {

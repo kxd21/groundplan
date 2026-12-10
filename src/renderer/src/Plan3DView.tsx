@@ -32,7 +32,7 @@ import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
-import { attachPlanEdit, toggleKey, type PlanEdit } from './plan3d-edit.js';
+import { attachPlanEdit, toggleKey, type Hanger, type PlanEdit } from './plan3d-edit.js';
 import { snapPlanPoint } from './snap.js';
 import './plan3d-edit.css';
 
@@ -61,6 +61,8 @@ interface Props {
   onRotate?: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
   onLift?: (ids: number[], elevation: number | null) => Promise<unknown>;
   onDuplicate?: () => void;
+  /** Option/Alt-drag: place a copy of the selection (and its chairs) this far away, plan units. */
+  onCopy?: (dx: number, dy: number) => Promise<unknown> | void;
   onDelete?: () => void;
   /** Gear or inventory dragged in from the library lands where it is dropped on the floor. */
   onDropGear?: (description: string, x: number, y: number) => void;
@@ -124,6 +126,11 @@ interface Built {
   /** Direction (x, z) the camera looks from: the audience side, towards the stage. */
   viewFrom: THREE.Vector2;
   footprints: Map<number, THREE.Box3>;
+  hangers: Hanger[];
+  fixtures: Set<number>;
+  names: Map<number, string>;
+  noClash: Set<number>;
+  exits: Array<{ id: number; x: number; y: number; facing: number; w: number; d: number }>;
   dispose: () => void;
 }
 
@@ -475,6 +482,32 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
       dressed.add(tree.id);
     }
   }
+  // What a light dragged in Edit mode can hang on, using the same heights as above.
+  const hangers: Hanger[] = [
+    ...trusses.map((t): Hanger => {
+      const long = t.w >= t.d;
+      const a = long ? t.facing + Math.PI / 2 : t.facing;
+      return {
+        kind: 'truss',
+        x: t.x,
+        y: t.y,
+        ux: Math.cos(a),
+        uy: Math.sin(a),
+        half: (long ? t.w : t.d) / 2,
+        bar: trim - trussSize(t.name, t.w * M, t.d * M) + (onLift.get(t.id) ?? 0),
+        under: true,
+      };
+    }),
+    ...trees.map((t): Hanger => ({ kind: 'tree', x: t.x, y: t.y, ux: 1, uy: 0, half: 0, bar: 8.5 * FT, under: false })),
+  ];
+  const fixtures = new Set(visible.filter((it) => FIXTURE.has(it.kind)).map((it) => it.id));
+  const names = new Map(visible.map((it) => [it.id, it.name] as const));
+  const noClash = new Set(visible.filter((it) => it.kind === 'door' || it.kind === 'drape' || it.kind === 'drape-upright').map((it) => it.id));
+  // Keep 3 ft clear all round a door and its swing, so exit paths stay open.
+  const clear = 2 * 36 * UNITS_PER_INCH;
+  const exits = visible
+    .filter((it) => it.kind === 'door')
+    .map((it) => ({ id: it.id, x: it.x, y: it.y, facing: it.facing, w: it.w + clear, d: it.d + clear }));
   const mountOf = (it: Item3D): Mount => (hung.has(it.id) ? 'h' : onLift.has(it.id) || dressed.has(it.id) || flown.has(it.id) || armed.has(it.id) ? 'm' : '');
   const deckUnder = (it: Item3D): number => {
     const hangs = hung.get(it.id);
@@ -623,6 +656,11 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     pick,
     bounds,
     footprints,
+    hangers,
+    fixtures,
+    names,
+    noClash,
+    exits,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },
@@ -894,6 +932,7 @@ export function Plan3DView(props: Props) {
         resize: async (id, width, height) => live.current.props.onResize?.(id, width, height),
         select: (ids) => live.current.props.onSelect(ids),
         move: async (dx, dy) => live.current.props.onMove?.(dx, dy),
+        copy: async (dx, dy) => live.current.props.onCopy?.(dx, dy),
         rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
         lift: async (ids, elevation) => {
           // Stand them at the new height straight away, so the rebuilt room

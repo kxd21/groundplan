@@ -4179,6 +4179,17 @@ export function App() {
     };
   }, [selectedIds, doc]);
 
+  /** Option/Alt-drag in 3D: a copy lands where the drag ends, chairs and all. */
+  const copySelectionBy = useCallback(
+    async (dx: number, dy: number) => {
+      if (!selectedIds.length) return;
+      const ids = [...new Set([...selectedIds, ...followIds])];
+      const reply = (await api.batch('duplicate', ids, dx, dy)) as { ok: boolean; reason?: string; doc?: Doc; created?: number[] };
+      applied(reply);
+    },
+    [selectedIds, followIds, applied],
+  );
+
   /** Hand-set heights for the 3D view, read back after every plan change. */
   const [elevations3d, setElevations3d] = useState<ReadonlyMap<number, number>>(() => new Map());
   useEffect(() => {
@@ -10675,6 +10686,7 @@ export function App() {
                     objectSnap={objectSnap}
                     elevations={elevations3d}
                     onMove={(dx, dy) => moveSelection(dx, dy)}
+                    onCopy={(dx, dy) => copySelectionBy(dx, dy)}
                     onRotate={(degrees, pivot) =>
                       pivot && selectedIds.length === 1
                         ? rotateSelectionBy(selectedIds[0]!, degrees, pivot)

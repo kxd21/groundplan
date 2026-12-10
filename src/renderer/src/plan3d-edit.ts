@@ -30,7 +30,7 @@ import type { Scene } from '../../format/scene.js';
 import type { UnitSystem } from '../../format/units.js';
 import { collectJointItems, connectedRun, drapePivot, snapDrapeJoints, snapSwing, type JointItem } from './item-joints.js';
 import { applySnap, collectSnapSegments, editSnapStep, snapScalar, type Bounds, type SnapFeatures, type SnapGuides } from './snap.js';
-import { formatLength } from '../../format/units.js';
+import { formatLength, parseLength } from '../../format/units.js';
 
 /** One drawn copy of an item: an instance of a shared model, or a mesh of its own. */
 interface Drawn {
@@ -41,10 +41,88 @@ interface Drawn {
 }
 
 /** What the edit layer needs from the built 3D room. */
+/** Something a light can hang on: a truss (along its length) or a light tree (at its middle). Plan units. */
+export interface Hanger {
+  kind: 'truss' | 'tree';
+  x: number;
+  y: number;
+  /** Unit direction of the long axis. */
+  ux: number;
+  uy: number;
+  /** Half the length along that axis (0 for a tree). */
+  half: number;
+  /** World height of the bar the light hangs from or sits on (metres). */
+  bar: number;
+  /** Truss lights hang under the bar; tree lights sit on it. */
+  under: boolean;
+}
+
 export interface EditableBuilt {
   scene: THREE.Scene;
   pick: THREE.Object3D[];
   footprints: Map<number, THREE.Box3>;
+  hangers?: Hanger[];
+  /** Ids of lighting fixtures, which hang on truss and trees. */
+  fixtures?: Set<number>;
+  /** Item names, for warnings. */
+  names?: Map<number, string>;
+  /** Items a drag may cross without a warning (drape, doors). */
+  noClash?: Set<number>;
+  /** Space kept clear in front of and behind each door (plan units, rotated rects). */
+  exits?: Array<{ id: number; x: number; y: number; facing: number; w: number; d: number }>;
+}
+
+/** Whether a plan-axis box overlaps a rotated rect (separating axes). */
+function boxHitsRect(
+  b: { x0: number; y0: number; x1: number; y1: number },
+  r: { x: number; y: number; facing: number; w: number; d: number },
+): boolean {
+  const c = Math.cos(r.facing);
+  const s = Math.sin(r.facing);
+  const rc = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([i, j]) => [r.x + ((i! * r.d) / 2) * c - ((j! * r.w) / 2) * s, r.y + ((i! * r.d) / 2) * s + ((j! * r.w) / 2) * c] as const);
+  const bc = [
+    [b.x0, b.y0],
+    [b.x1, b.y0],
+    [b.x1, b.y1],
+    [b.x0, b.y1],
+  ] as const;
+  for (const [ax, ay] of [
+    [1, 0],
+    [0, 1],
+    [c, s],
+    [-s, c],
+  ] as const) {
+    const p = (pts: ReadonlyArray<readonly [number, number]>) => pts.map(([x, y]) => x * ax + y * ay);
+    const a = p(bc);
+    const q = p(rc);
+    if (Math.max(...a) < Math.min(...q) || Math.max(...q) < Math.min(...a)) return false;
+  }
+  return true;
+}
+
+/** How far off a truss or tree a dragged light is still caught (plan units). */
+const HANG_REACH = 24 * 10;
+
+/** The nearest truss or tree that catches a light centred at (x, y), and where it lands. */
+export function hangAt(hangers: readonly Hanger[], x: number, y: number): { hanger: Hanger; x: number; y: number } | null {
+  let best: { hanger: Hanger; x: number; y: number; d: number } | null = null;
+  for (const h of hangers) {
+    const rx = x - h.x;
+    const ry = y - h.y;
+    const along = rx * h.ux + ry * h.uy;
+    const perp = -rx * h.uy + ry * h.ux;
+    if (h.kind === 'truss' && Math.abs(along) > h.half + 60) continue;
+    const d = h.kind === 'tree' ? Math.hypot(rx, ry) : Math.abs(perp);
+    if (d > HANG_REACH) continue;
+    const t = Math.max(-h.half, Math.min(h.half, along));
+    if (!best || d < best.d) best = { hanger: h, x: h.x + h.ux * t, y: h.y + h.uy * t, d };
+  }
+  return best && { hanger: best.hanger, x: best.x, y: best.y };
 }
 
 export interface EditHost {
@@ -66,6 +144,8 @@ export interface EditActions {
   select: (ids: number[]) => void;
   /** Move the selection by a plan-unit delta. */
   move: (dx: number, dy: number) => Promise<unknown>;
+  /** Place a copy of the selection (and its chairs) a plan-unit delta away. */
+  copy?: (dx: number, dy: number) => Promise<unknown>;
   /** Turn the selection (plan degrees, +x towards +y); a pivot turns one drape section about its joint. */
   rotate: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
   /** The one selected item's own frame (plan units, angle of its width axis in degrees), for size handles. */
@@ -129,6 +209,13 @@ type Drag =
       wasSelected: boolean;
       /** The whole drape run, picked up once the drag really starts. */
       run: number[];
+      /** Option/Alt-drag: place a copy and leave the original. */
+      copy?: boolean;
+      /** A distance typed while dragging ("4'6"), and the direction the pointer gave it. */
+      typed?: string;
+      aim?: { dx: number; dy: number };
+      /** Option/Alt-click without a drag still steps through a stack. */
+      cycle?: () => void;
     }
   | {
       kind: 'turn';
@@ -455,6 +542,114 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   };
 
   /** The item's underside above the floor now, world metres. */
+  // Red outlines on what a drag would run into.
+  const clashMat = new THREE.LineBasicMaterial({ color: '#d93025', transparent: true, opacity: 0.95, depthTest: false });
+  const clashGroup = new THREE.Group();
+  clashGroup.renderOrder = 31;
+  const clearClash = () => {
+    for (const c of [...clashGroup.children]) {
+      clashGroup.remove(c);
+      (c as THREE.Box3Helper).geometry.dispose();
+    }
+    if (clashGroup.parent) clashGroup.parent.remove(clashGroup);
+  };
+  const clashBox = (b: THREE.Box3) => {
+    const h = new THREE.Box3Helper(b, new THREE.Color('#d93025'));
+    h.material = clashMat;
+    h.renderOrder = 31;
+    clashGroup.add(h);
+  };
+  /**
+   * What the moved items would run into: other gear they overlap (at the same
+   * height, so a light over a table is fine) and the clear space at doors.
+   * Returns a short warning, or null when the spot is clear.
+   */
+  const checkClash = (shown: number[], dx: number, dy: number, rise: number): string | null => {
+    clearClash();
+    const built = host.built();
+    if (!built) return null;
+    const moving = new Set(shown);
+    const moved: THREE.Box3[] = [];
+    for (const id of shown) {
+      if (built.noClash?.has(id)) continue;
+      const b = built.footprints.get(id);
+      if (b) moved.push(b.clone().translate(new THREE.Vector3(dx * M, rise, dy * M)).expandByScalar(-0.03));
+    }
+    if (!moved.length) return null;
+    const hits: Array<{ id: number; box: THREE.Box3 }> = [];
+    for (const [id, b] of built.footprints) {
+      if (moving.has(id) || built.noClash?.has(id)) continue;
+      for (const m of moved) {
+        const yOverlap = Math.min(m.max.y, b.max.y) - Math.max(m.min.y, b.min.y);
+        if (yOverlap > 0.05 && m.min.x < b.max.x && m.max.x > b.min.x && m.min.z < b.max.z && m.max.z > b.min.z) {
+          hits.push({ id, box: b });
+          break;
+        }
+      }
+    }
+    let exit: number | null = null;
+    for (const z of built.exits ?? []) {
+      if (moving.has(z.id)) continue;
+      if (moved.some((m) => m.min.y < 2 && boxHitsRect({ x0: m.min.x / M, y0: m.min.z / M, x1: m.max.x / M, y1: m.max.z / M }, z))) {
+        exit = z.id;
+        break;
+      }
+    }
+    if (!hits.length && exit == null) return null;
+    for (const h of hits.slice(0, 8)) clashBox(h.box);
+    for (const m of moved) clashBox(m);
+    host.built()?.scene.add(clashGroup);
+    const name = (id: number) => built.names?.get(id) || 'another item';
+    if (exit != null) return `Blocks the exit at ${name(exit)}`;
+    return hits.length === 1 ? `Overlaps ${name(hits[0]!.id)}` : `Overlaps ${hits.length} items`;
+  };
+
+  /** A typed distance moves the drag exactly that far, the way the pointer points (to the nearest 15°). */
+  const applyTyped = (d: Extract<Drag, { kind: 'move' }>) => {
+    const { units } = actions.snap();
+    const length = d.typed ? parseLength(d.typed, units) : null;
+    const aim = d.aim ?? { dx: 0, dy: 0 };
+    if (length != null && length > 0 && Math.hypot(aim.dx, aim.dy) > 0.5) {
+      const a = Math.round(Math.atan2(aim.dy, aim.dx) / (Math.PI / 12)) * (Math.PI / 12);
+      d.dx = Math.round(Math.cos(a) * length * 10) / 10;
+      d.dy = Math.round(Math.sin(a) * length * 10) / 10;
+    }
+    clearGuides();
+    setPreview(d.shown, new THREE.Matrix4().makeTranslation(d.dx * M, 0, d.dy * M));
+    const clash = checkClash(d.copy ? d.ids : d.shown, d.dx, d.dy, 0);
+    actions.readout({ text: `${d.typed || '…'} · Enter to place${clash ? ` · ⚠ ${clash}` : ''}` });
+  };
+
+  /** Hang or unhang one dragged light: where it lands and how far it rises (metres). */
+  const hangPreview = (
+    dragIds: number[],
+    dx: number,
+    dy: number,
+    off: boolean,
+  ): { snap: { dx: number; dy: number } | null; rise: number; text: string } | null => {
+    const built = host.built();
+    if (dragIds.length !== 1 || !built?.hangers?.length || !built.fixtures?.has(dragIds[0]!)) return null;
+    const id = dragIds[0]!;
+    const box = built.footprints.get(id);
+    if (!box) return null;
+    const c = box.getCenter(new THREE.Vector3());
+    const x0 = c.x / M;
+    const y0 = c.z / M;
+    const was = hangAt(built.hangers, x0, y0);
+    const now = off ? null : hangAt(built.hangers, x0 + dx, y0 + dy);
+    const tall = box.max.y - box.min.y;
+    if (now) {
+      const target = now.hanger.under ? now.hanger.bar - tall : now.hanger.bar;
+      return {
+        snap: { dx: now.x - x0, dy: now.y - y0 },
+        rise: target - box.min.y,
+        text: now.hanger.kind === 'tree' ? 'On the light tree' : 'Hangs on the truss',
+      };
+    }
+    if (was && box.min.y > 0.3) return { snap: null, rise: -box.min.y, text: was.hanger.kind === 'tree' ? 'Off the tree · stands on the floor' : 'Off the truss · stands on the floor' };
+    return null;
+  };
+
   const baseOf = (id: number): number => Math.max(0, host.built()?.footprints.get(id)?.min.y ?? 0);
 
   /** Turn about a world pivot by plan degrees (plan +x towards +y is world +x towards +z). */
@@ -540,6 +735,14 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       handleHits.filter((h) => h.parent !== sizeGroup || sizeGroup.visible),
       false,
     )[0];
+    // Handles draw on top of everything, but one that sits behind the
+    // selected item (the ring and side knobs on the floor, seen past a table
+    // top) loses to it: a press on the item moves it.
+    if (hit) {
+      const built = host.built();
+      const top = built ? stackAt(ray, built.pick)[0] : undefined;
+      if (top && actions.selection().includes(top.id) && top.point.distanceTo(ray.ray.origin) < hit.distance) return null;
+    }
     sizeSide = (hit?.object.userData.side as typeof sizeSide) ?? null;
     return (hit?.object.userData.handle as 'turn' | 'lift' | 'size' | undefined) ?? null;
   };
@@ -574,6 +777,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     const ray = rayOf(e);
     const ids = actions.selection();
     if (e.shiftKey && !e.altKey) return;
+    let altCycle: (() => void) | null = null;
     const which = editing ? handleAt(ray) : null;
     if (!which) {
       const built = host.built();
@@ -588,13 +792,20 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       }
       if (e.altKey) {
         // Alt-click again on the same spot steps down through what is stacked there.
-        const at = ids.length === 1 ? stack.findIndex((h) => h.id === ids[0]) : -1;
-        const next = stack[(at + 1) % stack.length]!;
-        actions.select([next.id]);
-        if (stack.length > 1) actions.readout({ text: `${at + 2 > stack.length ? 1 : at + 2} of ${stack.length} here · Alt-click for the next` });
-        drag = { kind: 'menu', client: { x: NaN, y: NaN } };
-        claim(e);
-        return;
+        const cycle = () => {
+          const at = ids.length === 1 ? stack.findIndex((h) => h.id === ids[0]) : -1;
+          const next = stack[(at + 1) % stack.length]!;
+          actions.select([next.id]);
+          if (stack.length > 1) actions.readout({ text: `${at + 2 > stack.length ? 1 : at + 2} of ${stack.length} here · Alt-click for the next` });
+        };
+        // Option/Alt-drag on the selection places a copy; a plain Alt-click still cycles.
+        if (!(editing && actions.copy && ids.includes(stack[0]!.id))) {
+          cycle();
+          drag = { kind: 'menu', client: { x: NaN, y: NaN } };
+          claim(e);
+          return;
+        }
+        altCycle = cycle;
       }
       if (!editing) return;
     }
@@ -667,7 +878,8 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       let moving = ids;
       // One drape (or truss) section drags its whole run: the 3D view draws
       // the run as one straight line. Select two or more to move them alone.
-      const run = ids.length === 1 && !toggle ? connectedRun(joints, hit.id) : [];
+      const copy = !!altCycle;
+      const run = ids.length === 1 && !toggle && !copy ? connectedRun(joints, hit.id) : [];
       if (!wasSelected) {
         moving = toggle ? [...ids, hit.id] : [hit.id];
         actions.select(moving);
@@ -690,6 +902,8 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
         toggle,
         wasSelected,
         run: run.length > 1 ? run : [],
+        copy,
+        cycle: altCycle ?? undefined,
       };
     }
     // The drag is ours: the camera stays put.
@@ -743,16 +957,42 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const raw = { dx: (at.x - drag.start.x) / M, dy: (at.z - drag.start.z) / M };
       const scale = viewScaleAt(drag.start);
       const free = e.metaKey || e.ctrlKey;
-      const joint = objectSnap && !e.altKey && !free ? snapDrapeJoints(joints, drag.ids, raw, scale) : null;
+      // Alt starts a copy-drag, so it doesn't also turn the grid off then.
+      const alt = e.altKey && !drag.copy;
+      const joint = objectSnap && !alt && !free ? snapDrapeJoints(joints, drag.ids, raw, scale) : null;
       const snapped: { dx: number; dy: number; guides: SnapGuides } = joint
         ? { dx: joint.dx, dy: joint.dy, guides: { joints: [joint.joint] } }
-        : applySnap(drag.targets, drag.ids, raw, step, scale, objectSnap, units, { shift: e.shiftKey, alt: e.altKey, smartOff: free }, features);
+        : applySnap(drag.targets, drag.ids, raw, step, scale, objectSnap, units, { shift: e.shiftKey, alt, smartOff: free }, features);
       drag.dx = snapped.dx;
       drag.dy = snapped.dy;
-      setPreview(drag.shown, new THREE.Matrix4().makeTranslation(drag.dx * M, 0, drag.dy * M));
-      showGuides(snapped.guides, Math.max(0, Math.min(...drag.ids.map(baseOf))));
+      drag.aim = { dx: drag.dx, dy: drag.dy };
+      if (drag.typed) {
+        applyTyped(drag);
+        return;
+      }
+      // A light dragged onto a truss or light tree snaps onto it and goes up;
+      // pulled off one, it comes back down to the floor.
+      const hang = hangPreview(drag.ids, drag.dx, drag.dy, free || alt);
+      if (hang?.snap) {
+        drag.dx = hang.snap.dx;
+        drag.dy = hang.snap.dy;
+      }
+      setPreview(drag.shown, new THREE.Matrix4().makeTranslation(drag.dx * M, hang?.rise ?? 0, drag.dy * M));
+      const clash = drag.copy ? checkClash(drag.ids, drag.dx, drag.dy, hang?.rise ?? 0) : checkClash(drag.shown, drag.dx, drag.dy, hang?.rise ?? 0);
+      if (hang?.snap) clearGuides();
+      else showGuides(snapped.guides, Math.max(0, Math.min(...drag.ids.map(baseOf))));
       actions.readout(
-        joint ? { text: 'Locked to drape joint' } : drag.run.length ? { text: `Whole run · ${drag.run.length} sections` } : null,
+        hang
+          ? { text: hang.text }
+          : clash
+            ? { text: `⚠ ${clash}` }
+          : drag.copy
+            ? { text: 'Copy · release to place it' }
+            : joint
+            ? { text: 'Locked to drape joint' }
+            : drag.run.length
+              ? { text: `Whole run · ${drag.run.length} sections` }
+              : null,
       );
     } else if (drag.kind === 'size') {
       // The side follows the pointer; the item grows evenly about its middle.
@@ -810,6 +1050,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     if (!d) return;
     drag = null;
     clearGuides();
+    clearClash();
     e.preventDefault();
     e.stopImmediatePropagation();
     controls.enabled = true;
@@ -851,6 +1092,10 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       setPreview([], null);
       // A click (no drag) on an item already picked: Command/Control takes it
       // out of the selection; a plain click picks it alone.
+      if (!cancel && d.kind === 'move' && d.cycle) {
+        d.cycle();
+        return;
+      }
       if (!cancel && d.kind === 'move' && d.wasSelected) {
         const ids = actions.selection();
         if (d.toggle) actions.select(ids.filter((id) => id !== d.hit));
@@ -863,7 +1108,10 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       if (d.kind === 'size') {
         await actions.resize?.(d.id, d.width, d.height);
       } else if (d.kind === 'move') {
-        if (Math.abs(d.dx) >= 0.5 || Math.abs(d.dy) >= 0.5) await actions.move(d.dx, d.dy);
+        if (Math.abs(d.dx) < 0.5 && Math.abs(d.dy) < 0.5) {
+          // Dropped back where it started: nothing to do.
+        } else if (d.copy && actions.copy) await actions.copy(d.dx, d.dy);
+        else await actions.move(d.dx, d.dy);
       } else if (d.kind === 'turn') {
         if (Math.abs(d.degrees) >= 0.05) await actions.rotate(d.degrees, d.joint?.pivot);
       } else {
@@ -889,12 +1137,38 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   const onNativeMenu = (e: Event) => e.preventDefault();
   const onLeave = () => setHover(null);
   const onCancel = (e: PointerEvent) => void finish(e, true);
+  /** While dragging, digits and ' " . / m c type an exact distance; Enter places it. */
+  const onTypeDistance = (e: KeyboardEvent) => {
+    const d = drag;
+    if (!d || d.kind !== 'move' || !d.moved || e.metaKey || e.ctrlKey) return;
+    let typed = d.typed ?? '';
+    if (e.key === 'Enter') {
+      if (!typed) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      applyTyped(d);
+      void finish({ preventDefault() {}, stopImmediatePropagation() {}, pointerId: -1 } as unknown as PointerEvent, false);
+      return;
+    }
+    if (e.key === 'Backspace') typed = typed.slice(0, -1);
+    else if (/^[0-9.'"/ mc-]$/i.test(e.key)) typed += e.key;
+    else return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    d.typed = typed;
+    if (!typed) {
+      d.dx = d.aim?.dx ?? d.dx;
+      d.dy = d.aim?.dy ?? d.dy;
+    }
+    applyTyped(d);
+  };
   const onKey = (e: KeyboardEvent) => {
     if (e.code === 'Space') space = e.type === 'keydown';
     if (e.type === 'keydown' && e.key === 'Escape' && drag) {
       drag = null;
       drawBand(null);
       clearGuides();
+      clearClash();
       controls.enabled = true;
       setPreview([], null);
       actions.readout(null);
@@ -945,6 +1219,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   wrap.addEventListener('pointermove', onMove, true);
   wrap.addEventListener('pointerup', onUp, true);
   wrap.addEventListener('pointercancel', onCancel, true);
+  window.addEventListener('keydown', onTypeDistance, true);
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
   controls.addEventListener('change', onCamera);
@@ -1061,6 +1336,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       wrap.removeEventListener('pointermove', onMove, true);
       wrap.removeEventListener('pointerup', onUp, true);
       wrap.removeEventListener('pointercancel', onCancel, true);
+      window.removeEventListener('keydown', onTypeDistance, true);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       controls.removeEventListener('change', onCamera);
@@ -1079,6 +1355,8 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       hoverBox.removeFromParent();
       hoverBox.geometry.dispose();
       hoverMat.dispose();
+      clearClash();
+      clashMat.dispose();
       handles.removeFromParent();
       for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo]) g.dispose();
       for (const h of sizeHits) (h.material as THREE.Material).dispose();

@@ -204,6 +204,7 @@ import {
   overlapCandidatesFromDocument,
   translateBox,
   worldAabb,
+  clearanceIssues,
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
 import { Session, type SideStateHooks } from './session.js';
@@ -2326,6 +2327,7 @@ const RESULT_CHANNELS = new Set([
   'plan:set-elevations',
   'plan:elevation-overrides',
   'plan:chairs-of-tables',
+  'plan:check-clearance',
   'plan:linked-set',
   'plan:sightline-markers',
   'plan:background-set',
@@ -8635,6 +8637,11 @@ function seedSeatingTemplate(
     session && Array.isArray(ids) ? chairsOfTables(session, ids.map(Number).filter(Number.isFinite)) : [],
   );
 
+  /** Items that overlap other gear or block a door's clear space (all items, or just these ids). */
+  handle('plan:check-clearance', (_event, ids?: number[]) =>
+    session ? clearanceIssues(session.loaded.document, Array.isArray(ids) && ids.length ? ids.map(Number) : undefined) : [],
+  );
+
   handle('plan:selection-elevation', (_event, nodeId: number) =>
     session ? selectionElevation(session, Number(nodeId)) : null,
   );
@@ -8983,7 +8990,7 @@ function seedSeatingTemplate(
         // move / rotate / delete / duplicate. rotate-each and orient spin only
         // the ids you picked (straighten a bank of chairs without orbiting).
         const withChairs =
-          options?.withChairs && (kind === 'move' || kind === 'rotate') ? chairsOfTables(s, ids) : [];
+          options?.withChairs && (kind === 'move' || kind === 'rotate' || kind === 'duplicate') ? chairsOfTables(s, ids) : [];
         const expanded =
           kind === 'move' || kind === 'delete' || kind === 'duplicate' || kind === 'rotate'
             ? expandLinkedIds([...ids, ...withChairs])

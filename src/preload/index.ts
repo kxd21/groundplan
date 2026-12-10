@@ -971,6 +971,8 @@ const api = {
 
   /** Chairs that travel with the selected tables (move and turn bring them). */
   chairsOfTables: (ids: number[]): Promise<number[]> => ipcRenderer.invoke('plan:chairs-of-tables', ids),
+  checkClearance: (ids?: number[]): Promise<Array<{ id: number; name: string; overlaps: string[]; blocksExit: string | null }>> =>
+    ipcRenderer.invoke('plan:check-clearance', ids),
 
   /** Hand-set heights by item id, for the 3D view. */
   elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>

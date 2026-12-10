@@ -444,12 +444,23 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'duplicate_objects',
-    description: 'Copy objects, offset by a distance in feet. Returns the new ids.',
+    description: 'Copy objects, offset by a distance in feet. Copied tables bring their chairs. Returns the new ids.',
     inputSchema: {
       type: 'object',
-      properties: { ids, dxFt: { type: 'number' }, dyFt: { type: 'number' } },
+      properties: {
+        ids,
+        dxFt: { type: 'number' },
+        dyFt: { type: 'number' },
+        withChairs: { type: 'boolean', description: 'Copy the chairs round copied tables too (default true)' },
+      },
       required: ['ids', 'dxFt', 'dyFt'],
     },
+  },
+  {
+    name: 'check_clearance',
+    description:
+      'List items that overlap other gear or stand within 3 ft of a door (blocking an exit path). Omit ids to check the whole plan. Flown gear (lights, truss) is not counted.',
+    inputSchema: { type: 'object', properties: { ids } },
   },
   {
     name: 'array_grid',
@@ -962,6 +973,7 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
 
 /** Tools that only look: an MCP client may run these without asking. */
 export const READ_ONLY_TOOLS = new Set([
+  'check_clearance',
   'get_plan',
   'get_plan_image',
   'get_object',
