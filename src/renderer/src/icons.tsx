@@ -335,14 +335,15 @@ export function IconSidebarRight({ size = 16, className }: IconProps) {
  * Same drawing as the app icon (build/icon-small.svg).
  */
 /**
- * The VenueDraft mark, drawn like the app icon (build/icon.svg): a measurement
- * line over a room, a lighting truss over the stage, a speaker each side, and
- * a round table with chairs. Line art in currentColor, so it is black or white
- * with the theme; wrap it in BrandTile for the colored tile. Below 28 px the
- * truss, speakers and chairs drop out, like the icon's small drawing.
+ * The VenueDraft mark, drawn like the app icon's mid-size version
+ * (build/icon-medium.svg): a measurement line over a room, a lighting truss
+ * over the stage, and a round table with chairs. Line art in currentColor, so
+ * it is black or white with the theme; wrap it in BrandTile for the colored
+ * tile. Below 28 px the truss and chairs drop out (build/icon-small.svg), so
+ * the details never run together.
  */
-const MARK_CHAIRS: [number, number][] = [[10.03, 12.02], [8.84, 13.21], [7.16, 13.21], [5.97, 12.02], [5.97, 10.34], [7.16, 9.15], [8.84, 9.15], [10.03, 10.34]];
-const MARK_LIGHTS = [5.04, 6.73, 9.27, 10.96];
+const MARK_CHAIRS: [number, number][] = [[9.79, 13.36], [6.21, 13.36], [6.21, 9.77], [9.79, 9.77]];
+const MARK_LIGHTS = [5.88, 8.0, 10.12];
 
 export function Mark({ size = 18, className }: IconProps) {
   const big = size >= 28;
@@ -353,33 +354,31 @@ export function Mark({ size = 18, className }: IconProps) {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth={big ? 0.75 : 1.2}
+      strokeWidth={big ? 0.6 : 1}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
       aria-hidden
       focusable={false}
     >
-      <path d="M2.5 2.8h11M2.5 2.3V3.31M13.5 2.3V3.31" />
-      <rect x="2.5" y="4.2" width="11" height="10.15" rx="0.6" />
+      <path d="M2.5 2.59h11M2.5 2.04V3.14M13.5 2.04V3.14" />
+      <rect x="2.5" y="4.2" width="11" height="10.24" rx="0.5" />
       {big ? (
         <>
-          <path d="M4.19 5.26H11.81" />
+          <path d="M4.83 5.6H11.17" />
           {MARK_LIGHTS.map((x) => (
-            <circle key={x} cx={x} cy="5.26" r="0.42" fill="currentColor" />
+            <circle key={x} cx={x} cy="5.6" r="0.32" fill="currentColor" />
           ))}
-          <rect x="5.46" y="6.15" width="5.08" height="1.31" rx="0.3" />
-          <rect x="3.9" y="6.4" width="0.76" height="0.8" rx="0.1" />
-          <rect x="11.34" y="6.4" width="0.76" height="0.8" rx="0.1" />
-          <circle cx="8" cy="11.18" r="1.27" />
+          <rect x="5.67" y="6.82" width="4.65" height="1.35" rx="0.25" />
+          <circle cx="8" cy="11.56" r="1.02" />
           {MARK_CHAIRS.map(([x, y]) => (
             <circle key={`${x},${y}`} cx={x} cy={y} r="0.34" />
           ))}
         </>
       ) : (
         <>
-          <rect x="5.46" y="5.26" width="5.08" height="1.48" rx="0.35" />
-          <circle cx="8" cy="10.97" r="2" />
+          <rect x="5.46" y="5.89" width="5.08" height="1.48" rx="0.3" />
+          <circle cx="8" cy="11.18" r="1.69" />
         </>
       )}
     </svg>
