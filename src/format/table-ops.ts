@@ -95,8 +95,11 @@ function isTableName(name: string): boolean {
   return cat === 'table-round' || cat === 'table-rect' || cat === 'desk' || /\btable\b/i.test(name);
 }
 
+// Room Viewer's stock chair is named by size alone ("Standard 18\"x18\"").
+const STOCK_CHAIR_RE = /^\s*standard\s*\d+\s*["″]?\s*x\s*\d+\s*["″]?\s*$/i;
+
 function isChairName(name: string): boolean {
-  return classify(name).category === 'chair' || /\bchair\b|\bseat\b/i.test(name);
+  return classify(name).category === 'chair' || /\bchair\b|\bseat\b/i.test(name) || STOCK_CHAIR_RE.test(name);
 }
 
 /** Stamp a grid of round tables with chairs. Each set stays individual objects. */

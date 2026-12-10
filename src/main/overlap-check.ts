@@ -49,6 +49,11 @@ export interface PlaceMoveOverlapOptions {
    * actually made (after overlap nudging) rather than the one asked for.
    */
   stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
+  /**
+   * Move / rotate: a table brings the chairs set around it, the ones nearer
+   * to it than to any other table, so moving a table never strands its seats.
+   */
+  withChairs?: boolean;
 }
 
 export type OverlapHit = Overlap;

@@ -412,10 +412,12 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   },
   {
     name: 'move_objects',
-    description: 'Move objects by a distance in feet (positive x moves right, positive y moves down the screen).',
+    description:
+      'Move objects by a distance in feet (positive x moves right, positive y moves down the screen). A table brings ' +
+      'the chairs set around it, as when the user drags it; pass withChairs: false to move the table alone.',
     inputSchema: {
       type: 'object',
-      properties: { ids, dxFt: { type: 'number' }, dyFt: { type: 'number' } },
+      properties: { ids, dxFt: { type: 'number' }, dyFt: { type: 'number' }, withChairs: { type: 'boolean' } },
       required: ['ids', 'dxFt', 'dyFt'],
     },
   },

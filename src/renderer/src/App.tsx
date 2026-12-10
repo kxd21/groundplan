@@ -3704,7 +3704,7 @@ export function App() {
       // Walls that met the moved one at a corner stretch to stay joined.
       const stretch = joined?.map(({ nodeId, selectId, pointIndex, x, y }) => ({ nodeId, selectId, pointIndex, x, y }));
       applied(
-        (await api.batch('move', selectedIds, dx, dy, { allowOverlap: true, stretch })) as {
+        (await api.batch('move', selectedIds, dx, dy, { allowOverlap: true, stretch, withChairs: true })) as {
           ok: boolean;
           reason?: string;
           doc?: Doc;
@@ -4158,10 +4158,26 @@ export function App() {
   const rotateSelection = useCallback(
     async (degrees: number) => {
       if (!selectedIds.length) return;
-      applied((await api.batch('rotate', selectedIds, degrees)) as { ok: boolean; reason?: string; doc?: Doc });
+      applied((await api.batch('rotate', selectedIds, degrees, 0, { withChairs: true })) as { ok: boolean; reason?: string; doc?: Doc });
     },
     [selectedIds, applied],
   );
+
+  /** Chairs that follow the selected tables, so a drag shows them moving too. */
+  const [followIds, setFollowIds] = useState<number[]>([]);
+  useEffect(() => {
+    if (!selectedIds.length || !doc) {
+      setFollowIds((current) => (current.length ? [] : current));
+      return;
+    }
+    let live = true;
+    void api.chairsOfTables(selectedIds).then((ids) => {
+      if (live) setFollowIds((current) => (current.length === ids.length && current.every((id, i) => id === ids[i]) ? current : ids));
+    });
+    return () => {
+      live = false;
+    };
+  }, [selectedIds, doc]);
 
   /** Hand-set heights for the 3D view, read back after every plan change. */
   const [elevations3d, setElevations3d] = useState<ReadonlyMap<number, number>>(() => new Map());
@@ -4689,7 +4705,7 @@ export function App() {
     async (nodeId: number, degrees: number, pivot?: { x: number; y: number }) => {
       if (!doc?.editable || !Number.isFinite(degrees)) return;
       applied(
-        (await api.batch('rotate', [nodeId], degrees, 0, pivot ? { pivot } : undefined)) as {
+        (await api.batch('rotate', [nodeId], degrees, 0, pivot ? { pivot } : { withChairs: true })) as {
           ok: boolean;
           reason?: string;
           doc?: Doc;
@@ -10631,12 +10647,30 @@ export function App() {
                     objectSnap={objectSnap}
                     elevations={elevations3d}
                     onMove={(dx, dy) => moveSelection(dx, dy)}
-                    onRotate={(degrees) => rotateSelection(degrees)}
+                    onRotate={(degrees, pivot) =>
+                      pivot && selectedIds.length === 1
+                        ? rotateSelectionBy(selectedIds[0]!, degrees, pivot)
+                        : rotateSelection(degrees)
+                    }
                     onLift={liftInThreeD}
                     onDuplicate={() => void duplicateSelection()}
                     onDelete={() => void deleteSelection()}
                     onDropGear={dropGear}
                     onDropItem={dropItem}
+                    followIds={followIds}
+                    frame={
+                      selection && selectedIds.length === 1 && selection.nodeId === selectedIds[0] && selection.widthUnits > 0 && selection.heightUnits > 0
+                        ? {
+                            id: selection.nodeId,
+                            x: selection.x,
+                            y: selection.y,
+                            width: selection.widthUnits,
+                            height: selection.heightUnits,
+                            angle: selection.angleDegrees ?? 0,
+                          }
+                        : null
+                    }
+                    onResize={(id, width, height) => resizeSelectionTo(id, width, height)}
                     onContextMenu={(info) => {
                       // Same rule as the plan: the menu acts on what is highlighted.
                       if (info.nodeId != null && !selectedIds.includes(info.nodeId)) {
@@ -10809,6 +10843,7 @@ export function App() {
               showStackPeek={showStackPeek}
               stackPeekItems={stackCandidates.length >= 2 ? stackCandidates : null}
               onMoveSelection={moveSelection}
+              followIds={followIds}
               onDragOutOfWindow={dragSelectionOut}
               clientToPlanRef={clientToPlanRef}
               transformTarget={transformTarget}

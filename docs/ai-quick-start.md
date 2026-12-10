@@ -73,7 +73,7 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 | `set_object` | edits | Set one object exactly, the way the Properties panel does: its centre (xFt, yFt), its facing (rotationDeg, absolute, clockwise), its size (widthFt, depthFt) or its name. Give only what should change. |
 | `edit_text` | edits | Change a text label (id from get_plan or add_label): its wording, size in points, bold, italic, underline, or rotation (absolute degrees, e.g. 90 to run it up a wall). |
 | `add_cable_run` | edits | Draw a cable run through two or more points in feet, like the Power run and Signal run tools. kind is power (default), audio, video, network, fiber or dmx. |
-| `move_objects` | edits | Move objects by a distance in feet (positive x moves right, positive y moves down the screen). |
+| `move_objects` | edits | Move objects by a distance in feet (positive x moves right, positive y moves down the screen). A table brings the chairs set around it, as when the user drags it; pass withChairs: false to move the table alone. |
 | `rotate_objects` | edits | Rotate each object about its own centre, clockwise, in degrees. |
 | `set_height` | edits | Set how high objects sit: the underside's height above the floor, in feet (a truss trim, a monitor on a shelf, a speaker flown overhead). 0 stands them on the floor; clear: true goes back to the usual height for that kind of gear. One undo step for all of them. The 3D view, elevations and reports use it. |
 | `duplicate_objects` | edits | Copy objects, offset by a distance in feet. Returns the new ids. |

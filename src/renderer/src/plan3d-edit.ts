@@ -28,8 +28,9 @@ import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js
 
 import type { Scene } from '../../format/scene.js';
 import type { UnitSystem } from '../../format/units.js';
-import { collectJointItems, snapDrapeJoints, type JointItem } from './item-joints.js';
-import { applySnap, collectSnapSegments, editSnapStep, snapScalar, type Bounds, type SnapFeatures } from './snap.js';
+import { collectJointItems, connectedRun, drapePivot, snapDrapeJoints, snapSwing, type JointItem } from './item-joints.js';
+import { applySnap, collectSnapSegments, editSnapStep, snapScalar, type Bounds, type SnapFeatures, type SnapGuides } from './snap.js';
+import { formatLength } from '../../format/units.js';
 
 /** One drawn copy of an item: an instance of a shared model, or a mesh of its own. */
 interface Drawn {
@@ -60,11 +61,17 @@ export interface EditHost {
 export interface EditActions {
   enabled: () => boolean;
   selection: () => number[];
+  /** Items that travel with the selection on a move or turn (chairs round a table). */
+  follow?: () => number[];
   select: (ids: number[]) => void;
   /** Move the selection by a plan-unit delta. */
   move: (dx: number, dy: number) => Promise<unknown>;
-  /** Turn the selection (plan degrees, +x towards +y). */
-  rotate: (degrees: number) => Promise<unknown>;
+  /** Turn the selection (plan degrees, +x towards +y); a pivot turns one drape section about its joint. */
+  rotate: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
+  /** The one selected item's own frame (plan units, angle of its width axis in degrees), for size handles. */
+  frame?: () => { id: number; x: number; y: number; width: number; height: number; angle: number } | null;
+  /** Set one item's own width and depth (plan units), like the plan's resize handles. */
+  resize?: (id: number, width: number, height: number) => Promise<unknown>;
   /** Set the selection's height above floor in plan units; null clears it. */
   lift: (ids: number[], elevation: number | null) => Promise<unknown>;
   snap: () => { step: number; units: UnitSystem; objectSnap: boolean };
@@ -110,6 +117,9 @@ type Drag =
       ids: number[];
       plane: THREE.Plane;
       start: THREE.Vector3;
+      /** The selection plus what follows it, for the live preview. */
+      shown: number[];
+      targets: Map<number, Bounds>;
       dx: number;
       dy: number;
       moved: boolean;
@@ -117,9 +127,37 @@ type Drag =
       hit: number;
       toggle: boolean;
       wasSelected: boolean;
+      /** The whole drape run, picked up once the drag really starts. */
+      run: number[];
     }
-  | { kind: 'turn'; ids: number[]; plane: THREE.Plane; pivot: THREE.Vector3; startAngle: number; degrees: number; moved: boolean }
+  | {
+      kind: 'turn';
+      ids: number[];
+      plane: THREE.Plane;
+      pivot: THREE.Vector3;
+      startAngle: number;
+      degrees: number;
+      moved: boolean;
+      /** A drape section joined at one end swings about that joint (plan units). */
+      joint?: { pivot: { x: number; y: number }; free: { x: number; y: number } | null };
+    }
   | { kind: 'lift'; ids: number[]; plane: THREE.Plane; startY: number; base: number; elevation: number; moved: boolean }
+  | {
+      kind: 'size';
+      id: number;
+      plane: THREE.Plane;
+      centre: THREE.Vector3;
+      axis: THREE.Vector3;
+      which: 'w' | 'h';
+      sign: number;
+      width: number;
+      height: number;
+      start: { width: number; height: number };
+      angle: number;
+      /** Pointer distance from the edge at press (metres), so the side doesn't jump. */
+      grab: number;
+      moved: boolean;
+    }
   | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; add: boolean; moved: boolean }
   | { kind: 'menu'; client: { x: number; y: number } };
 
@@ -181,7 +219,8 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   const tailGeo = new THREE.ConeGeometry(0.08, 0.18, 18);
   tailGeo.rotateX(Math.PI);
   tailGeo.translate(0, -0.09, 0);
-  const liftHitGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.9, 8);
+  // The catch area stops at the tail so it never covers the item below.
+  const liftHitGeo = new THREE.CylinderGeometry(0.1, 0.1, 0.86, 8);
   liftHitGeo.translate(0, 0.25, 0);
   const lift = new THREE.Group();
   const shaft = new THREE.Mesh(shaftGeo, handleMat);
@@ -190,9 +229,27 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   const liftHit = new THREE.Mesh(liftHitGeo, new THREE.MeshBasicMaterial({ visible: false }));
   liftHit.userData.handle = 'lift';
   lift.add(shaft, head, tail, liftHit);
-  handles.add(turn, lift);
+  // Size handles: a small square at the middle of each side, on the item's own axes.
+  const sizeGeo = new THREE.BoxGeometry(0.13, 0.03, 0.13);
+  // Flat, so from a raised camera it never reaches over the item itself.
+  const sizeHitGeo = new THREE.BoxGeometry(0.22, 0.04, 0.22);
+  const sizeGroup = new THREE.Group();
+  const sizeKnobs: THREE.Mesh[] = [];
+  const sizeHits: THREE.Mesh[] = [];
+  for (const [which, sign] of [['w', 1], ['w', -1], ['h', 1], ['h', -1]] as const) {
+    const knobMesh = new THREE.Mesh(sizeGeo, handleMat);
+    knobMesh.renderOrder = 30;
+    const hitMesh = new THREE.Mesh(sizeHitGeo, new THREE.MeshBasicMaterial({ visible: false }));
+    hitMesh.userData.handle = 'size';
+    hitMesh.userData.side = { which, sign };
+    knobMesh.userData.side = { which, sign };
+    sizeKnobs.push(knobMesh);
+    sizeHits.push(hitMesh);
+    sizeGroup.add(knobMesh, hitMesh);
+  }
+  handles.add(turn, lift, sizeGroup);
   for (const m of [ring, knob, shaft, head, tail]) m.renderOrder = 30;
-  const handleHits = [ringHit, knob, liftHit];
+  const handleHits = [...sizeHits, ringHit, knob, liftHit];
 
   const ndcOf = (e: { clientX: number; clientY: number }): THREE.Vector2 => {
     const r = canvas.getBoundingClientRect();
@@ -223,6 +280,74 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     band.style.top = `${Math.min(d.y0, d.y1) - r.top}px`;
     band.style.width = `${Math.abs(d.x1 - d.x0)}px`;
     band.style.height = `${Math.abs(d.y1 - d.y0)}px`;
+  };
+
+  // Smart guides on the floor while a drag snaps: blue lines where edges or
+  // centres line up, and live distances to the nearest neighbours.
+  const guideMat = new THREE.LineBasicMaterial({ color: '#0a84ff', transparent: true, opacity: 0.95, depthTest: false });
+  const gapMat = new THREE.LineDashedMaterial({ color: '#0a84ff', dashSize: 0.12, gapSize: 0.08, depthTest: false });
+  const guideGeo = new THREE.BufferGeometry();
+  const gapGeo = new THREE.BufferGeometry();
+  const guideLines = new THREE.LineSegments(guideGeo, guideMat);
+  const gapLines = new THREE.LineSegments(gapGeo, gapMat);
+  guideLines.renderOrder = 25;
+  gapLines.renderOrder = 25;
+  guideLines.frustumCulled = false;
+  gapLines.frustumCulled = false;
+  const labels = document.createElement('div');
+  labels.className = 'plan-3d-guides';
+  wrap.appendChild(labels);
+  const clearGuides = () => {
+    guideLines.visible = false;
+    gapLines.visible = false;
+    labels.replaceChildren();
+  };
+  clearGuides();
+  const showGuides = (g: SnapGuides | null, y: number) => {
+    const built = host.built();
+    if (!g || !built) {
+      clearGuides();
+      return;
+    }
+    for (const o of [guideLines, gapLines]) if (o.parent !== built.scene) built.scene.add(o);
+    const lift = y + 0.01;
+    const line: number[] = [];
+    for (const l of g.lines ?? []) {
+      if (l.axis === 'x') line.push(l.at * M, lift, l.from * M, l.at * M, lift, l.to * M);
+      else line.push(l.from * M, lift, l.at * M, l.to * M, lift, l.at * M);
+    }
+    for (const j of [...(g.joints ?? []), ...(g.points ?? [])]) {
+      // A small cross marks a point that caught.
+      const r = 0.12;
+      line.push(j.x * M - r, lift, j.y * M, j.x * M + r, lift, j.y * M, j.x * M, lift, j.y * M - r, j.x * M, lift, j.y * M + r);
+    }
+    guideGeo.setAttribute('position', new THREE.Float32BufferAttribute(line, 3));
+    guideLines.visible = line.length > 0;
+    const gaps: number[] = [];
+    const tags: Array<{ at: THREE.Vector3; text: string }> = [];
+    const units = actions.snap().units;
+    for (const gm of g.gaps ?? []) {
+      if (!(gm.distance > 0.5)) continue;
+      const a = gm.axis === 'x' ? new THREE.Vector3(gm.from * M, lift, gm.across * M) : new THREE.Vector3(gm.across * M, lift, gm.from * M);
+      const b = gm.axis === 'x' ? new THREE.Vector3(gm.to * M, lift, gm.across * M) : new THREE.Vector3(gm.across * M, lift, gm.to * M);
+      gaps.push(a.x, a.y, a.z, b.x, b.y, b.z);
+      tags.push({ at: a.clone().add(b).multiplyScalar(0.5), text: formatLength(gm.distance, units) });
+    }
+    gapGeo.setAttribute('position', new THREE.Float32BufferAttribute(gaps, 3));
+    gapLines.computeLineDistances();
+    gapLines.visible = gaps.length > 0;
+    const r = canvas.getBoundingClientRect();
+    const w = wrap.getBoundingClientRect();
+    labels.replaceChildren(
+      ...tags.slice(0, 6).map((t) => {
+        const v = t.at.clone().project(camera);
+        const el = document.createElement('span');
+        el.textContent = t.text;
+        el.style.left = `${((v.x + 1) / 2) * r.width + r.left - w.left}px`;
+        el.style.top = `${((1 - v.y) / 2) * r.height + r.top - w.top}px`;
+        return el;
+      }),
+    );
   };
 
   // What the pointer is over: a faint box, so the item a click will take is
@@ -370,8 +495,31 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     ringHit.scale.set(r, k, r);
     knob.position.set(r, 0, 0);
     knob.scale.setScalar(k);
-    lift.position.set(c.x, box.max.y + 0.15 * k, c.z);
+    // Float well clear of the item so a press on the item moves it, not lifts it.
+    lift.position.set(c.x, box.max.y + 0.45 * k, c.z);
     lift.scale.setScalar(k);
+    // Size handles for one item with a known frame, following any preview.
+    const f = ids.length === 1 ? actions.frame?.() : null;
+    sizeGroup.visible = !!f && f.id === ids[0] && !!actions.resize;
+    if (f && sizeGroup.visible) {
+      const a = (f.angle * Math.PI) / 180;
+      const u = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+      const v = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+      const fc = new THREE.Vector3(f.x * M, box.min.y + 0.03, f.y * M);
+      const m = preview && preview.ids.includes(f.id) ? preview.matrix : null;
+      sizeKnobs.forEach((knobMesh, i) => {
+        const { which, sign } = knobMesh.userData.side as { which: 'w' | 'h'; sign: number };
+        // Sit just outside the edge, so a press on the item itself still moves it.
+        const p = fc.clone().addScaledVector(which === 'w' ? u : v, sign * (((which === 'w' ? f.width : f.height) * M) / 2 + 0.12 * k));
+        if (m) p.applyMatrix4(m);
+        knobMesh.position.copy(p).sub(sizeGroup.position);
+        knobMesh.rotation.set(0, -a, 0);
+        knobMesh.scale.setScalar(k);
+        sizeHits[i]!.position.copy(knobMesh.position);
+        sizeHits[i]!.rotation.copy(knobMesh.rotation);
+        sizeHits[i]!.scale.setScalar(k);
+      });
+    }
     handles.updateMatrixWorld(true);
     // Matrices are frozen elsewhere in the room; keep these live.
     handles.traverse((o) => {
@@ -379,15 +527,21 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     });
   };
 
-  const hot = (which: 'turn' | 'lift' | null) => {
+  const hot = (which: 'turn' | 'lift' | 'size' | null) => {
+    for (const m of sizeKnobs) m.material = which === 'size' ? handleHot : handleMat;
     for (const m of [ring, knob]) m.material = which === 'turn' ? handleHot : handleMat;
     for (const m of [shaft, head, tail]) m.material = which === 'lift' ? handleHot : handleMat;
   };
 
-  const handleAt = (ray: THREE.Raycaster): 'turn' | 'lift' | null => {
+  let sizeSide: { which: 'w' | 'h'; sign: number } | null = null;
+  const handleAt = (ray: THREE.Raycaster): 'turn' | 'lift' | 'size' | null => {
     if (!handles.visible) return null;
-    const hit = ray.intersectObjects(handleHits, false)[0];
-    return (hit?.object.userData.handle as 'turn' | 'lift' | undefined) ?? null;
+    const hit = ray.intersectObjects(
+      handleHits.filter((h) => h.parent !== sizeGroup || sizeGroup.visible),
+      false,
+    )[0];
+    sizeSide = (hit?.object.userData.side as typeof sizeSide) ?? null;
+    return (hit?.object.userData.handle as 'turn' | 'lift' | 'size' | undefined) ?? null;
   };
 
   const fmtDeg = (d: number) => `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}°`;
@@ -447,12 +601,49 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     if (which && ids.length) {
       const box = unionBox(ids)!;
       const c = box.getCenter(new THREE.Vector3());
-      if (which === 'turn') {
+      const f = which === 'size' ? actions.frame?.() : null;
+      if (which === 'size') {
+        if (!f || !sizeSide) return;
+        const a = (f.angle * Math.PI) / 180;
+        const axis =
+          sizeSide.which === 'w' ? new THREE.Vector3(Math.cos(a), 0, Math.sin(a)) : new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
+        const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(box.min.y + 0.03));
+        const centre = new THREE.Vector3(f.x * M, 0, f.y * M);
+        const hitAt = ray.ray.intersectPlane(plane, new THREE.Vector3());
+        const edge = ((sizeSide.which === 'w' ? f.width : f.height) * M) / 2;
+        const grab = hitAt ? new THREE.Vector3().subVectors(hitAt, centre).setY(0).dot(axis) * sizeSide.sign - edge : 0;
+        drag = {
+          kind: 'size',
+          id: f.id,
+          plane,
+          centre,
+          grab,
+          axis,
+          which: sizeSide.which,
+          sign: sizeSide.sign,
+          width: f.width,
+          height: f.height,
+          start: { width: f.width, height: f.height },
+          angle: a,
+          moved: false,
+        };
+      } else if (which === 'turn') {
         const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(box.min.y + 0.03));
         const at = ray.ray.intersectPlane(plane, new THREE.Vector3());
         if (!at) return;
-        const pivot = new THREE.Vector3(c.x, 0, c.z);
-        drag = { kind: 'turn', ids, plane, pivot, startAngle: Math.atan2(at.z - c.z, at.x - c.x), degrees: 0, moved: false };
+        // One drape section joined at an end swings about that joint, as on the plan.
+        const swing = ids.length === 1 && !e.altKey ? drapePivot(joints, ids[0]!, { x: at.x / M, y: at.z / M }) : null;
+        const pivot = swing ? new THREE.Vector3(swing.pivot.x * M, 0, swing.pivot.y * M) : new THREE.Vector3(c.x, 0, c.z);
+        drag = {
+          kind: 'turn',
+          ids,
+          plane,
+          pivot,
+          startAngle: Math.atan2(at.z - pivot.z, at.x - pivot.x),
+          degrees: 0,
+          moved: false,
+          ...(swing ? { joint: swing } : {}),
+        };
       } else {
         // A vertical plane through the arrow, square to the camera.
         const n = new THREE.Vector3().subVectors(camera.position, c).setY(0);
@@ -474,14 +665,21 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const toggle = toggleKey(e);
       const wasSelected = ids.includes(hit.id);
       let moving = ids;
+      // One drape (or truss) section drags its whole run: the 3D view draws
+      // the run as one straight line. Select two or more to move them alone.
+      const run = ids.length === 1 && !toggle ? connectedRun(joints, hit.id) : [];
       if (!wasSelected) {
         moving = toggle ? [...ids, hit.id] : [hit.id];
         actions.select(moving);
       }
       const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -hit.point.y);
+      const followers = actions.follow?.() ?? [];
+      const targets = followers.length ? new Map([...bounds].filter(([id]) => !followers.includes(id))) : bounds;
       drag = {
         kind: 'move',
         ids: moving,
+        shown: [...new Set([...moving, ...followers])],
+        targets,
         plane,
         start: hit.point.clone(),
         dx: 0,
@@ -491,6 +689,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
         hit: hit.id,
         toggle,
         wasSelected,
+        run: run.length > 1 ? run : [],
       };
     }
     // The drag is ours: the camera stays put.
@@ -532,6 +731,11 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     const { step, units, objectSnap } = actions.snap();
     if (drag.kind === 'move') {
       if (!drag.moved && Math.hypot(e.clientX - drag.client.x, e.clientY - drag.client.y) < 4) return;
+      if (!drag.moved && drag.run.length) {
+        drag.ids = drag.run;
+        drag.shown = [...new Set([...drag.run, ...drag.shown])];
+        actions.select(drag.run);
+      }
       drag.moved = true;
       // A far-off hit at a grazing angle would throw the item across the room.
       const reach = Math.max(50, camera.position.distanceTo(drag.start) * 4);
@@ -540,22 +744,54 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const scale = viewScaleAt(drag.start);
       const free = e.metaKey || e.ctrlKey;
       const joint = objectSnap && !e.altKey && !free ? snapDrapeJoints(joints, drag.ids, raw, scale) : null;
-      const snapped = joint
-        ? { dx: joint.dx, dy: joint.dy }
-        : applySnap(bounds, drag.ids, raw, step, scale, objectSnap, units, { shift: e.shiftKey, alt: e.altKey, smartOff: free }, features);
+      const snapped: { dx: number; dy: number; guides: SnapGuides } = joint
+        ? { dx: joint.dx, dy: joint.dy, guides: { joints: [joint.joint] } }
+        : applySnap(drag.targets, drag.ids, raw, step, scale, objectSnap, units, { shift: e.shiftKey, alt: e.altKey, smartOff: free }, features);
       drag.dx = snapped.dx;
       drag.dy = snapped.dy;
-      setPreview(drag.ids, new THREE.Matrix4().makeTranslation(drag.dx * M, 0, drag.dy * M));
-      actions.readout(joint ? { text: 'Locked to drape joint' } : null);
+      setPreview(drag.shown, new THREE.Matrix4().makeTranslation(drag.dx * M, 0, drag.dy * M));
+      showGuides(snapped.guides, Math.max(0, Math.min(...drag.ids.map(baseOf))));
+      actions.readout(
+        joint ? { text: 'Locked to drape joint' } : drag.run.length ? { text: `Whole run · ${drag.run.length} sections` } : null,
+      );
+    } else if (drag.kind === 'size') {
+      // The side follows the pointer; the item grows evenly about its middle.
+      const half = new THREE.Vector3().subVectors(at, drag.centre).setY(0).dot(drag.axis) * drag.sign - drag.grab;
+      const stepUnits = editSnapStep(step, units, { shift: false, alt: e.altKey });
+      // Never thinner than 6 in, so a drag across the middle can't make it vanish.
+      const size = Math.max(60, stepUnits || 1, snapScalar((half * 2) / M, stepUnits));
+      if (drag.which === 'w') drag.width = size;
+      else drag.height = size;
+      drag.moved = drag.moved || Math.abs(drag.width - drag.start.width) + Math.abs(drag.height - drag.start.height) > 0.5;
+      const sx = drag.width / drag.start.width;
+      const sz = drag.height / drag.start.height;
+      // Scale on the item's own axes about its middle.
+      const r = new THREE.Matrix4().makeRotationY(-drag.angle);
+      const m = new THREE.Matrix4()
+        .makeTranslation(drag.centre.x, 0, drag.centre.z)
+        .multiply(r)
+        .multiply(new THREE.Matrix4().makeScale(sx, 1, sz))
+        .multiply(r.clone().invert())
+        .multiply(new THREE.Matrix4().makeTranslation(-drag.centre.x, 0, -drag.centre.z));
+      setPreview([drag.id], m);
+      actions.readout({ text: `${formatLength(drag.width, units)} × ${formatLength(drag.height, units)}` });
     } else if (drag.kind === 'turn') {
       let deg = ((Math.atan2(at.z - drag.pivot.z, at.x - drag.pivot.x) - drag.startAngle) * 180) / Math.PI;
       while (deg > 180) deg -= 360;
       while (deg < -180) deg += 360;
       if (!e.altKey) deg = snapScalar(deg, e.shiftKey ? 1 : TURN_SNAP_DEG);
+      let caught = false;
+      const { objectSnap } = actions.snap();
+      if (drag.joint?.free && objectSnap && !e.metaKey && !e.ctrlKey) {
+        // The free end clicks onto a joint it swings past, closing a corner.
+        const swung = snapSwing(joints, drag.ids[0]!, drag.joint.pivot, drag.joint.free, deg, viewScaleAt(drag.pivot));
+        deg = swung.degrees;
+        caught = !!swung.joint;
+      }
       drag.degrees = deg;
       drag.moved = drag.moved || Math.abs(deg) > 0.01;
-      setPreview(drag.ids, turnMatrix(drag.pivot, deg));
-      actions.readout({ text: `Turn ${fmtDeg(deg)}` });
+      setPreview([...new Set([...drag.ids, ...(actions.follow?.() ?? [])])], turnMatrix(drag.pivot, deg));
+      actions.readout({ text: `Turn ${fmtDeg(deg)}${drag.joint ? (caught ? ' · locked to joint' : ' · about the joint') : ''}` });
     } else {
       const rise = (at.y - drag.startY) / M;
       const stepUnits = editSnapStep(step, units, { shift: e.shiftKey, alt: e.altKey });
@@ -573,6 +809,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     const d = drag;
     if (!d) return;
     drag = null;
+    clearGuides();
     e.preventDefault();
     e.stopImmediatePropagation();
     controls.enabled = true;
@@ -623,10 +860,12 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     }
     const before = host.built();
     try {
-      if (d.kind === 'move') {
+      if (d.kind === 'size') {
+        await actions.resize?.(d.id, d.width, d.height);
+      } else if (d.kind === 'move') {
         if (Math.abs(d.dx) >= 0.5 || Math.abs(d.dy) >= 0.5) await actions.move(d.dx, d.dy);
       } else if (d.kind === 'turn') {
-        if (Math.abs(d.degrees) >= 0.05) await actions.rotate(d.degrees);
+        if (Math.abs(d.degrees) >= 0.05) await actions.rotate(d.degrees, d.joint?.pivot);
       } else {
         await actions.lift(d.ids, d.elevation);
       }
@@ -655,11 +894,47 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     if (e.type === 'keydown' && e.key === 'Escape' && drag) {
       drag = null;
       drawBand(null);
+      clearGuides();
       controls.enabled = true;
       setPreview([], null);
       actions.readout(null);
     }
   };
+  /**
+   * Arrow keys in Edit mode nudge the selection the way the arrow points on
+   * screen, along whichever plan axis is closest: 1″ a press (1 cm metric),
+   * Shift for a fine step, Alt (Option) for a foot. Without Edit, or with
+   * nothing selected, they move the camera as before.
+   */
+  const onArrow = (e: KeyboardEvent) => {
+    const dir = ({ ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.key];
+    if (!dir || e.metaKey || e.ctrlKey) return;
+    if (!actions.enabled() || !actions.selection().length || host.busy?.()) return;
+    if (e.target !== canvas) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.shiftKey && e.altKey) return;
+    const { step, units } = actions.snap();
+    // Plan units are tenths of an inch: a foot is 120, 10 cm is about 39.4.
+    const size = e.altKey ? (units === 'metric' ? 39.37 : 120) : editSnapStep(step, units, { shift: e.shiftKey, alt: false });
+    // Screen up is the camera's forward along the floor; snap it to a plan axis.
+    const fwd = new THREE.Vector3();
+    camera.getWorldDirection(fwd);
+    fwd.setY(0);
+    if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0);
+    fwd.normalize();
+    const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
+    const v = right.multiplyScalar(dir[0]).add(fwd.multiplyScalar(dir[1]));
+    const [dx, dy] = Math.abs(v.x) >= Math.abs(v.z) ? [Math.sign(v.x), 0] : [0, Math.sign(v.z)];
+    void actions.move(dx * size, dy * size);
+  };
+
+  // Arrows the camera used (Edit off, or nothing selected) stop here, so the
+  // plan's own arrow nudge does not also move the selection behind the view.
+  const onArrowAfter = (e: KeyboardEvent) => {
+    if (e.target === canvas && /^Arrow/.test(e.key) && !e.metaKey && !e.ctrlKey) e.stopPropagation();
+  };
+
   const onCamera = () => {
     if (handles.visible) placeHandles();
   };
@@ -674,11 +949,14 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   window.addEventListener('keyup', onKey);
   controls.addEventListener('change', onCamera);
   canvas.addEventListener('contextmenu', onNativeMenu);
+  wrap.addEventListener('keydown', onArrow, true);
+  wrap.addEventListener('keydown', onArrowAfter);
   canvas.addEventListener('pointerleave', onLeave);
 
   return {
     rebuilt(planScene) {
       drag = null;
+      clearGuides();
       hoverId = null;
       hoverBox.visible = false;
       preview = null;
@@ -787,13 +1065,23 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       window.removeEventListener('keyup', onKey);
       controls.removeEventListener('change', onCamera);
       canvas.removeEventListener('contextmenu', onNativeMenu);
+      wrap.removeEventListener('keydown', onArrow, true);
+      wrap.removeEventListener('keydown', onArrowAfter);
       canvas.removeEventListener('pointerleave', onLeave);
       band.remove();
+      labels.remove();
+      guideLines.removeFromParent();
+      gapLines.removeFromParent();
+      guideGeo.dispose();
+      gapGeo.dispose();
+      guideMat.dispose();
+      gapMat.dispose();
       hoverBox.removeFromParent();
       hoverBox.geometry.dispose();
       hoverMat.dispose();
       handles.removeFromParent();
-      for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo]) g.dispose();
+      for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo]) g.dispose();
+      for (const h of sizeHits) (h.material as THREE.Material).dispose();
       handleMat.dispose();
       handleHot.dispose();
       (ringHit.material as THREE.Material).dispose();

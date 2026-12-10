@@ -1352,7 +1352,11 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'move_objects': {
           needPlan();
           requireNumbers(args, ['dxFt', 'dyFt']);
-          return finish(await call('edit:batch', 'move', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt)));
+          return finish(
+            await call('edit:batch', 'move', idList(args.ids), feetToUnits(args.dxFt), -feetToUnits(args.dyFt), {
+              withChairs: args.withChairs !== false,
+            }),
+          );
         }
 
         case 'rotate_objects': {
