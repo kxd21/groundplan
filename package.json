@@ -1,6 +1,6 @@
 {
   "name": "groundplan",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "description": "VenueDraft: cross-platform event floor plan editor that opens legacy Room Viewer plans — runs on Windows, macOS, and Linux",
   "main": "out/main/index.js",
   "author": "Prince Thompson",
