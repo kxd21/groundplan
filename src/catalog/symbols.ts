@@ -542,7 +542,21 @@ export function generateSymbol(product: CatalogProduct): GeneratedSymbol {
     }
 
     case 'lift': {
-      // Chassis with wheels, the platform and its guard rail, and the
+      if (!/\bscissor\b|\bgs[-\s]?\d{4}\b|\bpersonnel\s*lift|\bboom\s*lift|\baerial/i.test(product.name ?? '')) {
+        // Crank-up material lift (Genie Superlift, Super Tower, Sumner): an X
+        // of outriggers with jack pads, the mast square in the middle, and
+        // the forks or speaker arm pointing to the front (+y).
+        const pad = Math.min(hw, hd) * 0.12;
+        for (const [x, y] of [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd]] as const) {
+          paths.push(line(x * 0.12, y * 0.12, x * 0.92, y * 0.92));
+          paths.push(circle(x * 0.92, y * 0.92, pad, 10));
+        }
+        const m = Math.min(hw, hd) * 0.14;
+        paths.push(rect(-m, -m, m, m));
+        paths.push(line(-m * 0.6, m, -m * 0.6, hd * 0.85), line(m * 0.6, m, m * 0.6, hd * 0.85));
+        break;
+      }
+      // Scissor lift: chassis with wheels, the platform and its guard rail, and the
       // outriggers, which is the footprint that matters on a plan.
       paths.push(rect(-hw, -hd, hw, hd));
       paths.push(rect(-hw * 0.6, -hd * 0.6, hw * 0.6, hd * 0.6));

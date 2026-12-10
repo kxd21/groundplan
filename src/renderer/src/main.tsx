@@ -11,8 +11,10 @@ import './panel-docking.css';
 // Loaded last so the shared picker, menu and file-row looks win ties with older rules.
 import './ui/picker.css';
 import './ui/file-row.css';
-// The app-wide design language (tokens, buttons, inputs, dialogs). Last so it wins ties.
+// The app-wide design language (tokens, buttons, inputs, dialogs).
 import './ui/design.css';
+// Brand gradient (PR 102). Must load after design.css.
+import './ui/brand.css';
 import { installGlide } from './ui/glide.js';
 
 installGlide();

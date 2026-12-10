@@ -16,6 +16,7 @@ import {
   IconSearch,
   IconStar,
   Mark,
+  BrandTile,
 } from './icons.js';
 import { FileMoreButton, fileKind, fileMenu, formatFileSize } from './ui/FileRow.js';
 
@@ -154,7 +155,7 @@ export default function WelcomeHome({
   return (
     <div className="welcome-home">
       <aside className="welcome-nav" aria-label="Home actions">
-        <div className="welcome-nav-brand"><Mark size={24} /><span><strong>VenueDraft</strong><small>Production planning</small></span></div>
+        <div className="welcome-nav-brand"><BrandTile size={26} /><span><strong>VenueDraft</strong><small>Production planning</small></span></div>
         <button className="welcome-new" onClick={onNewPlan}><IconPlus size={16} /> New plan</button>
         <button onClick={onOpenPlan}><IconFile size={15} /> Open plan</button>
         <button onClick={onOpenFolder}><IconFolder size={15} /> Browse a folder</button>

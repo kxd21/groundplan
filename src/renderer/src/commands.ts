@@ -107,6 +107,13 @@ export const COMMAND_CATALOG: CommandDef[] = [
     when: (c) => c.hasDoc || c.workspace === 'gear',
   },
   {
+    id: 'plan.fix-show',
+    title: 'Fix this show…',
+    section: 'Plan',
+    keywords: ['repair', 'old', 'room viewer', 'duplicates', 'copy', 'scott'],
+    when: (c) => c.hasDoc,
+  },
+  {
     id: 'plan.print',
     title: 'Print / PDF',
     section: 'Plan',

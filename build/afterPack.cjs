@@ -9,10 +9,64 @@
  */
 
 const { execFileSync } = require('node:child_process');
+const { existsSync, mkdtempSync, copyFileSync, rmSync } = require('node:fs');
+const { tmpdir } = require('node:os');
 const { join } = require('node:path');
+
+/**
+ * Adds the macOS 26 icon (build/icon.icon, made for Icon Composer) next to the
+ * classic icon.icns. macOS 26 reads Assets.car and gets the light, dark and
+ * tinted versions; older macOS keeps using icon.icns, which has our hand-drawn
+ * small and medium sizes. Needs Xcode 26's actool; without it the app simply
+ * keeps the classic icon. Runs before signing so the signature covers it.
+ */
+function addLiquidGlassIcon(context, app) {
+  const source = join(context.packager.projectDir, 'build', 'icon.icon');
+  if (!existsSync(source)) return;
+  const work = mkdtempSync(join(tmpdir(), 'vd-icon-'));
+  try {
+    const out = join(work, 'out');
+    execFileSync('mkdir', ['-p', out]);
+    // actool names the app icon after the bundle, so copy it as Icon.icon.
+    execFileSync('cp', ['-R', source, join(work, 'Icon.icon')]);
+    execFileSync(
+      'actool',
+      [
+        join(work, 'Icon.icon'),
+        '--compile', out,
+        '--output-format', 'human-readable-text',
+        '--notices', '--warnings',
+        '--output-partial-info-plist', join(out, 'partial.plist'),
+        '--app-icon', 'Icon',
+        '--include-all-app-icons',
+        '--enable-on-demand-resources', 'NO',
+        '--development-region', 'en',
+        '--target-device', 'mac',
+        '--minimum-deployment-target', '26.0',
+        '--platform', 'macosx',
+      ],
+      { stdio: 'pipe' },
+    );
+    copyFileSync(join(out, 'Assets.car'), join(app, 'Contents', 'Resources', 'Assets.car'));
+    const plist = join(app, 'Contents', 'Info.plist');
+    try {
+      execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Delete :CFBundleIconName', plist], { stdio: 'pipe' });
+    } catch {
+      // not there yet
+    }
+    execFileSync('/usr/libexec/PlistBuddy', ['-c', 'Add :CFBundleIconName string Icon', plist], { stdio: 'pipe' });
+    console.log('  • added the macOS 26 icon (light, dark and tinted)');
+  } catch (error) {
+    console.warn(`  • macOS 26 icon skipped, classic icon kept: ${String(error.message).split('\n')[0]}`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
 
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return;
+
+  addLiquidGlassIcon(context, join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`));
 
   // A signed build gets a real Developer ID signature from electron-builder
   // after this hook. Ad-hoc signing here would overwrite it and put the app

@@ -207,6 +207,7 @@ import {
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
 import { Session, type SideStateHooks } from './session.js';
+import { findDuplicateItems, fixedCopyName } from '../format/fix-show.js';
 import { canonicalPath, pathIdentity, samePath } from './paths.js';
 import {
   LEGACY_APP_NAME,
@@ -9608,6 +9609,39 @@ function seedSeatingTemplate(
       }
     }
     return result;
+  });
+
+  // "Fix this show": repair what an old plan got wrong, then save the result
+  // as a copy. The original file is never overwritten (Prince, Dec 10).
+  handle('plan:fix-show', async () => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    const fixes = findDuplicateItems(s.scene);
+    if (fixes.length) {
+      const result = applyEdit((live) => {
+        let index = indexDocument(live.loaded.document);
+        for (const f of fixes) {
+          const node = index.byId.get(f.id);
+          if (!node) continue;
+          deleteNode(live.loaded.document, index, node);
+          index = indexDocument(live.loaded.document);
+        }
+        return { ok: true };
+      });
+      if (!result.ok) return { ok: false, reason: result.reason };
+    }
+    const changes = fixes.map((f) => `Removed a second "${f.name}" drawn on top of another`);
+    const pick = await dialog.showSaveDialog({
+      title: 'Save the fixed show as a copy',
+      defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
+      filters: saveAsFilters(s.path),
+    });
+    if (pick.canceled || !pick.filePath) return { ok: true, cancelled: true, changes };
+    if (samePath(pick.filePath, s.path)) {
+      return { ok: false, reason: 'Pick a new name: the fixed show is saved as a copy, never over the original.', changes };
+    }
+    const saved = await savePlanDocument(true, grantPath(pick.filePath));
+    return { ...saved, changes };
   });
 
   // --- saving -------------------------------------------------------------
