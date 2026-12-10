@@ -30,7 +30,14 @@
 .inv-row.is-openable .inv-name { cursor: pointer; }
 
 .inventory-readiness .inventory-mount { margin-left: auto; flex: none; }
-.inventory-readiness .inventory-mount button { padding-inline: 10px; display: inline-flex; gap: 5px; align-items: baseline; }
+.inventory-readiness .inventory-mount button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding-inline: 10px;
+}
+.inventory-readiness .inventory-mount small { line-height: 1; }
 .inventory-readiness .inventory-mount small { color: var(--ink-3); }
 .inventory-readiness .inventory-sort { flex: none; }
 .inventory-readiness .inventory-sort button { padding-inline: 10px; }
