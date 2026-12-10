@@ -588,6 +588,8 @@ const api = {
     length: number,
     angleDegrees: number,
   ): Promise<EditReply> => ipcRenderer.invoke('edit:dimension-props', nodeId, length, angleDegrees),
+  fixShow: (): Promise<{ ok: boolean; cancelled?: boolean; reason?: string; changes?: string[]; doc?: unknown; path?: string; warning?: string }> =>
+    ipcRenderer.invoke('plan:fix-show'),
   scaleToDimension: (nodeId: number, knownLength: number): Promise<EditReply> =>
     ipcRenderer.invoke('edit:scale-to-dimension', nodeId, knownLength),
   addSeating: (request: unknown): Promise<EditReply & { placed?: number; tableIds?: number[] }> =>
