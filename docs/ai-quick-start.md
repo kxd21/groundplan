@@ -29,7 +29,8 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 - Gear: place_items (up to 200 per call, rotation optional). Items that would overlap are refused with what they hit: move them, or set allowOverlap for things that sit on others (a podium on a stage).
 - Drape and truss runs: place one section, then add_section on it (count for a straight run, turnDeg to turn a corner about the joint). get_object shows a section's joints and run. Where a family has no joints yet, array_grid with gapXFt 0 lays sections end to end.
 - AV: calculate_projection (screen size for the back row, throw distances per lens, brightness, sight-line warnings), place_projector (at the right throw from a screen), add_led_wall, add_cable_run (power, audio, video, network, fiber, dmx).
-- Editing: set_object (exact centre, facing, size, name), move_objects / rotate_objects / duplicate_objects / delete_objects, align_objects, flip_objects, set_stacking, group_objects / ungroup_objects, set_color, set_wall_distance, copy_objects + paste_objects (also between windows).
+- Editing: set_object (exact centre, facing, size, name), move_objects / rotate_objects / set_height / duplicate_objects / delete_objects, align_objects, flip_objects, set_stacking, group_objects / ungroup_objects, set_color, set_wall_distance, copy_objects + paste_objects (also between windows).
+- Lights hang on truss or a light tree when moved onto it (move_objects to its centre line); moved off, they stand on the floor. check_clearance lists overlaps and blocked exits before you hand a plan back.
 - Text: add_label, then edit_text for size (points), bold, rotation. Dimensions: add_dimension.
 - Layers: list_layers, set_layer (show, hide, lock, leave off print, or show one layer only). set_object_state hides or locks single objects. Objects land on a layer by what they are; your tools can still edit locked layers.
 - Show paperwork: set_show_info (client, venue, dates, headcount) prints in the title block and drives the reports.
@@ -74,9 +75,11 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 | `set_object` | edits | Set one object exactly, the way the Properties panel does: its centre (xFt, yFt), its facing (rotationDeg, absolute, clockwise), its size (widthFt, depthFt) or its name. Give only what should change. |
 | `edit_text` | edits | Change a text label (id from get_plan or add_label): its wording, size in points, bold, italic, underline, or rotation (absolute degrees, e.g. 90 to run it up a wall). |
 | `add_cable_run` | edits | Draw a cable run through two or more points in feet, like the Power run and Signal run tools. kind is power (default), audio, video, network, fiber or dmx. |
-| `move_objects` | edits | Move objects by a distance in feet (positive x moves right, positive y moves down the screen). |
+| `move_objects` | edits | Move objects by a distance in feet (positive x moves right, positive y moves down the screen). A table brings the chairs set around it, as when the user drags it; pass withChairs: false to move the table alone. |
 | `rotate_objects` | edits | Rotate each object about its own centre, clockwise, in degrees. |
-| `duplicate_objects` | edits | Copy objects, offset by a distance in feet. Returns the new ids. |
+| `set_height` | edits | Set how high objects sit: the underside's height above the floor, in feet (a truss trim, a monitor on a shelf, a speaker flown overhead). 0 stands them on the floor; clear: true goes back to the usual height for that kind of gear. One undo step for all of them. The 3D view, elevations and reports use it. |
+| `duplicate_objects` | edits | Copy objects, offset by a distance in feet. Copied tables bring their chairs. Returns the new ids. |
+| `check_clearance` | reads | List items that overlap other gear or stand within 3 ft of a door (blocking an exit path). Omit ids to check the whole plan. Flown gear (lights, truss) is not counted. |
 | `array_grid` | edits | Repeat one object in a grid of columns × rows (including the original). Gaps are the space between copies in feet; omit for a tight grid. |
 | `copy_objects` | edits | Copy objects (ids from get_plan) to the clipboard that every VenueDraft window shares, ready to paste into this plan or another one (see use_window). |
 | `paste_objects` | edits | Paste what copy_objects (or the user) copied into the plan your calls go to. Give xFt/yFt to centre the pasted items on that spot, in feet from the room's top-left; leave them out to paste just offset from the copy. |

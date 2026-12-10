@@ -1046,7 +1046,7 @@ export function recolorNode(doc: RVDocument, node: RVNode, colorRef: number, dep
     if (recolorNode(doc, slot.node, colorRef, depth + 1).ok) touched = true;
   }
 
-  return touched ? { ok: true } : { ok: false, reason: 'nothing here carries a colour' };
+  return touched ? { ok: true } : { ok: false, reason: 'nothing here carries a color' };
 }
 
 /**

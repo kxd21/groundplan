@@ -31,7 +31,7 @@ export function downloadPercent(progress: Pick<UpdateProgressEvent, 'received' |
 }
 
 export function updateHeadline(progress: UpdateProgressEvent): string {
-  const what = progress.kind === 'app' ? 'VenueDraft' : 'Equipment catalog';
+  const what = progress.kind === 'app' ? 'VenueDraft' : 'Gear catalog';
   const version = progress.version && /\d/.test(progress.version) ? ` ${progress.version}` : '';
   switch (progress.phase) {
     case 'downloading':

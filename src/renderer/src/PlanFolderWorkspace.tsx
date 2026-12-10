@@ -359,7 +359,7 @@ export default function PlanFolderWorkspace({
                 <div className="folder-details-heading"><small>Folder details</small><strong>{selectedFolder.name}</strong></div>
                 <label className="folder-detail-field"><span>Folder name</span><input value={folderName} maxLength={80} onChange={(event) => setFolderName(event.target.value)} /></label>
                 <label className="folder-detail-field"><span>Description</span><textarea value={description} maxLength={240} onChange={(event) => setDescription(event.target.value)} placeholder="Client, venue, production phase, or filing rules…" /></label>
-                <div className="folder-colour-picker"><span>Colour</span><div><button className={!color ? 'active clear' : 'clear'} onClick={() => setColor('')} aria-label="No folder colour">×</button>{COLOURS.map((value) => <button key={value} className={color === value ? 'active' : ''} style={{ background: value }} onClick={() => setColor(value)} aria-label={`Use ${value}`} />)}</div></div>
+                <div className="folder-colour-picker"><span>Color</span><div><button className={!color ? 'active clear' : 'clear'} onClick={() => setColor('')} aria-label="No folder color">×</button>{COLOURS.map((value) => <button key={value} className={color === value ? 'active' : ''} style={{ background: value }} onClick={() => setColor(value)} aria-label={`Use ${value}`} />)}</div></div>
                 <button className="folder-detail-primary" onClick={saveFolderDetails} disabled={working || !folderName.trim()}>Save folder details</button>
                 <button className="folder-favorite-toggle" onClick={() => void run(() => api.planFolderUpdate(selectedFolder.id, { favorite: !selectedFolder.favorite }), selectedFolder.favorite ? 'Removed from favorites' : 'Folder favorited')} disabled={working}><IconStar size={13} filled={selectedFolder.favorite} />{selectedFolder.favorite ? 'Favorite folder' : 'Add to favorites'}</button>
                 <label className="folder-detail-field"><span>Move folder under</span><Select value={moveFolderTarget} onChange={(event) => setMoveFolderTarget(event.target.value)}><option value="">Top level</option>{folderRows.filter(({ folder }) => !forbiddenMoveTargets.has(folder.id)).map(({ folder, trail }) => <option key={folder.id} value={folder.id}>{trail}</option>)}</Select><button type="button" onClick={moveFolder} disabled={working || moveFolderTarget === (selectedFolder.parentId ?? '')}>Move folder</button></label>
@@ -372,8 +372,8 @@ export default function PlanFolderWorkspace({
                 <strong>{scope === 'missing' ? 'Missing file links' : 'Choose a folder'}</strong>
                 <p>
                   {scope === 'missing'
-                    ? 'These entries point at plans that moved or were renamed on disk. Removing a link only clears the membership. It never deletes a file.'
-                    : 'Folders are VenueDraft memberships, not disk directories. Edit details here, or select plans for batch filing. Original .rv4 files stay where they are.'}
+                    ? 'These plans were moved or renamed. Removing a link never deletes a file.'
+                    : 'Folders group plans in VenueDraft. Files stay where they are on disk.'}
                 </p>
                 {scope === 'missing' && (
                   <button

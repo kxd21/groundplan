@@ -290,7 +290,7 @@ const LAYER_GROUPS: Array<{
   description: string;
 }> = [
   { id: 'structure', label: 'Plan structure', description: 'Room boundaries and zones' },
-  { id: 'content', label: 'Placed content', description: 'Equipment and free geometry' },
+  { id: 'content', label: 'Placed content', description: 'Gear and free geometry' },
   { id: 'markup', label: 'Markup', description: 'Measurements and text, each on its own layer' },
 ];
 
@@ -1547,7 +1547,7 @@ export function App() {
         : view === 'plan' && doc
         ? { path: doc.path, name: doc.name, dirty: doc.dirty || textEditDirty }
           : view === 'inventory'
-            ? { name: 'Equipment inventory', dirty: false }
+            ? { name: 'Gear inventory', dirty: false }
             : { name: 'VenueDraft', dirty: false };
     document.title = active.name === 'VenueDraft' ? active.name : `${active.name} — VenueDraft`;
     void api.setDocumentState(active);
@@ -2174,7 +2174,7 @@ export function App() {
         try {
           await api.inventoryRemove(pending.id);
           inventoryChanged();
-          showStatus('New item cancelled', 2500);
+          showStatus('New item canceled', 2500);
         } catch {
           inventoryChanged();
         }
@@ -2352,7 +2352,7 @@ export function App() {
       title: 'Remove plan folder?',
       message: `Remove “${target.name}” from VenueDraft?`,
       detail:
-        'Its subfolders will also be removed from this panel. Original plan files, Show links, dimensions, and other companion files will not be deleted or moved.',
+        'Its subfolders go too. No plan files are deleted or moved.',
       confirmLabel: 'Remove Folder',
       danger: true,
     });
@@ -2789,7 +2789,7 @@ export function App() {
       setAwaitingRoomOutline(true);
       openCreateDialog();
       showStatus(
-        'Outline cancelled: draw corners, finish as rectangle, or discard this empty plan',
+        'Outline canceled: draw corners, finish as rectangle, or discard this empty plan',
         6400,
       );
     }
@@ -3280,7 +3280,7 @@ export function App() {
         if (!reply.ok) return;
       }
     }
-    showStatus('Text edit cancelled');
+    showStatus('Text edit canceled');
   }, [applied, doc?.scene.primitives, showStatus, textEditingId, textEditingOriginal]);
 
   const applyTextStyle = useCallback(async (patch: Partial<typeof textStyleDraft>) => {
@@ -3724,7 +3724,7 @@ export function App() {
       // Walls that met the moved one at a corner stretch to stay joined.
       const stretch = joined?.map(({ nodeId, selectId, pointIndex, x, y }) => ({ nodeId, selectId, pointIndex, x, y }));
       applied(
-        (await api.batch('move', selectedIds, dx, dy, { allowOverlap: true, stretch })) as {
+        (await api.batch('move', selectedIds, dx, dy, { allowOverlap: true, stretch, withChairs: true })) as {
           ok: boolean;
           reason?: string;
           doc?: Doc;
@@ -4178,9 +4178,68 @@ export function App() {
   const rotateSelection = useCallback(
     async (degrees: number) => {
       if (!selectedIds.length) return;
-      applied((await api.batch('rotate', selectedIds, degrees)) as { ok: boolean; reason?: string; doc?: Doc });
+      applied((await api.batch('rotate', selectedIds, degrees, 0, { withChairs: true })) as { ok: boolean; reason?: string; doc?: Doc });
     },
     [selectedIds, applied],
+  );
+
+  /** Chairs that follow the selected tables, so a drag shows them moving too. */
+  const [followIds, setFollowIds] = useState<number[]>([]);
+  useEffect(() => {
+    if (!selectedIds.length || !doc) {
+      setFollowIds((current) => (current.length ? [] : current));
+      return;
+    }
+    let live = true;
+    void api.chairsOfTables(selectedIds).then((ids) => {
+      if (live) setFollowIds((current) => (current.length === ids.length && current.every((id, i) => id === ids[i]) ? current : ids));
+    });
+    return () => {
+      live = false;
+    };
+  }, [selectedIds, doc]);
+
+  /** Option/Alt-drag in 3D: a copy lands where the drag ends, chairs and all. */
+  const copySelectionBy = useCallback(
+    async (dx: number, dy: number) => {
+      if (!selectedIds.length) return;
+      const ids = [...new Set([...selectedIds, ...followIds])];
+      const reply = (await api.batch('duplicate', ids, dx, dy)) as { ok: boolean; reason?: string; doc?: Doc; created?: number[] };
+      applied(reply);
+    },
+    [selectedIds, followIds, applied],
+  );
+
+  /** Hand-set heights for the 3D view, read back after every plan change. */
+  const [elevations3d, setElevations3d] = useState<ReadonlyMap<number, number>>(() => new Map());
+  useEffect(() => {
+    if (planView !== '3d' || !doc) return;
+    let live = true;
+    void api.elevationOverrides().then((rows) => {
+      if (!live) return;
+      setElevations3d((current) => {
+        const next = new Map(rows.map((row) => [row.id, row.elevation] as const));
+        if (next.size === current.size && [...next].every(([id, e]) => current.get(id) === e)) return current;
+        return next;
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [planView, doc]);
+
+  /** Raise or lower items from the 3D view: one undo step for the lot. */
+  const liftInThreeD = useCallback(
+    async (ids: number[], elevation: number | null) => {
+      if (!doc?.editable || !ids.length) return;
+      const reply = await api.setElevations(ids, elevation);
+      if (!reply.ok) notify(reply.reason ?? 'Could not set height');
+      else {
+        if (reply.doc) setDoc(reply.doc as Doc);
+        showStatus(reply.note ?? 'Height saved', 2400);
+      }
+    },
+    [doc?.editable, notify, showStatus],
   );
 
   /** Changes the "turn while placing" angle and turns the piece just placed to match. */
@@ -4327,7 +4386,7 @@ export function App() {
       if (!selectedIds.length) return;
       const color = hexToColorRef(hex);
       if (color == null) {
-        notify('Choose a valid six-digit colour.');
+        notify('Choose a valid six-digit color.');
         return;
       }
       setColorDraft(hex);
@@ -4702,7 +4761,7 @@ export function App() {
     async (nodeId: number, degrees: number, pivot?: { x: number; y: number }) => {
       if (!doc?.editable || !Number.isFinite(degrees)) return;
       applied(
-        (await api.batch('rotate', [nodeId], degrees, 0, pivot ? { pivot } : undefined)) as {
+        (await api.batch('rotate', [nodeId], degrees, 0, pivot ? { pivot } : { withChairs: true })) as {
           ok: boolean;
           reason?: string;
           doc?: Doc;
@@ -5054,7 +5113,7 @@ export function App() {
         if (bgCalibratePoints) {
           e.preventDefault();
           setBgCalibratePoints(null);
-          showStatus('Two-point scale cancelled', 2500);
+          showStatus('Two-point scale canceled', 2500);
           return;
         }
         if (placeOnParentId != null && toolRef.current.tool.kind !== 'stamp') {
@@ -6901,7 +6960,7 @@ export function App() {
         disabled: !editable,
         submenu: [
           { id: 'align-left', label: 'Align left', onSelect: () => runCommand('edit.align-left') },
-          { id: 'align-center', label: 'Align centres', onSelect: () => runCommand('edit.align-center') },
+          { id: 'align-center', label: 'Align centers', onSelect: () => runCommand('edit.align-center') },
           { id: 'align-right', label: 'Align right', onSelect: () => runCommand('edit.align-right') },
           { id: 'sep-a', separator: true },
           { id: 'align-top', label: 'Align top', onSelect: () => runCommand('edit.align-top') },
@@ -8570,7 +8629,7 @@ export function App() {
                 className={objectSnap ? 'is-on' : ''}
                 aria-pressed={objectSnap}
                 onClick={() => setObjectSnap((on) => !on)}
-                data-tooltip="Snap to edges and centres of other objects"
+                data-tooltip="Snap to edges and centers of other objects"
               >
                 Objects
               </button>
@@ -8738,7 +8797,7 @@ export function App() {
                 className={`ribbon-menu-button${toolbarMenu?.kind === 'view' ? ' is-on' : ''}`}
                 onClick={() => toggleToolbarMenu('view', viewMenuButtonRef.current)}
                 disabled={!doc}
-                data-tooltip="Grid, markers, sheet colour, site plan and view turning"
+                data-tooltip="Grid, markers, sheet color, site plan and view turning"
                 aria-label="View options"
                 aria-haspopup="menu"
                 aria-expanded={toolbarMenu?.kind === 'view'}
@@ -8972,7 +9031,7 @@ export function App() {
                 </button>
               </div>
               <label className="object-tools-group object-tools-colour">
-                <span className="object-tools-caption">Colour</span>
+                <span className="object-tools-caption">Color</span>
                 <input
                   type="color"
                   value={/^#[0-9a-f]{6}$/i.test(colorDraft) ? colorDraft : '#000000'}
@@ -8982,7 +9041,7 @@ export function App() {
                     void applyColor(hex);
                   }}
                   disabled={!doc?.editable}
-                  aria-label={selection?.cls === 'RVLabel' ? 'Text colour' : 'Line colour'}
+                  aria-label={selection?.cls === 'RVLabel' ? 'Text color' : 'Line color'}
                 />
               </label>
               <div className="object-tools-group">
@@ -9014,7 +9073,7 @@ export function App() {
                   </optgroup>
                   <optgroup label={selectedIds.length < 2 ? 'Align (select 2 or more)' : 'Align'}>
                     <option value="align-left" disabled={selectedIds.length < 2}>Align left</option>
-                    <option value="align-center" disabled={selectedIds.length < 2}>Align centre</option>
+                    <option value="align-center" disabled={selectedIds.length < 2}>Align center</option>
                     <option value="align-right" disabled={selectedIds.length < 2}>Align right</option>
                     <option value="align-top" disabled={selectedIds.length < 2}>Align top</option>
                     <option value="align-middle" disabled={selectedIds.length < 2}>Align middle</option>
@@ -10072,7 +10131,7 @@ export function App() {
                 </div>
               ) : planRailSource === 'equipment' ? (
                 <div className="equipment-panel">
-                  <div className="equipment-source-tabs" role="tablist" aria-label="Equipment source">
+                  <div className="equipment-source-tabs" role="tablist" aria-label="Gear source">
                     <button
                       type="button"
                       role="tab"
@@ -10454,8 +10513,7 @@ export function App() {
                 <BrandTile size={44} className="placeholder-mark" />
                 <h1>No gear list open</h1>
                 <p>
-                  Import the gear list your rental system prints — or start a blank list and type lines by hand /
-                  pull them from the company inventory.
+                  Import a gear list from your rental system, or start a blank one.
                 </p>
                 <div className="placeholder-actions">
                   <button className="btn-outline" onClick={importGear}>
@@ -10641,6 +10699,51 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    editable={doc.editable}
+                    units={unitSystem}
+                    snapStep={snapStep}
+                    objectSnap={objectSnap}
+                    elevations={elevations3d}
+                    onMove={(dx, dy) => moveSelection(dx, dy)}
+                    onCopy={(dx, dy) => copySelectionBy(dx, dy)}
+                    onRotate={(degrees, pivot) =>
+                      pivot && selectedIds.length === 1
+                        ? rotateSelectionBy(selectedIds[0]!, degrees, pivot)
+                        : rotateSelection(degrees)
+                    }
+                    onLift={liftInThreeD}
+                    onDuplicate={() => void duplicateSelection()}
+                    onDelete={() => void deleteSelection()}
+                    onDropGear={dropGear}
+                    onDropItem={dropItem}
+                    followIds={followIds}
+                    frame={
+                      selection && selectedIds.length === 1 && selection.nodeId === selectedIds[0] && selection.widthUnits > 0 && selection.heightUnits > 0
+                        ? {
+                            id: selection.nodeId,
+                            x: selection.x,
+                            y: selection.y,
+                            width: selection.widthUnits,
+                            height: selection.heightUnits,
+                            angle: selection.angleDegrees ?? 0,
+                          }
+                        : null
+                    }
+                    onResize={(id, width, height) => resizeSelectionTo(id, width, height)}
+                    onContextMenu={(info) => {
+                      // Same rule as the plan: the menu acts on what is highlighted.
+                      if (info.nodeId != null && !selectedIds.includes(info.nodeId)) {
+                        setSelectedIds([info.nodeId]);
+                      }
+                      if (info.nodeId == null && selectedIds.length) setSelectedIds([]);
+                      setContextMenu({
+                        kind: 'plan',
+                        at: { x: info.clientX, y: info.clientY },
+                        nodeId: info.nodeId,
+                        plan: { x: info.planX, y: info.planY },
+                        stack: info.stack,
+                      });
+                    }}
                   />
                 </Suspense>
               ) : planView !== 'top' && doc ? (
@@ -10800,6 +10903,7 @@ export function App() {
               showStackPeek={showStackPeek}
               stackPeekItems={stackCandidates.length >= 2 ? stackCandidates : null}
               onMoveSelection={moveSelection}
+              followIds={followIds}
               onDragOutOfWindow={dragSelectionOut}
               clientToPlanRef={clientToPlanRef}
               transformTarget={transformTarget}
@@ -11241,15 +11345,15 @@ export function App() {
                           {printScale === 'fit'
                             ? 'Fits on one sheet, not to scale'
                             : printPreview.fits
-                              ? 'Fits on one sheet at the selected scale'
+                              ? 'Fits at this scale'
                               : `Drawing will crop by about ${Math.max(1, Math.round((printPreview.overBy - 1) * 100))}%`}
                         </strong>
                         <small>
                           {printScale === 'fit'
-                            ? 'Best for overview sheets; do not measure this print with an architectural scale.'
+                            ? 'Overview only. Don’t measure it.'
                             : printPreview.fits
-                              ? 'The PDF remains measurable and the scale is recorded in its title block.'
-                              : 'Choose a smaller scale, a larger sheet, or Fit to page before saving.'}
+                              ? 'Measurable. Scale is on the title block.'
+                              : 'Try a smaller scale, a bigger sheet, or Fit to page.'}
                         </small>
                       </span>
                       {printScale !== 'fit' && !printPreview.fits && (
@@ -11269,7 +11373,7 @@ export function App() {
                     <div className="print-settings-section">
                       <div className="print-settings-title">
                         <span className="num">1</span>
-                        <span><strong>Sheet</strong><small>Choose a page and orientation</small></span>
+                        <span><strong>Sheet</strong></span>
                       </div>
                       <div className="field">
                         <label htmlFor="p-paper">Paper size</label>
@@ -11298,10 +11402,10 @@ export function App() {
                     <div className="print-settings-section">
                       <div className="print-settings-title">
                         <span className="num">2</span>
-                        <span><strong>Drawing scale</strong><small>Fixed scales remain measurable</small></span>
+                        <span><strong>Scale</strong></span>
                       </div>
                       <div className="field">
-                        <label htmlFor="p-scale">Scale</label>
+                        <label htmlFor="p-scale" className="sr-only">Scale</label>
                         <Select id="p-scale" value={printScale} onChange={(event) => setPrintScale(event.target.value)}>
                           {PRINT_SCALES.map((scale) => (
                             <option value={scale.id} key={scale.id}>{scale.label}</option>
@@ -11313,7 +11417,7 @@ export function App() {
                     <div className="print-settings-section">
                       <div className="print-settings-title">
                         <span className="num">3</span>
-                        <span><strong>Title block</strong><small>Add an optional job or issue note</small></span>
+                        <span><strong>Title block</strong><small>Optional</small></span>
                       </div>
                       <div className="field">
                         <label htmlFor="p-subtitle">Subtitle</label>
@@ -12012,7 +12116,7 @@ export function App() {
             <>
               <div className="section">
                 <div className="section-title">
-                  <span>Equipment inventory</span>
+                  <span>Gear inventory</span>
                 </div>
                 <dl className="facts">
                   <div>
@@ -12087,8 +12191,7 @@ export function App() {
                   Import pack from USB / folder…
                 </button>
                 <p className="hint">
-                  Company inventory lives on this computer. To push new items to the shop, export a pack and import
-                  it on each machine. Upload… still works for PDFs, spreadsheets, and shape libraries.
+                  Inventory is stored on this computer. To share it, export a pack and import it on the other machine.
                 </p>
               </div>
 
@@ -12097,8 +12200,7 @@ export function App() {
                   <span>Sizes</span>
                 </div>
                 <p className="hint">
-                  A size in blue was set by you and is used exactly when placing. Anything else was guessed from
-                  the item name — click it to correct it once and it sticks.
+                  Blue sizes are yours. Others are guessed from the name. Click one to fix it.
                 </p>
               </div>
             </>
@@ -12392,7 +12494,7 @@ export function App() {
                           onKeyDown={(e) => {
                             if (e.key === 'Enter') void applyTableSeats();
                           }}
-                          title="Distance from table edge to chair centre"
+                          title="Distance from table edge to chair center"
                         />
                       </div>
                       <div className="field" style={{ justifyContent: 'flex-end' }}>
@@ -12419,7 +12521,7 @@ export function App() {
                             onKeyDown={(e) => {
                               if (e.key === 'Enter') void applyTableSpacing();
                             }}
-                            title="Centre-to-centre spacing when re-gridding selected tables"
+                            title="Center-to-center spacing when re-gridding selected tables"
                           />
                         </div>
                         <div className="field" style={{ justifyContent: 'flex-end' }}>
@@ -12527,8 +12629,7 @@ export function App() {
                   <div className="tool-group stack-pick-group stack-coach">
                     <span className="tool-label">What you’re pointing at</span>
                     <p className="hint">
-                      These pieces occupy the same spot on the plan. Top of the list is usually the
-                      smallest / nearest. Alt-click peels down the pile.
+                      Items stacked here, smallest first. Alt-click cycles through them.
                     </p>
                     <ol className="stack-pick-list stack-pick-ordered stack-hover-style-list">
                       {stackCandidates.map((item, index) => {
@@ -12785,7 +12886,7 @@ export function App() {
                         {tool.tool.kind === 'direct-select'
                           ? 'Click a line, room edge, drawn shape, or symbol to reveal its editable anchors.'
                           : doc.editable
-                            ? 'Click an item on the plan to edit size, position, colour, and repeats here.'
+                            ? 'Click an item on the plan to edit size, position, color, and repeats here.'
                             : 'This plan is read-only. Select an item to inspect it.'}
                       </span>
                     </div>
@@ -12811,8 +12912,8 @@ export function App() {
                         type="button"
                         onClick={() => arrangeSelection('align-center')}
                         disabled={!doc.editable}
-                        title="Align centre"
-                        aria-label="Align centre"
+                        title="Align center"
+                        aria-label="Align center"
                       >
                         <IconAlignCenter size={15} />
                       </button>
@@ -12975,14 +13076,13 @@ export function App() {
                           onChangeEnd={(next) => rotateByDraft(next)}
                         />
                         <p className="hint">
-                          Turns the whole bank about its centre (positions move). Use this for angled seating wings.
+                          Turns the whole bank about its center (positions move). Use this for angled seating wings.
                         </p>
                         <span className="tool-label" style={{ marginTop: 10 }}>
                           Chair facing
                         </span>
                         <p className="hint">
-                          Spins each selected piece on its own spot. Use this to straighten chairs —
-                          not “Turn group”, which swings the whole bank.
+                          Turns each item in place. Good for straightening chairs.
                         </p>
                         <div className="text-action-row selection-rotate-row">
                           <button
@@ -13120,7 +13220,7 @@ export function App() {
                       </div>
                     </div>
                     <div className="tool-group">
-                      <span className="tool-label">Line colour</span>
+                      <span className="tool-label">Line color</span>
                       <div className="colour-row">
                         <input
                           type="color"
@@ -13130,7 +13230,7 @@ export function App() {
                             setColorDraft(hex);
                             void applyColor(hex);
                           }}
-                          aria-label="Line colour"
+                          aria-label="Line color"
                           disabled={!doc.editable}
                         />
                         <input
@@ -13140,7 +13240,7 @@ export function App() {
                           onKeyDown={(event) => {
                             if (event.key === 'Enter') void applyColor();
                           }}
-                          aria-label="Hex line colour"
+                          aria-label="Hex line color"
                           disabled={!doc.editable}
                         />
                         <button onClick={() => void applyColor()} disabled={!doc.editable}>
@@ -13180,7 +13280,7 @@ export function App() {
                         </dd>
                       </div>
                       <div>
-                        <dt>Centre</dt>
+                        <dt>Center</dt>
                         <dd className="num">
                           {formatLength(selection.x, unitSystem)}, {formatLength(selection.y, unitSystem)}
                         </dd>
@@ -13479,7 +13579,7 @@ export function App() {
                       <div className="tool-group transform-panel">
                         <span className="tool-label">Position &amp; size</span>
                         <p className="hint transform-hint">
-                          X and Y place its centre; W and D are its footprint; Z lifts it off the floor.
+                          X and Y place its center; W and D are its footprint; Z lifts it off the floor.
                         </p>
 
                         {(canResizeSelection || canPositionSelection) && (
@@ -13492,7 +13592,7 @@ export function App() {
                               title="How lengths are shown and how bare numbers are read."
                             >
                               <option value="imperial">Feet &amp; inches</option>
-                              <option value="metric">Metres &amp; centimetres</option>
+                              <option value="metric">Meters &amp; centimeters</option>
                             </Select>
                           </div>
                         )}
@@ -13560,7 +13660,7 @@ export function App() {
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') void commitSelectionPosition();
                                 }}
-                                aria-label="Centre X"
+                                aria-label="Center X"
                                 placeholder="X"
                               />
                               <input
@@ -13574,7 +13674,7 @@ export function App() {
                                 onKeyDown={(e) => {
                                   if (e.key === 'Enter') void commitSelectionPosition();
                                 }}
-                                aria-label="Centre Y"
+                                aria-label="Center Y"
                                 placeholder="Y"
                               />
                             </div>
@@ -13893,7 +13993,7 @@ export function App() {
                     </div>
                     )}
 
-                    <p className="hint">Drag to move · arrows nudge (Shift fine, Alt 1′) · turn, flip, colour and duplicate are in the bar above the plan.</p>
+                    <p className="hint">Drag to move · arrows nudge (Shift fine, Alt 1′) · turn, flip, color and duplicate are in the bar above the plan.</p>
                   </>
                 ) : null}
                 </InspectorSection>
@@ -14345,7 +14445,7 @@ export function App() {
                   {organizedLayers.length === 0 && (
                     <div className="layer-no-results">
                       <strong>No matching layers</strong>
-                      <span>Try walls, equipment, dimensions, or geometry.</span>
+                      <span>Try walls, gear, dimensions or shapes.</span>
                     </div>
                   )}
                 </div>
@@ -14374,7 +14474,7 @@ export function App() {
                 <small>Inspector</small>
                 <strong>Ready when your plan is</strong>
               </div>
-              <p>Open or create a plan to edit selections, room settings, drawing tools, and layers here.</p>
+              <p>Open or create a plan to see its properties here.</p>
               <ul>
                 <li>Select an object to see exact controls</li>
                 <li>Choose a tool to see its active state</li>
@@ -14514,7 +14614,7 @@ export function App() {
               : 'No plan open'
             : view === 'gear'
               ? gear?.path ?? gear?.lists[gearIndex]?.title ?? 'No gear list open'
-              : `${inventory?.total ?? 0} equipment items · saved automatically`}
+              : `${inventory?.total ?? 0} gear items · saved automatically`}
         </span>
         <div className="spacer" />
         {view === 'plan' && doc && shellMode !== 'none' && (

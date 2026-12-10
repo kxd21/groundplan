@@ -187,6 +187,8 @@ interface Props {
    * walls that follow the drag, so walls that met at a corner stay joined.
    */
   onMoveSelection: (dx: number, dy: number, joined?: JoinedEnd[]) => void;
+  /** Items that move with the selection (chairs around a selected table), shown moving live. */
+  followIds?: number[];
   /**
    * A selection drag was let go outside this window. The caller can hand the
    * items to whichever plan window is under that screen point.
@@ -463,6 +465,7 @@ export function PlanCanvas({
   placeOnLabel = null,
   stackSet = null,
   onMoveSelection,
+  followIds,
   onDragOutOfWindow,
   clientToPlanRef,
   transformTarget = null,
@@ -811,6 +814,7 @@ export function PlanCanvas({
   );
 
   const selectionSet = useMemo(() => new Set(selection), [selection]);
+  const followSet = useMemo(() => new Set(followIds ?? []), [followIds]);
   const focusSet = useMemo(
     () => (focusIds == null ? null : new Set(focusIds)),
     [focusIds],
@@ -1377,9 +1381,10 @@ export function PlanCanvas({
         : item.primitive;
       if (!visibleLayers.has(p.discipline)) continue;
       const isSelected = selectionSet.has(p.selectId);
+      const isFollowing = !!nudge && followSet.has(p.selectId);
       const isIsolatedOut = focusSet != null && !focusSet.has(p.selectId);
-      const ox = isSelected && nudge ? nudge.dx : 0;
-      const oy = isSelected && nudge ? nudge.dy : 0;
+      const ox = (isSelected || isFollowing) && nudge ? nudge.dx : 0;
+      const oy = (isSelected || isFollowing) && nudge ? nudge.dy : 0;
       if (
         !stretch &&
         (item.maxX + ox < viewport.minX - viewportPad ||
@@ -1859,6 +1864,7 @@ export function PlanCanvas({
     units,
     selection,
     selectionSet,
+    followSet,
     focusSet,
     hover,
     nudge,

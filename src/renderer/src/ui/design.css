@@ -1,0 +1,1108 @@
+/*
+ * VenueDraft design language (Dec 2026).
+ *
+ * One set of tokens and component looks for the whole app, after Prince's
+ * account-settings reference: generous spacing, title + muted description,
+ * plain bordered rounded inputs, hairline separators, underline tabs, solid
+ * black primary buttons, outline secondary buttons and red ghost delete icons.
+ *
+ * Loaded LAST from main.tsx so these looks win ties with the older sheets.
+ * Tokens are declared for both :root[data-theme] (portalled overlays) and
+ * .app[data-theme] (the UI gate only sets .app).
+ *
+ * Colour rules still hold: greys are neutral (r = g = b); blue stays only for
+ * selection, active/on states and snap.
+ */
+
+/* ------------------------------------------------------------------ tokens */
+
+:root,
+:root[data-theme='light'],
+.app[data-theme='light'] {
+  --ds-fg: #0a0a0a;
+  --ds-muted-fg: #6b6b6b;
+  --ds-bg: #ffffff;
+  --ds-muted: #f5f5f5;
+  --ds-muted-strong: #ebebeb;
+  --ds-border: #e5e5e5;
+  --ds-input: #dedede;
+  --ds-ring: rgba(115, 115, 115, 0.45);
+  --ds-ring-line: #a3a3a3;
+  --ds-primary: #171717;
+  --ds-primary-hover: #3a3a3a;
+  --ds-primary-fg: #fafafa;
+  --ds-destructive: #b42318;
+  --ds-selection: #0b6ecb;
+  --ds-destructive-bg: rgba(180, 35, 24, 0.08);
+  --ds-overlay: rgba(0, 0, 0, 0.18);
+  --ds-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 16px 48px rgba(0, 0, 0, 0.14);
+
+  --ds-radius-sm: 6px;
+  --ds-radius: 8px;
+  --ds-radius-lg: 12px;
+  --ds-h-sm: 28px;
+  --ds-h: 32px;
+  --ds-h-lg: 36px;
+  --ds-space-1: 4px;
+  --ds-space-2: 8px;
+  --ds-space-3: 12px;
+  --ds-space-4: 16px;
+  --ds-space-5: 20px;
+  --ds-space-6: 24px;
+  --ds-space-8: 32px;
+  --ds-font: 13px;
+  --ds-font-sm: 12px;
+  --ds-font-title: 15px;
+}
+
+:root[data-theme='dark'],
+.app[data-theme='dark'] {
+  --ds-fg: #fafafa;
+  --ds-muted-fg: #a3a3a3;
+  --ds-bg: #171717;
+  --ds-muted: #262626;
+  --ds-muted-strong: #303030;
+  --ds-border: rgba(255, 255, 255, 0.1);
+  --ds-input: rgba(255, 255, 255, 0.15);
+  --ds-ring: rgba(163, 163, 163, 0.4);
+  --ds-ring-line: #737373;
+  --ds-primary: #ededed;
+  --ds-primary-hover: #cfcfcf;
+  --ds-primary-fg: #141414;
+  --ds-destructive: #ff8a80;
+  --ds-selection: #3d9bff;
+  --ds-destructive-bg: rgba(255, 138, 128, 0.14);
+  --ds-overlay: rgba(0, 0, 0, 0.5);
+  --ds-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 16px 48px rgba(0, 0, 0, 0.55);
+}
+
+/* ----------------------------------------------------------------- buttons */
+/*
+ * Variants: .btn-primary / .btn-solid = solid black (white in dark);
+ * .btn-outline / .btn = bordered; .btn-ghost = no chrome; .btn-danger = red.
+ */
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .btn-outline, .btn-danger, .btn-ghost, .sheet-actions > button, .actions-row > button) {
+  display: inline-flex;
+  min-height: var(--ds-h);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  font-size: var(--ds-font);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .calc-keypad > .is-equals) {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border: 1px solid var(--ds-primary);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .calc-keypad > .is-equals):hover:not(:disabled) {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary-hover);
+  border-color: var(--ds-primary-hover);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .calc-keypad > .is-equals) svg {
+  color: currentColor;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-outline, .sheet-actions > button:not(.btn-primary, .btn-solid, .btn-danger, .btn-ghost)) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-outline, .sheet-actions > button:not(.btn-primary, .btn-solid, .btn-danger, .btn-ghost)):hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+  border-color: var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .btn-ghost {
+  color: var(--ds-fg);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .btn-ghost:hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+/* Delete / remove: red text, faint red wash on hover. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-danger, .is-danger, .destructive) {
+  color: var(--ds-destructive);
+  background: transparent;
+  border-color: transparent;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-danger, .is-danger, .destructive):hover:not(:disabled) {
+  color: var(--ds-destructive);
+  background: var(--ds-destructive-bg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, .btn-outline, .btn-danger, .btn-ghost):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, .btn-outline, .btn-danger, .btn-ghost, .sheet-header-close):focus-visible {
+  outline: none;
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+/* ----------------------------------------------------------------- dialogs */
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet-backdrop {
+  background: var(--ds-overlay);
+  backdrop-filter: blur(2px);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow);
+}
+
+/* Header: title + muted one-line description, no tinted band. */
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header,
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-title {
+  min-height: 0;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-5) var(--ds-space-5) var(--ds-space-2);
+  background: transparent;
+  border-bottom: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-mark {
+  width: 36px;
+  height: 36px;
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-copy {
+  gap: 4px;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-copy small {
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-copy strong,
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-title h2 {
+  color: var(--ds-fg);
+  font-size: var(--ds-font-title);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-copy > span {
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font);
+  line-height: 1.45;
+  white-space: normal;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-close {
+  width: var(--ds-h-sm);
+  height: var(--ds-h-sm);
+  align-self: flex-start;
+  color: var(--ds-muted-fg);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-header-close:hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-body {
+  gap: var(--ds-space-4);
+  padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-5);
+}
+
+/* Footer: hairline on top, faint muted band, buttons on the right. */
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-actions {
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-4) var(--ds-space-5);
+  color: var(--ds-muted-fg);
+  background: color-mix(in srgb, var(--ds-muted) 55%, transparent);
+  border-top: 1px solid var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .actions-row {
+  justify-content: flex-end;
+  gap: var(--ds-space-2);
+}
+
+/* -------------------------------------------------- labels and descriptions */
+/* Sentence-case medium labels instead of small uppercase captions. */
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(.tool-label, .section-title),
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .field > label,
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) label.field > span:first-child {
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(.hint, p.hint, .muted) {
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font-sm);
+  line-height: 1.45;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .field {
+  gap: var(--ds-space-2);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .field-row {
+  gap: var(--ds-space-4);
+}
+
+/* ------------------------------------------------------------------ inputs */
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), select, textarea),
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .vd-select-face {
+  min-height: var(--ds-h-lg);
+  padding: 0 10px;
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+  background: transparent;
+  border: 1px solid var(--ds-input);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) .sheet:not(.settings-sheet) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), select, textarea),
+:is(.app, :root)[data-theme='dark']:not(#vd) .sheet:not(.settings-sheet) .vd-select-face {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) textarea {
+  padding: 8px 10px;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input, select, textarea)::placeholder {
+  color: var(--ds-muted-fg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus-visible,
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input:not([type='checkbox'], [type='radio'], [type='range']), select, textarea):focus {
+  outline: none;
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+/* -------------------------------------------- segmented choices and toggles */
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .seg {
+  padding: 3px;
+  background: var(--ds-muted);
+  border: 0;
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .seg > button {
+  min-height: 26px;
+  color: var(--ds-muted-fg);
+  font-weight: 500;
+  border-radius: var(--ds-radius-sm);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .seg > button:hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: transparent;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .seg > :is(button.is-on, button.active, button[aria-pressed='true']) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) .sheet:not(.settings-sheet) .seg > :is(button.is-on, button.active, button[aria-pressed='true']) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Bordered option rows (tick boxes with a title and description). */
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .check-row {
+  padding: var(--ds-space-3) var(--ds-space-4);
+  background: transparent;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .check-row strong {
+  color: var(--ds-fg);
+  font-weight: 500;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .check-row small {
+  color: var(--ds-muted-fg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) input[type='checkbox'] {
+  accent-color: var(--ds-primary);
+}
+
+/* --------------------------------------------------------- the stage sheet */
+
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-section,
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-tier-toggle,
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-summary {
+  gap: var(--ds-space-2);
+  margin: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-preset {
+  min-height: var(--ds-h);
+  color: var(--ds-fg);
+  font-weight: 500;
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-preset:hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+/* Selected preset stays blue (selection colour). */
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-preset.is-on {
+  color: var(--ds-selection);
+  border-color: var(--ds-selection);
+  box-shadow: inset 0 0 0 1px var(--ds-selection);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-summary {
+  color: var(--ds-muted-fg);
+  background: var(--ds-muted);
+  border: 0;
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .stage-sheet .stage-actions > .btn-solid {
+  flex: none;
+  width: auto;
+  min-width: 120px;
+}
+
+/* -------------------------------------------------------------- separators */
+
+.ds-separator {
+  height: 1px;
+  margin: var(--ds-space-6) 0;
+  background: var(--ds-border);
+  border: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input, select, textarea):is([aria-invalid='true'], .is-invalid *),
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .is-invalid :is(input, select, textarea) {
+  border-color: var(--ds-destructive);
+  box-shadow: 0 0 0 3px var(--ds-destructive-bg);
+}
+
+/* Explanatory intro of a dialog section: bold title, muted line under it. */
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .ds-section-head strong {
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+  font-weight: 600;
+}
+
+/* ------------------------------------------------------------ underline tabs */
+/*
+ * Page-level tab bars: plain text, hairline underneath, a 2px ink bar under
+ * the current tab. (Small two-to-five way toggles stay as the muted
+ * segmented control above.)
+ */
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-steps, .ds-tabs) {
+  display: flex;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-steps, .ds-tabs, .inspector-tabs, .panel-tabs) {
+  gap: var(--ds-space-5);
+  margin: 0 var(--ds-space-5);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ds-border);
+  border-radius: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-steps > li, .ds-tabs > button, .inspector-tabs > button, .panel-tabs > button) {
+  position: relative;
+  flex: none;
+  justify-content: flex-start;
+  gap: 6px;
+  height: 36px;
+  padding: 0 2px;
+  color: var(--ds-muted-fg);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-steps > li, .ds-tabs > button, .inspector-tabs > button, .panel-tabs > button)::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  display: block;
+  height: 2px;
+  content: '';
+  background: var(--ds-fg);
+  border-radius: 2px;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.ds-tabs, .inspector-tabs, .panel-tabs) > button:hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: transparent;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-steps > li.is-current, :is(.ds-tabs, .inspector-tabs, .panel-tabs) > :is(button.is-on, button.active, button[aria-selected='true'])) {
+  color: var(--ds-fg);
+  background: transparent;
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-steps > li.is-current, :is(.ds-tabs, .inspector-tabs, .panel-tabs) > :is(button.is-on, button.active, button[aria-selected='true']))::after {
+  opacity: 1;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-steps > li strong {
+  color: inherit;
+  font-size: var(--ds-font);
+  font-weight: 500;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-steps > li span {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-steps > li.is-current span {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+  opacity: 1;
+}
+
+/* --------------------------------------------------------- new plan sheet */
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-start-step {
+  gap: var(--ds-space-6);
+  padding: var(--ds-space-5);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-head strong {
+  color: var(--ds-fg);
+  font-weight: 600;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-head small,
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-foot-note {
+  color: var(--ds-muted-fg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .brief-field > label,
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-guest-row label {
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+  font-weight: 500;
+}
+
+/* Option tiles: white cards with a hairline; the chosen one keeps the blue ring. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-quick-start button, .ds-option) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-quick-start button, .ds-option):hover:not(:disabled) {
+  background: var(--ds-muted);
+  border-color: var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-quick-start button strong {
+  color: var(--ds-fg);
+  font-weight: 500;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-quick-start button small {
+  color: var(--ds-muted-fg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-quick-start button.is-on, .ds-option.is-on),
+:is(.app, :root)[data-theme]:not(#vd) :is(.new-plan-quick-start button.is-on, .ds-option.is-on):hover:not(:disabled) {
+  background: var(--ds-bg);
+  border-color: var(--ds-selection);
+  box-shadow: inset 0 0 0 1px var(--ds-selection);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-guest-row .btn-solid {
+  min-height: var(--ds-h-lg);
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-guest-row .btn-solid:hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-foot {
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-4) var(--ds-space-5);
+  background: color-mix(in srgb, var(--ds-muted) 55%, transparent);
+  border-top: 1px solid var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-foot > button:not(.primary) {
+  min-height: var(--ds-h);
+  padding: 0 12px;
+  color: var(--ds-fg);
+  font-weight: 500;
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-foot > button:not(.primary):hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .link-btn {
+  color: var(--ds-fg);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--ds-input);
+}
+
+/* Underline tab bars use a muted underline for hover instead of the glide pill. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.ds-tabs, .inspector-tabs, .panel-tabs)::before {
+  display: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.ds-tabs, .inspector-tabs, .panel-tabs) > button:not(.active, .is-on, [aria-selected='true']):hover::after {
+  background: var(--ds-input);
+  opacity: 1;
+}
+
+/* Side panel tab bars sit flush with the panel edges. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.inspector-tabs, .panel-tabs) {
+  gap: var(--ds-space-4);
+  margin: 0 var(--ds-space-3) var(--ds-space-2);
+  min-height: 0;
+  height: auto;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.inspector-tabs, .panel-tabs) > button {
+  height: 34px;
+  min-height: 0;
+  font-size: var(--ds-font);
+  font-weight: 500;
+}
+
+/* -------------------------------------------------------------- side panels */
+/* Search fields: bordered 8px boxes, not pills. */
+
+:is(.app, :root)[data-theme]:not(#vd) .rail .search {
+  border: 1px solid var(--ds-input);
+  border-radius: var(--ds-radius);
+  background: transparent;
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) .rail .search {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .rail .search:focus-within {
+  outline: none;
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .rail .search input::placeholder {
+  color: var(--ds-muted-fg);
+}
+
+/* Panel footers: outline buttons with 8px corners. */
+:is(.app, :root)[data-theme]:not(#vd) .add-panel-footer button {
+  min-height: var(--ds-h);
+  padding: 0 10px;
+  color: var(--ds-fg);
+  font-weight: 500;
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .add-panel-footer button:hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+}
+
+/* ------------------------------------------------- captions in sentence case */
+/*
+ * The reference uses sentence-case medium labels, not small spaced capitals.
+ * Every caption the older sheets set in uppercase is listed here. (Badges
+ * that are meant to read as tags, such as file extensions and INSTALLED,
+ * stay as they are.)
+ */
+
+:is(.app, :root)[data-theme]:not(#vd) :is(
+  .section-title, .text-tool-hero-copy > small, .text-tool-preview small, .field label, .tool-label,
+  .layer-group-copy strong, .gear-dept h2, .print-title-block small, .print-preview-meta small,
+  .rail-group-title, .space-calculator-header small, .calc-results small, .trace-eyebrow,
+  .sheet-header-copy small, .shortcuts-body h3, .capacity-table th, .create-dialog-head small,
+  .new-plan-eyebrow, .new-plan-preview-heading, .new-plan-room-stats dt, .inspector-heading-copy small,
+  .inspector-empty small, .palette-panel-heading strong, .gear-palette-department-title,
+  .layer-selection-scope-copy small, .seating-placement-mode > span, .seating-panel-hero-copy small,
+  .seating-panel-hero-count small, .seating-preview-grid dt, .seating-window-title small,
+  .seating-style-label, .settings-header small, .settings-level-heading small, .settings-health-strip small,
+  .background-scale-row > label > span, .background-placement-grid > label > span,
+  .background-dialog-header small, .folder-workspace-header small, .folder-details-heading small,
+  .folder-tree-heading, .welcome-heading small, .welcome-feature-copy > small:first-child,
+  .room-refine-title small, .calc-history header, .text-format-heading small, .place-on-layer,
+  .snappy-slider-label, .discard-prompt small, .editor-tools-label, .dock-titlebar-eyebrow,
+  .plan-tool-dock.is-docked .plan-tool-group-label, .plan-tool-colour-copy small,
+  .new-plan-start-summary strong, .show-setup-next-label, .show-setup-or, .inventory-workspace-eyebrow,
+  .inventory-column-head, .editor-workspaces-label, .gp-guide-group h3, .link-btn
+) {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Section captions inside dialogs and panels read as labels: ink colour, 13px. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.sheet, .inspector, .rail) :is(.section-title, .tool-label, .seating-style-label, .shortcuts-body h3) {
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+}
+
+/* Export in the title bar is a main action too: black like the rest. */
+:is(.app, :root)[data-theme]:not(#vd) .toolbar .ribbon-title-actions .btn-primary:not(:disabled) svg {
+  color: currentColor;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .toolbar .ribbon-title-actions .btn-primary:hover:not(:disabled) {
+  filter: none;
+}
+
+/* ----------------------------------------- segmented choices outside dialogs */
+/* Same muted track with a white chosen segment, in the calculator and print. */
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.space-calculator-tabs, .print-orientation, .calc-spread-mode) {
+  padding: 3px;
+  background: var(--ds-muted);
+  border: 0;
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.space-calculator-tabs, .print-orientation, .calc-spread-mode) > button {
+  color: var(--ds-muted-fg);
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ds-radius-sm);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.space-calculator-tabs, .print-orientation, .calc-spread-mode) > :is(button.is-active, button.is-on, button.active, button[aria-pressed='true'], button[aria-checked='true']) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) :is(.space-calculator-tabs, .print-orientation, .calc-spread-mode) > :is(button.is-active, button.is-on, button.active, button[aria-pressed='true'], button[aria-checked='true']),
+:is(.app, :root)[data-theme='dark']:not(#vd) .sheet:not(.settings-sheet) .seg > :is(button.is-on, button.active, button[aria-pressed='true']) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) :is(.space-calculator-tabs, .print-orientation, .calc-spread-mode) > :is(button.is-active, button.is-on, button.active, button[aria-pressed='true'], button[aria-checked='true']) * {
+  color: inherit;
+}
+
+/* --------------------------------------------------------------- inspector */
+/*
+ * Label/value rows keep their one-line layout but read as plain bordered
+ * fields (no grey fill), like the reference inputs.
+ */
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) {
+  min-height: var(--ds-h);
+  background: transparent;
+  border: 1px solid var(--ds-input);
+  border-radius: var(--ds-radius);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) {
+  background: rgba(255, 255, 255, 0.045);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))):hover {
+  background: transparent;
+  border-color: var(--ds-ring-line);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))):focus-within {
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .field:has(> label + :is(input:not([type='checkbox']), select)):not(:has(> :is(textarea, button, div))) > label {
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font-sm);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .field-row:has(> .field) {
+  gap: var(--ds-space-2);
+}
+
+/* Other inputs in the panel (stacked label above a box). */
+:is(.app, :root)[data-theme]:not(#vd) .inspector :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea):not(.field:has(> label + :is(input, select)) > *):not(.search *) {
+  min-height: var(--ds-h);
+  color: var(--ds-fg);
+  background: transparent;
+  border: 1px solid var(--ds-input);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea):not(.field:has(> label + :is(input, select)) > *):not(.search *):focus {
+  outline: none;
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+/* Read-only facts: quiet muted rows. */
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-facts > div {
+  background: var(--ds-muted);
+  border-radius: var(--ds-radius);
+}
+
+/* Segmented choices: muted track, chosen option white. */
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .seg:not(.tabs) {
+  padding: 3px;
+  background: var(--ds-muted);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .seg:not(.tabs) > button {
+  color: var(--ds-muted-fg);
+  font-weight: 500;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .seg:not(.tabs) > button:hover:not(:disabled):not(.is-on) {
+  color: var(--ds-fg);
+  background: transparent;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .seg:not(.tabs) > button.is-on,
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .seg:not(.tabs) > button.is-on:hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) .inspector .selected-item-section .seg:not(.tabs) > button.is-on {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Secondary buttons in the panel: outline, like the reference. */
+:is(.app, :root)[data-theme]:not(#vd) .inspector :is(.btn-outline, .text-action) {
+  min-height: var(--ds-h-sm);
+  padding: 0 10px;
+  color: var(--ds-fg);
+  font-weight: 500;
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector :is(.btn-outline, .text-action):hover:not(:disabled) {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+}
+
+/* Panel sections are split by hairlines with roomier spacing. */
+:is(.app, :root)[data-theme]:not(#vd) .inspector .tool-group + .tool-group {
+  border-top-color: var(--ds-border);
+}
+
+/* Sliders: same quiet track as the rows. */
+:is(.app, :root)[data-theme='light']:not(#vd) {
+  --dk-row: #f5f5f5;
+  --dk-row-hover: #ebebeb;
+  --dk-slider-fill: #e5e5e5;
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) {
+  --dk-row: #262626;
+  --dk-row-hover: #303030;
+  --dk-slider-fill: rgba(255, 255, 255, 0.14);
+}
+
+/* The X/Y/W/D/Z boxes, rotation and text-format numbers were filled with
+   !important in shell.css; same bordered field here. */
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section :is(.transform-row .size-row input, .transform-row > input, .field > textarea, .rotation-row input, .text-format-number input) {
+  background: transparent !important;
+  border: 1px solid var(--ds-input) !important;
+  border-radius: var(--ds-radius);
+  box-shadow: none !important;
+}
+
+:is(.app, :root)[data-theme='dark']:not(#vd) .inspector .selected-item-section :is(.transform-row .size-row input, .transform-row > input, .field > textarea, .rotation-row input, .text-format-number input) {
+  background: rgba(255, 255, 255, 0.045) !important;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section :is(.transform-row .size-row input, .transform-row > input, .field > textarea, .rotation-row input, .text-format-number input):hover:not(:disabled) {
+  border-color: var(--ds-ring-line) !important;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section :is(.transform-row .size-row input, .transform-row > input, .field > textarea, .rotation-row input, .text-format-number input):focus {
+  border-color: var(--ds-ring-line) !important;
+  box-shadow: 0 0 0 3px var(--ds-ring) !important;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector :is(.text-format-heading button:not(.primary), .selected-item-section :is(.text-format-toggle-grid button, .rotation-row button, .text-angle-presets button)) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector :is(.text-format-heading button:not(.primary), .selected-item-section :is(.text-format-toggle-grid button, .rotation-row button, .text-angle-presets button)):hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .inspector .selected-item-section .text-format-toggle-grid button.is-on {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+}
+
+/* ------------------------------------------------------------- odds and ends */
+
+/* Focus rings are the soft grey ring everywhere, not blue. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.changelog-release-head, .changelog-filters button, .changelog-close):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+/* Calculator: the live result is a quiet muted card, not a blue one. */
+:is(.app, :root)[data-theme]:not(#vd) .calc-live-result {
+  background: var(--ds-muted);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .space-calculator :is(input:not([type='checkbox'], [type='radio'], [type='range']), select) {
+  border: 1px solid var(--ds-input);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .space-calculator :is(input:not([type='checkbox'], [type='radio'], [type='range']), select):focus {
+  outline: none;
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 0 0 3px var(--ds-ring);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .calc-keypad > button:not(.is-equals) {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .calc-keypad > button:not(.is-equals):hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+/* Fields never push a dialog wider than itself. */
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input, select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-body > *,
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .size-row > input {
+  min-width: 0;
+}
+
+/* ----------------------------------------------------- folded extra options */
+/* <details class="ds-more">: advanced fields stay out of the way until asked for. */
+
+.ds-more {
+  display: grid;
+  gap: var(--ds-space-4);
+  border-top: 1px solid var(--ds-border);
+  padding-top: var(--ds-space-3);
+}
+
+.ds-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ds-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ds-more > summary::before {
+  width: 0;
+  height: 0;
+  content: '';
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  transition: transform 120ms ease;
+}
+
+.ds-more[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.ds-more > summary:hover {
+  color: var(--ds-fg);
+}
+
+.ds-more:not([open]) {
+  padding-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- Show Setup */
+/*
+ * Fewer boxes: each step is a plain section split by a hairline, not a
+ * grey card inside a panel. Choices inside a step are white bordered rows.
+ */
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section > :is(.brief-card, .show-setup-compact-card, .show-setup-next-card, .show-setup-review, .show-setup-disclosure, section) {
+  margin: 0;
+  padding: var(--ds-space-4) var(--ds-space-1);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ds-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section > :first-child {
+  border-top: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(h3, .brief-summary strong, .show-setup-card-head strong) {
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+  font-weight: 600;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(p, small) {
+  color: var(--ds-muted-fg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-groups {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group + .brief-group {
+  border-top: 1px solid var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group-head {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group-head:hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(.show-setup-kit-hero, .show-setup-route) {
+  background: transparent;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-kit-hero-head > span:first-child {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(.show-setup-compact-actions, .show-setup-advanced-grid) > button,
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-specialists > button {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(.show-setup-compact-actions, .show-setup-advanced-grid) > button:hover:not(:disabled),
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-specialists > button:hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-or {
+  color: var(--ds-muted-fg);
+}

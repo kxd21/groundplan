@@ -323,7 +323,7 @@ export default function ColumnsPanel({ doc, onDoc, onStatus, onError, onSelect }
       return;
     }
     if ((cols > 1 && gridSpacingX.value == null) || (rows > 1 && gridSpacingY.value == null)) {
-      onError('Enter the bay spacing between column centres');
+      onError('Enter the bay spacing between column centers');
       return;
     }
     // Rows run down the sheet, which is toward smaller y.
@@ -449,8 +449,8 @@ export default function ColumnsPanel({ doc, onDoc, onStatus, onError, onSelect }
             )}
           </div>
           <div className="field-row">
-            <LengthInput id="column-edit-x" label={`${xLabel} (to centre)`} field={editX} units={units} disabled={!editable} />
-            <LengthInput id="column-edit-y" label={`${yLabel} (to centre)`} field={editY} units={units} disabled={!editable} />
+            <LengthInput id="column-edit-x" label={`${xLabel} (to center)`} field={editX} units={units} disabled={!editable} />
+            <LengthInput id="column-edit-y" label={`${yLabel} (to center)`} field={editY} units={units} disabled={!editable} />
           </div>
           {editShape !== 'round' && (
             <div className="field">
@@ -503,7 +503,7 @@ export default function ColumnsPanel({ doc, onDoc, onStatus, onError, onSelect }
           <strong>{gridOn ? 'Add a column grid' : 'Add a column'}</strong>
           <small>
             {room
-              ? 'Measured from the room’s left and top walls to the column centre.'
+              ? 'Measured from the room’s left and top walls to the column center.'
               : 'This plan has no room outline, so positions are plan coordinates.'}
           </small>
         </div>
@@ -547,14 +547,14 @@ export default function ColumnsPanel({ doc, onDoc, onStatus, onError, onSelect }
         <div className="field-row">
           <LengthInput
             id="column-add-x"
-            label={gridOn ? `${xLabel} (first column)` : `${xLabel} (to centre)`}
+            label={gridOn ? `${xLabel} (first column)` : `${xLabel} (to center)`}
             field={addX}
             units={units}
             disabled={!editable}
           />
           <LengthInput
             id="column-add-y"
-            label={gridOn ? `${yLabel} (first column)` : `${yLabel} (to centre)`}
+            label={gridOn ? `${yLabel} (first column)` : `${yLabel} (to center)`}
             field={addY}
             units={units}
             disabled={!editable}
@@ -606,8 +606,8 @@ export default function ColumnsPanel({ doc, onDoc, onStatus, onError, onSelect }
               </div>
             </div>
             <div className="field-row">
-              <LengthInput id="column-grid-spacing-x" label="Bay across (centres)" field={gridSpacingX} units={units} disabled={!editable} />
-              <LengthInput id="column-grid-spacing-y" label="Bay down (centres)" field={gridSpacingY} units={units} disabled={!editable} />
+              <LengthInput id="column-grid-spacing-x" label="Bay across (centers)" field={gridSpacingX} units={units} disabled={!editable} />
+              <LengthInput id="column-grid-spacing-y" label="Bay down (centers)" field={gridSpacingY} units={units} disabled={!editable} />
             </div>
           </>
         )}
