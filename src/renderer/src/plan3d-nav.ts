@@ -5,7 +5,8 @@
  *   two-finger scroll  pans the plan
  *   pinch              zooms toward the pointer (browsers send it as ctrl+wheel)
  *   Shift or Option + two-finger scroll   turns (sideways) and tilts (up and down)
- *   click-drag         turns, right-drag or Space-drag pans (OrbitControls)
+ *   click-drag         turns (OrbitControls); right-, middle-, Shift- or
+ *                      Space-drag pans, holding the grabbed spot under the pointer
  * Mouse wheel zooms toward the pointer. Keys: arrows pan, Shift+arrows turn
  * and tilt, + and - zoom, 0 fits.
  *
@@ -21,6 +22,34 @@ export interface NavTarget {
   request: () => void;
   /** Called when a gesture starts and when it ends (for the fast-draw mode). */
   moving?: (on: boolean) => void;
+  /** The scene point under a screen point (NDC), for grabbing what is clicked. */
+  pick?: (ndc: THREE.Vector2) => THREE.Vector3 | null;
+}
+
+/**
+ * Pans so that the point on the level plane at `planeY` under `from` (NDC)
+ * ends up under `to`: the plan follows the pointer exactly at any zoom.
+ * Returns false when either ray misses the plane (looking at the horizon).
+ */
+export function panGrab(nav: NavTarget, from: THREE.Vector2, to: THREE.Vector2, planeY: number): boolean {
+  const { camera, controls } = nav;
+  camera.updateMatrixWorld();
+  const plane = new THREE.Plane(UP, -planeY);
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(from, camera);
+  const a = ray.ray.intersectPlane(plane, new THREE.Vector3());
+  ray.setFromCamera(to, camera);
+  const b = ray.ray.intersectPlane(plane, new THREE.Vector3());
+  if (!a || !b) return false;
+  const move = a.sub(b);
+  move.y = 0;
+  // Near the horizon a pixel covers a long way: keep one step sane.
+  const dist = camera.position.distanceTo(controls.target);
+  const far = Math.max(dist, Math.abs(camera.position.y - planeY)) * 1.5;
+  if (move.length() > far) move.setLength(far);
+  camera.position.add(move);
+  controls.target.add(move);
+  return true;
 }
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -121,7 +150,8 @@ export function attachNav(canvas: HTMLCanvasElement, nav: NavTarget, fit: () => 
     } else if (isMouseWheel(e)) {
       zoomAt(nav, Math.exp(Math.sign(dy) * Math.min(Math.abs(dy), 240) * 0.0018), ndc);
     } else {
-      panBy(nav, -dx, -dy, rect.height);
+      const to = new THREE.Vector2(ndc.x - (2 * dx) / rect.width, ndc.y + (2 * dy) / rect.height);
+      if (!panGrab(nav, ndc, to, nav.controls.target.y)) panBy(nav, -dx, -dy, rect.height);
     }
     touched();
   };
@@ -168,11 +198,70 @@ export function attachNav(canvas: HTMLCanvasElement, nav: NavTarget, fit: () => 
     }
   };
 
+  // Drag panning is ours too, so the grabbed spot stays under the pointer
+  // (OrbitControls pans by the distance to its target, which is wrong for
+  // anything nearer or farther than that).
+  let space = false;
+  let drag: { id: number; last: THREE.Vector2; planeY: number } | null = null;
+  const ndcOf = (e: PointerEvent) => {
+    const rect = canvas.getBoundingClientRect();
+    return new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  };
+  const onDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    const pans = e.button === 1 || e.button === 2 || (e.button === 0 && (e.shiftKey || space));
+    if (!pans) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const at = ndcOf(e);
+    const hit = nav.pick?.(at) ?? null;
+    drag = { id: e.pointerId, last: at, planeY: hit ? hit.y : nav.controls.target.y };
+    canvas.setPointerCapture(e.pointerId);
+    nav.moving?.(true);
+  };
+  const onMove = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.stopImmediatePropagation();
+    const at = ndcOf(e);
+    if (!panGrab(nav, drag.last, at, drag.planeY)) {
+      const rect = canvas.getBoundingClientRect();
+      panBy(nav, ((at.x - drag.last.x) * rect.width) / 2, (-(at.y - drag.last.y) * rect.height) / 2, rect.height);
+    }
+    drag.last = at;
+    nav.controls.update();
+    nav.request();
+  };
+  const onUp = (e: PointerEvent) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    e.stopImmediatePropagation();
+    drag = null;
+    if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    nav.moving?.(false);
+  };
+  const onContext = (e: MouseEvent) => e.preventDefault();
+  const onSpace = (e: KeyboardEvent) => {
+    if (e.code === 'Space') space = e.type === 'keydown';
+  };
+
   canvas.addEventListener('wheel', onWheel, { passive: false, capture: true });
   canvas.addEventListener('keydown', onKey);
+  canvas.addEventListener('pointerdown', onDown, { capture: true });
+  canvas.addEventListener('pointermove', onMove, { capture: true });
+  canvas.addEventListener('pointerup', onUp, { capture: true });
+  canvas.addEventListener('pointercancel', onUp, { capture: true });
+  canvas.addEventListener('contextmenu', onContext);
+  window.addEventListener('keydown', onSpace);
+  window.addEventListener('keyup', onSpace);
   return () => {
     canvas.removeEventListener('wheel', onWheel, { capture: true });
     canvas.removeEventListener('keydown', onKey);
+    canvas.removeEventListener('pointerdown', onDown, { capture: true });
+    canvas.removeEventListener('pointermove', onMove, { capture: true });
+    canvas.removeEventListener('pointerup', onUp, { capture: true });
+    canvas.removeEventListener('pointercancel', onUp, { capture: true });
+    canvas.removeEventListener('contextmenu', onContext);
+    window.removeEventListener('keydown', onSpace);
+    window.removeEventListener('keyup', onSpace);
     window.clearTimeout(idle);
   };
 }

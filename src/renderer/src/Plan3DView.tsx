@@ -24,10 +24,10 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 import type { Scene } from '../../format/scene.js';
 import { UNITS_PER_INCH } from '../../format/units.js';
-import { drapeHeight } from './elevation-profiles.js';
+import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
-import { buildGear, drapeScreen, drapeSection, heightFromName } from './gear3d/recipes.js';
+import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
 import type { UnitSystem } from '../../format/units.js';
 import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
 import { SeatViewHud } from './SeatViewHud.js';
@@ -69,13 +69,21 @@ function facingAngle(it: Item3D): number {
   return Math.atan2(Math.cos(it.facing), Math.sin(it.facing));
 }
 
-function modelKey(it: Item3D): string {
+/** How an item is held: on its own stand, on a lift or tree ('m'), or hung under truss ('h'). */
+type Mount = '' | 'm' | 'h';
+
+function modelKey(it: Item3D, mount: Mount): string {
   if (it.kind === 'generic') return `generic#${it.id}`;
   const r = (v: number) => Math.round(v * M * 100);
-  return `${it.kind}|${it.name}|${r(it.w)}|${r(it.d)}`;
+  return `${it.kind}|${it.name}|${r(it.w)}|${r(it.d)}|${mount}`;
 }
 
-function buildModel(it: Item3D, trim: number, ceiling: number): BuiltModel | null {
+/** Light fixtures, which hang from truss they are drawn over. */
+const FIXTURE = new Set<string>(['moving-light', 'par-light', 'ellipsoidal']);
+/** Gear a material lift can carry on its forks, drawn without its own stand. */
+const LIFTABLE = new Set<string>(['speaker', 'moving-light', 'par-light', 'ellipsoidal', 'light-batten', 'generic']);
+
+function buildModel(it: Item3D, trim: number, ceiling: number, mount: Mount = '', mountTop?: number): BuiltModel | null {
   const kit = new Kit();
   const phi = facingAngle(it);
   const c = Math.cos(phi);
@@ -86,6 +94,9 @@ function buildModel(it: Item3D, trim: number, ceiling: number): BuiltModel | nul
     d: it.d * M,
     trim,
     ceiling,
+    mounted: mount === 'm',
+    hung: mount === 'h',
+    mountTop,
     // Outline in the item's own frame (undo the facing turn).
     outline: it.outline.map(([x, y]) => {
       const wx = x * M;
@@ -108,7 +119,33 @@ function insideRect(it: Item3D, px: number, py: number): boolean {
   return Math.abs(along) <= it.d / 2 && Math.abs(across) <= it.w / 2;
 }
 
-function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?: ReadonlySet<number>): Built {
+/** Whether two items' footprints overlap or come within `pad`. */
+function rectsTouch(a: Item3D, b: Item3D, pad: number): boolean {
+  // Separating-axis test on the two rectangles.
+  const axes = [a.facing, a.facing + Math.PI / 2, b.facing, b.facing + Math.PI / 2];
+  const corners = (it: Item3D) => {
+    const c = Math.cos(it.facing);
+    const s = Math.sin(it.facing);
+    return [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([i, j]) => [it.x + (i! * it.d) / 2 * c - (j! * it.w) / 2 * s, it.y + (i! * it.d) / 2 * s + (j! * it.w) / 2 * c]);
+  };
+  const ca = corners(a);
+  const cb = corners(b);
+  for (const ang of axes) {
+    const ux = Math.cos(ang);
+    const uy = Math.sin(ang);
+    const pa = ca.map(([x, y]) => x! * ux + y! * uy);
+    const pb = cb.map(([x, y]) => x! * ux + y! * uy);
+    if (Math.max(...pa) + pad < Math.min(...pb) || Math.max(...pb) + pad < Math.min(...pa)) return false;
+  }
+  return true;
+}
+
+export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?: ReadonlySet<number>): Built {
   const scene = new THREE.Scene();
   const disposables: Array<{ dispose: () => void }> = [];
   const pick: THREE.Object3D[] = [];
@@ -262,9 +299,123 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
   }
 
   // Items.
-  const visible = room.items.filter((it) => !hidden?.has(it.id));
+  let visible = room.items.filter((it) => !hidden?.has(it.id));
   const risers = visible.filter((it) => it.kind === 'riser');
+  // Gear placed over a material lift (Genie) rides on its forks.
+  const lifts = visible.filter((it) => it.kind === 'lift');
+  const onLift = new Map<number, number>();
+  /** Line arrays flown from a lift's arm (value: the arm's height), and the lifts that carry them. */
+  const flown = new Map<number, number>();
+  const armed = new Set<number>();
+  for (const it of visible) {
+    if (it.kind === 'speaker' && LINE_ARRAY.test(it.name)) {
+      // A line array over a lift flies from its speaker arm.
+      const l = lifts.find((l) => l.id !== it.id && insideRect(l, it.x, it.y));
+      if (l) {
+        flown.set(it.id, liftTop(l.name, trim));
+        armed.add(l.id);
+      }
+      continue;
+    }
+    if (!LIFTABLE.has(it.kind)) continue;
+    for (const l of lifts) {
+      if (l.id !== it.id && insideRect(l, it.x, it.y)) onLift.set(it.id, liftTop(l.name, trim));
+    }
+  }
+  // Ground stacks (Prince, Dec 10): subs drawn over subs stack up, and a
+  // speaker drawn over a sub sits on top of the stack instead of a tripod.
+  const subs = visible.filter((it) => it.kind === 'subwoofer' && !onLift.has(it.id)).sort((a, b) => a.id - b.id);
+  const subTop = new Map<number, number>();
+  for (const sb of subs) {
+    let base = 0;
+    for (const lower of subs) {
+      if (lower === sb) break;
+      if (insideRect(lower, sb.x, sb.y)) base = Math.max(base, subTop.get(lower.id)!);
+    }
+    if (base > 0) onLift.set(sb.id, base);
+    subTop.set(sb.id, base + subwooferHeight(sb.w * M));
+  }
+  for (const it of visible) {
+    if (it.kind !== 'speaker' || onLift.has(it.id) || flown.has(it.id) || LINE_ARRAY.test(it.name) || COLUMN_SPEAKER.test(it.name)) continue;
+    let top = 0;
+    for (const sb of subs) if (insideRect(sb, it.x, it.y)) top = Math.max(top, subTop.get(sb.id)!);
+    if (top > 0) onLift.set(it.id, top);
+  }
+  // A flown array hangs from the arm's tip, in front of the mast, and the
+  // lift turns so its arm points the way the array faces.
+  if (flown.size) {
+    const arrayOn = new Map<number, Item3D>();
+    for (const it of visible) {
+      if (!flown.has(it.id)) continue;
+      const l = lifts.find((l) => insideRect(l, it.x, it.y));
+      if (l) arrayOn.set(l.id, it);
+    }
+    const reach = 0.55 / M;
+    visible = visible.map((it) => {
+      const a = arrayOn.get(it.id);
+      if (a) return { ...it, facing: a.facing };
+      if (flown.has(it.id)) {
+        const l = lifts.find((l) => insideRect(l, it.x, it.y));
+        if (l) return { ...it, x: l.x + Math.cos(it.facing) * reach, y: l.y + Math.sin(it.facing) * reach };
+      }
+      return it;
+    });
+  }
+
+  // Truss carried by lifts (usually one at each end) sits on their forks
+  // instead of hanging at trim, and so does every section joined to it in
+  // the same run. Its recipe flies it with its bottom at trim - size, so the
+  // value stored here is the shift.
+  const trusses = visible.filter((it) => it.kind === 'truss');
+  if (lifts.length && trusses.length) {
+    const group = trusses.map((_, i) => i);
+    const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i]!)));
+    for (let i = 0; i < trusses.length; i++) {
+      for (let j = i + 1; j < trusses.length; j++) {
+        if (rectsTouch(trusses[i]!, trusses[j]!, 6 * UNITS_PER_INCH)) group[root(i)] = root(j);
+      }
+    }
+    const top = new Map<number, number>();
+    trusses.forEach((t, i) => {
+      for (const l of lifts) {
+        if (insideRect(t, l.x, l.y) || insideRect(l, t.x, t.y)) top.set(root(i), Math.max(top.get(root(i)) ?? -Infinity, liftTop(l.name, trim)));
+      }
+    });
+    trusses.forEach((t, i) => {
+      const y = top.get(root(i));
+      if (y != null) onLift.set(t.id, y - (trim - trussSize(t.name, t.w * M, t.d * M)));
+    });
+  }
+  // Lights drawn over a truss hang under it, aimed down at the stage; lights
+  // on a light tree sit on its bar. Others stay on their own stands.
+  const hung = new Map<number, number>();
+  /** Light trees that carry the plan's own fixtures, so draw none of their own. */
+  const dressed = new Set<number>();
+  const trees = visible.filter((it) => it.kind === 'light-tree');
+  for (const it of visible) {
+    if (!FIXTURE.has(it.kind)) continue;
+    let bar = -Infinity;
+    for (const t of trusses) {
+      if (!rectsTouch(t, it, 12 * UNITS_PER_INCH)) continue;
+      bar = Math.max(bar, trim - trussSize(t.name, t.w * M, t.d * M) + (onLift.get(t.id) ?? 0));
+    }
+    if (bar > -Infinity) {
+      hung.set(it.id, bar);
+      onLift.delete(it.id);
+      continue;
+    }
+    const tree = trees.find((t) => t.id !== it.id && rectsTouch(t, it, 6 * UNITS_PER_INCH));
+    if (tree) {
+      onLift.set(it.id, 8.5 * FT);
+      dressed.add(tree.id);
+    }
+  }
+  const mountOf = (it: Item3D): Mount => (hung.has(it.id) ? 'h' : onLift.has(it.id) || dressed.has(it.id) || flown.has(it.id) || armed.has(it.id) ? 'm' : '');
   const deckUnder = (it: Item3D): number => {
+    const hangs = hung.get(it.id);
+    if (hangs != null) return hangs;
+    const lifted = onLift.get(it.id);
+    if (lifted != null) return lifted;
     if (it.kind === 'riser' || it.kind === 'stairs' || it.kind === 'truss' || it.kind === 'truss-base') return 0;
     let top = 0;
     for (const r of risers) {
@@ -275,7 +426,7 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
 
   const groups = new Map<string, Item3D[]>();
   for (const it of visible) {
-    const key = modelKey(it);
+    const key = modelKey(it, mountOf(it)) + (flown.has(it.id) ? `@${Math.round(flown.get(it.id)! * 100)}` : '');
     const list = groups.get(key) ?? [];
     list.push(it);
     groups.set(key, list);
@@ -288,7 +439,7 @@ function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, hidden?:
   const one = new THREE.Vector3(1, 1, 1);
   for (const list of groups.values()) {
     const first = list[0]!;
-    const model = buildModel(first, trim, ceiling);
+    const model = buildModel(first, trim, ceiling, mountOf(first), flown.get(first.id));
     if (!model) continue;
     for (const piece of model.pieces) {
       disposables.push(piece.geometry);
@@ -590,7 +741,17 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       controls.update();
       request();
     };
-    const detachNav = attachNav(canvas, { camera, controls, request, moving }, () => stateRef.current?.fit());
+    // Grab-panning holds the clicked gear (or the floor) under the pointer.
+    const pickAt = (ndc: THREE.Vector2): THREE.Vector3 | null => {
+      const st = stateRef.current;
+      if (!st?.built) return null;
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(ndc, camera);
+      const hit = ray.intersectObjects(st.built.pick, false)[0];
+      // Pan along the level of what was grabbed, but not above eye height.
+      return hit ? new THREE.Vector3(hit.point.x, Math.min(hit.point.y, camera.position.y - 0.3), hit.point.z) : null;
+    };
+    const detachNav = attachNav(canvas, { camera, controls, request, moving, pick: pickAt }, () => stateRef.current?.fit());
 
     const resize = () => {
       const w = Math.max(1, wrap.clientWidth);

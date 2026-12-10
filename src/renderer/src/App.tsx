@@ -153,7 +153,7 @@ import {
   IconUndo,
   IconUngroup,
   IconWarning,
-  Mark,
+  BrandTile,
 } from './icons.js';
 import type { Scene } from '../../format/scene.js';
 import type { PlanBackground } from '../../format/companion.js';
@@ -4382,6 +4382,31 @@ export function App() {
     }
   }, []);
 
+  const fixShow = useCallback(async () => {
+    if (!doc?.editable) {
+      notify('This file is open read-only, so it cannot be fixed.');
+      return;
+    }
+    if (!(await commitTextEditing(false))) return;
+    const reply = await api.fixShow();
+    const changes = reply.changes ?? [];
+    const summary = changes.length
+      ? `${changes.length} fix${changes.length === 1 ? '' : 'es'}: ${[...new Set(changes)].slice(0, 3).join('; ')}${changes.length > 3 ? '…' : ''}`
+      : 'Nothing needed fixing in the file. Drape, lifts, lights and decks are already read correctly in 3D.';
+    if (reply.cancelled) {
+      notify(changes.length ? `Not saved. ${summary} Undo to take them back.` : summary);
+      return;
+    }
+    if (reply.ok && reply.doc) {
+      const nextDoc = reply.doc as Doc;
+      setDoc(nextDoc);
+      showStatus(`Saved ${reply.path?.split(/[\\/]/).pop()}`);
+      notify(`Fixed copy saved. ${summary}`);
+    } else if (reply.reason) {
+      notify(reply.reason);
+    }
+  }, [commitTextEditing, doc, notify, showStatus]);
+
   const save = useCallback(
     async (saveAs: boolean) => {
       if (!doc?.editable) {
@@ -7121,6 +7146,9 @@ export function App() {
           if (view === 'gear') void saveGear(true);
           else void save(true);
           return;
+        case 'plan.fix-show':
+          if (view === 'plan') void fixShow();
+          return;
         case 'plan.print':
           setPrintOpen(true);
           return;
@@ -8356,7 +8384,7 @@ export function App() {
             </div>
           ) : (
             <div className="brand">
-              <Mark />
+              <BrandTile size={18} />
               <span>VenueDraft</span>
             </div>
           )}
@@ -10446,7 +10474,7 @@ export function App() {
               />
             ) : (
               <div className="placeholder">
-                <Mark size={34} className="placeholder-mark" />
+                <BrandTile size={44} className="placeholder-mark" />
                 <h1>No gear list open</h1>
                 <p>
                   Import the gear list your rental system prints — or start a blank list and type lines by hand /
