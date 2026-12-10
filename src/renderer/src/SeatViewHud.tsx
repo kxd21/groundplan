@@ -76,12 +76,11 @@ export function SeatViewHud({ state, act, views }: Props) {
         type="button"
         className="seat-outline"
         aria-pressed={state.presenting}
-        aria-keyshortcuts="F"
-        title={state.presenting ? 'Leave full screen (F or Esc)' : 'Fill the screen for a meeting (F)'}
+        title={state.presenting ? 'Leave full screen (Esc)' : 'Fill the screen with the 3D view, with larger labels'}
         onClick={act.present}
       >
         <PresentIcon />
-        {state.presenting ? 'Exit full screen' : 'Present'}
+        {state.presenting ? 'Exit full screen' : 'Full screen'}
       </button>
       <button type="button" className="seat-icon-btn" title="Keys (?)" aria-label="Show the keys" aria-keyshortcuts="?" onClick={() => act.help(!state.help)}>
         ?
@@ -434,7 +433,7 @@ function KeysCard({ seated, onClose }: { seated: boolean; onClose: () => void })
     ['Backspace', 'Take off the last measurement'],
     ['D', 'Show or hide distances'],
     ['G', 'Rate seats by their view'],
-    ['F', 'Present full screen'],
+    ['F', 'Present: hide the panels'],
     ['PageDown', 'Next saved view'],
     ...(seated
       ? ([

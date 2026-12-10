@@ -25,6 +25,7 @@ import {
   persistShowBrief,
   dimensionOneWall,
   dimensionTheRoom,
+  elevationOverrides,
   openPlanModel,
   placeProjection,
   placedItems,
@@ -35,6 +36,7 @@ import {
   resetPlanModel,
   reshapeRoom,
   savePlanModel,
+  setElevations,
 } from '../src/main/plan-model.js';
 import { companionPathFor } from '../src/main/companion-store.js';
 import { planIdentity } from '../src/format/plan-skeleton.js';
@@ -816,6 +818,25 @@ async function main(): Promise<void> {
     check('the brief survives the save', brief?.name === 'Derived Room Show', brief?.name);
     check('with its client', brief?.client === 'Northwind', brief?.client);
     check('and its headcount', brief?.targetAttendance === 450, `${brief?.targetAttendance}`);
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\nraising items from the 3D view\n');
+
+  {
+    const session = await open();
+    const ids = placedItems(session.loaded.document).map((i) => i.nodeId);
+    check('there is an item to raise', ids.length > 0, `${ids.length}`);
+    check('nothing is raised by hand yet', elevationOverrides(session).length === 0);
+    const set = commit(session, () => setElevations(session, ids, 4 * F, 'imperial'));
+    check('a height is set on the selection', set.ok, set.reason);
+    const after = elevationOverrides(session);
+    check('the 3D view reads it back by id', after.length === ids.length && after.every((o) => ids.includes(o.id) && o.elevation === 4 * F), JSON.stringify(after));
+    check('placed items report it', placedItems(session.loaded.document).every((i) => i.elevation === 4 * F));
+    const cleared = commit(session, () => setElevations(session, ids, null, 'imperial'));
+    check('clearing it goes back to the default', cleared.ok && elevationOverrides(session).length === 0);
+    const none = setElevations(session, [987654], 2 * F, 'imperial');
+    check('an id that is not placed gear is refused', !none.ok);
   }
 
  } finally {

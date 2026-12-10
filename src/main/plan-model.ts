@@ -2051,6 +2051,49 @@ export function setInstanceElevation(
   };
 }
 
+/**
+ * Heights the user set by hand (the companion overrides), by item id. The 3D
+ * view lifts these items to the height; items without one keep standing on
+ * the floor or on the deck under them.
+ */
+export function elevationOverrides(session: Session): Array<{ id: number; elevation: number }> {
+  const overrides = state.companion?.overrides ?? [];
+  if (!overrides.length) return [];
+  const byKey = new Map<string, number>();
+  for (const o of overrides) if (o.elevation != null && o.elevation >= 0) byKey.set(o.key, o.elevation);
+  if (!byKey.size) return [];
+  const out: Array<{ id: number; elevation: number }> = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const elevation = byKey.get(item.key);
+    if (elevation != null) out.push({ id: item.nodeId, elevation });
+  }
+  return out;
+}
+
+/**
+ * Sets one height (above floor) on several placed items at once, so a lift in
+ * the 3D view is one undo step however many items are selected. `null`
+ * clears the hand-set height.
+ */
+export function setElevations(
+  session: Session,
+  ids: number[],
+  elevation: number | null,
+  units: UnitSystem,
+): ModelEdit {
+  const wanted = new Set(ids);
+  const keys = placedItems(session.loaded.document)
+    .filter((item) => wanted.has(item.nodeId))
+    .map((item) => item.key);
+  if (!keys.length) return { ok: false, reason: 'nothing selected can take a height' };
+  let last: ModelEdit = { ok: true };
+  for (const key of keys) {
+    last = setInstanceElevation(session, key, elevation, units);
+    if (!last.ok) return last;
+  }
+  return keys.length === 1 ? last : { ok: true, note: `${last.note ?? 'Height set'} · ${keys.length} items` };
+}
+
 /** Selection helper — elevation for the inspector. */
 export function selectionElevation(
   session: Session,

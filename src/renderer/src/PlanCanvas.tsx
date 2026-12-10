@@ -134,6 +134,8 @@ interface Props {
   fitToken: number;
   /** Zoom by `factor` each time `n` changes (deck Zoom In / Zoom Out buttons). */
   zoomRequest?: { factor: number; n: number };
+  /** Centre the view on a point, zoomed so `span` (plan units) fills about a third of it, each time `n` changes. */
+  focusRequest?: { x: number; y: number; span: number; n: number };
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
   /**
@@ -176,6 +178,8 @@ interface Props {
   showStackPeek?: boolean;
   /** Surface armed for “Place next on this” — drawn as a warm target. */
   placeOnParentId?: number | null;
+  /** Items with an overload or a clash (status bar warnings): drawn with a red outline. */
+  warningIds?: number[];
   placeOnLabel?: string | null;
   /** Linked stack set for the current selection (parent + children). */
   stackSet?: Array<{ id: number; name: string; elevation: number; kind: string }> | null;
@@ -185,6 +189,8 @@ interface Props {
    * walls that follow the drag, so walls that met at a corner stay joined.
    */
   onMoveSelection: (dx: number, dy: number, joined?: JoinedEnd[]) => void;
+  /** Items that move with the selection (chairs around a selected table), shown moving live. */
+  followIds?: number[];
   /**
    * A selection drag was let go outside this window. The caller can hand the
    * items to whichever plan window is under that screen point.
@@ -447,6 +453,7 @@ export function PlanCanvas({
   sightlineMarkers = [],
   fitToken,
   zoomRequest,
+  focusRequest,
   selection,
   focusIds = null,
   onSelect,
@@ -457,9 +464,11 @@ export function PlanCanvas({
   onStackCycle,
   showStackPeek = true,
   placeOnParentId = null,
+  warningIds,
   placeOnLabel = null,
   stackSet = null,
   onMoveSelection,
+  followIds,
   onDragOutOfWindow,
   clientToPlanRef,
   transformTarget = null,
@@ -808,6 +817,7 @@ export function PlanCanvas({
   );
 
   const selectionSet = useMemo(() => new Set(selection), [selection]);
+  const followSet = useMemo(() => new Set(followIds ?? []), [followIds]);
   const focusSet = useMemo(
     () => (focusIds == null ? null : new Set(focusIds)),
     [focusIds],
@@ -1227,6 +1237,27 @@ export function PlanCanvas({
 
   const zoomByRef = useRef(zoomBy);
   zoomByRef.current = zoomBy;
+  // "Needs a look": jump to one problem on the plan.
+  const focusSeen = useRef(focusRequest?.n ?? 0);
+  useEffect(() => {
+    if (!focusRequest || focusRequest.n === focusSeen.current) return;
+    focusSeen.current = focusRequest.n;
+    const el = wrapRef.current;
+    const width = el ? el.clientWidth : size.width;
+    const height = el ? el.clientHeight : size.height;
+    if (width < 10 || height < 10) return;
+    const gutter = targetRotationRef.current ? 0 : RULER;
+    const span = Math.max(focusRequest.span, 120);
+    const scale = Math.min(4, Math.max(0.0015, Math.min(width - gutter, height - gutter) / (span * 3)));
+    const next = {
+      scale,
+      offsetX: (width + gutter) / 2 - focusRequest.x * scale,
+      offsetY: (height + gutter) / 2 + focusRequest.y * scale,
+    };
+    viewRef.current = next;
+    setView(next);
+  }, [focusRequest, size.width, size.height]);
+
   const zoomSeen = useRef(zoomRequest?.n ?? 0);
   useEffect(() => {
     if (!zoomRequest || zoomRequest.n === zoomSeen.current) return;
@@ -1353,9 +1384,10 @@ export function PlanCanvas({
         : item.primitive;
       if (!visibleLayers.has(p.discipline)) continue;
       const isSelected = selectionSet.has(p.selectId);
+      const isFollowing = !!nudge && followSet.has(p.selectId);
       const isIsolatedOut = focusSet != null && !focusSet.has(p.selectId);
-      const ox = isSelected && nudge ? nudge.dx : 0;
-      const oy = isSelected && nudge ? nudge.dy : 0;
+      const ox = (isSelected || isFollowing) && nudge ? nudge.dx : 0;
+      const oy = (isSelected || isFollowing) && nudge ? nudge.dy : 0;
       if (
         !stretch &&
         (item.maxX + ox < viewport.minX - viewportPad ||
@@ -1517,6 +1549,9 @@ export function PlanCanvas({
       }
       ctx.restore();
     }
+
+    // Overloads and clashes: a red outline, so problems show without the list.
+    if (warningIds?.length) drawWarningFrames(ctx, objectBounds, warningIds, view);
 
     // One editable object in select mode gets the real transform frame; every
     // other case keeps the plain highlight.
@@ -1835,6 +1870,7 @@ export function PlanCanvas({
     units,
     selection,
     selectionSet,
+    followSet,
     focusSet,
     hover,
     nudge,
@@ -1860,6 +1896,7 @@ export function PlanCanvas({
     wallDragPreview,
     placeOnParentId,
     placeOnLabel,
+    warningIds,
     stackSet,
     showStackPeek,
     handlesLive,
@@ -4037,6 +4074,30 @@ function drawTransformFrame(
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillText(label, chipX + 7, chipY + chipH / 2);
+  }
+  ctx.restore();
+}
+
+/** Red dashed outlines round items the plan warns about. */
+function drawWarningFrames(
+  ctx: CanvasRenderingContext2D,
+  bounds: Map<number, { minX: number; minY: number; maxX: number; maxY: number }>,
+  ids: number[],
+  view: View,
+): void {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 59, 48, 0.95)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  for (const id of ids) {
+    const b = bounds.get(id);
+    if (!b) continue;
+    const pad = 4;
+    const x0 = b.minX * view.scale + view.offsetX - pad;
+    const x1 = b.maxX * view.scale + view.offsetX + pad;
+    const y0 = screenY(view, b.maxY) - pad;
+    const y1 = screenY(view, b.minY) + pad;
+    ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(x1 - x0), Math.round(y1 - y0));
   }
   ctx.restore();
 }

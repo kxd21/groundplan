@@ -258,10 +258,10 @@ record(
 );
 record(
   'readiness:screens already drawn are recognised',
-  /On the drawing/i.test(r1?.facts?.['Screens / AV'] || ''),
+  /On the (drawing|plan)/i.test(r1?.facts?.['Screens / AV'] || ''),
   r1?.facts?.['Screens / AV'],
 );
-if (!/On the drawing/i.test(r1?.facts?.['Screens / AV'] || '')) {
+if (!/On the (drawing|plan)/i.test(r1?.facts?.['Screens / AV'] || '')) {
   note('high', 'Screens on the plan are reported missing', 'The brief asked for A/V, the kit placed projectors, and the check said none are drawn.', r1?.facts?.['Screens / AV']);
 }
 record(

@@ -201,7 +201,7 @@ export function ShowBriefCard({
 
       <div className="brief-summary">
         <strong>{named || 'This show has no name yet'}</strong>
-        <small>{summary || 'Describe the show once, and the plan gets checked against it.'}</small>
+        <small>{summary || 'Describe the show. The plan is checked against it.'}</small>
       </div>
 
       <div className="brief-groups">
@@ -417,7 +417,7 @@ export function ReviewCard({
       out.push({
         label: 'Stage',
         value: report.stage.found
-          ? (report.stage.sizeText ?? 'On the drawing')
+          ? (report.stage.sizeText ?? 'On the plan')
           : 'Not drawn',
         ok: report.stage.found && !undersized,
       });
@@ -425,7 +425,7 @@ export function ReviewCard({
     if (report.screens.required != null) {
       out.push({
         label: 'Screens / AV',
-        value: report.screens.found ? 'On the drawing' : 'Not drawn',
+        value: report.screens.found ? 'On the plan' : 'Not drawn',
         ok: report.screens.found,
       });
     }

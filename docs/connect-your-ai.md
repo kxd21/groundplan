@@ -12,7 +12,9 @@ with every tool listed, is in [AI quick start](ai-quick-start.md).
 
 1. Open VenueDraft and go to **Settings → App → AI assistants**.
 2. Press **Connect** next to your AI app: **Claude Desktop**, **ChatGPT
-   desktop / Codex**, **Cursor** or **Windsurf**. VenueDraft turns the
+   desktop / Codex**, **Cursor**, **Windsurf**, **Gemini CLI**, **Grok CLI**,
+   **GitHub Copilot CLI** or **LM Studio** (free models that run on your own
+   computer). VenueDraft turns the
    assistant switch on and adds itself to that app's tool settings. Nothing
    else in that file changes, and the file as it was is kept beside it as
    `…before-groundplan`.
@@ -33,14 +35,14 @@ setup itself; any other walks you through it.
 
 - **Claude Code:** press **Copy Claude Code command** and run it in a
   terminal. It looks like
-  `claude mcp add --scope user groundplan -- /Applications/VenueDraft.app/Contents/MacOS/VenueDraft --mcp`.
+  `claude mcp add --scope user venuedraft -- /Applications/VenueDraft.app/Contents/MacOS/VenueDraft --mcp`.
 - **By hand:** **Copy configuration** gives the JSON block for apps that keep
   an `mcpServers` list:
 
 ```json
 {
   "mcpServers": {
-    "groundplan": {
+    "venuedraft": {
       "command": "/Applications/VenueDraft.app/Contents/MacOS/VenueDraft",
       "args": ["--mcp"]
     }
@@ -51,7 +53,7 @@ setup itself; any other walks you through it.
 ChatGPT desktop and Codex use `~/.codex/config.toml` instead:
 
 ```toml
-[mcp_servers.groundplan]
+[mcp_servers.venuedraft]
 command = "/Applications/VenueDraft.app/Contents/MacOS/VenueDraft"
 args = ["--mcp"]
 ```
@@ -66,9 +68,26 @@ are running.
 | ChatGPT desktop / Codex | `~/.codex/config.toml` |
 | Cursor | `~/.cursor/mcp.json` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| Gemini CLI | `~/.gemini/settings.json` (`mcpServers`) |
+| Grok CLI | `~/.grok/config.toml` (same table as Codex) |
+| GitHub Copilot CLI | `~/.copilot/mcp-config.json` (add `"type": "local"` and `"tools": ["*"]`) |
+| LM Studio | `~/.lmstudio/mcp.json` (`mcpServers`) |
 
-ChatGPT in a web browser cannot reach programs on your computer, so use the
-desktop app.
+## Assistants that can't connect
+
+VenueDraft's tools run on your computer. An assistant that only lives in the
+cloud cannot start a program on your computer, so it cannot draw:
+
+| You use | Do this instead |
+| --- | --- |
+| ChatGPT on the web or phone | The ChatGPT desktop app |
+| Gemini app or gemini.google.com | Gemini CLI in a terminal |
+| Grok on the web, X or phone | The Grok CLI in a terminal |
+| Meta AI / Muse | Muse only reaches public web servers. Use another assistant listed above |
+| Copilot on the web or in Windows | GitHub Copilot CLI in a terminal |
+| Claude on the web or phone | Claude Desktop or Claude Code |
+
+Settings → AI assistants shows the same list.
 
 ## What to ask
 
@@ -77,7 +96,10 @@ up in the window as it happens, and every change is on VenueDraft's own Undo.
 
 - "Start a new plan called Grand Ballroom, 132 by 69 feet."
 - "Put double doors on the back wall at 40 and 92 feet, and one on the left wall."
-- "Draw air walls across the room at 44 and 88 feet and label them."
+- "Put a 40 foot airwall across the room at 44 feet and label both halves."
+- "Hang the projector 14 feet up and show me the side view."
+- "Show me the room in 3D from the back of the house."
+- "Save a version called Before changes, then switch to metric."
 - "Build a 24 by 12 foot stage, 24 inches high, against the front wall."
 - "Seat 200 at 72 inch rounds of 10, banquet style."
 - "Show me the plan" (it takes a picture of the drawing to check its work).
@@ -105,7 +127,7 @@ does, is in [AI quick start](ai-quick-start.md).
 - VenueDraft listens on this computer only (`127.0.0.1`), with a random key
   that changes every launch. The key is kept in VenueDraft's settings folder,
   readable by your user account only. Web pages cannot connect.
-- **Connect** writes one `groundplan` entry into that app's settings file and
+- **Connect** writes one `venuedraft` entry into that app's settings file and
   nothing else; it never sends anything anywhere.
 - The assistant can only do what the window's own buttons do. Opening a plan
   or starting a new one still asks before throwing away unsaved work.

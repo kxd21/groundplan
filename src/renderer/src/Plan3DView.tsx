@@ -14,25 +14,32 @@
  *
  * Drag to orbit, right-drag or two-finger drag to pan, scroll to zoom,
  * double-click to fit, click to select.
+ *
+ * Edit (E) turns on editing in 3D (plan3d-edit.ts): drag items across the
+ * floor with the plan's snapping, turn them with the ring, lift them with the
+ * arrow. Every change is the same undoable edit the 2D plan makes.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { attachNav, orbitBy, presetDirection, zoomAt, type ViewPreset } from './plan3d-nav.js';
+import { PLAN_3D_CAMERA_EVENT } from './plan-view.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 import type { Scene } from '../../format/scene.js';
-import { UNITS_PER_INCH } from '../../format/units.js';
+import { formatLength, parseLength, UNITS_PER_INCH, type UnitSystem } from '../../format/units.js';
 import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
-import type { UnitSystem } from '../../format/units.js';
 import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
 import { SeatViewHud } from './SeatViewHud.js';
 import { MAX_SAVED_VIEWS, newViewId, nextViewName, type SavedView } from '../../format/saved-views.js';
 import { seatControl } from './seat-control.js';
+import { attachPlanEdit, toggleKey, type Hanger, type PlanEdit } from './plan3d-edit.js';
+import { snapPlanPoint } from './snap.js';
+import './plan3d-edit.css';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -48,8 +55,73 @@ interface Props {
   onSelect: (ids: number[]) => void;
   /** Hidden layers' items are left out. */
   hiddenIds?: ReadonlySet<number>;
-  /** Units for distance labels. */
+  /** Items with an overload or a clash: drawn with a red box. */
+  warningIds?: number[];
+  /** Editing in 3D: absent or false keeps the view look-only. */
+  editable?: boolean;
   units?: UnitSystem;
+  snapStep?: number;
+  objectSnap?: boolean;
+  /** Hand-set heights above floor by item id, plan units. */
+  elevations?: ReadonlyMap<number, number>;
+  onMove?: (dx: number, dy: number) => Promise<unknown>;
+  onRotate?: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
+  onLift?: (ids: number[], elevation: number | null) => Promise<unknown>;
+  onDuplicate?: () => void;
+  /** Option/Alt-drag: place a copy of the selection (and its chairs) this far away, plan units. */
+  onCopy?: (dx: number, dy: number) => Promise<unknown> | void;
+  onDelete?: () => void;
+  /** Gear or inventory dragged in from the library lands where it is dropped on the floor. */
+  onDropGear?: (description: string, x: number, y: number) => void;
+  onDropItem?: (id: string, x: number, y: number) => void;
+  /** The single selected item's own frame, for the size handles (plan units, width-axis angle in degrees). */
+  frame?: { id: number; x: number; y: number; width: number; height: number; angle: number } | null;
+  onResize?: (id: number, width: number, height: number) => Promise<unknown>;
+  /** Items that move with the selection (chairs around a selected table). */
+  followIds?: number[];
+  /** Right-click over the view: the plan's menu for what is under the pointer. */
+  onContextMenu?: (info: {
+    clientX: number;
+    clientY: number;
+    planX: number;
+    planY: number;
+    nodeId: number | null;
+    stack: Array<{ id: number; name: string }>;
+  }) => void;
+}
+
+const EDIT_KEY = 'venuedraft.3d.edit';
+
+/**
+ * What is being dragged from a library list. Browsers hide drag data until
+ * the drop, so the name is read once when the drag starts (after the list
+ * has set it) and kept here for the 3D drop preview.
+ */
+let dragging: string | null = null;
+if (typeof document !== 'undefined') {
+  document.addEventListener('dragstart', (e) => {
+    const t = e.dataTransfer;
+    if (!t) return;
+    const gear = t.getData('application/x-groundplan-gear');
+    const label = t.getData('application/x-groundplan-label');
+    dragging = gear || label || (t.types.includes('application/x-groundplan-item') ? t.getData('text/plain') : '') || null;
+  });
+  document.addEventListener('dragend', () => {
+    dragging = null;
+  });
+}
+
+/** Footprint from a name like `Stage 8' x 4'` or `Round 60"`, metres; 3′ square when it says nothing. */
+function footprintFromName(name: string): { w: number; d: number } {
+  const value = (n: string, unit: string) => Number(n) * (unit === '"' ? IN : FT);
+  const pair = name.match(/(\d+(?:\.\d+)?)\s*(['"])\s*[xX×]\s*(\d+(?:\.\d+)?)\s*(['"])/);
+  if (pair) return { w: value(pair[1]!, pair[2]!), d: value(pair[3]!, pair[4]!) };
+  const one = name.match(/(\d+(?:\.\d+)?)\s*(['"])/);
+  if (one && /round|cocktail|high ?top|circle/i.test(name)) {
+    const size = value(one[1]!, one[2]!);
+    return { w: size, d: size };
+  }
+  return { w: 3 * FT, d: 3 * FT };
 }
 
 interface Built {
@@ -61,6 +133,11 @@ interface Built {
   /** Direction (x, z) the camera looks from: the audience side, towards the stage. */
   viewFrom: THREE.Vector2;
   footprints: Map<number, THREE.Box3>;
+  hangers: Hanger[];
+  fixtures: Set<number>;
+  names: Map<number, string>;
+  noClash: Set<number>;
+  exits: Array<{ id: number; x: number; y: number; facing: number; w: number; d: number }>;
   dispose: () => void;
 }
 
@@ -412,6 +489,32 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
       dressed.add(tree.id);
     }
   }
+  // What a light dragged in Edit mode can hang on, using the same heights as above.
+  const hangers: Hanger[] = [
+    ...trusses.map((t): Hanger => {
+      const long = t.w >= t.d;
+      const a = long ? t.facing + Math.PI / 2 : t.facing;
+      return {
+        kind: 'truss',
+        x: t.x,
+        y: t.y,
+        ux: Math.cos(a),
+        uy: Math.sin(a),
+        half: (long ? t.w : t.d) / 2,
+        bar: trim - trussSize(t.name, t.w * M, t.d * M) + (onLift.get(t.id) ?? 0),
+        under: true,
+      };
+    }),
+    ...trees.map((t): Hanger => ({ kind: 'tree', x: t.x, y: t.y, ux: 1, uy: 0, half: 0, bar: 8.5 * FT, under: false })),
+  ];
+  const fixtures = new Set(visible.filter((it) => FIXTURE.has(it.kind)).map((it) => it.id));
+  const names = new Map(visible.map((it) => [it.id, it.name] as const));
+  const noClash = new Set(visible.filter((it) => it.kind === 'door' || it.kind === 'drape' || it.kind === 'drape-upright').map((it) => it.id));
+  // Keep 3 ft clear all round a door and its swing, so exit paths stay open.
+  const clear = 2 * 36 * UNITS_PER_INCH;
+  const exits = visible
+    .filter((it) => it.kind === 'door')
+    .map((it) => ({ id: it.id, x: it.x, y: it.y, facing: it.facing, w: it.w + clear, d: it.d + clear }));
   const mountOf = (it: Item3D): Mount => (hung.has(it.id) ? 'h' : onLift.has(it.id) || dressed.has(it.id) || flown.has(it.id) || armed.has(it.id) ? 'm' : '');
   const deckUnder = (it: Item3D): number => {
     const hangs = hung.get(it.id);
@@ -560,6 +663,11 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     pick,
     bounds,
     footprints,
+    hangers,
+    fixtures,
+    names,
+    noClash,
+    exits,
     dispose: () => {
       for (const d of disposables) d.dispose();
     },
@@ -593,7 +701,74 @@ function addLights(scene: THREE.Scene, bounds: THREE.Box3): void {
   scene.add(hemi, sun, sun.target, fill);
 }
 
-export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds, units = 'imperial' }: Props) {
+export function Plan3DView(props: Props) {
+  const { scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds, warningIds } = props;
+  const warningBoxes = useRef<THREE.Box3Helper[]>([]);
+  const units = props.units ?? 'imperial';
+  const canEdit = !!props.editable && !!props.onMove;
+  const [editOn, setEditOn] = useState(() => {
+    try {
+      return localStorage.getItem(EDIT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const editing = canEdit && editOn;
+  const [readout, setReadout] = useState<{ text?: string; elevation?: number } | null>(null);
+  const [heightDraft, setHeightDraft] = useState('');
+  const [previewTick, setPreviewTick] = useState(0);
+  // Read live by the edit layer's handlers, which outlive any one render.
+  const live = useRef({ props, editing, units });
+  live.current = { props, editing, units };
+  const lifts = useRef<Map<number, number>>(new Map(props.elevations ?? []));
+  const editRef = useRef<PlanEdit | null>(null);
+  /** See-through model that follows the pointer while gear is dragged in. */
+  const ghostRef = useRef<{ name: string; group: THREE.Group; dispose: () => void } | null>(null);
+  const dropGhost = (name: string | null, at: THREE.Vector3 | null) => {
+    const st = stateRef.current;
+    const built = st?.built;
+    let ghost = ghostRef.current;
+    if (ghost && (ghost.name !== name || !built || ghost.group.parent !== built.scene)) {
+      ghost.group.removeFromParent();
+      ghost.dispose();
+      ghost = ghostRef.current = null;
+    }
+    if (!name || !at || !built || !st) {
+      st?.request();
+      return;
+    }
+    if (!ghost) {
+      const { w, d } = footprintFromName(name);
+      const kit = new Kit();
+      const group = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({ color: '#0a84ff', transparent: true, opacity: 0.35, depthWrite: false });
+      const geos: THREE.BufferGeometry[] = [];
+      if (buildGear(kit, { name, w, d, trim: 16 * FT, ceiling: 20 * FT }) && kit.parts.length) {
+        for (const piece of kit.build().pieces) {
+          geos.push(piece.geometry);
+          group.add(new THREE.Mesh(piece.geometry, mat));
+        }
+      } else {
+        const box = new THREE.BoxGeometry(w, heightFromName(name) ?? 3 * FT, d);
+        box.translate(0, (heightFromName(name) ?? 3 * FT) / 2, 0);
+        geos.push(box);
+        group.add(new THREE.Mesh(box, mat));
+      }
+      group.renderOrder = 20;
+      built.scene.add(group);
+      ghost = ghostRef.current = {
+        name,
+        group,
+        dispose: () => {
+          for (const g of geos) g.dispose();
+          mat.dispose();
+        },
+      };
+    }
+    ghost.group.position.set(at.x, 0, at.z);
+    ghost.group.updateMatrixWorld(true);
+    st.request();
+  };
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [wallMode, setWallMode] = useState<WallMode>('auto');
@@ -759,6 +934,46 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       return hit ? new THREE.Vector3(hit.point.x, Math.min(hit.point.y, camera.position.y - 0.3), hit.point.z) : null;
     };
     const detachNav = attachNav(canvas, { camera, controls, request, moving, pick: pickAt }, () => stateRef.current?.fit());
+    const edit = attachPlanEdit(
+      {
+        canvas,
+        camera,
+        controls,
+        renderer,
+        request,
+        built: () => stateRef.current?.built ?? null,
+        // Seat view has the pointer while you pick a seat, sit, or measure.
+        busy: () => !!stateRef.current?.seat && (stateRef.current.seat.active || stateRef.current.seat.measuring),
+      },
+      {
+        M,
+        enabled: () => live.current.editing,
+        selection: () => live.current.props.selectedIds,
+        follow: () => live.current.props.followIds ?? [],
+        frame: () => live.current.props.frame ?? null,
+        resize: async (id, width, height) => live.current.props.onResize?.(id, width, height),
+        select: (ids) => live.current.props.onSelect(ids),
+        move: async (dx, dy) => live.current.props.onMove?.(dx, dy),
+        copy: async (dx, dy) => live.current.props.onCopy?.(dx, dy),
+        rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
+        lift: async (ids, elevation) => {
+          // Stand them at the new height straight away, so the rebuilt room
+          // does not drop them to the floor while the height is read back.
+          for (const id of ids) {
+            if (elevation == null) lifts.current.delete(id);
+            else lifts.current.set(id, elevation);
+          }
+          return live.current.props.onLift?.(ids, elevation);
+        },
+        snap: () => ({ step: live.current.props.snapStep ?? UNITS_PER_INCH, units: live.current.units, objectSnap: live.current.props.objectSnap ?? true }),
+        readout: setReadout,
+        contextMenu: (info) => live.current.props.onContextMenu?.(info),
+      },
+      wrap,
+    );
+    editRef.current = edit;
+    const onPreview = () => setPreviewTick((t) => t + 1);
+    wrap.addEventListener('plan3d-preview', onPreview);
 
     const resize = () => {
       const w = Math.max(1, wrap.clientWidth);
@@ -814,6 +1029,9 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     resize();
     return () => {
       ro.disconnect();
+      wrap.removeEventListener('plan3d-preview', onPreview);
+      edit.detach();
+      editRef.current = null;
       detachNav();
       seat.dispose();
       if (frame) cancelAnimationFrame(frame);
@@ -823,6 +1041,26 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       renderer.dispose();
       stateRef.current = null;
     };
+  }, []);
+
+  // The user's AI assistant aims the camera (set_view camera / turnDeg / zoom / walls3d).
+  useEffect(() => {
+    const onCamera = (event: Event) => {
+      const detail = ((event as CustomEvent).detail ?? {}) as Record<string, unknown>;
+      if (detail.walls3d === 'auto' || detail.walls3d === 'up' || detail.walls3d === 'low') setWallMode(detail.walls3d);
+      const st = stateRef.current;
+      if (!st) return;
+      if (detail.camera === 'fit') st.fit();
+      else if (detail.camera === 'front' || detail.camera === 'top' || detail.camera === 'left' || detail.camera === 'right') {
+        st.view(detail.camera);
+      }
+      const turn = Number(detail.turnDeg);
+      if (Number.isFinite(turn) && turn) st.nudge((turn * Math.PI) / 180, 0);
+      const zoom = Number(detail.zoom);
+      if (Number.isFinite(zoom) && zoom > 0 && zoom !== 1) st.nudge(0, 1 / zoom);
+    };
+    window.addEventListener(PLAN_3D_CAMERA_EVENT, onCamera);
+    return () => window.removeEventListener(PLAN_3D_CAMERA_EVENT, onCamera);
   }, []);
 
   // Build the scene whenever the plan changes.
@@ -848,6 +1086,8 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     st.room = room;
     st.selection = [];
     st.seat.rebuilt();
+    editRef.current?.rebuilt(planScene);
+    editRef.current?.setLifts(lifts.current);
     if (firstBuild.current) {
       firstBuild.current = false;
       st.fit();
@@ -855,7 +1095,37 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     st.request();
   }, [planScene, ceiling, paper, hiddenIds]);
 
+  const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
+  // Warnings: a red box round each item that is overloaded or runs into another.
+  useEffect(() => {
+    const st = stateRef.current;
+    for (const h of warningBoxes.current) {
+      h.removeFromParent();
+      h.geometry.dispose();
+      (h.material as THREE.Material).dispose();
+    }
+    warningBoxes.current = [];
+    if (!st?.built) return;
+    for (const id of warningIds ?? []) {
+      const box = st.built.footprints.get(id);
+      if (!box) continue;
+      const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.06), new THREE.Color('#ff3b30'));
+      (helper.material as THREE.LineBasicMaterial).depthTest = false;
+      helper.renderOrder = 9;
+      st.built.scene.add(helper);
+      helper.updateMatrixWorld(true);
+      warningBoxes.current.push(helper);
+    }
+    st.request();
+  }, [warningIds, planScene, ceiling, paper, hiddenIds]);
+  // Seated, the view is the guest's: the red warning boxes stay in the overview.
+  const seatedNow = seatState.mode === 'seated';
+  useEffect(() => {
+    for (const h of warningBoxes.current) h.visible = !seatedNow;
+    stateRef.current?.request();
+  }, [seatedNow, warningIds, planScene]);
+
   useEffect(() => {
     const st = stateRef.current;
     if (!st?.built) return;
@@ -867,7 +1137,7 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     st.selection = [];
     const accent = getComputedStyle(wrapRef.current ?? document.documentElement).getPropertyValue('--accent').trim() || '#0a84ff';
     for (const id of selectedIds) {
-      const box = st.built.footprints.get(id);
+      const box = editRef.current?.boxOf(id) ?? st.built.footprints.get(id);
       if (!box) continue;
       const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.03), new THREE.Color(accent));
       (helper.material as THREE.LineBasicMaterial).depthTest = false;
@@ -876,8 +1146,51 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       helper.updateMatrixWorld(true);
       st.selection.push(helper);
     }
+    editRef.current?.refresh();
     st.request();
-  }, [selectedIds, planScene, ceiling, paper, hiddenIds]);
+  }, [selectedIds, planScene, ceiling, paper, hiddenIds, editing, previewTick, props.elevations, frameKey]);
+
+  // Hand-set heights arrive after the plan; stand the items at them.
+  useEffect(() => {
+    lifts.current = new Map(props.elevations ?? []);
+    editRef.current?.setLifts(lifts.current);
+  }, [props.elevations]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(EDIT_KEY, editOn ? '1' : '0');
+    } catch {
+      // Private storage off: the mode just does not stick.
+    }
+    editRef.current?.refresh();
+  }, [editOn]);
+
+  // The height field shows the first selected item's height.
+  const selectionKey = selectedIds.join(',');
+  const currentHeight = useMemo(() => {
+    const id = selectedIds[0];
+    if (id == null || !editing) return null;
+    const lifted = props.elevations?.get(id);
+    if (lifted != null) return lifted;
+    return (editRef.current?.baseOf(id) ?? 0) / M;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey, editing, props.elevations, planScene]);
+  useEffect(() => {
+    setHeightDraft(currentHeight == null ? '' : currentHeight > 0.5 ? formatLength(currentHeight, units) : '0');
+  }, [currentHeight, units]);
+
+  const commitHeight = () => {
+    if (!selectedIds.length || !props.onLift) return;
+    const text = heightDraft.trim();
+    const parsed = text === '' || text === '0' ? 0 : parseLength(text, units);
+    if (parsed == null || parsed < 0) {
+      setHeightDraft(currentHeight == null ? '' : formatLength(currentHeight, units));
+      return;
+    }
+    if (currentHeight != null && Math.abs(parsed - currentHeight) < 0.5) return;
+    for (const id of selectedIds) lifts.current.set(id, parsed);
+    void props.onLift(selectedIds, parsed);
+  };
 
   useEffect(() => {
     stateRef.current?.request();
@@ -995,10 +1308,19 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       <canvas
         ref={canvasRef}
         tabIndex={0}
-        aria-label="3D view. Two-finger scroll pans, pinch zooms, Shift or Option scroll turns. Arrow keys pan, Shift+arrows turn, plus and minus zoom, 0 fits."
+        aria-label={`3D view. Two-finger scroll pans, pinch zooms, Shift or Option scroll turns. Arrow keys pan, Shift+arrows turn, plus and minus zoom, 0 fits.${canEdit ? ' E turns editing on or off.' : ''}`}
         onPointerDown={(e) => {
           (e.target as HTMLCanvasElement).focus({ preventScroll: true });
           down.current = { x: e.clientX, y: e.clientY };
+        }}
+        onKeyDown={(e) => {
+          if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+          // E belongs to Edit here, not to the plan's Ellipse tool.
+          if (e.key.toLowerCase() === 'e' && canEdit) {
+            e.preventDefault();
+            e.stopPropagation();
+            setEditOn((on) => !on);
+          }
         }}
         onPointerUp={(e) => {
           const start = down.current;
@@ -1019,15 +1341,113 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
             onSelect([]);
             return;
           }
-          if (e.shiftKey || e.metaKey) {
+          if (e.shiftKey || toggleKey(e)) {
             onSelect(selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id]);
           } else onSelect([id]);
         }}
         onDoubleClick={() => stateRef.current?.fit()}
+        onDragOver={(e) => {
+          const types = e.dataTransfer.types;
+          const ok =
+            (!!props.onDropGear && types.includes('application/x-groundplan-gear')) ||
+            (!!props.onDropItem && types.includes('application/x-groundplan-item'));
+          if (!ok || !props.editable) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          const st = stateRef.current;
+          if (!st || !dragging) return;
+          const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
+          const ray = new THREE.Raycaster();
+          ray.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), st.camera);
+          const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+          if (at) {
+            const p = snapPlanPoint({ x: at.x / M, y: at.z / M }, props.snapStep ?? UNITS_PER_INCH, units, { shift: e.shiftKey, alt: e.altKey });
+            at.set(p.x * M, 0, p.y * M);
+          }
+          dropGhost(dragging, at);
+        }}
+        onDragLeave={() => dropGhost(null, null)}
+        onDrop={(e) => {
+          dropGhost(null, null);
+          const st = stateRef.current;
+          const id = e.dataTransfer.getData('application/x-groundplan-item');
+          const description = e.dataTransfer.getData('application/x-groundplan-gear');
+          if (!st || !props.editable || ((!id || !props.onDropItem) && (!description || !props.onDropGear))) return;
+          e.preventDefault();
+          // Where the pointer meets the floor.
+          const rect = (e.target as HTMLCanvasElement).getBoundingClientRect();
+          const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          const ray = new THREE.Raycaster();
+          ray.setFromCamera(ndc, st.camera);
+          const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+          if (!at) return;
+          const p = snapPlanPoint({ x: at.x / M, y: at.z / M }, props.snapStep ?? UNITS_PER_INCH, units, { shift: e.shiftKey, alt: e.altKey });
+          if (description && props.onDropGear) props.onDropGear(description, p.x, p.y);
+          else if (id && props.onDropItem) props.onDropItem(id, p.x, p.y);
+        }}
       />
       {failed ? (
         <div className="plan-3d-note" role="alert">
           3D needs WebGL, which is not available here ({failed}).
+        </div>
+      ) : null}
+      {canEdit && !failed ? (
+        <div className={`plan-3d-hud plan-3d-edit${editing ? ' is-on' : ''}`} role="toolbar" aria-label="Edit in 3D">
+          <button
+            type="button"
+            className={editing ? 'active' : ''}
+            aria-pressed={editing}
+            title={editing ? 'Stop editing: clicks only select (E)' : 'Edit in 3D: click an item, then drag it to move, turn it with the ring, lift it with the arrow (E)'}
+            onClick={() => setEditOn((on) => !on)}
+          >
+            Edit
+          </button>
+          {readout ? (
+            <span className="plan-3d-readout" aria-live="polite">
+              {readout.elevation != null ? `Height ${readout.elevation > 0.5 ? formatLength(readout.elevation, units) : '0 (floor)'}` : readout.text}
+            </span>
+          ) : editing && !selectedIds.length ? (
+            <span className="plan-3d-hint">Click an item, then drag it</span>
+          ) : editing ? (
+            <>
+              <span className="plan-3d-sep" aria-hidden="true" />
+              <button type="button" title="Turn 15° left · Shift-click for 90° · [ turns 90°" aria-label="Turn selection left" onClick={(e) => void props.onRotate?.(e.shiftKey ? -90 : -15)}>
+                ↺ 15°
+              </button>
+              <button type="button" title="Turn 15° right · Shift-click for 90° · ] turns 90°" aria-label="Turn selection right" onClick={(e) => void props.onRotate?.(e.shiftKey ? 90 : 15)}>
+                ↻ 15°
+              </button>
+              <span className="plan-3d-sep" aria-hidden="true" />
+              <label className="plan-3d-height" title="Height of the underside above the floor. Empty or 0 puts it on the floor.">
+                <span>Height</span>
+                <input
+                  value={heightDraft}
+                  aria-label="Height above floor"
+                  onChange={(e) => setHeightDraft(e.target.value)}
+                  onBlur={commitHeight}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') {
+                      commitHeight();
+                      (e.target as HTMLInputElement).blur();
+                    } else if (e.key === 'Escape') {
+                      setHeightDraft(currentHeight == null ? '' : formatLength(currentHeight, units));
+                      (e.target as HTMLInputElement).blur();
+                    }
+                  }}
+                />
+              </label>
+              <span className="plan-3d-sep" aria-hidden="true" />
+              <button type="button" title="Duplicate (⌘D / Ctrl+D)" onClick={() => props.onDuplicate?.()}>
+                Duplicate
+              </button>
+              <button type="button" className="plan-3d-delete" title="Delete (Delete key)" aria-label="Delete selection" onClick={() => props.onDelete?.()}>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2.5 4h11M6.5 4V2.5h3V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5" />
+                </svg>
+              </button>
+            </>
+          ) : null}
         </div>
       ) : null}
       <div className="plan-3d-hud" role="radiogroup" aria-label="Walls in 3D">

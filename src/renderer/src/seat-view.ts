@@ -27,7 +27,7 @@
  *   G          Seat ratings: every chair turns green, amber or red by its view
  *              of the screens (distance, angle, anything in the way); see
  *              seat-ratings.ts. "Show worst seat" sits in the worst one.
- *   F          Present: the 3D view fills the screen, with larger labels.
+ *   Full screen  the 3D view fills the screen, with larger labels (F is the app's Present).
  *   ?          the keys, on screen.
  *
  * The 3D view keeps its renderer and scene; this only takes over the camera
@@ -401,6 +401,11 @@ export class SeatView {
   /** True when seat view owns the pointer (picking a seat or seated). */
   get active(): boolean {
     return this.state.mode !== 'off';
+  }
+
+  /** True while Measure has the clicks (the 3D editor must not drag then). */
+  get measuring(): boolean {
+    return this.state.measuring;
   }
 
   get seated(): boolean {
@@ -1394,10 +1399,7 @@ export class SeatView {
         case 'D':
           this.setDistances(!st.distances);
           break;
-        case 'f':
-        case 'F':
-          this.togglePresent();
-          break;
+        // F is the app's Present (panels hidden); the bar's Full screen button fills the screen.
         case 'g':
         case 'G':
           this.setRatings(!st.ratings);

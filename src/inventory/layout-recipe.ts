@@ -230,7 +230,7 @@ export function validateLayoutRecipe(
       if (!block.table) {
         return {
           ok: false,
-          reason: `block ${i + 1}: ${kind} seating needs an exact table catalogue name`,
+          reason: `block ${i + 1}: ${kind} seating needs an exact table catalog name`,
         };
       }
       if (inventory) {

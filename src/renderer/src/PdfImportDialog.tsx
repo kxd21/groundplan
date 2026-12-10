@@ -355,8 +355,7 @@ export default function PdfImportDialog({ units, canReplaceRoom, initialFile, on
             <IconFile size={28} />
             <p className="pdf-import-empty-title">Drop a floor plan PDF here</p>
             <p className="pdf-import-empty-copy">
-              CAD exports and Room Viewer printouts are read line by line. Pictures of plans work too: you click the
-              room and type one measurement.
+              CAD and Room Viewer PDFs are read exactly. For a picture, click the room and enter one length.
             </p>
             <button type="button" className="btn-primary" onClick={() => inputRef.current?.click()}>
               Choose PDF…

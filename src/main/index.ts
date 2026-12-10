@@ -17,6 +17,7 @@ import {
   saveVersion,
 } from './version-store.js';
 import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell, Menu, type MenuItemConstructorOptions } from 'electron';
+import { autoUiScale, parseUiScaleMode, uiZoomFor, type UiScaleMode } from './ui-scale.js';
 import { join, dirname, basename, extname, isAbsolute } from 'node:path';
 import { readdir, readFile, stat, mkdir, unlink } from 'node:fs/promises';
 import { existsSync, readFileSync, writeFileSync, copyFileSync, statSync, renameSync, unlinkSync } from 'node:fs';
@@ -204,6 +205,7 @@ import {
   overlapCandidatesFromDocument,
   translateBox,
   worldAabb,
+  clearanceIssues,
   type PlaceMoveOverlapOptions,
 } from './overlap-check.js';
 import { Session, type SideStateHooks } from './session.js';
@@ -376,6 +378,8 @@ import {
   scaleCompanionBackground,
   selectionElevation,
   setInstanceElevation,
+  setElevations,
+  elevationOverrides,
   setPendingCeilingHeight,
   sightlineMarkers,
   updatePlanBackground,
@@ -432,7 +436,7 @@ import {
   type PlanWorkflowStatus,
 } from './plan-folders.js';
 import { agentBridgeStatus, startAgentBridge, stopAgentBridge, type AgentDispatch } from './agent-bridge.js';
-import { createAgentDispatcher } from './agent-tools.js';
+import { createAgentDispatcher, spatialItems } from './agent-tools.js';
 import { isAgentTool, type BridgeCallReply } from '../agent/protocol.js';
 import { runMcpStdio } from '../agent/mcp-stdio.js';
 import { installShapeCatalog } from './shape-libraries.js';
@@ -1113,6 +1117,54 @@ function expandLinkedIds(ids: number[]): number[] {
       if (out.has(partner)) continue;
       out.add(partner);
       queue.push(partner);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Chairs that belong to the tables among `ids`: linked chairs, else chairs
+ * set around the table that sit nearer to it than to any other table. Chairs
+ * already in `ids` are left as they are.
+ */
+function chairsOfTables(s: Session, ids: number[]): number[] {
+  const picked = new Set(ids);
+  const tables = [...s.index.byId.values()].filter((n) => isTableNode(n));
+  if (!tables.length) return [];
+  const centres = new Map<number, { x: number; y: number }>();
+  for (const t of tables) {
+    const c = nodeCentre(t);
+    if (c) centres.set(t.id, c);
+  }
+  const out = new Set<number>();
+  for (const id of ids) {
+    const table = s.index.byId.get(id);
+    if (!table || !isTableNode(table)) continue;
+    const linked = (objectLinks.get(id) ?? []).filter((c) => {
+      const n = s.index.byId.get(c);
+      return n != null && isChairNode(n);
+    });
+    const near = linked.length ? linked : nearbyChairIds(s.loaded.document, id);
+    for (const chairId of near) {
+      if (picked.has(chairId)) continue;
+      const chair = s.index.byId.get(chairId);
+      const at = chair ? nodeCentre(chair) : null;
+      if (!at) continue;
+      if (!linked.length) {
+        // Nearest table wins, so a tight banquet layout never takes a
+        // neighbour's chairs along.
+        let best = id;
+        let bestD = Infinity;
+        for (const [tid, c] of centres) {
+          const d = Math.hypot(c.x - at.x, c.y - at.y);
+          if (d < bestD) {
+            bestD = d;
+            best = tid;
+          }
+        }
+        if (best !== id) continue;
+      }
+      out.add(chairId);
     }
   }
   return [...out];
@@ -2282,6 +2334,10 @@ const RESULT_CHANNELS = new Set([
   'plan:set-elevation',
   'plan:selection-elevation',
   'plan:selection-elevations',
+  'plan:set-elevations',
+  'plan:elevation-overrides',
+  'plan:chairs-of-tables',
+  'plan:check-clearance',
   'plan:linked-set',
   'plan:sightline-markers',
   'plan:background-set',
@@ -2297,6 +2353,18 @@ const RESULT_CHANNELS = new Set([
  * path, checks and Undo as the user's click.
  */
 const ipcHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: unknown[]) => Promise<unknown>>();
+
+const uiScaleModes = new Map<number, UiScaleMode>();
+const uiScaleWatched = new Set<number>();
+
+function applyUiScale(win: BrowserWindow): { mode: UiScaleMode; zoom: number; auto: number } {
+  const mode = uiScaleModes.get(win.webContents.id) ?? 'auto';
+  const { width, height } = screen.getDisplayMatching(win.getBounds()).workAreaSize;
+  const content = win.getContentBounds();
+  const zoom = uiZoomFor(mode, width, height, content.width, content.height);
+  if (Math.abs(win.webContents.getZoomFactor() - zoom) > 0.001) win.webContents.setZoomFactor(zoom);
+  return { mode, zoom, auto: autoUiScale(width, height) };
+}
 
 function handle(
   channel: string,
@@ -2466,6 +2534,44 @@ const agentToolDispatch = createAgentDispatcher({
     if (!session) throw new Error('no plan is open');
     const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
     return scheduleToCsv(schedule, placementElevations(session));
+  },
+  gearState: () => gearState(),
+  allowFile: (path, extensions) => {
+    let target = String(path ?? '').trim();
+    if (target.startsWith('~/')) target = join(app.getPath('home'), target.slice(2));
+    if (!isAbsolute(target)) throw new Error('path must be a full path');
+    if (!extensions.includes(extname(target).toLowerCase())) throw new Error(`only ${extensions.join(', ')} files`);
+    if (!existsSync(target)) throw new Error('no file at that path');
+    return grantPath(target);
+  },
+  paperwork: async (kind, show) => {
+    if (!session) throw new Error('no plan is open');
+    const owned = inventory.items
+      .filter((item) => typeof item.quantityOwned === 'number')
+      .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
+    if (kind === 'hang-plot') {
+      const { hangPlotItems, hangPlotToCsv } = await import('../format/hang-plot.js');
+      const items = placedItems(session.loaded.document);
+      if (!hangPlotItems(items).length) {
+        throw new Error('nothing is flown yet; set heights on truss, lights or screens with set_elevation first');
+      }
+      return hangPlotToCsv(items);
+    }
+    if (kind === 'pull-sheet') {
+      const { buildPullSheet } = await import('../format/report.js');
+      return buildPullSheet(planAllocation(session, owned).lines);
+    }
+    return planReport(session, {
+      units: unitSystem(),
+      scale: settings?.print.scale ?? '1/8',
+      venue: show?.venue,
+      client: show?.client,
+      event: show?.event,
+      date: show?.date,
+      drawnBy: settings?.print.drawnBy || undefined,
+      revision: settings?.print.revision || undefined,
+      owned,
+    });
   },
   savePlanAs: async (path) => {
     if (!PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
@@ -4120,7 +4226,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
     if (interactive) {
       await dialog.showMessageBox({
         type: 'info',
-        message: 'Equipment catalog is up to date',
+        message: 'Gear catalog is up to date',
         detail: `Version ${check.status.installedVersion} · ${check.status.productCount} products.`,
         buttons: ['OK'],
       });
@@ -4136,7 +4242,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
     const size = `${(available.bytes / 1024 / 1024).toFixed(1)} MB`;
     const answer = await dialog.showMessageBox({
       type: available.urgent ? 'warning' : 'info',
-      message: `Equipment catalog ${available.version} is available`,
+      message: `Gear catalog ${available.version} is available`,
       detail:
         `${available.notes ? `${available.notes}\n\n` : ''}` +
         `You have ${check.status.installedVersion}. Download size: ${size} (${available.kind}).`,
@@ -4174,7 +4280,7 @@ async function runCatalogUpdate(interactive: boolean): Promise<void> {
   if (interactive || !silent) {
     await dialog.showMessageBox({
       type: 'info',
-      message: `Equipment catalog ${applied.version} installed`,
+      message: `Gear catalog ${applied.version} installed`,
       detail: `Added ${applied.added}, updated ${applied.updated}, deprecated ${applied.deprecated}.`,
       buttons: ['OK'],
     });
@@ -5963,7 +6069,10 @@ if (!MCP_MODE) app.whenReady().then(async () => {
         const childElev = selectionElevation(s, child);
         let note = 'Stacked: moves with parent';
         if (parentElev && childElev && parentElev.elevation >= 0) {
-          const elevResult = setInstanceElevation(s, childElev.key, parentElev.elevation, unitSystem());
+          // On top of the parent, not at its feet: a monitor on a table sits at the tabletop.
+          const parentItem = placedItems(s.loaded.document).find((item) => item.nodeId === parent);
+          const surface = parentItem && parentItem.top > parentElev.elevation ? parentItem.top : parentElev.elevation;
+          const elevResult = setInstanceElevation(s, childElev.key, surface, unitSystem());
           if (elevResult.ok && elevResult.note) note = `${elevResult.note} · stacked on parent`;
           elevated = elevResult.ok;
         }
@@ -8583,6 +8692,49 @@ function seedSeatingTemplate(
     return { ok: true, note, doc: describe(s) };
   });
 
+  handle('plan:set-elevations', async (_event, ids: number[], elevation: number | null) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: 'nothing selected' };
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setElevations(
+          s,
+          ids.map(Number).filter(Number.isFinite),
+          elevation == null || !Number.isFinite(Number(elevation)) ? null : Math.max(0, Number(elevation)),
+          unitSystem(),
+        );
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    try {
+      await savePlanModel(s.path, s.savedArchiveBody());
+      planSidecarPending = false;
+    } catch (error) {
+      planSidecarPending = true;
+      schedulePlanRecovery(s);
+      console.error('[groundplan] could not save elevation:', error);
+    }
+    return { ok: true, note, doc: describe(s) };
+  });
+
+  handle('plan:elevation-overrides', () => (session ? elevationOverrides(session) : []));
+
+  /** Chairs that follow the selected tables when they move or turn (for live previews). */
+  handle('plan:chairs-of-tables', (_event, ids: number[]) =>
+    session && Array.isArray(ids) ? chairsOfTables(session, ids.map(Number).filter(Number.isFinite)) : [],
+  );
+
+  /** Items that overlap other gear or block a door's clear space (all items, or just these ids). */
+  handle('plan:check-clearance', (_event, ids?: number[]) =>
+    session ? clearanceIssues(session.loaded.document, Array.isArray(ids) && ids.length ? ids.map(Number) : undefined) : [],
+  );
+
   handle('plan:selection-elevation', (_event, nodeId: number) =>
     session ? selectionElevation(session, Number(nodeId)) : null,
   );
@@ -8667,6 +8819,17 @@ function seedSeatingTemplate(
       return { ok: true, text: 'Stage cleared' };
     });
   });
+
+  /** Overloads, gear on things not made to hold it, and 3D clashes, for the status bar. */
+  handle(
+    'plan:space-warnings',
+    async () => {
+      if (!session) return [];
+      const { spatialCheck, spaceWarnings } = await import('../format/load-check.js');
+      return spaceWarnings(spatialCheck(spatialItems(session)));
+    },
+    [],
+  );
 
   handle(
     'plan:allocation',
@@ -8930,9 +9093,11 @@ function seedSeatingTemplate(
         // Linked sets (stage↔stairs, stack-on, groups) travel together on
         // move / rotate / delete / duplicate. rotate-each and orient spin only
         // the ids you picked (straighten a bank of chairs without orbiting).
+        const withChairs =
+          options?.withChairs && (kind === 'move' || kind === 'rotate' || kind === 'duplicate') ? chairsOfTables(s, ids) : [];
         const expanded =
           kind === 'move' || kind === 'delete' || kind === 'duplicate' || kind === 'rotate'
-            ? expandLinkedIds(ids)
+            ? expandLinkedIds([...ids, ...withChairs])
             : ids;
 
         let moveDx = a;
@@ -9652,7 +9817,7 @@ function seedSeatingTemplate(
 
   // "Fix this show": repair what an old plan got wrong, then save the result
   // as a copy. The original file is never overwritten (Prince, Dec 10).
-  handle('plan:fix-show', async () => {
+  async function fixShow(agentTarget?: string) {
     const s = session;
     if (!s) return { ok: false, reason: 'no plan is open' };
     const fixes = findDuplicateItems(s.scene);
@@ -9670,18 +9835,23 @@ function seedSeatingTemplate(
       if (!result.ok) return { ok: false, reason: result.reason };
     }
     const changes = fixes.map((f) => `Removed a second "${f.name}" drawn on top of another`);
-    const pick = await dialog.showSaveDialog({
-      title: 'Save the fixed show as a copy',
-      defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
-      filters: saveAsFilters(s.path),
-    });
-    if (pick.canceled || !pick.filePath) return { ok: true, cancelled: true, changes };
-    if (samePath(pick.filePath, s.path)) {
+    const filePath = agentTarget
+      ? agentTarget
+      : (
+          await dialog.showSaveDialog({
+            title: 'Save the fixed show as a copy',
+            defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
+            filters: saveAsFilters(s.path),
+          })
+        ).filePath;
+    if (!filePath) return { ok: true, cancelled: true, changes };
+    if (samePath(filePath, s.path)) {
       return { ok: false, reason: 'Pick a new name: the fixed show is saved as a copy, never over the original.', changes };
     }
-    const saved = await savePlanDocument(true, grantPath(pick.filePath));
+    const saved = await savePlanDocument(true, grantPath(filePath));
     return { ...saved, changes };
-  });
+  }
+  handle('plan:fix-show', () => fixShow());
 
   // --- saving -------------------------------------------------------------
 
@@ -9776,6 +9946,40 @@ function seedSeatingTemplate(
     },
     [],
   );
+
+  // Interface size (Settings → App). The renderer says which mode; the zoom
+  // follows the window's display, so dragging it to a bigger screen re-fits.
+  handle('ui:scale', (event, mode: unknown) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win) return { mode: 'auto', zoom: 1, auto: 1 };
+    uiScaleModes.set(win.webContents.id, parseUiScaleMode(mode));
+    if (!uiScaleWatched.has(win.webContents.id)) {
+      uiScaleWatched.add(win.webContents.id);
+      const id = win.webContents.id;
+      const reapply = () => {
+        if (!win.isDestroyed()) applyUiScale(win);
+      };
+      let resizeTimer: ReturnType<typeof setTimeout> | null = null;
+      win.on('moved', reapply);
+      win.on('resize', () => {
+        if (resizeTimer) clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(reapply, 180);
+      });
+      win.on('enter-full-screen', reapply);
+      win.on('leave-full-screen', reapply);
+      win.on('closed', () => {
+        uiScaleModes.delete(id);
+        uiScaleWatched.delete(id);
+      });
+    }
+    return applyUiScale(win);
+  });
+
+  screen.on('display-metrics-changed', () => {
+    for (const win of BrowserWindow.getAllWindows()) {
+      if (!win.isDestroyed() && uiScaleModes.has(win.webContents.id)) applyUiScale(win);
+    }
+  });
 
   // Forget one recent plan. The file itself is untouched.
   handle('app:recent-remove', (_event, path: string) => {

@@ -78,10 +78,10 @@ function description(offer: UpdateOffer): string {
     return `VenueDraft ${offer.currentVersion} can no longer be used. Update now to keep working; it takes about a minute and VenueDraft reopens by itself.`;
   }
   if (offer.staged) {
-    return 'The new version is downloaded and checked. Restart now to use it, or keep working and it installs the next time you quit.';
+    return 'Ready to install. Restart now, or it installs when you quit.';
   }
   return offer.canDefer
-    ? 'A new version of VenueDraft is ready. Update now and VenueDraft restarts into it, or install it now and restart whenever suits you.'
+    ? 'A new version is ready. Update and restart now, or restart later.'
     : 'A new version of VenueDraft is ready. Updating restarts VenueDraft into it.';
 }
 

@@ -47,6 +47,8 @@ export interface PlaceMoveOverlapOptions {
   mirrorAt?: { x: number; y: number };
   /** Move only: neighbouring wall corners that follow, so corners stay joined. */
   stretch?: Array<{ nodeId: number; selectId: number; pointIndex: number; x: number; y: number }>;
+  /** Move / rotate: tables bring the chairs set around them. */
+  withChairs?: boolean;
 }
 
 export interface EditReply {
@@ -190,6 +192,9 @@ const api = {
   listDirectory: (path: string): Promise<DirectoryEntry[]> => ipcRenderer.invoke('dir:list', path),
   recentFiles: (): Promise<RecentFile[]> => ipcRenderer.invoke('app:recent'),
   recentRemove: (path: string): Promise<boolean> => ipcRenderer.invoke('app:recent-remove', path),
+  /** Interface size: 'auto' or a percentage. Answers the zoom now in use and what Auto would pick here. */
+  setUiScale: (mode: 'auto' | number): Promise<{ mode: 'auto' | number; zoom: number; auto: number }> =>
+    ipcRenderer.invoke('ui:scale', mode),
   planFoldersList: (): Promise<PlanFolderState> => ipcRenderer.invoke('plan-folders:list'),
   planFolderCreate: (name: string, parentId: string | null): Promise<PlanFolderReply> =>
     ipcRenderer.invoke('plan-folders:create', name, parentId),
@@ -231,6 +236,8 @@ const api = {
   scheduleKey: (name: string, x: number, y: number): Promise<string> =>
     ipcRenderer.invoke('schedule:key', name, x, y),
   scheduleExport: (summary: boolean): Promise<string | null> => ipcRenderer.invoke('schedule:export', summary),
+  spaceWarnings: (): Promise<Array<{ kind: 'load' | 'clash'; ids: number[]; text: string }>> =>
+    ipcRenderer.invoke('plan:space-warnings'),
   pullSheetExport: (
     owned: Array<{ name: string; quantity: number }>,
   ): Promise<{ ok: boolean; cancelled?: boolean; reason?: string; path?: string }> =>
@@ -976,6 +983,22 @@ const api = {
     elevation: number | null,
   ): Promise<EditReply & { note?: string }> =>
     ipcRenderer.invoke('plan:set-elevation', key, elevation),
+
+  /** One height above floor for several items, in one undo step (null clears). */
+  setElevations: (
+    ids: number[],
+    elevation: number | null,
+  ): Promise<EditReply & { note?: string }> =>
+    ipcRenderer.invoke('plan:set-elevations', ids, elevation),
+
+  /** Chairs that travel with the selected tables (move and turn bring them). */
+  chairsOfTables: (ids: number[]): Promise<number[]> => ipcRenderer.invoke('plan:chairs-of-tables', ids),
+  checkClearance: (ids?: number[]): Promise<Array<{ id: number; name: string; overlaps: string[]; blocksExit: string | null }>> =>
+    ipcRenderer.invoke('plan:check-clearance', ids),
+
+  /** Hand-set heights by item id, for the 3D view. */
+  elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>
+    ipcRenderer.invoke('plan:elevation-overrides'),
 
   selectionElevation: (
     nodeId: number,

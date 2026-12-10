@@ -27,6 +27,11 @@ const STAGE_BOX = /\bstage\s*box|\bsnake\b|\bdante\s*box|\bi\/?o\s*box|\brio\d/i
 /** A Room Viewer elevation symbol: side, front or rear view. */
 export const VIEW_SYMBOL = /\((sv|fv|rv)\)\s*$/i;
 
+/** Elevation symbols placed on the plan, and windows and outlets drawn on walls: never drawn in 3D. */
+export function isPlanOnlySymbol(name: string): boolean {
+  return VIEW_SYMBOL.test(name) || /^\s*(window|outlet)\b/i.test(name);
+}
+
 const MIC_STAND = /\bmic(rophone)?\s*stand|\bboom\s*stand|\bboom\b|^\s*microphone\s*$|\bsm\s?5[78]\b|\bbeta\s?5[78]/i;
 
 /** Soft seating for stage panels and lounges. */
@@ -94,7 +99,7 @@ export function buildGear(k: Kit, input: RecipeInput): boolean {
   // Room Viewer's side/front/rear-view symbols ("Truss (SV)", "S4 Leko (FV)")
   // are elevation drawings placed on the plan, not gear on the floor; windows
   // and outlets are drawn on the walls in plan only.
-  if (VIEW_SYMBOL.test(name) || /^\s*(window|outlet)\b/i.test(name)) return false;
+  if (isPlanOnlySymbol(name)) return false;
   switch (kind) {
     case 'door':
       return false;
