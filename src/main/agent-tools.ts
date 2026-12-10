@@ -2104,7 +2104,14 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               : kind === 'power'
                 ? 'Power run'
                 : 'Signal run';
-          return finish(await call('plan:add-cable-path', name, raw.map((p) => at(p.xFt, p.yFt)), kind));
+          return finish(
+            await call(
+              'plan:add-cable-path',
+              name,
+              raw.map((p) => ({ ...at(p.xFt, p.yFt), ...(finite(p.heightFt) && p.heightFt > 0 ? { z: feetToUnits(p.heightFt) } : {}) })),
+              kind,
+            ),
+          );
         }
 
         case 'move_objects': {
@@ -2140,6 +2147,29 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               withChairs: args.withChairs !== false,
             }),
           );
+        }
+
+        case 'aim_lights': {
+          needPlan();
+          if (args.clear === true) return finish(await call('plan:set-aim', idList(args.ids), null));
+          if (args.xFt == null && args.yFt == null) {
+            // No target: report where these lights point now.
+            const frame = frameOf(ctx.session());
+            const wanted = new Set(idList(args.ids));
+            const aims = (await call('plan:aims')) as unknown as Array<{ id: number; x: number; y: number; z: number }>;
+            return {
+              ok: true,
+              result: {
+                aims: aims
+                  .filter((a) => wanted.has(a.id))
+                  .map((a) => ({ id: a.id, xFt: unitsToFeet(a.x - frame.originX), yFt: unitsToFeet(frame.originY - a.y), heightFt: unitsToFeet(a.z) })),
+              },
+            };
+          }
+          requireNumbers(args, ['xFt', 'yFt']);
+          const point = at(args.xFt, args.yFt);
+          const z = finite(args.heightFt) ? Math.max(0, feetToUnits(args.heightFt)) : 0;
+          return finish(await call('plan:set-aim', idList(args.ids), { x: point.x, y: point.y, z }));
         }
 
         case 'check_clearance': {

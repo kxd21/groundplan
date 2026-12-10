@@ -471,7 +471,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         name: str('Label for the run, e.g. "Power run" or "Signal run"'),
         points: {
           type: 'array',
-          items: { type: 'object', properties: { xFt: { type: 'number' }, yFt: { type: 'number' } }, required: ['xFt', 'yFt'] },
+          items: {
+            type: 'object',
+            properties: { xFt: { type: 'number' }, yFt: { type: 'number' }, heightFt: { type: 'number', description: 'Height above the floor (up a truss or wall); counts in the length' } },
+            required: ['xFt', 'yFt'],
+          },
         },
       },
       required: ['points'],
@@ -521,6 +525,22 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         withChairs: { type: 'boolean', description: 'Copy the chairs round copied tables too (default true)' },
       },
       required: ['ids', 'dxFt', 'dyFt'],
+    },
+  },
+  {
+    name: 'aim_lights',
+    description:
+      'Point lights (or speakers) at a spot: plan position in feet and height above the floor (default 0, the floor; use the deck height to aim at a stage). The 3D view turns them and draws the beams. clear: true puts them back to the default. Leave out xFt and yFt to read where they point now.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids,
+        xFt: { type: 'number' },
+        yFt: { type: 'number' },
+        heightFt: { type: 'number', description: 'Height of the target above the floor, in feet' },
+        clear: { type: 'boolean' },
+      },
+      required: ['ids'],
     },
   },
   {

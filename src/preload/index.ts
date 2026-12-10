@@ -855,7 +855,8 @@ const api = {
 
   placeCablePath: (
     name: string,
-    points: Array<{ x: number; y: number }>,
+    /** z is height above the floor, so rises count in the length. */
+    points: Array<{ x: number; y: number; z?: number }>,
     /** Omit to read the kind out of the run's name. */
     kind?: 'power' | 'audio' | 'video' | 'network' | 'fiber' | 'dmx',
   ): Promise<EditReply & { note?: string }> =>
@@ -982,6 +983,11 @@ const api = {
   /** Hand-set heights by item id, for the 3D view. */
   elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>
     ipcRenderer.invoke('plan:elevation-overrides'),
+  /** Where lights are pointed (plan units; z above the floor). */
+  aims: (): Promise<Array<{ id: number; x: number; y: number; z: number }>> => ipcRenderer.invoke('plan:aims'),
+  cableRises: (): Promise<Array<{ id: number; z: number[] }>> => ipcRenderer.invoke('plan:cable-rises'),
+  setAim: (ids: number[], target: { x: number; y: number; z: number } | null): Promise<EditReply & { note?: string }> =>
+    ipcRenderer.invoke('plan:set-aim', ids, target),
 
   selectionElevation: (
     nodeId: number,

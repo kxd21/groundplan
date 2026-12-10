@@ -33,7 +33,7 @@ import {
 } from '../format/av.js';
 import type { CompanionDocument, CompanionSeating, PlanBackground } from '../format/companion.js';
 import { createCompanion, parsePlanBackground } from '../format/companion.js';
-import { instanceKey, resolveInstances, SpecLibrary, type PlacedItem } from '../format/definition.js';
+import { instanceKey, resolveInstances, SpecLibrary, type InstanceOverride, type PlacedItem } from '../format/definition.js';
 import {
   angleDimension,
   arcDimension,
@@ -2034,10 +2034,13 @@ export function setInstanceElevation(
   if (!state.companion) state.companion = createCompanion(doc, units);
   const trimmed = key.trim();
   if (!trimmed) return { ok: false, reason: 'no placement selected' };
+  // Keep the item's other overrides (label, layer, aim); change only the height.
+  const prior = state.companion.overrides.find((o) => o.key === trimmed);
   const next = state.companion.overrides.filter((o) => o.key !== trimmed);
-  if (elevation != null && elevation >= 0) {
-    next.push({ key: trimmed, elevation });
-  }
+  const merged: InstanceOverride = { ...(prior ?? {}), key: trimmed };
+  if (elevation != null && elevation >= 0) merged.elevation = elevation;
+  else delete merged.elevation;
+  if (Object.keys(merged).some((k) => k !== 'key' && merged[k as keyof InstanceOverride] != null)) next.push(merged);
   state.companion.overrides = next;
   return {
     ok: true,
@@ -2091,6 +2094,87 @@ export function setElevations(
   return keys.length === 1 ? last : { ok: true, note: `${last.note ?? 'Height set'} · ${keys.length} items` };
 }
 
+/**
+ * Hand-set overrides (height, aim, label) are keyed by an item's name and
+ * position, so moving it would strand them. Note each overridden item's key
+ * before an edit and call rekeyOverrides after it, so they follow the item.
+ */
+export function overrideKeysById(session: Session): Map<number, string> | null {
+  const keys = new Set((state.companion?.overrides ?? []).map((o) => o.key));
+  if (!keys.size) return null;
+  const out = new Map<number, string>();
+  for (const item of placedItems(session.loaded.document)) if (keys.has(item.key)) out.set(item.nodeId, item.key);
+  return out.size ? out : null;
+}
+
+export function rekeyOverrides(session: Session, before: Map<number, string>): number {
+  const companion = state.companion;
+  if (!companion) return 0;
+  const now = new Map(placedItems(session.loaded.document).map((item) => [item.nodeId, item.key] as const));
+  let moved = 0;
+  for (const [id, oldKey] of before) {
+    const newKey = now.get(id);
+    if (!newKey || newKey === oldKey) continue;
+    const override = companion.overrides.find((o) => o.key === oldKey);
+    if (!override) continue;
+    companion.overrides = companion.overrides.filter((o) => o.key !== newKey);
+    override.key = newKey;
+    moved++;
+  }
+  return moved;
+}
+
+/** Where lights are pointed, by item id (plan units; z is height above the floor). */
+export function aimOverrides(session: Session): Array<{ id: number; x: number; y: number; z: number }> {
+  const byKey = new Map<string, { x: number; y: number; z: number }>();
+  for (const o of state.companion?.overrides ?? []) if (o.aim) byKey.set(o.key, o.aim);
+  if (!byKey.size) return [];
+  const out: Array<{ id: number; x: number; y: number; z: number }> = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const aim = byKey.get(item.key);
+    if (aim) out.push({ id: item.nodeId, ...aim });
+  }
+  return out;
+}
+
+/** Heights along each cable run that leaves the floor (id → z per point, plan units). */
+export function cableRises(session: Session): Array<{ id: number; z: number[] }> {
+  const byKey = new Map<string, number[]>();
+  for (const o of state.companion?.overrides ?? []) if (o.rise?.length) byKey.set(o.key, o.rise);
+  if (!byKey.size) return [];
+  const out: Array<{ id: number; z: number[] }> = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const z = byKey.get(item.key);
+    if (z) out.push({ id: item.nodeId, z });
+  }
+  return out;
+}
+
+/** Point lights at one spot (plan units, z above the floor), or clear their aim with null. */
+export function setAim(
+  session: Session,
+  ids: number[],
+  target: { x: number; y: number; z: number } | null,
+  units: UnitSystem,
+): ModelEdit {
+  const wanted = new Set(ids);
+  const keys = placedItems(session.loaded.document)
+    .filter((item) => wanted.has(item.nodeId))
+    .map((item) => item.key);
+  if (!keys.length) return { ok: false, reason: 'Nothing selected can be aimed. Select a light first.' };
+  if (!state.companion) state.companion = createCompanion(session.loaded.document, units);
+  for (const key of keys) {
+    const prior = state.companion.overrides.find((o) => o.key === key);
+    const rest = state.companion.overrides.filter((o) => o.key !== key);
+    const merged: InstanceOverride = { ...(prior ?? {}), key };
+    if (target) merged.aim = { x: target.x, y: target.y, z: Math.max(0, target.z) };
+    else delete merged.aim;
+    if (Object.keys(merged).some((k) => k !== 'key' && merged[k as keyof InstanceOverride] != null)) rest.push(merged);
+    state.companion.overrides = rest;
+  }
+  return { ok: true, note: target ? `Aimed ${keys.length === 1 ? 'the light' : `${keys.length} lights`}` : 'Aim cleared' };
+}
+
 /** Selection helper — elevation for the inspector. */
 export function selectionElevation(
   session: Session,
@@ -2112,7 +2196,8 @@ export function selectionElevation(
 export function addCablePath(
   session: Session,
   name: string,
-  points: Array<{ x: number; y: number }>,
+  /** Plan points; z (height above the floor) counts rises up a truss or a wall in the length. */
+  points: Array<{ x: number; y: number; z?: number }>,
   kind?: CableKind,
 ): ModelEdit {
   if (points.length < 2) return { ok: false, reason: 'click at least two points for a cable run' };
@@ -2146,7 +2231,7 @@ export function addCablePath(
   // Length note on companion library for the schedule.
   const length = points.slice(1).reduce((sum, p, i) => {
     const prev = points[i]!;
-    return sum + Math.hypot(p.x - prev.x, p.y - prev.y);
+    return sum + Math.hypot(p.x - prev.x, p.y - prev.y, (p.z ?? 0) - (prev.z ?? 0));
   }, 0);
   if (!state.companion) state.companion = createCompanion(doc, 'imperial');
   const existing = state.companion.library.find((s) => s.name.toLowerCase() === label.toLowerCase());
@@ -2162,7 +2247,12 @@ export function addCablePath(
   }
   state.companion.overrides = [
     ...state.companion.overrides.filter((o) => o.key !== instanceKey(label, cx, cy)),
-    { key: instanceKey(label, cx, cy), layer: 'power', label: `${(length / UNITS_PER_FOOT).toFixed(1)} ft` },
+    {
+      key: instanceKey(label, cx, cy),
+      layer: 'power',
+      label: `${(length / UNITS_PER_FOOT).toFixed(1)} ft`,
+      ...(points.some((p) => (p.z ?? 0) > 0) ? { rise: points.map((p) => Math.max(0, p.z ?? 0)) } : {}),
+    },
   ];
 
   return {

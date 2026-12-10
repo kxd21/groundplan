@@ -556,6 +556,13 @@ function parseOverride(value: unknown): InstanceOverride | null {
   override.seats = nonNegative(value.seats);
   if (typeof value.label === 'string' && value.label) override.label = value.label;
   if (typeof value.layer === 'string' && value.layer) override.layer = value.layer;
+  if (Array.isArray(value.rise) && value.rise.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    override.rise = (value.rise as number[]).map((n) => Math.max(0, n));
+  }
+  if (isRecord(value.aim)) {
+    const { x, y, z } = value.aim;
+    if ([x, y, z].every((n) => typeof n === 'number' && Number.isFinite(n))) override.aim = { x: x as number, y: y as number, z: Math.max(0, z as number) };
+  }
 
   // A key with nothing attached to it is noise from a deleted edit.
   const meaningful = Object.keys(override).some((k) => k !== 'key' && override[k as keyof InstanceOverride] != null);

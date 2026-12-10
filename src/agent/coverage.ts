@@ -176,6 +176,7 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'plan:fix-show', // fix_show finds and removes the doubles; save_plan writes the copy without a dialog
     'plan:space-warnings', // check_space (same check, with detail)
     'plan:elevation-overrides', // get_object elevationFt (same heights)
+    'plan:cable-rises', // add_cable_run heightFt sets them; only the 3D view reads them back
     'plan:chairs-of-tables', // move_objects / duplicate_objects withChairs
     'ui:scale', // set_view interfaceSize (the renderer calls it)
     'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
