@@ -10637,6 +10637,20 @@ export function App() {
                     onDelete={() => void deleteSelection()}
                     onDropGear={dropGear}
                     onDropItem={dropItem}
+                    onContextMenu={(info) => {
+                      // Same rule as the plan: the menu acts on what is highlighted.
+                      if (info.nodeId != null && !selectedIds.includes(info.nodeId)) {
+                        setSelectedIds([info.nodeId]);
+                      }
+                      if (info.nodeId == null && selectedIds.length) setSelectedIds([]);
+                      setContextMenu({
+                        kind: 'plan',
+                        at: { x: info.clientX, y: info.clientY },
+                        nodeId: info.nodeId,
+                        plan: { x: info.planX, y: info.planY },
+                        stack: info.stack,
+                      });
+                    }}
                   />
                 </Suspense>
               ) : planView !== 'top' && doc ? (

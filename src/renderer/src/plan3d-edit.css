@@ -56,3 +56,12 @@
 .plan-3d-hud button.plan-3d-delete:hover:not(:disabled) {
   background: rgba(255, 69, 58, 0.16);
 }
+/* Command/Control-drag box select in 3D. */
+.plan-3d-band {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid #0a84ff;
+  background: rgba(10, 132, 255, 0.12);
+  border-radius: 2px;
+}

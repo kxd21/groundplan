@@ -32,7 +32,7 @@ import { drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName } from './gear3d/recipes.js';
-import { attachPlanEdit, type PlanEdit } from './plan3d-edit.js';
+import { attachPlanEdit, toggleKey, type PlanEdit } from './plan3d-edit.js';
 import { snapPlanPoint } from './snap.js';
 import './plan3d-edit.css';
 
@@ -65,6 +65,15 @@ interface Props {
   /** Gear or inventory dragged in from the library lands where it is dropped on the floor. */
   onDropGear?: (description: string, x: number, y: number) => void;
   onDropItem?: (id: string, x: number, y: number) => void;
+  /** Right-click over the view: the plan's menu for what is under the pointer. */
+  onContextMenu?: (info: {
+    clientX: number;
+    clientY: number;
+    planX: number;
+    planY: number;
+    nodeId: number | null;
+    stack: Array<{ id: number; name: string }>;
+  }) => void;
 }
 
 const EDIT_KEY = 'venuedraft.3d.edit';
@@ -621,7 +630,16 @@ export function Plan3DView(props: Props) {
     };
     const detachNav = attachNav(canvas, { camera, controls, request, moving }, () => stateRef.current?.fit());
     const edit = attachPlanEdit(
-      { canvas, camera, controls, renderer, request, built: () => stateRef.current?.built ?? null },
+      {
+        canvas,
+        camera,
+        controls,
+        renderer,
+        request,
+        built: () => stateRef.current?.built ?? null,
+        // Seat view (when present) has the pointer while you pick a seat or sit.
+        busy: () => !!(stateRef.current as { seat?: { active?: boolean } } | null)?.seat?.active,
+      },
       {
         M,
         enabled: () => live.current.editing,
@@ -640,6 +658,7 @@ export function Plan3DView(props: Props) {
         },
         snap: () => ({ step: live.current.props.snapStep ?? UNITS_PER_INCH, units: live.current.units, objectSnap: live.current.props.objectSnap ?? true }),
         readout: setReadout,
+        contextMenu: (info) => live.current.props.onContextMenu?.(info),
       },
       wrap,
     );
@@ -816,7 +835,7 @@ export function Plan3DView(props: Props) {
             onSelect([]);
             return;
           }
-          if (e.shiftKey || e.metaKey) {
+          if (e.shiftKey || toggleKey(e)) {
             onSelect(selectedIds.includes(id) ? selectedIds.filter((s) => s !== id) : [...selectedIds, id]);
           } else onSelect([id]);
         }}
@@ -859,17 +878,17 @@ export function Plan3DView(props: Props) {
             type="button"
             className={editing ? 'active' : ''}
             aria-pressed={editing}
-            title={editing ? 'Stop editing: clicks only select (E)' : 'Edit in 3D: drag items to move them, turn them with the ring, lift them with the arrow (E)'}
+            title={editing ? 'Stop editing: clicks only select (E)' : 'Edit in 3D: click an item, then drag it to move, turn it with the ring, lift it with the arrow (E)'}
             onClick={() => setEditOn((on) => !on)}
           >
             Edit
           </button>
-          {editing && readout ? (
+          {readout ? (
             <span className="plan-3d-readout" aria-live="polite">
               {readout.elevation != null ? `Height ${readout.elevation > 0.5 ? formatLength(readout.elevation, units) : '0 (floor)'}` : readout.text}
             </span>
           ) : editing && !selectedIds.length ? (
-            <span className="plan-3d-hint">Click an item to pick it up</span>
+            <span className="plan-3d-hint">Click an item, then drag it</span>
           ) : editing ? (
             <>
               <span className="plan-3d-sep" aria-hidden="true" />
