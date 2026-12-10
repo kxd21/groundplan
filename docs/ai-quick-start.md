@@ -35,7 +35,7 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 - Layers: list_layers, set_layer (show, hide, lock, leave off print, or show one layer only). set_object_state hides or locks single objects. Objects land on a layer by what they are; your tools can still edit locked layers.
 - Show paperwork: set_show_info (client, venue, dates, headcount) prints in the title block and drives the reports.
 - Old shows: show_health scores the plan and lists what needs a look (lone drape, chairs facing away, items drawn twice, gear with no 3D model); select_objects the ids to show the user. fix_show {path} removes items drawn twice and saves a copy, never over the original.
-- The window: get_selection (what the user has selected, for "this" and "these"), select_objects (show the user what you mean), set_view (fit, turn the view), run_command (any menu command by id; "list" shows them), list_windows / use_window / open_plan_beside for two plans side by side.
+- The window: get_selection (what the user has selected, for "this" and "these"), select_objects (show the user what you mean), set_view (fit, turn the view, interfaceSize for bigger or smaller text and buttons when the user asks), run_command (any menu command by id; "list" shows them), list_windows / use_window / open_plan_beside for two plans side by side.
 - Mistakes: undo (steps) and redo, exactly like the user's Undo.
 
 ## Good habits
@@ -98,7 +98,7 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 | `list_layers` | reads | The production layers (Architecture, Staging, Seating, Video, Lighting, Rigging, Audio, Power & data, Drape, Catering, Annotation) with how many objects each holds and whether each is shown, locked and printed. Objects land on a layer by what they are: a projector is Video, a chair is Seating. |
 | `set_layer` | edits | Show, hide, lock, unlock, or leave off printed sheets one layer (id from list_layers), like the eye, lock and printer buttons in the Layers panel. only: true shows that layer alone; layer "all" with visible: true shows every layer again. Locked layers stay drawn but cannot be clicked by the user; your tools can still edit them. |
 | `set_object_state` | edits | Hide or lock single objects, like the eye and lock on an item in the Layers panel. Hidden objects are not drawn; locked ones cannot be clicked by the user. This is a view setting for this window, not an edit to the file. |
-| `set_view` | edits | Change how the plan is shown: fit the whole room on screen, or turn the view (0, 90, 180 or 270 degrees, the drawing itself does not change, and your coordinates stay the same). |
+| `set_view` | edits | Change how the plan is shown: fit the whole room on screen, or turn the view (0, 90, 180 or 270 degrees, the drawing itself does not change, and your coordinates stay the same). interfaceSize sets how big text and buttons are, like Settings → Interface size: "auto" fits the display, or 90, 100, 110, 125, 140 percent. Change it only when the user asks. |
 | `group_objects` | edits | Group objects so they move, turn and copy together (like ⌘G). Returns the group in changes. |
 | `ungroup_objects` | edits | Break groups apart into their pieces (like ⇧⌘G). Give the group ids. |
 | `align_objects` | edits | Line up or evenly space objects, as the Align buttons do. left/center/right align across, top/middle/bottom align up and down the screen; distribute-horizontal/vertical spaces three or more evenly between the outer two. |
