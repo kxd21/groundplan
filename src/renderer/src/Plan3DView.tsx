@@ -22,6 +22,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseContext, softwareRenderer } from './gear3d/software-gl.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { attachNav, orbitBy, presetDirection, zoomAt, type ViewPreset } from './plan3d-nav.js';
 import { PLAN_3D_CAMERA_EVENT } from './plan-view.js';
@@ -1017,6 +1018,8 @@ export function Plan3DView(props: Props) {
     controls: OrbitControls;
     env: THREE.Texture;
     built: Built | null;
+    /** The room just replaced, freed after the new one first draws (see draw). */
+    retired: Built | null;
     room: Room3D | null;
     /** Seat view: sit in a chair, look around, distances (seat-view.ts). */
     seat: SeatView;
@@ -1029,6 +1032,8 @@ export function Plan3DView(props: Props) {
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
+  const [glLost, setGlLost] = useState(false);
+  const [glEpoch, setGlEpoch] = useState(0);
   const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
   // Saved views live with the plan (its sidecar), so undo and reopen keep them.
   const [views, setViews] = useState<SavedView[]>([]);
@@ -1051,23 +1056,58 @@ export function Plan3DView(props: Props) {
       setFailed(err instanceof Error ? err.message : String(err));
       return;
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    // No graphics card (a remote desktop, a virtual machine, a test box): the
+    // computer draws in software, many times slower. Skip the shadows and the
+    // sharp-screen resolution there, or one frame can take so long that the
+    // browser gives up on graphics and the view goes blank.
+    const software = softwareRenderer(renderer);
+    renderer.setPixelRatio(software ? 1 : Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !software;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     // The room does not move while you look around it: draw the shadows once
     // per change instead of every frame, which keeps panning smooth.
     renderer.shadowMap.autoUpdate = false;
-    const fullRatio = Math.min(window.devicePixelRatio || 1, 2);
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    const fullRatio = software ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+    const makeEnv = () => {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+      return texture;
+    };
+    let env = makeEnv();
+    // Graphics can be reset under us (the GPU switches, the Mac wakes, the
+    // driver restarts). Keep the context restorable, pause drawing, and
+    // rebuild the room when it comes back instead of leaving a blank view.
+    let lost = false;
+    const onLost = (e: Event) => {
+      e.preventDefault();
+      lost = true;
+      inFlight = null;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      setGlLost(true);
+    };
+    const onRestored = () => {
+      lost = false;
+      env.dispose();
+      env = makeEnv();
+      const st = stateRef.current;
+      if (st) st.env = env;
+      renderer.shadowMap.needsUpdate = true;
+      setGlLost(false);
+      setGlEpoch((n) => n + 1);
+    };
+    canvas.addEventListener('webglcontextlost', onLost);
+    canvas.addEventListener('webglcontextrestored', onRestored);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 2000);
     const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true;
+    // Easing counts in frames; at a few frames a second it would drift on
+    // for a minute, so slow graphics stop where the hand stops.
+    controls.enableDamping = !software;
     controls.dampingFactor = 0.2;
     controls.screenSpacePanning = true;
     controls.rotateSpeed = 0.8;
@@ -1087,10 +1127,23 @@ export function Plan3DView(props: Props) {
     // frame comes back when it rests.
     let gesture = false;
     let slow = false;
+    // Keep at most one frame in flight. Without this, a fast hand on slow
+    // graphics queues frames faster than they are drawn, until one wait runs
+    // so long that the browser resets graphics (a blank view).
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    let inFlight: WebGLSync | null = null;
     const draw = () => {
       frame = 0;
       const st = stateRef.current;
-      if (!st || !st.built) return;
+      if (!st || !st.built || lost) return;
+      if (inFlight) {
+        if (gl.getSyncParameter(inFlight, gl.SYNC_STATUS) !== gl.SIGNALED) {
+          frame = requestAnimationFrame(draw);
+          return;
+        }
+        gl.deleteSync(inFlight);
+        inFlight = null;
+      }
       drawing = true;
       // Seated, the eye belongs to seat view and the orbit controls rest.
       const moving = st.seat.takesControl() ? st.seat.tick() : controls.update();
@@ -1099,6 +1152,14 @@ export function Plan3DView(props: Props) {
       const t0 = performance.now();
       renderer.render(st.built.scene, camera);
       const took = performance.now() - t0;
+      inFlight = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      // Free the old room only now: its shaders are still cached for the new
+      // one, so a rebuild does not recompile every material in one frame.
+      if (st.retired) {
+        st.retired.dispose();
+        st.retired = null;
+      }
       st.seat.afterRender();
       if ((gesture || moving) && took > 14 && !slow && fullRatio > 1) {
         slow = true;
@@ -1275,10 +1336,11 @@ export function Plan3DView(props: Props) {
         if (Array.isArray(pins) && pins.length && stateRef.current?.seat === seat) seat.setPins(pins);
       })
       .catch(() => undefined);
-    stateRef.current = { renderer, camera, controls, env, built: null, room: null, seat, selection: [], request, fit, view, nudge };
+    stateRef.current = { renderer, camera, controls, env, built: null, retired: null, room: null, seat, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
     if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = {
         camera,
+        renderer,
         controls,
         request,
         seat,
@@ -1305,8 +1367,12 @@ export function Plan3DView(props: Props) {
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       stateRef.current?.built?.dispose();
+      stateRef.current?.retired?.dispose();
+      canvas.removeEventListener('webglcontextlost', onLost);
+      canvas.removeEventListener('webglcontextrestored', onRestored);
       env.dispose();
       renderer.dispose();
+      releaseContext(renderer, canvas);
       stateRef.current = null;
     };
   }, []);
@@ -1361,7 +1427,8 @@ export function Plan3DView(props: Props) {
     });
     built.scene.updateMatrixWorld(true);
     st.renderer.shadowMap.needsUpdate = true;
-    st.built?.dispose();
+    st.retired?.dispose();
+    st.retired = st.built;
     st.built = built;
     st.room = room;
     st.selection = [];
@@ -1373,7 +1440,7 @@ export function Plan3DView(props: Props) {
       st.fit();
     }
     st.request();
-  }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises]);
+  }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises, glEpoch]);
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
@@ -1697,6 +1764,11 @@ export function Plan3DView(props: Props) {
       {failed ? (
         <div className="plan-3d-note" role="alert">
           3D needs WebGL, which is not available here ({failed}).
+        </div>
+      ) : null}
+      {glLost && !failed ? (
+        <div className="plan-3d-note" role="status">
+          Graphics reset. Redrawing…
         </div>
       ) : null}
       {canEdit && !failed ? (
