@@ -201,7 +201,7 @@ export function ShowBriefCard({
 
       <div className="brief-summary">
         <strong>{named || 'This show has no name yet'}</strong>
-        <small>{summary || 'Describe the show once, and the plan gets checked against it.'}</small>
+        <small>{summary || 'Describe the show. The plan is checked against it.'}</small>
       </div>
 
       <div className="brief-groups">

@@ -11192,15 +11192,15 @@ export function App() {
                           {printScale === 'fit'
                             ? 'Fits on one sheet, not to scale'
                             : printPreview.fits
-                              ? 'Fits on one sheet at the selected scale'
+                              ? 'Fits at this scale'
                               : `Drawing will crop by about ${Math.max(1, Math.round((printPreview.overBy - 1) * 100))}%`}
                         </strong>
                         <small>
                           {printScale === 'fit'
-                            ? 'Best for overview sheets; do not measure this print with an architectural scale.'
+                            ? 'Overview only. Don’t measure it.'
                             : printPreview.fits
-                              ? 'The PDF remains measurable and the scale is recorded in its title block.'
-                              : 'Choose a smaller scale, a larger sheet, or Fit to page before saving.'}
+                              ? 'Measurable. Scale is on the title block.'
+                              : 'Try a smaller scale, a bigger sheet, or Fit to page.'}
                         </small>
                       </span>
                       {printScale !== 'fit' && !printPreview.fits && (
@@ -11220,7 +11220,7 @@ export function App() {
                     <div className="print-settings-section">
                       <div className="print-settings-title">
                         <span className="num">1</span>
-                        <span><strong>Sheet</strong><small>Choose a page and orientation</small></span>
+                        <span><strong>Sheet</strong></span>
                       </div>
                       <div className="field">
                         <label htmlFor="p-paper">Paper size</label>
@@ -11249,10 +11249,10 @@ export function App() {
                     <div className="print-settings-section">
                       <div className="print-settings-title">
                         <span className="num">2</span>
-                        <span><strong>Drawing scale</strong><small>Fixed scales remain measurable</small></span>
+                        <span><strong>Scale</strong></span>
                       </div>
                       <div className="field">
-                        <label htmlFor="p-scale">Scale</label>
+                        <label htmlFor="p-scale" className="sr-only">Scale</label>
                         <Select id="p-scale" value={printScale} onChange={(event) => setPrintScale(event.target.value)}>
                           {PRINT_SCALES.map((scale) => (
                             <option value={scale.id} key={scale.id}>{scale.label}</option>
@@ -11264,7 +11264,7 @@ export function App() {
                     <div className="print-settings-section">
                       <div className="print-settings-title">
                         <span className="num">3</span>
-                        <span><strong>Title block</strong><small>Add an optional job or issue note</small></span>
+                        <span><strong>Title block</strong><small>Optional</small></span>
                       </div>
                       <div className="field">
                         <label htmlFor="p-subtitle">Subtitle</label>

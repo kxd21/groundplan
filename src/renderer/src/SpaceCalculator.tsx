@@ -331,7 +331,7 @@ export default function SpaceCalculator({ open, units, roomWidth, roomHeight, on
                   ))}
                 </section>
               )}
-              <p className="calc-caution">Supports +, −, ×, ÷, parentheses, percentages, and powers. Use the planning tabs when dimensions and units matter.</p>
+              <p className="calc-caution">Use the other tabs for room sizes and units.</p>
             </>
           )}
           {mode === 'room' && (
@@ -369,7 +369,7 @@ export default function SpaceCalculator({ open, units, roomWidth, roomHeight, on
                 <article><small>Density estimate</small><strong>{result.densityCapacity.toLocaleString()}</strong><span>usable area ÷ ft²/person</span></article>
                 <article><small>Row layout</small><strong>{result.geometryCapacity.toLocaleString()}</strong><span>{result.rows} rows × {result.seatsPerRow} seats</span></article>
               </div>
-              <p className="calc-caution">Planning estimate only. Final occupancies, exit widths, accessibility, and fire-code clearances must be verified for the venue and jurisdiction.</p>
+              <p className="calc-caution">Estimate only. Check occupancy and exits with the venue.</p>
             </>
           )}
           {mode === 'spread' && (
@@ -394,7 +394,7 @@ export default function SpaceCalculator({ open, units, roomWidth, roomHeight, on
                 <article><small>Edge clearance</small><strong>{result.equalGap < 0 ? '—' : formatLength(result.edgeClearance, units)}</strong><span>{spreadMode === 'between' ? 'items align to edges' : 'same at both ends'}</span></article>
               </div>
               {result.requestedCount > 1 && result.equalGap < positive(parseLength(minimumGap, units)) && result.equalGap >= 0 && (
-                <p className="calc-caution">This spread fits, but its equal gap is below your minimum. Reduce the item count or use a longer run.</p>
+                <p className="calc-caution">Gap is below your minimum. Use fewer items or a longer run.</p>
               )}
             </>
           )}

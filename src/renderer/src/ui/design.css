@@ -959,3 +959,150 @@
 :is(.app, :root)[data-theme]:not(#vd) .calc-keypad > button:not(.is-equals):hover:not(:disabled) {
   background: var(--ds-muted);
 }
+
+/* Fields never push a dialog wider than itself. */
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) :is(input, select, textarea) {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .sheet-body > *,
+:is(.app, :root)[data-theme]:not(#vd) .sheet:not(.settings-sheet) .size-row > input {
+  min-width: 0;
+}
+
+/* ----------------------------------------------------- folded extra options */
+/* <details class="ds-more">: advanced fields stay out of the way until asked for. */
+
+.ds-more {
+  display: grid;
+  gap: var(--ds-space-4);
+  border-top: 1px solid var(--ds-border);
+  padding-top: var(--ds-space-3);
+}
+
+.ds-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ds-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.ds-more > summary::before {
+  width: 0;
+  height: 0;
+  content: '';
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+  border-left: 5px solid currentColor;
+  transition: transform 120ms ease;
+}
+
+.ds-more[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.ds-more > summary:hover {
+  color: var(--ds-fg);
+}
+
+.ds-more:not([open]) {
+  padding-bottom: 0;
+}
+
+/* ---------------------------------------------------------------- Show Setup */
+/*
+ * Fewer boxes: each step is a plain section split by a hairline, not a
+ * grey card inside a panel. Choices inside a step are white bordered rows.
+ */
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section > :is(.brief-card, .show-setup-compact-card, .show-setup-next-card, .show-setup-review, .show-setup-disclosure, section) {
+  margin: 0;
+  padding: var(--ds-space-4) var(--ds-space-1);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--ds-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section > :first-child {
+  border-top: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(h3, .brief-summary strong, .show-setup-card-head strong) {
+  color: var(--ds-fg);
+  font-size: var(--ds-font);
+  font-weight: 600;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(p, small) {
+  color: var(--ds-muted-fg);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-groups {
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group + .brief-group {
+  border-top: 1px solid var(--ds-border);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group-head {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .brief-group-head:hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(.show-setup-kit-hero, .show-setup-route) {
+  background: transparent;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-kit-hero-head > span:first-child {
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(.show-setup-compact-actions, .show-setup-advanced-grid) > button,
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-specialists > button {
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  box-shadow: none;
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section :is(.show-setup-compact-actions, .show-setup-advanced-grid) > button:hover:not(:disabled),
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-specialists > button:hover:not(:disabled) {
+  background: var(--ds-muted);
+}
+
+:is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-or {
+  color: var(--ds-muted-fg);
+}

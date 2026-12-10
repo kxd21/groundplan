@@ -180,10 +180,10 @@ const PRIMARY_SHAPES = SHAPES.filter((shape) => !shape.advanced);
 const ADVANCED_SHAPES = SHAPES.filter((shape) => shape.advanced);
 
 const CURVE_METHODS: Array<{ id: NewRoomCurveMethod; label: string; short: string; help: string }> = [
-  { id: 'radius', label: 'Radius', short: 'Radius', help: 'Arc radius that meets both ends of the wall.' },
-  { id: 'sagitta', label: 'Bow depth', short: 'Bow', help: 'How far the wall bows off the straight chord.' },
-  { id: 'angle', label: 'Included angle', short: 'Angle', help: 'Degrees of turn: 90° is a quarter round.' },
-  { id: 'arc-length', label: 'Arc length', short: 'Arc', help: 'Finished length along the curve (must exceed the chord).' },
+  { id: 'radius', label: 'Radius', short: 'Radius', help: 'Radius through both wall ends.' },
+  { id: 'sagitta', label: 'Bow depth', short: 'Bow', help: 'How far the wall bows out.' },
+  { id: 'angle', label: 'Included angle', short: 'Angle', help: '90° is a quarter circle.' },
+  { id: 'arc-length', label: 'Arc length', short: 'Arc', help: 'Length along the curve (longer than the wall).' },
 ];
 
 const RECT_WALL_LABELS = ['Top', 'Right', 'Bottom', 'Left'] as const;
@@ -626,10 +626,10 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
           }
           subtitle={
             step === 'start'
-              ? 'Describe it once and the plan gets checked against it — or skip and start from a room.'
+              ? 'Optional. The plan is checked against it.'
               : step === 'room'
-                ? 'Confirm the boundary and dimensions before anything is created.'
-                : 'Name the file and choose whether to begin with a suggested layout.'
+                ? 'Check the shape and size.'
+                : 'Name it and pick a starting point.'
           }
           titleId="new-plan-title"
           mark={<IconPlus size={18} />}
@@ -660,7 +660,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
           <div className="new-plan-brief-head">
             <div>
               <strong>Show brief</strong>
-              <small>Kept with the plan. Everything here can be changed later in Show Setup.</small>
+              <small>You can change this later in Show Setup.</small>
             </div>
             <button
               type="button"
@@ -806,7 +806,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 <section className="new-plan-builder-section">
                   <div className="new-plan-section-title">
                     <span>1</span>
-                    <div><strong>Choose the boundary</strong><small>Or go back to Show and pick a ready-made size.</small></div>
+                    <div><strong>Choose the boundary</strong><small>Or pick a ready-made size in Show.</small></div>
                   </div>
                   <div className="new-plan-shape-grid is-primary" role="radiogroup" aria-label="Starting room shape">
                     {PRIMARY_SHAPES.map((item) => (
@@ -868,7 +868,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                         <span>2</span>
                         <div>
                           <strong>Working size</strong>
-                          <small>Sizes the empty sheet and the dashed guide you trace against.</small>
+                          <small>Sizes the sheet and trace guide.</small>
                         </div>
                       </div>
                       <div className="field-row">
@@ -955,7 +955,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                             <span>3</span>
                             <div>
                               <strong>Corner constraints</strong>
-                              <small>Each click locks relative to the previous corner. Hold Shift for a temporary 90°.</small>
+                              <small>Shift for 90°.</small>
                             </div>
                           </div>
                           <div className="seg tabs new-plan-angle-lock" role="radiogroup" aria-label="Corner angle lock">
@@ -997,7 +997,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                             <IconRuler size={17} />
                             <span>
                               <strong>Dimension walls when finished</strong>
-                              <small>Adds a length call-out on every wall after Enter / close.</small>
+                              <small>Labels every wall when you close it.</small>
                             </span>
                           </label>
                         </section>
@@ -1009,7 +1009,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                     <section className="new-plan-builder-section">
                       <div className="new-plan-section-title">
                         <span>2</span>
-                        <div><strong>Set the geometry</strong><small>Measurements accept feet/inches or metric entries.</small></div>
+                        <div><strong>Set the geometry</strong><small>Feet, inches or metric.</small></div>
                       </div>
 
                       {shape === 'circle' ? (
@@ -1074,7 +1074,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                           <span>3</span>
                           <div>
                             <strong>Curve a wall</strong>
-                            <small>Exact circular arc: click a wall in the preview or pick one below.</small>
+                            <small>Click a wall in the preview, or pick one.</small>
                           </div>
                         </div>
                         <div className="seg tabs new-plan-treatment" role="radiogroup" aria-label="Initial wall treatment">
@@ -1217,7 +1217,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                     <label className="new-plan-dimension-option">
                       <input type="checkbox" checked={autoDimensions} onChange={(e) => setAutoDimensions(e.target.checked)} />
                       <IconRuler size={17} />
-                      <span><strong>Dimension the room automatically</strong><small>Add wall lengths and curve radii to the opening drawing.</small></span>
+                      <span><strong>Dimension the room automatically</strong><small>Wall lengths and curve radii.</small></span>
                     </label>
                   </>
                 )}
@@ -1314,21 +1314,21 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
             </section>
 
             <section className="new-plan-review-section">
-              <label htmlFor="new-plan-name"><strong>Plan name</strong><small>Shown in the title block and recent plans.</small></label>
+              <label htmlFor="new-plan-name"><strong>Plan name</strong><small>Shown on the title block.</small></label>
               <input id="new-plan-name" type="text" value={name} disabled={busy} onChange={(e) => setName(e.target.value)} autoFocus />
             </section>
 
             {!customRoom && suggestedKitId ? (
               <section className="new-plan-review-section">
-                <div><strong>Starting layout</strong><small>Choose a useful head start or an empty room.</small></div>
+                <div><strong>Starting layout</strong></div>
                 <div className="new-plan-layout-choice" role="radiogroup" aria-label="Starting layout">
                   <button type="button" role="radio" aria-checked={layoutStart === 'kit'} className={layoutStart === 'kit' ? 'is-on' : ''} onClick={() => setLayoutStart('kit')}>
                     <span className="new-plan-choice-mark" aria-hidden>{layoutStart === 'kit' ? '✓' : ''}</span>
-                    <span><strong>Suggested layout</strong><small>Add a room-matched stage, seating, and core objects. Everything remains editable.</small></span>
+                    <span><strong>Suggested layout</strong><small>Stage, seating and gear sized to the room.</small></span>
                   </button>
                   <button type="button" role="radio" aria-checked={layoutStart === 'blank'} className={layoutStart === 'blank' ? 'is-on' : ''} onClick={() => setLayoutStart('blank')}>
                     <span className="new-plan-choice-mark" aria-hidden>{layoutStart === 'blank' ? '✓' : ''}</span>
-                    <span><strong>Empty room</strong><small>Open the room alone and build the layout yourself.</small></span>
+                    <span><strong>Empty room</strong><small>Just the room.</small></span>
                   </button>
                 </div>
               </section>
@@ -1345,7 +1345,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
           <div className="new-plan-foot-meta">
             <span className="new-plan-foot-note">
               {step === 'start'
-                ? 'Every field here is optional. Nothing is created until the final review.'
+                ? 'All optional. Nothing is created until the last step.'
                 : step === 'room'
                   ? 'Room geometry stays fully editable after creation.'
                   : 'Creates an autosaved plan in Documents/VenueDraft.'}
