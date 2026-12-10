@@ -225,6 +225,53 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'list_inventory',
+    description:
+      "The company's equipment inventory, grouped the way the app shows it: crew order (Venue, Staging, Drape, Tables, " +
+      'Seating & furniture, Audio, Video, Lighting, Rigging & truss, Power & cable, Catering, Decor & games, Other). ' +
+      'by "department" (default) lists departments with counts under each group; by "category" lists drawing categories. ' +
+      'Give group or department to list the items in it (name, size, owned).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        by: { type: 'string', enum: ['department', 'category'], description: 'How to group. Default department.' },
+        group: str('Only this group, e.g. "Audio"'),
+        department: str('List the items in this department, e.g. "Speakers"'),
+        limit: num('Most items to list when a group or department is given. Default 100'),
+      },
+    },
+  },
+  {
+    name: 'get_inventory_item',
+    description:
+      "One inventory item's details page: name, group, department, category, footprint in feet, owned, notes, jobs used on, " +
+      'whether it has a drawn plan symbol, and which views (plan, front, side) exist for it. Find names with search_library or list_inventory.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: str('Exact item name (or its id)') },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'update_inventory_item',
+    description:
+      "Edit an inventory item, as its details page does: rename it, move it to another department, set its footprint, " +
+      'owned quantity or notes. Changes the company inventory, not the open plan; there is no plan Undo for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: str('Exact current name (or id) of the item'),
+        newName: str('New name'),
+        department: str('Department, e.g. "Speakers" or "Video"'),
+        widthFt: num('Footprint across, feet (give depthFt too)'),
+        depthFt: num('Footprint front to back, feet (give widthFt too)'),
+        owned: num('Whole number on hand; -1 clears it'),
+        notes: str('Notes; "" clears them'),
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'place_items',
     description:
       'Place one or more library items by name at positions in feet (the centre of each item). ' +
@@ -948,6 +995,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
 
 /** Tools that only look: an MCP client may run these without asking. */
 export const READ_ONLY_TOOLS = new Set([
+  'list_inventory',
+  'get_inventory_item',
   'get_plan',
   'get_plan_image',
   'get_object',

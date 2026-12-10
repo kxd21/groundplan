@@ -7630,6 +7630,10 @@ export function App() {
       }
       case 'selection.get':
         return { ids: selectedIds };
+      case 'inventory.refresh':
+        // An assistant edited the company inventory; show it.
+        setInventoryVersion((v) => v + 1);
+        return { ok: true };
       case 'selection.set': {
         const ids = idsOf(args.ids);
         setSelectionScope(null);

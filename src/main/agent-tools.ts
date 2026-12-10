@@ -16,6 +16,7 @@ import type { RVNode } from '../format/rv.js';
 import { measureNode, nodeCentre, shapeFacing } from '../format/edit.js';
 import { buildSchedule } from '../format/schedule.js';
 import { feetToUnits, unitsToFeet, type BridgeCallReply } from '../agent/protocol.js';
+import { gearGroup, gearGroupRank } from '../inventory/groups.js';
 import { AGENT_GUIDE } from '../agent/guide.js';
 import { JOINT_FAMILIES, collectJointItems, connectedRun, nextSectionOffset, joinedJoints } from '../renderer/src/item-joints.js';
 import {
@@ -541,6 +542,10 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
 
   /** Tools that read or switch plans; everything else edits and reports its changes. */
   const READ_ONLY = new Set([
+    // Inventory tools change the company library, never the open plan.
+    'list_inventory',
+    'get_inventory_item',
+    'update_inventory_item',
     'get_plan',
     'get_plan_image',
     'get_object',
@@ -1061,6 +1066,127 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const points = raw.map((p) => ({ x: feetToUnits(Number(p.xFt) - cx), y: feetToUnits(cy - Number(p.yFt)) }));
           const reply = await call('plan:room-create-polygon', points);
           return finish(reply, reply.ok ? describeRoom(ctx) : undefined);
+        }
+
+        case 'list_inventory':
+        case 'get_inventory_item':
+        case 'update_inventory_item': {
+          type Row = {
+            id: string;
+            name: string;
+            department?: string;
+            category?: string;
+            view?: string;
+            width?: number;
+            height?: number;
+            quantityOwned?: number | null;
+            notes?: string;
+            timesSeen?: number;
+            symbolPath?: string;
+            tracedIcon?: unknown;
+          };
+          type State = {
+            items?: Row[];
+            total?: number;
+            departmentGroups?: Array<{ group: string; departments: Array<{ name: string; count: number }> }>;
+            groups?: Array<{ label: string; categories: Array<{ id: string; label: string; count: number }> }>;
+          };
+          const state = ((await ctx.invoke('inventory:list', '', null, null)) ?? {}) as State;
+          const rows = state.items ?? [];
+          const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+          const brief = (item: Row) => ({
+            name: item.name,
+            department: item.department,
+            category: item.category,
+            widthFt: finite(item.width) ? unitsToFeet(item.width) : undefined,
+            depthFt: finite(item.height) ? unitsToFeet(item.height) : undefined,
+            owned: item.quantityOwned ?? undefined,
+          });
+
+          if (tool === 'list_inventory') {
+            const by = args.by === 'category' ? 'category' : 'department';
+            const group = typeof args.group === 'string' ? args.group : '';
+            const department = typeof args.department === 'string' ? args.department : '';
+            const limit = finite(args.limit) && args.limit > 0 ? Math.min(500, Math.floor(args.limit)) : 100;
+            if (group || department) {
+              const picked = rows
+                .filter((item) => !department || same(item.department ?? 'Unfiled', department))
+                .filter((item) => !group || same(gearGroup(item).group, group))
+                .sort(
+                  (a, b) =>
+                    gearGroupRank(gearGroup(a).group) - gearGroupRank(gearGroup(b).group) ||
+                    (a.department ?? '').localeCompare(b.department ?? '') ||
+                    a.name.localeCompare(b.name, undefined, { numeric: true }),
+                );
+              return {
+                ok: true,
+                result: {
+                  group: group || undefined,
+                  department: department || undefined,
+                  found: picked.length,
+                  items: picked.slice(0, limit).map(brief),
+                  note: picked.length ? undefined : 'nothing there; call list_inventory with no arguments for the groups and departments',
+                },
+              };
+            }
+            const groups =
+              by === 'department'
+                ? (state.departmentGroups ?? []).map((g) => ({ group: g.group, departments: g.departments }))
+                : (state.groups ?? []).map((g) => ({
+                    group: g.label,
+                    categories: g.categories.map((c) => ({ id: c.id, name: c.label, count: c.count })),
+                  }));
+            return { ok: true, result: { by, total: state.total ?? rows.length, groups } };
+          }
+
+          const wanted = typeof args.name === 'string' ? args.name : typeof args.id === 'string' ? args.id : '';
+          const item = rows.find((row) => row.id === wanted) ?? rows.find((row) => same(row.name, wanted));
+          if (!item) {
+            return { ok: false, reason: `no inventory item called "${wanted}"; find the exact name with search_library or list_inventory` };
+          }
+
+          if (tool === 'get_inventory_item') {
+            const base = item.name.replace(/\s*\((FV|SV|FV-SV|FV & SV|FV\/SV|R|RV|FV-RV)\)\s*$/i, '').trim();
+            const siblings = rows.filter((row) => row.name.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase() === base.toLowerCase());
+            const views = [...new Set(siblings.map((row) => row.view ?? 'plan'))];
+            return {
+              ok: true,
+              result: {
+                ...brief(item),
+                id: item.id,
+                group: gearGroup(item).group,
+                notes: item.notes,
+                usedOnJobs: item.timesSeen,
+                hasPlanSymbol: Boolean(item.symbolPath || item.tracedIcon),
+                views,
+                note: 'the app shows this item with Top, Front, Side and 3D views on its details page (Inventory, click the item)',
+              },
+            };
+          }
+
+          const patch: Record<string, unknown> = {};
+          if (typeof args.newName === 'string' && args.newName.trim()) patch.name = args.newName.trim();
+          if (typeof args.department === 'string' && args.department.trim()) patch.department = args.department.trim();
+          if (typeof args.notes === 'string') patch.notes = args.notes;
+          if (finite(args.owned)) {
+            if (args.owned < 0) patch.quantityOwned = null;
+            else if (Number.isInteger(args.owned)) patch.quantityOwned = args.owned;
+            else return { ok: false, reason: 'owned must be a whole number (or -1 to clear it)' };
+          }
+          if (args.widthFt !== undefined || args.depthFt !== undefined) {
+            if (!finite(args.widthFt) || !finite(args.depthFt) || args.widthFt <= 0 || args.depthFt <= 0) {
+              return { ok: false, reason: 'give both widthFt and depthFt, as positive numbers of feet' };
+            }
+            patch.width = feetToUnits(args.widthFt);
+            patch.height = feetToUnits(args.depthFt);
+          }
+          if (!Object.keys(patch).length) {
+            return { ok: false, reason: 'nothing to change; give newName, department, widthFt + depthFt, owned or notes' };
+          }
+          const reply = (await ctx.invoke('inventory:update', item.id, patch)) as { ok: boolean; reason?: string; changed?: boolean };
+          if (!reply?.ok) return { ok: false, reason: reply?.reason ?? 'could not update that item' };
+          ui('inventory.refresh').catch(() => undefined);
+          return { ok: true, result: { ok: true, changed: Boolean(reply.changed), item: brief({ ...item, ...patch } as Row) } };
         }
 
         case 'search_library': {
