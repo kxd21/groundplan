@@ -29,6 +29,7 @@ import {
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
+import { findDuplicateItems } from '../format/fix-show.js';
 import { releasesUpTo } from '../update/changelog.js';
 import { AI_FEATURES } from '../agent/coverage.js';
 import { placedItems } from './plan-model.js';
@@ -1004,6 +1005,15 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             return done ? { ok: true, result: { ok: true } } : { ok: false, reason: 'no version with that id' };
           }
           throw new Error('action must be list, save, restore, rename or delete');
+        }
+
+        case 'fix_show': {
+          const session = needPlan();
+          const fixes = findDuplicateItems(session.scene);
+          if (args.apply !== true || !fixes.length) {
+            return { ok: true, result: { duplicates: fixes, note: fixes.length ? 'call again with apply true to remove them' : 'no items are drawn twice' } };
+          }
+          return finish(await call('edit:batch', 'delete', fixes.map((f) => f.id)), { removed: fixes });
         }
 
         case 'layout_kits': {

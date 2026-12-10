@@ -26,6 +26,7 @@ VenueDraft draws floor plans for live events: the room, staging, seating, AV, ri
 
 ## Which tool for which job
 - Plans: new_plan, open_plan (list_recent_plans gives paths), save_plan. plan_versions save before a big change so the user can go back; restore brings a snapshot back as one Undo step; rename and delete tidy them.
+- Old Room Viewer shows: fix_show lists items drawn twice on one spot; apply true removes them, then save_plan to a new path keeps a fixed copy.
 - Layout kits: layout_kits list, apply {id} builds a saved setup into this room, save {name} keeps this plan's setup for reuse.
 - Plan folders: plan_folders list/create/rename/move/remove, add-current files the open plan; files never leave the disk.
 - Gear inventory: edit_gear add/update/duplicate/remove changes the shop's own list; quantityOwned drives pull sheet shortfalls. Ask before removing.

@@ -980,6 +980,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'fix_show',
+    description:
+      'Fix this show (Plan menu): finds items drawn twice on the same spot in old Room Viewer plans, which ' +
+      'double-count gear and seats. apply false (default) lists them; apply true removes the later copies as one ' +
+      'Undo step. Then save_plan with a new path to keep the fix as a copy, as the app does.',
+    inputSchema: { type: 'object', properties: { apply: { type: 'boolean' } } },
+  },
+  {
     name: 'layout_kits',
     description:
       'Saved layouts (kits): a whole room setup of stage, seating, gear and notes that can be dropped into any plan. ' +

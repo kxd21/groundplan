@@ -39,6 +39,7 @@ export const AI_FEATURES: readonly string[] = [
   'Reports and paperwork: seating, counts, load, cables, AV, show brief, stock allocation; export PDF, SVG, DXF, PNG, CSV, pull sheet, hang plot and plan report.',
   'Plan versions: save, restore, rename and delete snapshots (plan_versions).',
   'Layout kits: apply a saved room setup or save this one (layout_kits).',
+  'Fix old Room Viewer shows: remove items drawn twice on one spot (fix_show).',
   'Plan folders on the Plans page (plan_folders).',
   'Gear inventory edits: add, rename, resize, set quantity owned, duplicate, remove (edit_gear).',
   'Settings: units, snapping, print title block, default colors (get_settings / set_settings).',
@@ -61,6 +62,7 @@ export const COMMAND_BRIDGE: Readonly<Record<string, string>> = {
   'window.next': 'use_window',
   'plan.open-folder': 'list_recent_plans',
   'plan.save': 'save_plan',
+  'plan.fix-show': 'fix_show',
   'plan.save-as': 'save_plan',
   'plan.print': 'export_plan',
   'plan.export-dxf': 'export_plan',
@@ -167,6 +169,7 @@ export const COMMAND_BRIDGE: Readonly<Record<string, string>> = {
 export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
   'reached another way (a tool does this through another handler or the host)': [
     'command:list', // run_command list
+    'plan:fix-show', // fix_show finds and removes the doubles; save_plan writes the copy without a dialog
     'plan:space-warnings', // check_space (same check, with detail)
     'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
     'plan:hang-plot-export', // export_plan hang-plot
