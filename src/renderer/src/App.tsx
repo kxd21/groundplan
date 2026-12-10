@@ -222,6 +222,7 @@ import type { GroundplanApi } from '../../preload/index.js';
 import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './view-rotation.js';
 import { Select } from './ui/Select.js';
 import { FileRow } from './ui/FileRow.js';
+import { seatControl } from './seat-control.js';
 
 declare global {
   interface Window {
@@ -7677,6 +7678,32 @@ export function App() {
           },
         };
       }
+      case 'seat.set': {
+        // Seat view in the 3D view (seat-view.ts): sit in a chair and look
+        // from it, with distances to the screens, the stage and selected items.
+        if (!scene) throw new Error('no plan is open');
+        const action = String(args.action ?? 'status');
+        const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+        if (action === 'status' || action === 'exit') {
+          const open = seatControl.current;
+          if (action === 'exit') open?.exit();
+          return open ? open.report() : { mode: 'off', view3d: false };
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!seatControl.current?.ready() && Date.now() - started < 20000) await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (typeof args.distances === 'boolean') seat.setDistances(args.distances);
+        if (action === 'sit') {
+          const found = seat.sitBy({ id: num(args.id), number: num(args.seat), x: num(args.x), y: num(args.y) });
+          if (!found) throw new Error('no chair there: give a chair id, a seat number from 1, or a point near a chair');
+        } else if (action === 'next') seat.step(1);
+        else if (action === 'previous') seat.step(-1);
+        else if (action === 'pick') seat.enter([]);
+        if (num(args.turnRightDeg) || num(args.turnUpDeg)) seat.turn(num(args.turnRightDeg) ?? 0, num(args.turnUpDeg) ?? 0);
+        return seat.report();
+      }
       default:
         throw new Error(`the window does not know "${op}"`);
     }
@@ -10593,6 +10620,7 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    units={unitSystem}
                   />
                 </Suspense>
               ) : planView !== 'top' && doc ? (

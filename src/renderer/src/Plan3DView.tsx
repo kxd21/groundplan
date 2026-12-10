@@ -28,6 +28,9 @@ import { drapeHeight } from './elevation-profiles.js';
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName } from './gear3d/recipes.js';
+import type { UnitSystem } from '../../format/units.js';
+import { SeatView, type SeatState } from './seat-view.js';
+import { SeatViewHud } from './SeatViewHud.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -43,6 +46,8 @@ interface Props {
   onSelect: (ids: number[]) => void;
   /** Hidden layers' items are left out. */
   hiddenIds?: ReadonlySet<number>;
+  /** Units for distance labels. */
+  units?: UnitSystem;
 }
 
 interface Built {
@@ -435,7 +440,7 @@ function addLights(scene: THREE.Scene, bounds: THREE.Box3): void {
   scene.add(hemi, sun, sun.target, fill);
 }
 
-export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds }: Props) {
+export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSelect, hiddenIds, units = 'imperial' }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [wallMode, setWallMode] = useState<WallMode>('auto');
@@ -445,6 +450,9 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     controls: OrbitControls;
     env: THREE.Texture;
     built: Built | null;
+    room: Room3D | null;
+    /** Seat view: sit in a chair, look around, distances (seat-view.ts). */
+    seat: SeatView;
     selection: THREE.Box3Helper[];
     request: () => void;
     fit: () => void;
@@ -454,6 +462,10 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
+  const [seatState, setSeatState] = useState<SeatState>({ mode: 'off', distances: false, seat: 0, seats: 0, seatName: '', hint: '' });
+  // Seat view calls back into the latest props without re-creating the view.
+  const liveRef = useRef({ units, onSelect, selectedIds });
+  liveRef.current = { units, onSelect, selectedIds };
 
   // Renderer, camera and controls live as long as the view.
   useEffect(() => {
@@ -508,12 +520,14 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       const st = stateRef.current;
       if (!st || !st.built) return;
       drawing = true;
-      const moving = controls.update();
+      // Seated, the eye belongs to seat view and the orbit controls rest.
+      const moving = st.seat.takesControl() ? st.seat.tick() : controls.update();
       drawing = false;
-      if (updateWalls(st.built, camera, wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
+      if (updateWalls(st.built, camera, st.seat.seated ? 'up' : wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
       const t0 = performance.now();
       renderer.render(st.built.scene, camera);
       const took = performance.now() - t0;
+      st.seat.afterRender();
       if ((gesture || moving) && took > 14 && !slow && fullRatio > 1) {
         slow = true;
         renderer.setPixelRatio(1);
@@ -589,13 +603,35 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
 
-    stateRef.current = { renderer, camera, controls, env, built: null, selection: [], request, fit, view, nudge };
+    const seat = new SeatView(
+      {
+        canvas,
+        wrap,
+        camera,
+        controls,
+        request,
+        scene: () => stateRef.current?.built?.scene ?? null,
+        pick: () => stateRef.current?.built?.pick ?? [],
+        footprints: () => stateRef.current?.built?.footprints ?? new Map(),
+        room: () => stateRef.current?.room ?? null,
+        units: () => liveRef.current.units,
+        select: (id, extend) => {
+          const { onSelect: select, selectedIds: ids } = liveRef.current;
+          if (id == null) select([]);
+          else if (extend) select(ids.includes(id) ? ids.filter((s) => s !== id) : [...ids, id]);
+          else select([id]);
+        },
+      },
+      setSeatState,
+    );
+    stateRef.current = { renderer, camera, controls, env, built: null, room: null, seat, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
-    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = { camera, controls, request };
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = { camera, controls, request, seat };
     resize();
     return () => {
       ro.disconnect();
       detachNav();
+      seat.dispose();
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       stateRef.current?.built?.dispose();
@@ -625,7 +661,9 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     st.renderer.shadowMap.needsUpdate = true;
     st.built?.dispose();
     st.built = built;
+    st.room = room;
     st.selection = [];
+    st.seat.rebuilt();
     if (firstBuild.current) {
       firstBuild.current = false;
       st.fit();
@@ -661,10 +699,23 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     stateRef.current?.request();
   }, [wallMode]);
 
+  useEffect(() => {
+    stateRef.current?.seat.setSelection(selectedIds);
+  }, [selectedIds]);
+
+  useEffect(() => {
+    stateRef.current?.seat.refreshOverlay();
+  }, [units]);
+
   const down = useRef<{ x: number; y: number } | null>(null);
 
   return (
-    <div className="plan-3d" ref={wrapRef} role="application" aria-label="3D view of the plan">
+    <div
+      className={`plan-3d${seatState.mode === 'seated' ? ' is-seated' : seatState.mode === 'pick' ? ' is-picking' : ''}`}
+      ref={wrapRef}
+      role="application"
+      aria-label="3D view of the plan"
+    >
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -686,6 +737,8 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
           const hit = ray.intersectObjects(st.built.pick, false)[0];
           const ids = hit?.object.userData.ids as number[] | undefined;
           const id = hit && ids ? ids[hit.instanceId ?? 0] : undefined;
+          // Picking a seat: a chair click sits in it.
+          if (st.seat.click(id, e.shiftKey || e.metaKey)) return;
           if (id == null) {
             onSelect([]);
             return;
@@ -759,6 +812,16 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
           </button>
         ))}
       </div>
+      {failed ? null : (
+        <SeatViewHud
+          state={seatState}
+          onEnter={() => stateRef.current?.seat.enter(selectedIds)}
+          onExit={() => stateRef.current?.seat.exit()}
+          onStep={(dir) => stateRef.current?.seat.step(dir)}
+          onDistances={(on) => stateRef.current?.seat.setDistances(on)}
+          onLookAhead={() => stateRef.current?.seat.resetLook()}
+        />
+      )}
     </div>
   );
 }

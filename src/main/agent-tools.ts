@@ -773,6 +773,32 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return { ok: true, result: { ok: true, ...view } };
         }
 
+        case 'seat_view': {
+          needPlan();
+          const action = String(args.action ?? 'status');
+          const ask: Record<string, unknown> = {
+            action,
+            distances: args.distances,
+            turnRightDeg: args.turnRightDeg,
+            turnUpDeg: args.turnUpDeg,
+          };
+          if (action === 'sit') {
+            if (finite(args.id)) ask.id = Number(args.id);
+            else if (finite(args.seat)) ask.seat = Number(args.seat);
+            else if (finite(args.xFt) && finite(args.yFt)) Object.assign(ask, at(args.xFt, args.yFt));
+            else throw new Error('sit needs id, seat, or xFt and yFt');
+          }
+          const seen = await ui('seat.set', ask);
+          // Distances come back in metres from the 3D view; the bridge speaks feet.
+          const measurements = Array.isArray(seen.measurements)
+            ? (seen.measurements as Array<{ label: string; metres: number }>).map((m) => ({
+                label: m.label,
+                distanceFt: Math.round((m.metres / 0.3048) * 100) / 100,
+              }))
+            : [];
+          return { ok: true, result: { ok: true, ...seen, measurements } };
+        }
+
         case 'group_objects':
           needPlan();
           return finish(await call('edit:group', idList(args.ids)));

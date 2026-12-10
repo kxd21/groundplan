@@ -649,6 +649,31 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'seat_view',
+    description:
+      'Seat view, for showing a client what a guest sees: the 3D view opens and the camera sits in a chair at seated ' +
+      'eye height, turned to the stage. action "sit" takes a chair id (from get_plan), a seat number (1 = front row, ' +
+      'left as the audience sees it) or xFt/yFt (the nearest chair). "next"/"previous" step seat by seat, row by row. ' +
+      '"pick" asks the user to click a chair, "exit" goes back to the overview, "status" reports without changing ' +
+      'anything. distances: true draws and returns the distances from the seat to each screen (eye to the middle of ' +
+      'the picture), to the stage edge and to any selected objects; outside seat view, the clear gaps between the ' +
+      'selected objects in turn. turnRightDeg/turnUpDeg turn the eye from where it looks.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status'] },
+        id: num('Chair id to sit in'),
+        seat: num('Seat number, from 1, in seat order'),
+        xFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),
+        yFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),
+        distances: { type: 'boolean', description: 'Show distances (and return them)' },
+        turnRightDeg: num('Turn the eye right (negative: left), degrees'),
+        turnUpDeg: num('Tilt the eye up (negative: down), degrees'),
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'group_objects',
     description: 'Group objects so they move, turn and copy together (like ⌘G). Returns the group in changes.',
     inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },

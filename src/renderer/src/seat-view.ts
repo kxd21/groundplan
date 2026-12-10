@@ -1,0 +1,1016 @@
+/**
+ * Seat view: sit in any chair of the 3D plan and look around from it.
+ *
+ * Presenting a room to a client usually comes down to "what will I see from
+ * here?". Seat view answers it: pick a chair (Pick a seat), and the camera
+ * glides to a seated eye height over it, turned toward the stage (or the
+ * way the chair faces when there is no stage).
+ * From there:
+ *
+ *   drag, or two-finger scroll    look around (the room follows the finger)
+ *   pinch, Ctrl+scroll, wheel     zoom (narrows the field of view, the eye stays put)
+ *   arrow keys                    look around; R (or double-click) looks at the stage again
+ *   [ and ]                       previous and next seat, row by row from the stage
+ *   click another chair           sit there
+ *   M                             distances on and off
+ *   Esc                           back to the overview, where you left it
+ *
+ * Distances draw red lines with labels: from the seat to each screen (eye to
+ * the middle of the picture), to the stage edge and to anything selected; and
+ * outside seat view, between items selected in turn (clear gap on the floor).
+ *
+ * The 3D view keeps its renderer and scene; this only takes over the camera
+ * while seated (OrbitControls is switched off) and adds an overlay group.
+ */
+import * as THREE from 'three';
+import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+
+import { formatLength, UNITS_PER_INCH, type UnitSystem } from '../../format/units.js';
+import { IN } from './gear3d/kit.js';
+import type { Item3D, Room3D } from './gear3d/placement.js';
+import { seatControl } from './seat-control.js';
+
+/** Plan units (tenths of an inch) to metres. */
+const M = IN / UNITS_PER_INCH;
+
+/** Seated eye height above the seat's floor (an adult in a banquet chair). */
+export const SEATED_EYE = 46 * IN;
+const SEAT_FOV = 58;
+const GLIDE_MS = 650;
+const RED = '#e5484d';
+
+export type SeatMode = 'off' | 'pick' | 'seated';
+
+export interface SeatState {
+  mode: SeatMode;
+  distances: boolean;
+  /** 1-based position of the current seat in seat order, 0 when not seated. */
+  seat: number;
+  seats: number;
+  seatName: string;
+  /** A short line for the bar (what to do next, or why nothing happened). */
+  hint: string;
+}
+
+export interface SeatHost {
+  canvas: HTMLCanvasElement;
+  wrap: HTMLElement;
+  camera: THREE.PerspectiveCamera;
+  controls: OrbitControls;
+  request: () => void;
+  scene: () => THREE.Scene | null;
+  pick: () => THREE.Object3D[];
+  footprints: () => Map<number, THREE.Box3>;
+  room: () => Room3D | null;
+  units: () => UnitSystem;
+  /** Selects as a click in the 3D view would (extend: Shift or Cmd held). */
+  select: (id: number | undefined, extend: boolean) => void;
+}
+
+interface Pose {
+  pos: THREE.Vector3;
+  quat: THREE.Quaternion;
+  fov: number;
+}
+
+interface Glide {
+  from: Pose;
+  to: Pose;
+  start: number;
+  done?: () => void;
+}
+
+type P = [number, number];
+
+/** A chair as seat view uses it: world position (metres) and facing. */
+interface Seat {
+  id: number;
+  name: string;
+  x: number;
+  z: number;
+  floor: number;
+  /** World direction the chair faces, on the floor. */
+  fx: number;
+  fz: number;
+}
+
+/** Plan rectangle of an item, in world metres (x, z). */
+export function itemPolygon(it: Item3D): P[] {
+  const c = Math.cos(it.facing);
+  const s = Math.sin(it.facing);
+  const hw = it.w / 2;
+  const hd = it.d / 2;
+  // Along = front axis (facing), across = perpendicular.
+  const corners: P[] = [
+    [hd, hw],
+    [hd, -hw],
+    [-hd, -hw],
+    [-hd, hw],
+  ];
+  return corners.map(([a, b]) => [(it.x + a * c - b * s) * M, (it.y + a * s + b * c) * M]);
+}
+
+function boxPolygon(b: THREE.Box3): P[] {
+  return [
+    [b.min.x, b.min.z],
+    [b.max.x, b.min.z],
+    [b.max.x, b.max.z],
+    [b.min.x, b.max.z],
+  ];
+}
+
+function closestOnSegment(p: P, a: P, b: P): P {
+  const dx = b[0] - a[0];
+  const dz = b[1] - a[1];
+  const len2 = dx * dx + dz * dz;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / len2)) : 0;
+  return [a[0] + dx * t, a[1] + dz * t];
+}
+
+export function insidePolygon(p: P, poly: P[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i]!;
+    const [xj, zj] = poly[j]!;
+    if (zi > p[1] !== zj > p[1] && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const d2 = (a: P, b: P) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+
+/** Nearest point of a polygon's edge to `p`. */
+export function closestOnPolygon(p: P, poly: P[]): P {
+  let best: P = poly[0]!;
+  let bd = Infinity;
+  for (let i = 0; i < poly.length; i++) {
+    const q = closestOnSegment(p, poly[i]!, poly[(i + 1) % poly.length]!);
+    const d = d2(p, q);
+    if (d < bd) {
+      bd = d;
+      best = q;
+    }
+  }
+  return best;
+}
+
+/**
+ * Clear distance between two plan shapes and the two nearest points. Zero
+ * (with both points at the overlap) when they touch or overlap.
+ */
+export function gapBetween(a: P[], b: P[]): { gap: number; from: P; to: P } {
+  for (const p of a) if (insidePolygon(p, b)) return { gap: 0, from: p, to: p };
+  for (const p of b) if (insidePolygon(p, a)) return { gap: 0, from: p, to: p };
+  let best = { gap: Infinity, from: a[0]!, to: b[0]! };
+  const tryPair = (from: P, to: P) => {
+    const g = Math.sqrt(d2(from, to));
+    if (g < best.gap) best = { gap: g, from, to };
+  };
+  for (const p of a) tryPair(p, closestOnPolygon(p, b));
+  for (const p of b) tryPair(closestOnPolygon(p, a), p);
+  return best;
+}
+
+/** Orders seats row by row from the stage, left to right as the audience sees it. */
+export function seatOrder<T extends { x: number; z: number }>(seats: T[], stage: P | null, audience: P | null): T[] {
+  let back: P = [0, 1];
+  if (stage && audience) {
+    const v: P = [audience[0] - stage[0], audience[1] - stage[1]];
+    const l = Math.hypot(v[0], v[1]);
+    if (l > 1e-6) back = [v[0] / l, v[1] / l];
+  }
+  // Looking at the stage (along -back), the audience's right is back turned 90°.
+  const right: P = [back[1], -back[0]];
+  const row = 0.6; // seats within 60 cm front to back share a row
+  const keyed = seats.map((s) => ({
+    s,
+    along: s.x * back[0] + s.z * back[1],
+    across: s.x * right[0] + s.z * right[1],
+  }));
+  keyed.sort((a, b) => a.along - b.along);
+  // Group into rows by gaps in distance from the stage, then left to right.
+  const rows: (typeof keyed)[] = [];
+  for (const k of keyed) {
+    const last = rows[rows.length - 1];
+    if (last && k.along - last[last.length - 1]!.along < row) last.push(k);
+    else rows.push([k]);
+  }
+  return rows.flatMap((r) => r.sort((a, b) => a.across - b.across).map((k) => k.s));
+}
+
+/** One distance line as the bridge reports it. */
+export interface SeatMeasure {
+  label: string;
+  metres: number;
+}
+
+function ease(t: number): number {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+export class SeatView {
+  private host: SeatHost;
+  private onChange: (s: SeatState) => void;
+  private state: SeatState = {
+    mode: 'off',
+    distances: false,
+    seat: 0,
+    seats: 0,
+    seatName: '',
+    hint: '',
+  };
+  private seats: Seat[] = [];
+  private current: Seat | null = null;
+  private yaw = 0;
+  private pitch = 0;
+  private home: {
+    pos: THREE.Vector3;
+    target: THREE.Vector3;
+    fov: number;
+  } | null = null;
+  private glide: Glide | null = null;
+  private selection: number[] = [];
+  private overlay = new THREE.Group();
+  private hover: THREE.Box3Helper | null = null;
+  private labels: Array<{ el: HTMLDivElement; at: THREE.Vector3 }> = [];
+  private layer: HTMLDivElement;
+  private drag: {
+    id: number;
+    x: number;
+    y: number;
+    x0: number;
+    y0: number;
+  } | null = null;
+  private hoverFrame = 0;
+  private detach: () => void;
+  private measures: SeatMeasure[] = [];
+
+  constructor(host: SeatHost, onChange: (s: SeatState) => void) {
+    this.host = host;
+    this.onChange = onChange;
+    this.overlay.name = 'seat-view-overlay';
+    this.overlay.renderOrder = 20;
+    this.layer = document.createElement('div');
+    this.layer.className = 'seat-measure-layer';
+    this.layer.setAttribute('aria-hidden', 'true');
+    host.wrap.appendChild(this.layer);
+    this.detach = this.listen();
+    seatControl.current = this;
+  }
+
+  get mode(): SeatMode {
+    return this.state.mode;
+  }
+
+  /** True when seat view owns the pointer (picking a seat or seated). */
+  get active(): boolean {
+    return this.state.mode !== 'off';
+  }
+
+  get seated(): boolean {
+    return this.state.mode === 'seated';
+  }
+
+  /** True while the camera belongs to seat view (seated, or gliding back). */
+  takesControl(): boolean {
+    return this.seated || this.glide != null;
+  }
+
+  // --- Modes ---------------------------------------------------------------
+
+  /** Enters seat view: sits in the selected chair if one is selected, else asks for one. */
+  enter(selected: number[] = this.selection): void {
+    this.collectSeats();
+    if (!this.seats.length) {
+      this.set({ mode: 'off', hint: 'This plan has no chairs to sit in.' });
+      return;
+    }
+    const chosen = selected.map((id) => this.seats.find((s) => s.id === id)).find(Boolean);
+    if (chosen) this.sit(chosen);
+    else this.set({ mode: 'pick', hint: 'Click a chair to sit in it.' });
+    this.host.canvas.focus({ preventScroll: true });
+  }
+
+  /** Back to the overview, where the camera was before seat view. */
+  exit(): void {
+    this.clearHover();
+    if (this.state.mode === 'off') return;
+    const wasSeated = this.seated;
+    this.current = null;
+    this.set({ mode: 'off', seat: 0, seatName: '', hint: '' });
+    const { camera, controls } = this.host;
+    if (wasSeated && this.home) {
+      const home = this.home;
+      const to = this.poseLookingAt(home.pos, home.target, home.fov);
+      this.startGlide(to, () => {
+        controls.target.copy(home.target);
+        camera.position.copy(home.pos);
+        this.restoreControls();
+      });
+    } else {
+      this.restoreControls();
+    }
+    this.home = null;
+    this.refreshOverlay();
+  }
+
+  /** Steps to the previous (-1) or next (+1) seat in seat order. */
+  step(dir: 1 | -1): void {
+    if (!this.seats.length) this.collectSeats();
+    if (!this.seats.length) return;
+    const i = this.current ? this.seats.findIndex((s) => s.id === this.current!.id) : -1;
+    const next = this.seats[(i + dir + this.seats.length) % this.seats.length]!;
+    this.sit(next);
+  }
+
+  setDistances(on: boolean): void {
+    this.set({ distances: on });
+    this.refreshOverlay();
+  }
+
+  /** Looks at the stage from the seat again, at the normal field of view. */
+  resetLook(): void {
+    if (!this.current) return;
+    this.aim(this.current);
+    this.startGlide(this.seatPose(this.current, SEAT_FOV));
+  }
+
+  /**
+   * Points the eye where a guest watches from this seat: the stage when the
+   * plan has one (guests at rounds turn their chairs to it), else the way the
+   * chair faces. A chair on the stage itself faces the way it is set.
+   */
+  private aim(seat: Seat): void {
+    this.yaw = Math.atan2(-seat.fx, -seat.fz);
+    this.pitch = -0.06; // a touch down, as people sit
+    const room = this.host.room();
+    if (!room) return;
+    const risers = room.items.filter((it) => it.kind === 'riser');
+    if (risers.some((it) => insidePolygon([seat.x, seat.z], itemPolygon(it)))) return;
+    // The middle of the show: the stage decks, else the screens, else the
+    // stage the room reader found.
+    const screens = this.screens(room, this.host.footprints());
+    let focus: P | null = null;
+    if (risers.length) {
+      const area = (it: Item3D) => Math.max(1, it.w * it.d);
+      const total = risers.reduce((a, it) => a + area(it), 0);
+      focus = [risers.reduce((a, it) => a + it.x * area(it), 0) * (M / total), risers.reduce((a, it) => a + it.y * area(it), 0) * (M / total)];
+    } else if (screens.length) {
+      focus = [screens.reduce((a, c) => a + c.x, 0) / screens.length, screens.reduce((a, c) => a + c.z, 0) / screens.length];
+    } else if (room.stage) focus = [room.stage[0] * M, room.stage[1] * M];
+    if (!focus) return;
+    const sx = focus[0] - seat.x;
+    const sz = focus[1] - seat.z;
+    if (Math.hypot(sx, sz) < 0.5) return;
+    this.yaw = Math.atan2(-sx, -sz);
+    // Eye level drops a little toward a stage deck.
+    this.pitch = -0.03;
+  }
+
+  /** Seat view as the AI bridge reports it. */
+  report(): Record<string, unknown> {
+    const s = this.state;
+    return {
+      mode: s.mode,
+      seat: s.seat || null,
+      seats: s.seats,
+      seatId: this.current?.id ?? null,
+      seatName: s.seatName || null,
+      distances: s.distances,
+      measurements: this.measures.map((m) => ({ label: m.label, metres: m.metres })),
+    };
+  }
+
+  /** True once the room is read and its chairs are known. */
+  ready(): boolean {
+    if (!this.host.room()) return false;
+    if (!this.seats.length) this.collectSeats();
+    return true;
+  }
+
+  /**
+   * Sits by chair id, by seat number (1-based, seat order), or in the chair
+   * nearest a plan point (plan units). Returns false when there is no such chair.
+   */
+  sitBy(target: { id?: number; number?: number; x?: number; y?: number }): boolean {
+    if (!this.seats.length) this.collectSeats();
+    let seat: Seat | undefined;
+    if (target.id != null) seat = this.seats.find((s) => s.id === target.id);
+    else if (target.number != null) seat = this.seats[Math.round(target.number) - 1];
+    else if (target.x != null && target.y != null) {
+      const p: P = [target.x * M, target.y * M];
+      let best = Infinity;
+      for (const s of this.seats) {
+        const d = d2(p, [s.x, s.z]);
+        if (d < best) {
+          best = d;
+          seat = s;
+        }
+      }
+    }
+    if (!seat) return false;
+    this.sit(seat);
+    return true;
+  }
+
+  /** Turns the eye from where it looks: degrees to the right (positive) and up. */
+  turn(rightDeg: number, upDeg: number): void {
+    if (!this.seated || !this.current) return;
+    this.yaw -= (rightDeg * Math.PI) / 180;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + (upDeg * Math.PI) / 180, -1.35, 1.35);
+    if (this.glide) this.startGlide(this.seatPose(this.current, this.glide.to.fov));
+    this.host.request();
+  }
+
+  setSelection(ids: number[]): void {
+    this.selection = ids;
+    this.refreshOverlay();
+  }
+
+  /**
+   * A click on the 3D view. Returns true when seat view used it (sitting in
+   * a chair), false to let the view select as usual.
+   */
+  click(id: number | undefined, extend: boolean): boolean {
+    if (this.state.mode === 'off' || extend) return false;
+    const seat = id == null ? undefined : this.seats.find((s) => s.id === id);
+    if (seat) {
+      this.sit(seat);
+      return true;
+    }
+    if (this.state.mode === 'pick') {
+      this.set({
+        hint: id == null ? 'Click a chair to sit in it.' : 'That is not a chair. Click a chair to sit in it.',
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /** Called after the scene was rebuilt (the plan changed). */
+  rebuilt(): void {
+    this.clearHover();
+    this.collectSeats();
+    if (this.current) {
+      const again = this.seats.find((s) => s.id === this.current!.id);
+      if (again) this.current = again;
+      this.set({
+        seats: this.seats.length,
+        seat: again ? this.seats.indexOf(again) + 1 : this.state.seat,
+      });
+    }
+    this.refreshOverlay();
+  }
+
+  /** Moves the camera for this frame. Returns true while it is still gliding. */
+  tick(): boolean {
+    const { camera } = this.host;
+    const g = this.glide;
+    if (g) {
+      const t = Math.min(1, (performance.now() - g.start) / GLIDE_MS);
+      const k = ease(t);
+      camera.position.lerpVectors(g.from.pos, g.to.pos, k);
+      camera.quaternion.slerpQuaternions(g.from.quat, g.to.quat, k);
+      const fov = g.from.fov + (g.to.fov - g.from.fov) * k;
+      if (camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+      if (t >= 1) {
+        this.glide = null;
+        g.done?.();
+        return false;
+      }
+      return true;
+    }
+    if (this.seated) this.applyLook();
+    return false;
+  }
+
+  /** Keeps the distance labels on their lines. Call after each render. */
+  afterRender(): void {
+    if (!this.labels.length) return;
+    const { camera, canvas } = this.host;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const v = new THREE.Vector3();
+    for (const l of this.labels) {
+      v.copy(l.at).project(camera);
+      const behind = v.z > 1 || v.z < -1;
+      l.el.style.display = behind ? 'none' : '';
+      if (!behind) l.el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -50%)`;
+    }
+  }
+
+  dispose(): void {
+    if (seatControl.current === this) seatControl.current = null;
+    this.detach();
+    this.clearHover();
+    this.clearOverlay();
+    this.layer.remove();
+    window.cancelAnimationFrame(this.hoverFrame);
+  }
+
+  // --- Seats and camera ------------------------------------------------------
+
+  private collectSeats(): void {
+    const room = this.host.room();
+    const fp = this.host.footprints();
+    if (!room) {
+      this.seats = [];
+      return;
+    }
+    const chairs: Seat[] = room.items
+      .filter((it) => it.kind === 'chair' && fp.has(it.id))
+      .map((it) => ({
+        id: it.id,
+        name: it.name,
+        x: it.x * M,
+        z: it.y * M,
+        floor: Math.max(0, fp.get(it.id)!.min.y),
+        fx: Math.cos(it.facing),
+        fz: Math.sin(it.facing),
+      }));
+    const toWorld = (p: P | null): P | null => (p ? [p[0] * M, p[1] * M] : null);
+    this.seats = seatOrder(chairs, toWorld(room.stage), toWorld(room.audience));
+    if (this.state.seats !== this.seats.length) this.set({ seats: this.seats.length });
+  }
+
+  private sit(seat: Seat): void {
+    this.clearHover();
+    const { camera, controls } = this.host;
+    if (!this.home) {
+      this.home = {
+        pos: camera.position.clone(),
+        target: controls.target.clone(),
+        fov: camera.fov,
+      };
+    }
+    controls.enabled = false;
+    this.current = seat;
+    this.aim(seat);
+    this.set({
+      mode: 'seated',
+      seat: this.seats.indexOf(seat) + 1,
+      seatName: seat.name,
+      hint: 'Drag or scroll to look around. Click another chair to move.',
+    });
+    this.startGlide(this.seatPose(seat, SEAT_FOV));
+    this.refreshOverlay();
+  }
+
+  private eye(seat: Seat): THREE.Vector3 {
+    // A few inches behind the seat's centre, where a seated head is.
+    return new THREE.Vector3(seat.x - seat.fx * 3 * IN, seat.floor + SEATED_EYE, seat.z - seat.fz * 3 * IN);
+  }
+
+  private seatPose(seat: Seat, fov: number): Pose {
+    const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
+    return { pos: this.eye(seat), quat, fov };
+  }
+
+  private poseLookingAt(pos: THREE.Vector3, target: THREE.Vector3, fov: number): Pose {
+    const m = new THREE.Matrix4().lookAt(pos, target, new THREE.Vector3(0, 1, 0));
+    return {
+      pos: pos.clone(),
+      quat: new THREE.Quaternion().setFromRotationMatrix(m),
+      fov,
+    };
+  }
+
+  private startGlide(to: Pose, done?: () => void): void {
+    const { camera } = this.host;
+    this.glide = {
+      from: {
+        pos: camera.position.clone(),
+        quat: camera.quaternion.clone(),
+        fov: camera.fov,
+      },
+      to,
+      start: performance.now(),
+      done,
+    };
+    const pump = () => {
+      this.host.request();
+      if (this.glide) requestAnimationFrame(pump);
+    };
+    pump();
+  }
+
+  private applyLook(): void {
+    const { camera } = this.host;
+    camera.quaternion.setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'));
+  }
+
+  private look(dYaw: number, dPitch: number): void {
+    if (!this.seated || this.glide) return;
+    this.yaw += dYaw;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, -1.35, 1.35);
+    this.host.request();
+  }
+
+  private zoom(factor: number): void {
+    if (!this.seated || this.glide) return;
+    const { camera } = this.host;
+    camera.fov = THREE.MathUtils.clamp(camera.fov * factor, 18, 95);
+    camera.updateProjectionMatrix();
+    this.host.request();
+  }
+
+  private restoreControls(): void {
+    const { camera, controls } = this.host;
+    controls.enabled = true;
+    camera.lookAt(controls.target);
+    controls.update();
+    this.host.request();
+  }
+
+  // --- Input -------------------------------------------------------------
+
+  private listen(): () => void {
+    const { wrap, canvas } = this.host;
+    // Radians per pixel: the room moves with the finger at the current zoom.
+    const perPx = () => (this.host.camera.fov * Math.PI) / 180 / Math.max(1, canvas.clientHeight);
+
+    const onWheel = (e: WheelEvent) => {
+      if (!this.seated || e.target !== canvas) return;
+      // Seat view's, not the orbit navigation's.
+      e.preventDefault();
+      e.stopPropagation();
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? canvas.clientHeight : 1;
+      const dx = e.deltaX * unit;
+      const dy = e.deltaY * unit;
+      if (e.ctrlKey) this.zoom(Math.exp(dy * 0.01));
+      else if (isWheel(e)) this.zoom(Math.exp(Math.sign(dy) * Math.min(Math.abs(dy), 240) * 0.0015));
+      // Two-finger scroll moves the room like a drag would.
+      else this.look(-dx * perPx(), -dy * perPx());
+    };
+
+    // While seated, every pointer event on the canvas is seat view's: the
+    // orbit controls and the view's own pan drags must not move the eye.
+    const ours = (e: Event) => this.seated && e.target === canvas;
+    const onDown = (e: PointerEvent) => {
+      if (!ours(e)) return;
+      e.stopPropagation();
+      canvas.focus({ preventScroll: true });
+      if (e.button !== 0) return;
+      this.drag = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        x0: e.clientX,
+        y0: e.clientY,
+      };
+      canvas.setPointerCapture?.(e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (this.drag && e.pointerId === this.drag.id) {
+        e.stopPropagation();
+        const k = perPx();
+        this.look((e.clientX - this.drag.x) * k, (e.clientY - this.drag.y) * k);
+        this.drag.x = e.clientX;
+        this.drag.y = e.clientY;
+        return;
+      }
+      if (ours(e)) e.stopPropagation();
+      if (this.active && e.target === canvas && e.buttons === 0) this.queueHover(e.clientX, e.clientY);
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = this.drag;
+      if (!ours(e) && !(d && e.pointerId === d.id)) return;
+      e.stopPropagation();
+      if (!d || e.pointerId !== d.id) return;
+      this.drag = null;
+      if (e.type !== 'pointerup' || Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 4) return;
+      const id = this.itemAt(e.clientX, e.clientY);
+      const extend = e.shiftKey || e.metaKey;
+      if (!this.click(id, extend)) this.host.select(id, extend);
+    };
+    const onDouble = (e: MouseEvent) => {
+      // Double-click fits the room in the overview; seated it looks ahead.
+      if (!ours(e)) return;
+      e.stopPropagation();
+      this.resetLook();
+    };
+    const onLeave = () => this.clearHover();
+
+    const onKey = (e: KeyboardEvent) => {
+      if (!this.active || e.metaKey || e.ctrlKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      const turn = e.shiftKey ? 0.35 : 0.1;
+      let used = true;
+      switch (e.key) {
+        case 'Escape':
+          this.exit();
+          break;
+        case 'ArrowLeft':
+          this.look(turn, 0);
+          break;
+        case 'ArrowRight':
+          this.look(-turn, 0);
+          break;
+        case 'ArrowUp':
+          this.look(0, turn * 0.7);
+          break;
+        case 'ArrowDown':
+          this.look(0, -turn * 0.7);
+          break;
+        case ']':
+          this.step(1);
+          break;
+        case '[':
+          this.step(-1);
+          break;
+        case 'm':
+        case 'M':
+          this.setDistances(!this.state.distances);
+          break;
+        case 'r':
+        case 'R':
+          this.resetLook();
+          break;
+        case '+':
+        case '=':
+          this.zoom(0.85);
+          break;
+        case '-':
+        case '_':
+          this.zoom(1 / 0.85);
+          break;
+        default:
+          used = false;
+      }
+      if (used) {
+        // Keep the orbit keys and the app's shortcuts (Escape deselects) out of it.
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    };
+
+    // Capture on the wrapper runs before the canvas's own listeners.
+    wrap.addEventListener('wheel', onWheel, { capture: true, passive: false });
+    wrap.addEventListener('keydown', onKey, { capture: true });
+    wrap.addEventListener('pointerdown', onDown, { capture: true });
+    wrap.addEventListener('pointermove', onMove, { capture: true });
+    wrap.addEventListener('pointerup', onUp, { capture: true });
+    wrap.addEventListener('pointercancel', onUp, { capture: true });
+    wrap.addEventListener('dblclick', onDouble, { capture: true });
+    canvas.addEventListener('pointerleave', onLeave);
+    return () => {
+      wrap.removeEventListener('wheel', onWheel, { capture: true });
+      wrap.removeEventListener('keydown', onKey, { capture: true });
+      wrap.removeEventListener('pointerdown', onDown, { capture: true });
+      wrap.removeEventListener('pointermove', onMove, { capture: true });
+      wrap.removeEventListener('pointerup', onUp, { capture: true });
+      wrap.removeEventListener('pointercancel', onUp, { capture: true });
+      wrap.removeEventListener('dblclick', onDouble, { capture: true });
+      canvas.removeEventListener('pointerleave', onLeave);
+    };
+  }
+
+  /** Which item is under a screen point. */
+  itemAt(clientX: number, clientY: number): number | undefined {
+    const { canvas, camera } = this.host;
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(this.host.pick(), false)[0];
+    const ids = hit?.object.userData.ids as number[] | undefined;
+    return hit && ids ? ids[hit.instanceId ?? 0] : undefined;
+  }
+
+  private queueHover(x: number, y: number): void {
+    window.cancelAnimationFrame(this.hoverFrame);
+    this.hoverFrame = window.requestAnimationFrame(() => {
+      const id = this.itemAt(x, y);
+      const seat = id == null ? undefined : this.seats.find((s) => s.id === id);
+      if (seat && seat.id === this.current?.id) return this.clearHover();
+      if (!seat) return this.clearHover();
+      if (this.hover?.userData.id === seat.id) return;
+      this.clearHover();
+      const box = this.host.footprints().get(seat.id);
+      const scene = this.host.scene();
+      if (!box || !scene) return;
+      const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.04), new THREE.Color(RED));
+      (helper.material as THREE.LineBasicMaterial).depthTest = false;
+      helper.renderOrder = 11;
+      helper.userData.id = seat.id;
+      scene.add(helper);
+      helper.updateMatrixWorld(true);
+      this.hover = helper;
+      this.host.canvas.style.cursor = 'pointer';
+      this.host.canvas.title = `Sit here: ${seat.name}`;
+      this.host.request();
+    });
+  }
+
+  private clearHover(): void {
+    if (!this.hover) return;
+    this.hover.removeFromParent();
+    this.hover.geometry.dispose();
+    (this.hover.material as THREE.Material).dispose();
+    this.hover = null;
+    this.host.canvas.style.cursor = '';
+    this.host.canvas.title = '';
+    this.host.request();
+  }
+
+  // --- Distances -----------------------------------------------------------
+
+  private clearOverlay(): void {
+    this.overlay.removeFromParent();
+    for (const o of this.overlay.children) {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      (m.material as THREE.Material | undefined)?.dispose();
+    }
+    this.overlay.clear();
+    for (const l of this.labels) l.el.remove();
+    this.labels = [];
+    this.measures = [];
+  }
+
+  /** Redraws the distance lines for the current seat and selection. */
+  refreshOverlay(): void {
+    this.clearOverlay();
+    const scene = this.host.scene();
+    const room = this.host.room();
+    if (!this.state.distances || !scene || !room) {
+      this.host.request();
+      return;
+    }
+    const units = this.host.units();
+    const fmt = (m: number) => formatLength(m / M, units, { precision: 0 });
+    // `label` is where along the line its label sits: lines from the seat
+    // start under the eye, so theirs go out toward the far end.
+    const segs: Array<{ a: THREE.Vector3; b: THREE.Vector3; text: string; metres: number; label?: number }> = [];
+    const fp = this.host.footprints();
+    const byId = new Map(room.items.map((it) => [it.id, it]));
+    const shapeOf = (id: number): P[] | null => {
+      const it = byId.get(id);
+      if (it) return itemPolygon(it);
+      const b = fp.get(id);
+      return b ? boxPolygon(b) : null;
+    };
+    const short = (name: string) => (name.length > 22 ? `${name.slice(0, 21)}…` : name);
+    const lift = 0.03;
+
+    if (this.current) {
+      const seat = this.current;
+      const eye = this.eye(seat);
+      const at: P = [seat.x, seat.z];
+      const floorY = seat.floor + lift;
+      // Screens: eye to the middle of each picture, nearest three.
+      const screens = this.screens(room, fp)
+        .map((c) => ({ c, d: c.distanceTo(eye) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 3);
+      for (const s of screens) segs.push({ a: eye, b: s.c, text: `Screen ${fmt(s.d)}`, metres: s.d, label: 0.85 });
+      // Stage edge: the nearest edge of any riser, along the floor.
+      let stage: { p: P; d: number; top: number } | null = null;
+      for (const it of room.items) {
+        if (it.kind !== 'riser') continue;
+        const poly = itemPolygon(it);
+        if (insidePolygon(at, poly)) {
+          stage = null;
+          break;
+        }
+        const p = closestOnPolygon(at, poly);
+        const d = Math.sqrt(d2(at, p));
+        if (!stage || d < stage.d) stage = { p, d, top: fp.get(it.id)?.max.y ?? 0 };
+      }
+      if (stage) {
+        segs.push({
+          a: new THREE.Vector3(at[0], floorY, at[1]),
+          b: new THREE.Vector3(stage.p[0], lift, stage.p[1]),
+          text: `Stage edge ${fmt(stage.d)}`,
+          metres: stage.d,
+          label: 0.75,
+        });
+      }
+      // Anything selected: seat to its nearest edge.
+      for (const id of this.selection) {
+        if (id === seat.id) continue;
+        const poly = shapeOf(id);
+        if (!poly) continue;
+        const p = insidePolygon(at, poly) ? at : closestOnPolygon(at, poly);
+        const d = Math.sqrt(d2(at, p));
+        const name = byId.get(id)?.name ?? 'Item';
+        segs.push({
+          a: new THREE.Vector3(at[0], floorY, at[1]),
+          b: new THREE.Vector3(p[0], lift, p[1]),
+          text: `${short(name)} ${fmt(d)}`,
+          metres: d,
+          label: 0.75,
+        });
+      }
+    } else {
+      // Between items selected in turn: the clear gap on the floor.
+      for (let i = 1; i < this.selection.length; i++) {
+        const a = shapeOf(this.selection[i - 1]!);
+        const b = shapeOf(this.selection[i]!);
+        if (!a || !b) continue;
+        const g = gapBetween(a, b);
+        if (g.gap === 0) {
+          const c = new THREE.Vector3(g.from[0], lift, g.from[1]);
+          segs.push({ a: c, b: c.clone(), text: 'Touching', metres: 0 });
+          continue;
+        }
+        segs.push({
+          a: new THREE.Vector3(g.from[0], lift, g.from[1]),
+          b: new THREE.Vector3(g.to[0], lift, g.to[1]),
+          text: `${fmt(g.gap)} clear`,
+          metres: g.gap,
+        });
+      }
+    }
+
+    this.measures = segs.map((sg) => ({ label: sg.text, metres: sg.metres }));
+    if (segs.length) {
+      const pts: number[] = [];
+      const ends: number[] = [];
+      for (const s of segs) {
+        pts.push(s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z);
+        ends.push(s.a.x, s.a.y, s.a.z, s.b.x, s.b.y, s.b.z);
+      }
+      const lg = new THREE.BufferGeometry();
+      lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const lines = new THREE.LineSegments(
+        lg,
+        new THREE.LineBasicMaterial({
+          color: RED,
+          depthTest: false,
+          transparent: true,
+        }),
+      );
+      lines.renderOrder = 20;
+      const pg = new THREE.BufferGeometry();
+      pg.setAttribute('position', new THREE.Float32BufferAttribute(ends, 3));
+      const dots = new THREE.Points(
+        pg,
+        new THREE.PointsMaterial({
+          color: RED,
+          size: 7,
+          sizeAttenuation: false,
+          depthTest: false,
+          transparent: true,
+        }),
+      );
+      dots.renderOrder = 21;
+      this.overlay.add(lines, dots);
+      for (const s of segs) {
+        const el = document.createElement('div');
+        el.className = 'seat-measure-label';
+        el.textContent = s.text;
+        this.layer.appendChild(el);
+        this.labels.push({ el, at: s.a.clone().lerp(s.b, s.label ?? 0.5) });
+      }
+      scene.add(this.overlay);
+      this.overlay.updateMatrixWorld(true);
+    }
+    this.set({
+      hint: this.seated ? this.state.hint : this.selection.length < 2 ? 'Distances: Shift-click two or more items to measure between them.' : '',
+    });
+    this.host.request();
+    // Labels need a frame to find their places.
+    requestAnimationFrame(() => this.afterRender());
+  }
+
+  /** Middles of every screen picture: placed screens and panels, and screens cut into drape. */
+  private screens(room: Room3D, fp: Map<number, THREE.Box3>): THREE.Vector3[] {
+    const out: THREE.Vector3[] = [];
+    for (const it of room.items) {
+      if (it.kind !== 'screen' && it.kind !== 'flat-panel') continue;
+      const box = fp.get(it.id);
+      if (!box) continue;
+      // Picture height from its width (16:9), hanging from the top of the frame.
+      const pic = Math.min((it.w * M * 9) / 16, box.max.y - box.min.y);
+      out.push(new THREE.Vector3(it.x * M, box.max.y - pic / 2, it.y * M));
+    }
+    for (const run of room.drapes) {
+      const a = run.joints[0];
+      const b = run.joints[run.joints.length - 1];
+      if (!a || !b) continue;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1) continue;
+      for (const o of run.openings) {
+        const t = o.at / len;
+        out.push(new THREE.Vector3((a[0] + (b[0] - a[0]) * t) * M, ((o.bottom + o.top) / 2) * M, (a[1] + (b[1] - a[1]) * t) * M));
+      }
+    }
+    return out;
+  }
+
+  private set(patch: Partial<SeatState>): void {
+    this.state = { ...this.state, ...patch };
+    this.onChange(this.state);
+  }
+}
+
+function isWheel(e: WheelEvent): boolean {
+  if (e.deltaMode !== 0) return true;
+  if (e.deltaX !== 0) return false;
+  const y = Math.abs(e.deltaY);
+  return y >= 50 && Number.isInteger(e.deltaY) && (y % 120 === 0 || y % 100 === 0 || y % 53 === 0);
+}

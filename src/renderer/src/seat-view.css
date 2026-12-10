@@ -1,0 +1,203 @@
+/* Seat view in the 3D view (SeatViewHud.tsx, seat-view.ts).
+   Light bars with a solid black main button (white in dark mode), outline
+   secondary buttons; blue only for a toggle that is on. */
+
+.plan-3d {
+  --seat-bg: rgba(255, 255, 255, 0.94);
+  --seat-fg: #111;
+  --seat-muted: #6b6b6b;
+  --seat-border: rgba(0, 0, 0, 0.12);
+  --seat-hover: rgba(0, 0, 0, 0.06);
+  --seat-primary: #111;
+  --seat-primary-fg: #fff;
+  --seat-on: #0a6cff;
+}
+.app[data-theme='dark'] .plan-3d {
+  --seat-bg: rgba(28, 28, 30, 0.94);
+  --seat-fg: #f2f2f2;
+  --seat-muted: #a1a1a6;
+  --seat-border: rgba(255, 255, 255, 0.14);
+  --seat-hover: rgba(255, 255, 255, 0.08);
+  --seat-primary: #fafafa;
+  --seat-primary-fg: #111;
+  --seat-on: #2f86ff;
+}
+
+.seat-bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--seat-border);
+  border-radius: 12px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  font-size: 12.5px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.seat-bar.is-top {
+  top: 14px;
+  right: 14px;
+}
+.seat-bar.is-seated {
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  width: max-content;
+  margin-inline: auto;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: calc(100% - 28px);
+  padding: 8px 8px 6px;
+}
+.seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.seat-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seat-bar .seat-primary {
+  border: 1px solid var(--seat-primary);
+  background: var(--seat-primary);
+  color: var(--seat-primary-fg);
+}
+.seat-bar .seat-primary:hover {
+  opacity: 0.88;
+}
+.seat-bar .seat-outline,
+.seat-bar .seat-toggle {
+  border: 1px solid var(--seat-border);
+  background: transparent;
+  color: var(--seat-fg);
+}
+.seat-bar .seat-outline:hover,
+.seat-bar .seat-toggle:hover {
+  background: var(--seat-hover);
+}
+.seat-bar .seat-toggle.is-on {
+  border-color: var(--seat-on);
+  background: var(--seat-on);
+  color: #fff;
+}
+.seat-bar .seat-icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--seat-fg);
+}
+.seat-bar .seat-icon-btn:hover {
+  background: var(--seat-hover);
+}
+.seat-bar button:focus-visible {
+  outline: 2px solid var(--seat-on);
+  outline-offset: 1px;
+}
+
+.seat-where {
+  display: flex;
+  flex-direction: column;
+  min-width: 130px;
+  max-width: 220px;
+  padding: 0 4px;
+  line-height: 1.25;
+  text-align: center;
+}
+.seat-where strong {
+  font-weight: 600;
+}
+.seat-where span {
+  overflow: hidden;
+  color: var(--seat-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--seat-border);
+}
+.seat-hint {
+  width: 0;
+  min-width: 100%;
+  margin: 2px 0 0;
+  color: var(--seat-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.seat-banner {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+  max-width: calc(100% - 360px);
+  padding: 8px 14px;
+  border: 1px solid var(--seat-border);
+  border-radius: 999px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  font-size: 12.5px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+}
+.seat-banner.is-pick {
+  font-weight: 600;
+}
+
+/* Seated: a clean picture for the client; the orbit bars step aside. */
+.plan-3d.is-seated .plan-3d-hud {
+  display: none;
+}
+.plan-3d.is-seated > canvas {
+  cursor: grab;
+}
+.plan-3d.is-picking > canvas {
+  cursor: crosshair;
+}
+
+.seat-measure-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.seat-measure-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
