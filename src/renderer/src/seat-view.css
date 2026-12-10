@@ -269,6 +269,28 @@
   color: var(--seat-muted);
   font-size: 11px;
 }
+.seat-bar .seat-menu-item.is-action {
+  width: 100%;
+  height: auto;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--seat-fg);
+  text-align: left;
+  white-space: normal;
+}
+.seat-bar .seat-menu-item.is-action:hover:not(:disabled) {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
+}
+.seat-bar .seat-menu-item.is-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.seat-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
 
 .seat-banner {
   display: flex;

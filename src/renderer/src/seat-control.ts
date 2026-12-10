@@ -12,6 +12,8 @@ export interface ViewsControl {
   save: (name?: string) => Promise<SavedView | null>;
   /** Reads the plan's views again after something else changed them. */
   reload: () => void;
+  /** The plan's views, in order. */
+  list: () => SavedView[];
 }
 
 /** The seat view of the 3D view on screen; null while the 3D view is closed. */

@@ -27,6 +27,10 @@ export interface SeatActions {
   present: () => void;
   help: (on: boolean) => void;
   ratings: (on: boolean) => void;
+  picture: () => void;
+  tour: () => void;
+  stopTour: () => void;
+  ratingsPdf: () => void;
   worst: () => void;
   saveView: (name: string) => void;
   goView: (id: string) => void;
@@ -67,6 +71,7 @@ export function SeatViewHud({ state, act, views }: Props) {
         Rate seats
       </button>
       <ViewsButton state={state} act={act} views={views} />
+      <ShareButton state={state} act={act} views={views} />
       <button
         type="button"
         className="seat-outline"
@@ -129,7 +134,18 @@ export function SeatViewHud({ state, act, views }: Props) {
         </div>
       )}
 
-      {state.measuring ? (
+      {state.recording ? (
+        <div className="seat-banner is-measure" role="status">
+          <span>Recording the saved views…</span>
+          <button type="button" className="seat-link is-strong" onClick={act.stopTour}>
+            Stop
+          </button>
+        </div>
+      ) : state.notice ? (
+        <div className="seat-banner" role="alert">
+          {state.notice}
+        </div>
+      ) : state.measuring ? (
         <div className="seat-banner is-measure" role="status">
           <span>{state.pending ? 'Click the second spot.' : state.pins ? 'Click two spots for another measurement.' : 'Click two spots to measure between them.'}</span>
           {state.pins || state.pending ? (
@@ -299,6 +315,55 @@ function ViewsButton({ state, act, views }: Props) {
   );
 }
 
+function ShareButton({ state, act, views }: Props) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [open]);
+  const items: Array<[string, string, () => void, boolean]> = [
+    ['Save picture', 'This view as a PNG, with its measurements', act.picture, true],
+    ['Save video of views', views.length ? `Glides through your ${views.length} saved view${views.length === 1 ? '' : 's'}` : 'Save a view first', act.tour, views.length > 0],
+    ['Save seat ratings PDF', 'A seat map in green, amber and red, with the seats to check', act.ratingsPdf, true],
+  ];
+  return (
+    <div className="seat-split" ref={ref}>
+      <button type="button" className="seat-outline" aria-haspopup="menu" aria-expanded={open} disabled={state.recording} title="Save a picture, a video or the seat ratings for the client" onClick={() => setOpen((o) => !o)}>
+        <ShareIcon />
+        Share
+        <Chevron dir="down" />
+      </button>
+      {open ? (
+        <div className="seat-menu" role="menu" aria-label="Share">
+          {items.map(([label, about, run, enabled]) => (
+            <button
+              key={label}
+              type="button"
+              role="menuitem"
+              className="seat-menu-item is-action"
+              disabled={!enabled}
+              onClick={() => {
+                setOpen(false);
+                run();
+              }}
+            >
+              <span>
+                <strong>{label}</strong>
+                <small>{about}</small>
+              </span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function DistancesButton({ state, act }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -417,6 +482,14 @@ function SeatIcon() {
   return (
     <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
       <path d="M4.5 2.5v6.5h7M4.5 9v4.5M11.5 9v4.5M6.5 9l.4-3.5h4.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 10V2.5M5 5.2 8 2.3l3 2.9M3 8.5v4.5h10V8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

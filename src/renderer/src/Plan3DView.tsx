@@ -801,6 +801,13 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
       },
       setSeatState,
     );
+    // Measurements kept with the plan (also put back when another plan opens; see below).
+    void window.groundplan
+      ?.seatPins?.()
+      .then((pins) => {
+        if (Array.isArray(pins) && pins.length && stateRef.current?.seat === seat) seat.setPins(pins);
+      })
+      .catch(() => undefined);
     stateRef.current = { renderer, camera, controls, env, built: null, room: null, seat, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
     if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = { camera, controls, request, seat };
@@ -928,11 +935,45 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     const view: SavedView = { id: newViewId(), name: name?.trim() || nextViewName(list), ...seat.capturePose() };
     return (await writeViews([...list, view])) ? view : null;
   };
+  const planName = () => (planScene.title || 'Plan').replace(/\.[^.]+$/, '').replace(/^VD\./, '');
+  const shareFailed = (error: unknown) => {
+    const seat = stateRef.current?.seat;
+    seat?.say(error instanceof Error ? error.message : String(error));
+  };
+  const sharePicture = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      const blob = await seat.snapshot();
+      await window.groundplan?.saveSeatFile?.({ kind: 'png', suggestedName: `${planName()} 3D.png`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const shareTour = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      const { blob, ext } = await seat.recordTour(viewsRef.current);
+      await window.groundplan?.saveSeatFile?.({ kind: ext, suggestedName: `${planName()} views.${ext}`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const shareRatings = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      await window.groundplan?.saveSeatFile?.({ kind: 'pdf', suggestedName: `${planName()} seat views.pdf`, html: seat.reportHtml(planName()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
   const saveViewRef = useRef(saveView);
   saveViewRef.current = saveView;
   // The window's AI bridge reaches saved views through this.
   useEffect(() => {
-    seatControl.views = { save: (name) => saveViewRef.current(name), reload: () => setViewsToken((t) => t + 1) };
+    seatControl.views = { save: (name) => saveViewRef.current(name), reload: () => setViewsToken((t) => t + 1), list: () => viewsRef.current };
     return () => {
       seatControl.views = null;
     };
@@ -1064,6 +1105,10 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
             help: (on) => stateRef.current?.seat.toggleHelp(on),
             ratings: (on) => stateRef.current?.seat.setRatings(on),
             worst: () => stateRef.current?.seat.sitWorst(),
+            picture: () => void sharePicture(),
+            tour: () => void shareTour(),
+            stopTour: () => stateRef.current?.seat.stopTour(),
+            ratingsPdf: () => void shareRatings(),
             saveView: (name) => void saveView(name),
             goView: (id) => {
               const view = viewsRef.current.find((v) => v.id === id);

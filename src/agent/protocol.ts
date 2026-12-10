@@ -691,6 +691,24 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'export_3d',
+    description:
+      'Write a client handout from the 3D view, without any dialog. what: "picture" (PNG of the 3D view as it is now, ' +
+      'measurements included), "video" (MP4, or WebM where MP4 is not available, gliding through saved views; views ' +
+      'names them, default all; holdSeconds per view, default 2.5), or "ratings" (PDF: a top-down seat map in green, ' +
+      'amber and red with the seats to check and why). path is the full file path; ask the user where if they did not say.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        what: { type: 'string', enum: ['picture', 'video', 'ratings'] },
+        path: { type: 'string' },
+        views: { type: 'array', items: { type: 'string' }, description: 'video: saved view names or ids, in order' },
+        holdSeconds: num('video: seconds to hold on each view'),
+      },
+      required: ['what', 'path'],
+    },
+  },
+  {
     name: 'list_views',
     description:
       'Saved 3D views kept with the plan (named camera angles such as "From FOH" or "CEO table"), in order. fromSeat is ' +

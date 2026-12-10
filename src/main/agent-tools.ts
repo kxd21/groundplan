@@ -52,6 +52,8 @@ export interface AgentHostContext {
   outputPath?(path: unknown, extension: string): string;
   writeFile?(path: string, data: string | Buffer): Promise<void>;
   printPdf?(request: Record<string, unknown>, path: string): Promise<{ fits: boolean; overBy: number; pages?: number }>;
+  /** Prints a self-contained HTML page to PDF. */
+  printHtml?(html: string, path: string): Promise<void>;
   dxf?(): { text: string; blocks?: number; inserts?: number; loose?: number };
   scheduleCsv?(): Promise<string>;
   savePlanAs?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; cancelled?: boolean }>;
@@ -808,6 +810,21 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               }))
             : [];
           return { ok: true, result: { ok: true, ...seen, measurements } };
+        }
+
+        case 'export_3d': {
+          needPlan();
+          if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
+          const what = String(args.what ?? '');
+          if (!['picture', 'video', 'ratings'].includes(what)) throw new Error('what must be picture, video or ratings');
+          const made = (await ui('seat.export', { what, views: args.views, holdSeconds: args.holdSeconds })) as Record<string, unknown>;
+          const ext = String(made.ext ?? 'png');
+          const path = ctx.outputPath(args.path, ext);
+          if (typeof made.html === 'string') {
+            if (!ctx.printHtml) throw new Error('printing needs the VenueDraft app');
+            await ctx.printHtml(made.html, path);
+          } else await ctx.writeFile(path, Buffer.from(String(made.base64 ?? ''), 'base64'));
+          return { ok: true, result: { ok: true, path, ...(made.views ? { views: made.views } : {}) } };
         }
 
         case 'list_views': {

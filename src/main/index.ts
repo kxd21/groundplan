@@ -218,7 +218,7 @@ import {
   VD_EXTENSION,
   vdFileName,
 } from './brand.js';
-import { printPlanToPdf, SCALES, type PrintRequest } from './print.js';
+import { printHtmlToPdf, printPlanToPdf, SCALES, type PrintRequest } from './print.js';
 import { scheduleToCsv, scheduleSummaryCsv, entryKey, type Schedule } from '../format/schedule.js';
 import { importGearPdf } from '../gear/import-pdf.js';
 import { loadGearFileWithStatus, saveGearFile, GEAR_EXTENSION } from '../gear/store.js';
@@ -2356,7 +2356,8 @@ function agentUiRequest(op: string, args: Record<string, unknown>): Promise<unkn
     const timer = setTimeout(() => {
       agentUiWaits.delete(id);
       reject(new Error('the window did not answer in time'));
-    }, 20_000);
+      // A tour video plays through every saved view in real time.
+    }, op === 'seat.export' ? 10 * 60_000 : 20_000);
     agentUiWaits.set(id, (reply) => {
       clearTimeout(timer);
       agentUiWaits.delete(id);
@@ -2452,6 +2453,10 @@ const agentToolDispatch = createAgentDispatcher({
     );
     grantPath(path);
     return fit;
+  },
+  printHtml: async (html, path) => {
+    await printHtmlToPdf(html, path);
+    grantPath(path);
   },
   dxf: () => {
     if (!session) throw new Error('no plan is open');
@@ -9803,6 +9808,36 @@ function seedSeatingTemplate(
     });
     return grantPath(result.filePath);
   });
+
+  /* The 3D view's picture, tour video and seat ratings page (seat view). */
+  handle(
+    'export:seat-file',
+    async (_event, payload: { kind: 'png' | 'mp4' | 'webm' | 'pdf'; suggestedName: string; data?: Uint8Array; html?: string }) => {
+      const kinds = {
+        png: { title: 'Save picture', name: 'PNG image' },
+        mp4: { title: 'Save video', name: 'MP4 video' },
+        webm: { title: 'Save video', name: 'WebM video' },
+        pdf: { title: 'Save seat ratings', name: 'PDF' },
+      } as const;
+      const kind = kinds[payload?.kind];
+      if (!kind || typeof payload.suggestedName !== 'string') throw new Error('invalid export');
+      if (payload.kind === 'pdf' ? typeof payload.html !== 'string' || payload.html.length > 50 * 1024 * 1024 : !(payload.data instanceof Uint8Array) || payload.data.byteLength > 500 * 1024 * 1024) {
+        throw new Error('invalid or oversized export');
+      }
+      const result = await dialog.showSaveDialog({
+        title: kind.title,
+        defaultPath: payload.suggestedName,
+        filters: [{ name: kind.name, extensions: [payload.kind] }],
+      });
+      if (result.canceled || !result.filePath) return null;
+      if (payload.kind === 'pdf') await printHtmlToPdf(payload.html!, result.filePath);
+      else
+        await atomicWriteFile(result.filePath, Buffer.from(payload.data!), {
+          backupPath: existsSync(result.filePath) ? `${result.filePath}.bak` : undefined,
+        });
+      return grantPath(result.filePath);
+    },
+  );
 
   handle('schedule:build', async (): Promise<Schedule | null> => {
     if (!session) return null;

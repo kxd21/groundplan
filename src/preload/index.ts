@@ -940,6 +940,10 @@ const api = {
   /** Replaces the plan's saved 3D views (one undo step). */
   setSavedViews: (views: SavedView[]): Promise<EditReply & { views?: SavedView[] }> => ipcRenderer.invoke('plan:set-saved-views', views),
 
+  /** Saves the 3D view's picture or tour video (bytes) or seat ratings page (HTML, printed to PDF), asking where. */
+  saveSeatFile: (payload: { kind: 'png' | 'mp4' | 'webm' | 'pdf'; suggestedName: string; data?: Uint8Array; html?: string }): Promise<string | null> =>
+    ipcRenderer.invoke('export:seat-file', payload),
+
   /** Measurements kept in the 3D view. */
   seatPins: (): Promise<SavedPin[]> => ipcRenderer.invoke('plan:seat-pins'),
 

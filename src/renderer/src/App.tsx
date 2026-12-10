@@ -223,7 +223,7 @@ import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './
 import { Select } from './ui/Select.js';
 import { FileRow } from './ui/FileRow.js';
 import { seatControl } from './seat-control.js';
-import { parseSavedView } from '../../format/saved-views.js';
+import { findSavedView, parseSavedView } from '../../format/saved-views.js';
 
 declare global {
   interface Window {
@@ -7706,6 +7706,38 @@ export function App() {
             tilePages: true,
           },
         };
+      }
+      case 'seat.export': {
+        // The 3D view's picture, a video through the saved views, or the seat
+        // ratings page; the main process writes the file.
+        if (!scene) throw new Error('no plan is open');
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.current?.ready() && seatControl.views) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        const toBase64 = async (blob: Blob) => {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          let text = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          return btoa(text);
+        };
+        if (args.what === 'picture') return { ext: 'png', base64: await toBase64(await seat.snapshot()) };
+        if (args.what === 'video') {
+          const all = seatControl.views?.list() ?? [];
+          const names = Array.isArray(args.views) ? args.views.map(String) : null;
+          const chosen = names ? names.map((k) => findSavedView(all, k)).filter((v): v is NonNullable<typeof v> => !!v) : all;
+          if (!chosen.length) throw new Error(names ? 'none of those views are saved (list_views shows them)' : 'save a view first');
+          const hold = typeof args.holdSeconds === 'number' && args.holdSeconds > 0 ? Math.min(30, args.holdSeconds) * 1000 : undefined;
+          const { blob, ext } = await seat.recordTour(chosen, hold);
+          return { ext, base64: await toBase64(blob), views: chosen.map((v) => v.name) };
+        }
+        if (args.what === 'ratings') {
+          const name = (doc?.name ?? 'Plan').replace(/\.[^.]+$/, '');
+          return { ext: 'pdf', html: seat.reportHtml(name) };
+        }
+        throw new Error('what must be picture, video or ratings');
       }
       case 'views.save':
       case 'views.go':

@@ -43,6 +43,7 @@ import { seatControl } from './seat-control.js';
 import type { SavedPin, SavedView } from '../../format/saved-views.js';
 import { GRADE_NAMES, ratingLine, type SeatRating } from './seat-ratings.js';
 import { rateSeats, screenTargets } from './seat-sightlines.js';
+import { seatReportHtml, type ReportSeat } from './seat-report.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -90,6 +91,10 @@ export interface SeatState {
   ratingCounts: [number, number, number] | null;
   /** The current seat's rating, one line ("Good view"). */
   seatRating: string;
+  /** A tour video is being recorded. */
+  recording: boolean;
+  /** A short message that clears itself (why an export did not work). */
+  notice: string;
 }
 
 export interface SeatHost {
@@ -317,6 +322,8 @@ export const SEAT_START: SeatState = {
   ratings: false,
   ratingCounts: null,
   seatRating: '',
+  recording: false,
+  notice: '',
 };
 
 /** Seat rating colours: good, fair, poor. */
@@ -365,6 +372,10 @@ export class SeatView {
   /** A press in the overview while measuring: a click if it does not move. */
   private press: { id: number; x: number; y: number } | null = null;
   private measures: SeatMeasure[] = [];
+  /** Called after each render while a picture or video is being taken. */
+  private onFrame: (() => void) | null = null;
+  private glideMs = GLIDE_MS;
+  private tourStop = false;
   /** Ratings by chair id, while ratings are on. */
   private rated = new Map<number, SeatRating>();
   private ratingMesh: THREE.InstancedMesh | null = null;
@@ -762,6 +773,140 @@ export class SeatView {
     };
   }
 
+  // --- Pictures, tour video, ratings page ------------------------------------
+
+  /** The 3D view as a PNG, with the measurement labels drawn in. */
+  snapshot(): Promise<Blob> {
+    return new Promise((resolve, reject) => {
+      const out = document.createElement('canvas');
+      this.onFrame = () => {
+        this.onFrame = null;
+        this.composite(out, 3840);
+        out.toBlob((b) => (b ? resolve(b) : reject(new Error('the picture could not be made'))), 'image/png');
+      };
+      this.host.request();
+    });
+  }
+
+  /**
+   * Records a video gliding through saved views, holding on each. The kind is
+   * MP4 where this computer can make it, else WebM.
+   */
+  async recordTour(views: SavedView[], holdMs = 2500): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
+    if (!views.length) throw new Error('save a view or two first');
+    if (this.state.recording) throw new Error('a video is already being made');
+    const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+    if (!type) throw new Error('this computer cannot record video');
+    const out = document.createElement('canvas');
+    this.composite(out, 1920, true);
+    const rec = new MediaRecorder(out.captureStream(30), { mimeType: type, videoBitsPerSecond: 10_000_000 });
+    const chunks: Blob[] = [];
+    rec.ondataavailable = (e) => {
+      if (e.data.size) chunks.push(e.data);
+    };
+    const stopped = new Promise<void>((r) => (rec.onstop = () => r()));
+    this.tourStop = false;
+    this.set({ recording: true });
+    this.onFrame = () => this.composite(out, 1920);
+    let live = true;
+    const pump = () => {
+      if (!live) return;
+      this.host.request();
+      requestAnimationFrame(pump);
+    };
+    pump();
+    this.glideMs = 1800;
+    rec.start(500);
+    try {
+      for (const view of views) {
+        if (this.tourStop) break;
+        this.goToView(view);
+        const until = performance.now() + this.glideMs + holdMs;
+        while (performance.now() < until && !this.tourStop) await new Promise((r) => setTimeout(r, 100));
+      }
+    } finally {
+      live = false;
+      this.glideMs = GLIDE_MS;
+      this.onFrame = null;
+      // One last frame, so a slow computer's video still runs to the end of the hold.
+      this.composite(out, 1920);
+      await new Promise((r) => setTimeout(r, 200));
+      rec.stop();
+      await stopped;
+      this.set({ recording: false });
+    }
+    return { blob: new Blob(chunks, { type: type.split(';')[0] }), ext: type.startsWith('video/mp4') ? 'mp4' : 'webm' };
+  }
+
+  /** Ends a tour video early (what was recorded is kept). */
+  stopTour(): void {
+    this.tourStop = true;
+  }
+
+  /**
+   * Draws the 3D picture and its measurement labels onto a plain canvas, at
+   * most maxWidth wide. `size` only sizes the canvas (video needs a fixed size).
+   */
+  private composite(out: HTMLCanvasElement, maxWidth: number, size = false): void {
+    const src = this.host.canvas;
+    const rect = src.getBoundingClientRect();
+    if (!out.width || size || !this.state.recording) {
+      const scale = Math.min(1, maxWidth / src.width);
+      // Video encoders want even sizes.
+      out.width = Math.max(2, Math.round((src.width * scale) / 2) * 2);
+      out.height = Math.max(2, Math.round((src.height * scale) / 2) * 2);
+    }
+    if (size) return;
+    const g = out.getContext('2d');
+    if (!g || !rect.width) return;
+    g.drawImage(src, 0, 0, out.width, out.height);
+    const k = out.width / rect.width;
+    for (const l of this.labels) {
+      if (l.el.style.display === 'none') continue;
+      const r = l.el.getBoundingClientRect();
+      if (!r.width) continue;
+      const cs = getComputedStyle(l.el);
+      const x = (r.left - rect.left) * k;
+      const y = (r.top - rect.top) * k;
+      g.fillStyle = cs.backgroundColor;
+      g.beginPath();
+      g.roundRect(x, y, r.width * k, r.height * k, (parseFloat(cs.borderTopLeftRadius) || 4) * k);
+      g.fill();
+      g.fillStyle = cs.color;
+      g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * k}px ${cs.fontFamily}`;
+      g.textBaseline = 'middle';
+      g.textAlign = 'left';
+      g.fillText(l.el.childNodes[0]?.textContent ?? '', x + (parseFloat(cs.paddingLeft) || 6) * k, y + (r.height * k) / 2);
+    }
+  }
+
+  /** Every seat with its rating, for the seat ratings page (plan units). */
+  reportSeats(): ReportSeat[] {
+    if (!this.seats.length) this.collectSeats();
+    const room = this.host.room();
+    let rated = this.rated;
+    if (!rated.size && room) rated = rateSeats({ room, footprints: this.host.footprints(), pick: this.host.pick() });
+    return this.seats.map((seat, i) => ({
+      id: seat.id,
+      n: i + 1,
+      name: seat.place ?? seat.name,
+      x: seat.x / M,
+      y: seat.z / M,
+      rating: rated.get(seat.id),
+    }));
+  }
+
+  /** The seat ratings page (HTML, printed to PDF by the main process). */
+  reportHtml(planName: string): string {
+    const room = this.host.room();
+    if (!room) throw new Error('the 3D view is not ready');
+    const seats = this.reportSeats();
+    if (!seats.length) throw new Error('this plan has no chairs yet');
+    if (!seats.some((s) => s.rating)) throw new Error('add a screen or a stage to rate the seats');
+    const date = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+    return seatReportHtml({ planName, room, seats, colors: GRADE_COLORS, date });
+  }
+
   // --- Seat ratings ------------------------------------------------------------
 
   /** Colours every chair by its view (G). */
@@ -975,7 +1120,7 @@ export class SeatView {
     const { camera } = this.host;
     const g = this.glide;
     if (g) {
-      const t = Math.min(1, (performance.now() - g.start) / GLIDE_MS);
+      const t = Math.min(1, (performance.now() - g.start) / this.glideMs);
       const k = ease(t);
       camera.position.lerpVectors(g.from.pos, g.to.pos, k);
       camera.quaternion.slerpQuaternions(g.from.quat, g.to.quat, k);
@@ -997,6 +1142,11 @@ export class SeatView {
 
   /** Keeps the distance labels on their lines. Call after each render. */
   afterRender(): void {
+    this.placeLabels();
+    this.onFrame?.();
+  }
+
+  private placeLabels(): void {
     if (!this.labels.length) return;
     const { camera, canvas } = this.host;
     const w = canvas.clientWidth;
@@ -1594,6 +1744,14 @@ export class SeatView {
   private screens(room: Room3D, fp: Map<number, THREE.Box3>): THREE.Vector3[] {
     return screenTargets(room, fp).map((s) => s.c);
   }
+
+  /** Shows a short message for a few seconds. */
+  say(text: string): void {
+    window.clearTimeout(this.noticeTimer);
+    this.set({ notice: text });
+    this.noticeTimer = window.setTimeout(() => this.set({ notice: '' }), 6000);
+  }
+  private noticeTimer = 0;
 
   private set(patch: Partial<SeatState>): void {
     this.state = { ...this.state, ...patch };

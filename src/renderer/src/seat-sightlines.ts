@@ -284,12 +284,9 @@ export function rateSeats(input: RateSeatsInput): Map<number, SeatRating> {
       }
       // A head in front hides part of the picture at most: people lean.
       if (blocked === 'clear' && heads.length) {
-        const pts = [t.c];
-        if (t.w > 0) {
-          // The bottom corners, where heads get in the way.
-          for (const sx of [-1, 1]) pts.push(new THREE.Vector3(t.c.x - t.nz * sx * t.w * 0.4, t.c.y - t.h * 0.4, t.c.z + t.nx * sx * t.w * 0.4));
-        }
-        byHead = pts.some((p) => headIn(it.id, eye, p));
+        // The middle of the picture only: guests shift a little to see past
+        // a head at the edge, not one square in front of the picture.
+        byHead = headIn(it.id, eye, t.c);
         if (byHead) blocked = 'partly';
       }
       const who = blocker != null ? nameOf(blocker) : byHead ? 'The guest in front' : undefined;

@@ -1,6 +1,7 @@
 /** Seat view geometry: clear gaps between shapes and seat order. */
 import assert from 'node:assert/strict';
-import { closestOnPolygon, gapBetween, insidePolygon, seatOrder } from '../src/renderer/src/seat-view.js';
+import { closestOnPolygon, gapBetween, insidePolygon, seatOrder, tablePlaces } from '../src/renderer/src/seat-view.js';
+import { seatReportHtml } from '../src/renderer/src/seat-report.js';
 import { rateSeat, rateSight, ratingLine, type Sight } from '../src/renderer/src/seat-ratings.js';
 import * as THREE from 'three';
 import type { Room3D } from '../src/renderer/src/gear3d/placement.js';
@@ -136,6 +137,42 @@ assert.equal(nextViewName(views), 'View 3');
   assert.equal(behind.reasons[0], 'The guest in front blocks part of the screen');
   assert.equal(rateSeats({ ...crowded, heads: false }).get(2)!.grade, 0);
   assert.equal(rateSeats(crowded).get(4)!.grade, 0, 'the front guest sees fine');
+}
+
+// Table and seat: a numbered round table, chairs counted clockwise from the stage side.
+{
+  const T = (id: number, kind: string, x: number, y: number, w = 18) => ({ id, kind, x, y, w, d: w });
+  const room = {
+    stage: [0, -1000] as [number, number],
+    items: [T(10, 'table-round', 0, 0, 660), T(11, 'chair', 0, -420), T(12, 'chair', 420, 0), T(13, 'chair', 0, 420), T(14, 'chair', -420, 0), T(20, 'chair', 5000, 5000)],
+  };
+  const places = tablePlaces(room, [{ x: 10, y: 5, text: '12' }, { x: 3000, y: 0, text: 'Buffet' }]);
+  assert.equal(places.get(11), 'Table 12, seat 1'); // toward the stage
+  assert.equal(places.get(12), 'Table 12, seat 2'); // then clockwise on the plan
+  assert.equal(places.get(14), 'Table 12, seat 4');
+  assert.equal(places.has(20), false); // not at a table
+  assert.equal(tablePlaces(room, []).size, 0); // no numbers, no places
+}
+
+// The ratings page lists the seats to check, worst first.
+{
+  const room = { walls: [], partitions: [], floorLines: [], drapes: [], items: [], minX: 0, minY: 0, maxX: 1000, maxY: 1000, stage: null, audience: null } as Room3D;
+  const r = (grade: 0 | 1 | 2, reason?: string) => ({ grade, reasons: reason ? [reason] : [], score: grade * 10 });
+  const html = seatReportHtml({
+    planName: 'Gala <Ballroom>',
+    room,
+    seats: [
+      { id: 1, n: 1, name: 'Table 1, seat 1', x: 100, y: 100, rating: r(0) },
+      { id: 2, n: 2, name: 'Table 1, seat 2', x: 200, y: 100, rating: r(1, '7.0 picture heights from the screen') },
+      { id: 3, n: 3, name: 'Table 2, seat 1', x: 300, y: 100, rating: r(2, 'Truss blocks the screen') },
+    ],
+    colors: ['#0a0', '#fa0', '#e00'],
+    date: 'December 10, 2026',
+  });
+  assert.ok(html.includes('Gala &lt;Ballroom&gt;'));
+  assert.ok(html.indexOf('Truss blocks') < html.indexOf('7.0 picture'), 'poor seats first');
+  assert.ok(html.includes('<b>1</b> good'));
+  assert.ok(!html.includes('<script'));
 }
 
 console.log('seat-view-test: ok');
