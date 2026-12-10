@@ -1,6 +1,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { IconClose, IconMoon, IconSearch, IconSun } from './icons.js';
+import {
+  IconClose,
+  IconDrawLine,
+  IconExport,
+  IconGrid,
+  IconMagnet,
+  IconMoon,
+  IconPointer,
+  IconPrint,
+  IconSearch,
+  IconSidebarLeft,
+  IconStageDeck,
+  IconStar,
+  IconSun,
+} from './icons.js';
 import { SnappySlider } from './SnappySlider.js';
 import { AiAssistantSettings } from './AiAssistantSettings.js';
 import { ControlSurfaceSettings } from './ControlSurfaceSettings.js';
@@ -218,10 +232,11 @@ function InfoTip({ text, label }: { text: string; label: string }) {
 function CardTitle({ page, children }: { page: SettingsPageId; children?: ReactNode }) {
   const info = settingsPage(page);
   return (
-    <div className="settings-card-title settings-card-title-row">
-      <strong id={`settings-section-${page}`}>{children ?? info.label}</strong>
-      <InfoTip text={info.hint} label={info.label} />
-    </div>
+    // The section heading above already shows the title and description, so
+    // this only names the group for screen readers.
+    <strong id={`settings-section-${page}`} className="sr-only">
+      {children ?? info.label}
+    </strong>
   );
 }
 
@@ -252,12 +267,75 @@ function Check({
   const text = label ?? entry?.label ?? id;
   return (
     <label className="setting-check settings-check-row" data-setting-id={id}>
-      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
       <span><strong>{text}</strong></span>
       <InfoTip text={settingHint(id)} label={text} />
+      <input
+        type="checkbox"
+        role="switch"
+        className="settings-switch"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
     </label>
   );
 }
+
+/** Small line icons for sections the shared icon set has nothing for. */
+const lineIcon = (body: ReactNode) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {body}
+  </svg>
+);
+
+const SECTION_ICONS: Record<SettingsPageId, ReactNode> = {
+  canvas: <IconGrid size={16} />,
+  colours: lineIcon(
+    <>
+      <path d="M8 2a6 6 0 1 0 0 12c.9 0 1.3-.6 1.1-1.3-.3-.9.3-1.7 1.2-1.7H12a2 2 0 0 0 2-2C14 5 11.3 2 8 2z" />
+      <circle cx="5.2" cy="7" r=".8" fill="currentColor" stroke="none" />
+      <circle cx="7.6" cy="4.8" r=".8" fill="currentColor" stroke="none" />
+      <circle cx="10.5" cy="5.8" r=".8" fill="currentColor" stroke="none" />
+    </>,
+  ),
+  mouse: lineIcon(
+    <>
+      <rect x="4.5" y="1.8" width="7" height="12.4" rx="3.5" />
+      <path d="M8 4.2v2.2" />
+    </>,
+  ),
+  snap: <IconMagnet size={16} />,
+  selection: <IconPointer size={16} />,
+  print: <IconPrint size={16} />,
+  cad: <IconExport size={16} />,
+  appearance: lineIcon(
+    <>
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M8 2.2a5.8 5.8 0 0 1 0 11.6z" fill="currentColor" />
+    </>,
+  ),
+  panels: <IconSidebarLeft size={16} />,
+  draw: <IconDrawLine size={16} />,
+  gear: <IconStageDeck size={16} />,
+  ai: <IconStar size={16} />,
+  controls: lineIcon(
+    <>
+      <rect x="1.8" y="3" width="12.4" height="10" rx="2" />
+      <path d="M5 6.3h.01M8 6.3h.01M11 6.3h.01M5 9.7h.01M8 9.7h.01M11 9.7h.01" strokeWidth="2" />
+    </>,
+  ),
+  'app-updates': lineIcon(
+    <>
+      <path d="M13.2 8A5.2 5.2 0 1 1 11.6 4.3" />
+      <path d="M13.4 2.6v2.9h-2.9" />
+    </>,
+  ),
+  'catalog-updates': lineIcon(
+    <>
+      <path d="M2.5 4.8 8 2.2l5.5 2.6v6.4L8 13.8l-5.5-2.6z" />
+      <path d="M2.5 4.8 8 7.4l5.5-2.6M8 7.4v6.4" />
+    </>,
+  ),
+};
 
 const PLAN_PAGES = SETTINGS_PAGES.filter((page) => page.level === 'plan');
 const APP_PAGES = SETTINGS_PAGES.filter((page) => page.level === 'app');
@@ -467,7 +545,8 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
       aria-current={section === item.id ? 'page' : undefined}
       onClick={() => openSection(item.id)}
     >
-      {item.label}
+      <span className="settings-tab-icon">{SECTION_ICONS[item.id]}</span>
+      <span className="settings-tab-label">{item.label}</span>
     </button>
   );
 
@@ -1011,15 +1090,16 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
           </nav>
 
           <main ref={panelRef} className="settings-panel settings-panel-expanded" aria-label={page.label}>
-            <div className="settings-level-heading">
+            <div className="settings-level-heading settings-section-heading">
               <span>
-                <small>{page.level === 'plan' ? 'Plan · every plan you open' : 'App · this computer'}</small>
                 <strong>{page.label}</strong>
+                <span className="settings-section-desc">{page.hint}</span>
               </span>
               <button type="button" onClick={page.level === 'plan' ? restorePlan : restoreApp}>
                 {page.level === 'plan' ? 'Restore plan defaults' : 'Restore app defaults'}
               </button>
             </div>
+            <hr className="settings-section-rule" />
             {sectionBody}
           </main>
         </div>
