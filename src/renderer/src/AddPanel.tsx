@@ -68,18 +68,18 @@ const OPEN_GROUPS_KEY = 'groundplan.addPanel.openGroups';
 
 /** One colour dot per gear group, used wherever a group is shown. */
 export const GEAR_GROUP_COLORS: Record<GearGroup, string> = {
-  Video: '#bf5af2',
-  Audio: '#64d2ff',
-  Lighting: '#ff9f0a',
-  'Rigging & truss': '#989898',
+  Venue: '#0a84ff',
   Staging: '#ff375f',
   Drape: '#da8fff',
-  'Power & cable': '#ffd60a',
-  Furniture: '#30d158',
   Tables: '#5e5ce6',
+  'Seating & furniture': '#30d158',
+  Audio: '#64d2ff',
+  Video: '#bf5af2',
+  Lighting: '#ff9f0a',
+  'Rigging & truss': '#989898',
+  'Power & cable': '#ffd60a',
   Catering: '#ff6961',
   'Décor & games': '#ff9fb2',
-  Venue: '#0a84ff',
   Other: '#8e8e8e',
 };
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { IconPlus, IconTrash, IconSearch, IconExport, IconFit, IconWarning, IconDuplicate } from './icons.js';
+import { departmentGroup, sortByGearGroup } from '../../inventory/groups.js';
 import type { GearDepartment, GearItem, GearList, GearTotals } from '../../gear/model.js';
 
 const api = window.groundplan;
@@ -80,7 +81,12 @@ export function GearView({
   const [inventoryPicks, setInventoryPicks] = useState<InventoryPick[]>([]);
 
   const list = lists[activeIndex];
-  const departments = useMemo(() => filterDepartments(list?.departments ?? [], query), [list, query]);
+  // Shown in crew order (Venue, Staging, Drape, Tables, Seating, Audio,
+  // Video, Lighting…). The list itself keeps the order it was written in.
+  const departments = useMemo(
+    () => sortByGearGroup(filterDepartments(list?.departments ?? [], query), (d) => departmentGroup(d.name)),
+    [list, query],
+  );
 
   useEffect(() => {
     if (!pickingInventory) return;

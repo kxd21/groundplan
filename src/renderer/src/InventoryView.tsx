@@ -50,7 +50,9 @@ interface InventoryItem {
 export interface InventoryState {
   items: InventoryItem[];
   departments: Array<{ name: string; count: number }>;
-  /** Category counts, already grouped into the drawing's layer families. */
+  /** The same departments under gear groups, in crew order, for the rail. */
+  departmentGroups?: Array<{ group: string; departments: Array<{ name: string; count: number }> }>;
+  /** Category counts under gear groups, in crew order. */
   groups: Array<{
     layer: string;
     label: string;
