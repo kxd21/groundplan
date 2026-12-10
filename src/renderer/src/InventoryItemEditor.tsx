@@ -2,7 +2,7 @@
  * Edit one inventory item: name, size, and icon (upload a photo to replace a missing outline).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { traceImage, type TraceResult } from '../../catalog/trace.js';
 import { formatLength, parseLength, type UnitSystem } from '../../format/units.js';
@@ -36,8 +36,29 @@ export interface EditableInventoryItem {
   addedAt: string;
 }
 
+/** What the form holds right now, so a preview can follow the edits. */
+export interface ItemDraft {
+  name: string;
+  width?: number;
+  height?: number;
+  tracedIcon: EditableInventoryItem['tracedIcon'] | null;
+}
+
 interface Props {
   item: EditableInventoryItem;
+  /**
+   * `sheet` (default) is the modal editor. `page` is the inventory's details
+   * page: no backdrop, a Back button, and `aside` (the item's views) beside
+   * the form. Saving on the page keeps it open.
+   */
+  layout?: 'sheet' | 'page';
+  aside?: (draft: ItemDraft) => ReactNode;
+  /** Extra buttons for the page header (Place, Variation, Remove). */
+  headerActions?: ReactNode;
+  /** Shown under the title on the page, e.g. "Video · Screens". */
+  subtitle?: string;
+  /** Existing department names, offered while typing one. */
+  departments?: string[];
   /** All catalog rows — used to show Plan / FV / SV sibling chips. */
   catalogNames?: string[];
   units: UnitSystem;
@@ -115,6 +136,11 @@ function pathsToSvg(
 
 export default function InventoryItemEditor({
   item,
+  layout = 'sheet',
+  aside,
+  headerActions,
+  subtitle,
+  departments = [],
   catalogNames = [],
   units,
   onClose,
@@ -124,6 +150,7 @@ export default function InventoryItemEditor({
   onDrawElevation,
 }: Props) {
   const [name, setName] = useState(item.name);
+  const [department, setDepartment] = useState(item.department ?? '');
   const [wDraft, setWDraft] = useState(
     item.width != null && Number.isFinite(item.width) ? formatLength(item.width, units) : '',
   );
@@ -294,6 +321,8 @@ export default function InventoryItemEditor({
     }
 
     const patch: Parameters<typeof api.inventoryUpdate>[1] = { name: wanted, notes: notes.trim() || undefined };
+    const dept = department.trim();
+    if (dept && dept !== (item.department ?? '')) patch.department = dept;
     if (width != null && height != null && width > 0 && height > 0) {
       patch.width = width;
       patch.height = height;
@@ -331,7 +360,7 @@ export default function InventoryItemEditor({
       }
       onStatus(reply.changed ? `Saved ${wanted}` : 'No changes');
       onSaved();
-      onClose();
+      if (layout === 'sheet') onClose();
     } finally {
       setBusy(false);
     }
@@ -339,23 +368,16 @@ export default function InventoryItemEditor({
 
   const showPhoto = !clearPhoto && (photoDataUrl || item.photoDataUrl);
 
-  return (
-    <div className="sheet-backdrop" role="presentation" onClick={onClose}>
-      <div
-        className="sheet item-editor-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Edit ${item.name}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <SheetHeader
-          eyebrow="Equipment library"
-          title="Edit item"
-          subtitle={item.name}
-          mark={<IconEdit size={16} />}
-          onClose={onClose}
-        />
+  const draftWidth = parseLength(wDraft, units) ?? item.width;
+  const draftHeight = parseLength(hDraft, units) ?? item.height;
+  const draft: ItemDraft = {
+    name: name.trim() || item.name,
+    width: draftWidth != null && draftWidth > 0 ? draftWidth : undefined,
+    height: draftHeight != null && draftHeight > 0 ? draftHeight : undefined,
+    tracedIcon: clearTrace ? null : (previewIcon ?? null),
+  };
 
+  const formBody = (
         <div className="sheet-body item-editor-body">
           <div className="item-editor-preview" aria-label="Item icon">
             {showPhoto ? (
@@ -387,8 +409,24 @@ export default function InventoryItemEditor({
               id="item-edit-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              autoFocus
+              autoFocus={layout === 'sheet'}
             />
+          </div>
+
+          <div className="field">
+            <label htmlFor="item-edit-department">Department</label>
+            <input
+              id="item-edit-department"
+              list="item-edit-departments"
+              value={department}
+              placeholder="e.g. Video, Audio, Staging"
+              onChange={(e) => setDepartment(e.target.value)}
+            />
+            <datalist id="item-edit-departments">
+              {departments.map((d) => (
+                <option key={d} value={d} />
+              ))}
+            </datalist>
           </div>
 
           <div className="field">
@@ -594,6 +632,52 @@ export default function InventoryItemEditor({
             )}
           </div>
         </div>
+  );
+
+  if (layout === 'page') {
+    return (
+      <div className="item-detail-page" aria-label={`${item.name} details`}>
+        <header className="item-detail-head">
+          <button type="button" className="btn-ghost item-detail-back" onClick={onClose} disabled={busy}>
+            ‹ Inventory
+          </button>
+          <div className="item-detail-title">
+            <h1>{item.name}</h1>
+            {subtitle && <p className="hint">{subtitle}</p>}
+          </div>
+          <div className="item-detail-actions">
+            {headerActions}
+            <button type="button" className="btn-solid" onClick={() => void save()} disabled={busy}>
+              Save changes
+            </button>
+          </div>
+        </header>
+        <div className="item-detail-body">
+          {aside && <div className="item-detail-aside">{aside(draft)}</div>}
+          <div className="item-detail-form">{formBody}</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="sheet-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="sheet item-editor-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Edit ${item.name}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <SheetHeader
+          eyebrow="Equipment library"
+          title="Edit item"
+          subtitle={item.name}
+          mark={<IconEdit size={16} />}
+          onClose={onClose}
+        />
+
+        {formBody}
 
         <div className="sheet-actions">
           <button type="button" className="btn-outline" onClick={onClose} disabled={busy}>

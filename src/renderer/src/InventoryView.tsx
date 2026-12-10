@@ -13,10 +13,23 @@ import {
   IconMore,
 } from './icons.js';
 import InventoryItemEditor from './InventoryItemEditor.js';
+import ItemViews from './ItemViews.js';
+import { gearGroup, gearGroupRank } from '../../inventory/groups.js';
 import AddGearPanel from './AddGearPanel.js';
 
 const api = window.groundplan;
 const PAGE_SIZE = 200;
+const SORT_KEY = 'venuedraft.inventory.sort';
+
+type InventorySort = 'department' | 'name';
+
+function readSort(): InventorySort {
+  try {
+    return localStorage.getItem(SORT_KEY) === 'name' ? 'name' : 'department';
+  } catch {
+    return 'department';
+  }
+}
 
 interface InventoryItem {
   id: string;
@@ -214,19 +227,59 @@ export function InventoryView({
   const [photos, setPhotos] = useState<Record<string, string | null>>({});
   const [health, setHealth] = useState<Awaited<ReturnType<typeof api.inventoryHealth>> | null>(null);
   const [readiness, setReadiness] = useState<InventoryReadiness>('all');
+  const [sort, setSort] = useState<InventorySort>(() => readSort());
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const changeSort = (next: InventorySort) => {
+    setSort(next);
+    try {
+      localStorage.setItem(SORT_KEY, next);
+    } catch {
+      /* only the remembered choice is lost */
+    }
+  };
 
   useEffect(() => {
     setEditing(null);
     setVisibleCount(PAGE_SIZE);
   }, [query, department, readiness]);
+  // Picking a department or searching from the rail goes back to the list.
+  useEffect(() => setDetailId(null), [query, department]);
 
   useEffect(() => api.onHarvestProgress(setHarvestProgress), []);
 
   const items = inventory?.items ?? [];
-  const filteredItems = useMemo(
-    () => items.filter((item) => matchesReadiness(item, readiness)),
-    [items, readiness],
-  );
+  // Grouped the way the rail and the plan's Gear tab are (Venue, Staging,
+  // Drape, Tables, Seating, Audio, Video…), then by department, then name.
+  const groupOf = useMemo(() => {
+    const map = new Map<string, { group: string; rank: number; department: string }>();
+    for (const item of items) {
+      const { group } = gearGroup(item);
+      map.set(item.id, { group, rank: gearGroupRank(group), department: item.department ?? 'Unfiled' });
+    }
+    return map;
+  }, [items]);
+  const filteredItems = useMemo(() => {
+    const kept = items.filter((item) => matchesReadiness(item, readiness));
+    if (sort === 'name') return kept;
+    return [...kept].sort((a, b) => {
+      const ga = groupOf.get(a.id)!;
+      const gb = groupOf.get(b.id)!;
+      return (
+        ga.rank - gb.rank ||
+        ga.department.localeCompare(gb.department) ||
+        a.name.localeCompare(b.name, undefined, { numeric: true })
+      );
+    });
+  }, [items, readiness, sort, groupOf]);
+  const sectionCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of filteredItems) {
+      const g = groupOf.get(item.id)!;
+      const key = `${g.group}\u0000${g.department}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return counts;
+  }, [filteredItems, groupOf]);
   const shownItems = filteredItems.slice(0, visibleCount);
 
   const readinessCounts = useMemo(() => {
@@ -289,6 +342,11 @@ export function InventoryView({
   }, [shownItems, photos]);
   const sized = useMemo(() => items.filter((i) => i.width && i.height).length, [items]);
   const editorItem = editorId ? items.find((i) => i.id === editorId) ?? null : null;
+  const detailItem = detailId ? items.find((i) => i.id === detailId) ?? null : null;
+  const departmentNames = useMemo(
+    () => [...new Set(items.map((i) => i.department).filter((d): d is string => !!d))].sort(),
+    [items],
+  );
 
   const beginSizeEdit = (item: InventoryItem) => {
     setEditing(item.id);
@@ -328,10 +386,7 @@ export function InventoryView({
     if (reply.ok) {
       onChanged();
       onStatus(`Copied ${item.name}: rename the copy to tell them apart`);
-      if (reply.id) {
-        setRenaming(reply.id);
-        setNameDraft(`${item.name} (copy)`);
-      }
+      if (reply.id) setDetailId(reply.id);
     } else if (reply.reason) onError(reply.reason);
   };
 
@@ -347,6 +402,7 @@ export function InventoryView({
       if (approved !== true) return;
       const reply = await api.inventoryRemove(item.id);
       if (reply.ok) {
+        if (detailId === item.id) setDetailId(null);
         onChanged();
         if (reply.undoAvailable) onRemoved(item.name);
       } else if (reply.reason) onError(reply.reason);
@@ -538,6 +594,67 @@ export function InventoryView({
     );
   }
 
+  if (detailItem) {
+    const g = groupOf.get(detailItem.id);
+    const dark = document.documentElement.dataset.theme === 'dark';
+    return (
+      <div className="gear item-detail-wrap">
+        <InventoryItemEditor
+          key={detailItem.id}
+          layout="page"
+          item={detailItem}
+          subtitle={[
+            g?.group,
+            detailItem.department !== g?.group ? detailItem.department : undefined,
+            detailItem.category?.replace(/-/g, ' '),
+            `used on ${detailItem.timesSeen} job${detailItem.timesSeen === 1 ? '' : 's'}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          departments={departmentNames}
+          catalogNames={items.map((row) => row.name)}
+          units={units}
+          onClose={() => setDetailId(null)}
+          onSaved={onChanged}
+          onError={onError}
+          onStatus={onStatus}
+          onDrawElevation={onDrawElevation}
+          headerActions={
+            <>
+              <button
+                type="button"
+                className="btn-outline"
+                disabled={!canPlace}
+                title={canPlace ? 'Place on the plan' : 'Open a plan first'}
+                onClick={() => onPlace(detailItem.id, detailItem.name)}
+              >
+                <IconFit size={13} /> Place
+              </button>
+              <button type="button" className="btn-outline" onClick={() => void duplicate(detailItem)}>
+                <IconPlus size={13} /> Variation
+              </button>
+              <button type="button" className="btn-outline btn-danger" onClick={() => void remove(detailItem)}>
+                <IconTrash size={13} /> Remove
+              </button>
+            </>
+          }
+          aside={(draft) => (
+            <ItemViews
+              id={detailItem.id}
+              name={draft.name}
+              width={draft.width}
+              depth={draft.height}
+              tracedIcon={draft.tracedIcon}
+              hasSymbol={Boolean(detailItem.symbolPath)}
+              units={units}
+              dark={dark}
+            />
+          )}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="gear">
       {inventory.notice && (
@@ -650,6 +767,26 @@ export function InventoryView({
             <small className="num">{readinessCounts.get(filter.id) ?? 0}</small>
           </button>
         ))}
+        <div className="seg inventory-sort" role="group" aria-label="Sort inventory">
+          <button
+            type="button"
+            className={sort === 'department' ? 'is-on' : ''}
+            aria-pressed={sort === 'department'}
+            title="Group by department, in crew order"
+            onClick={() => changeSort('department')}
+          >
+            By department
+          </button>
+          <button
+            type="button"
+            className={sort === 'name' ? 'is-on' : ''}
+            aria-pressed={sort === 'name'}
+            title="One list, A to Z"
+            onClick={() => changeSort('name')}
+          >
+            A–Z
+          </button>
+        </div>
         {health && (
           <span className={`inventory-health-chip${health.seatingReady ? ' is-ready' : ' is-warning'}`}>
             Seating {health.seatingReady ? 'ready' : 'needs furniture'}
@@ -687,8 +824,32 @@ export function InventoryView({
             Nothing matches this search or readiness filter.
           </p>
         ) : (
-          shownItems.map((item) => (
-            <div className="gear-row inv-row" key={item.id}>
+          shownItems.map((item, index) => {
+            const g = groupOf.get(item.id)!;
+            const prev = index > 0 ? groupOf.get(shownItems[index - 1]!.id) : undefined;
+            const newGroup = sort === 'department' && (!prev || prev.group !== g.group);
+            const newDept = sort === 'department' && (newGroup || prev!.department !== g.department);
+            return [
+              newGroup && (
+                <div className="inv-group-head" key={`g:${g.group}`} role="heading" aria-level={2}>
+                  {g.group}
+                </div>
+              ),
+              newDept && (
+                <div className="inv-dept-head" key={`d:${g.group}:${g.department}`} role="heading" aria-level={3}>
+                  <span>{g.department}</span>
+                  <span className="num">{sectionCounts.get(`${g.group}\u0000${g.department}`) ?? 0}</span>
+                </div>
+              ),
+            <div
+              className="gear-row inv-row is-openable"
+              key={item.id}
+              title="Open details"
+              onClick={(e) => {
+                if ((e.target as HTMLElement).closest('button, input, textarea, a, [role="button"]')) return;
+                setDetailId(item.id);
+              }}
+            >
               <span className="inv-thumb" aria-hidden>
                 <InventoryPreview item={item} photo={photos[item.id]} />
               </span>
@@ -710,15 +871,14 @@ export function InventoryView({
                     className="inv-name"
                     role="button"
                     tabIndex={0}
-                    title="Click to rename"
-                    onClick={() => {
-                      setRenaming(item.id);
-                      setNameDraft(item.name);
-                    }}
+                    title="Open details"
+                    onClick={() => setDetailId(item.id)}
                     onKeyDown={(e) => {
-                      if (e.key !== 'Enter') return;
-                      setRenaming(item.id);
-                      setNameDraft(item.name);
+                      if (e.key === 'Enter') setDetailId(item.id);
+                      if (e.key === 'F2') {
+                        setRenaming(item.id);
+                        setNameDraft(item.name);
+                      }
                     }}
                   >
                     {item.name}
@@ -800,9 +960,9 @@ export function InventoryView({
               <span className="gear-actions">
                 <button
                   className="icon-btn"
-                  title="Edit name, size, and icon"
+                  title="Open details: edit name, department, size, icon; see top, front, side and 3D"
                   aria-label={`Edit ${item.name}`}
-                  onClick={() => setEditorId(item.id)}
+                  onClick={() => setDetailId(item.id)}
                 >
                   <IconEdit size={13} />
                 </button>
@@ -832,8 +992,9 @@ export function InventoryView({
                   <IconTrash size={13} />
                 </button>
               </span>
-            </div>
-          ))
+            </div>,
+            ];
+          })
         )}
         {shownItems.length < filteredItems.length && (
           <div className="inventory-more">
