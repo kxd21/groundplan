@@ -59,7 +59,7 @@ export function gearKind(name: string): GearKind {
   if (LOUNGE.test(name)) return 'chair';
   if (SCISSOR_LIFT.test(name)) return 'scissor-lift';
   if (BUILDING_COLUMN.test(name) && !COLUMN_SPEAKER.test(name)) return 'column';
-  if (PLANT.test(name)) return 'plant';
+  if (PLANT.test(name) && !/\blight/i.test(name)) return 'plant';
   if (LINE_ARRAY.test(name) || COLUMN_SPEAKER.test(name)) return 'speaker';
   if (STAGE_BOX.test(name)) return 'stage-box';
   if (MIC_STAND.test(name)) return 'mic-stand';
