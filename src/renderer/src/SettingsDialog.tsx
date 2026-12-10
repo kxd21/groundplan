@@ -79,7 +79,7 @@ const COLOR_DEFAULTS: DefaultColors = {
   drape: 'auto',
 };
 
-/** The rows of Settings → Default colours, in the order they are listed. */
+/** The rows of Settings → Default colors, in the order they are listed. */
 const COLOR_ROWS: Array<{ key: keyof DefaultColors; label: string; auto?: string }> = [
   { key: 'measurements', label: 'Measurements' },
   { key: 'screens', label: 'Projection screens' },
@@ -572,7 +572,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                     onChange={(event) => void patch({ drawing: { ...drawing, units: event.target.value === 'metric' ? 'metric' : 'imperial' } })}
                   >
                     <option value="imperial" data-description="Lengths read 12′ 6″, the US venue standard">Feet and inches</option>
-                    <option value="metric" data-description="Lengths read 3.81 m">Metres and centimetres</option>
+                    <option value="metric" data-description="Lengths read 3.81 m">Meters and centimeters</option>
                   </Select>
                 </div>
                 <div className="setting" data-setting-id="sheet">
@@ -616,7 +616,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                     </span>
                     {row.auto ? (
                       <Select
-                        aria-label={`${row.label} colour source`}
+                        aria-label={`${row.label} color source`}
                         value={isAuto ? 'auto' : 'custom'}
                         onChange={(event) =>
                           void patch({
@@ -628,7 +628,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                         }
                       >
                         <option value="auto">{row.auto}</option>
-                        <option value="custom">Pick a colour</option>
+                        <option value="custom">Pick a color</option>
                       </Select>
                     ) : (
                       <span />
@@ -639,7 +639,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                       className="default-color-swatch"
                       value={isAuto ? '#808080' : value}
                       disabled={isAuto}
-                      aria-label={`${row.label} colour`}
+                      aria-label={`${row.label} color`}
                       onChange={(event) => void patch({ colors: { ...colors, [row.key]: event.target.value } })}
                     />
                     <button
@@ -1059,7 +1059,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
               <div className="settings-results" id="settings-search-results" role="listbox" aria-label="Matching settings">
                 {results.length === 0 ? (
                   <p className="settings-results-empty">
-                    Nothing matches “{query.trim()}”. Try a word like snap, colour, print or theme.
+                    Nothing matches “{query.trim()}”. Try a word like snap, color, print or theme.
                   </p>
                 ) : (
                   results.map((result, index) => (

@@ -61,6 +61,8 @@ expect('paper', 'print-paper');
 expect('dxf', 'dxf-schedule');
 expect('measurement colour', 'color-measurements');
 expect('measurement color', 'color-measurements');
+expect('centres', 'object-snap');
+expect('metres', 'units');
 expect('screen color', 'color-screens');
 expect('tooltips', 'tooltips');
 expect('claude', 'ai-assistants');

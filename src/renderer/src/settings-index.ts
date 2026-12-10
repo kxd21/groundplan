@@ -43,8 +43,8 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   {
     id: 'colours',
     level: 'plan',
-    label: 'Default colours',
-    hint: 'The colour new things are drawn in. Anything already in a plan keeps its colour, and you can recolour any item after.',
+    label: 'Default colors',
+    hint: 'The color new things are drawn in. Anything already in a plan keeps its color, and you can recolor any item after.',
     terms: 'color colour',
   },
   { id: 'mouse', level: 'plan', label: 'Mouse and trackpad', hint: 'Map the mouse wheel or trackpad swipe on the plan.', terms: 'scroll wheel trackpad mouse' },
@@ -79,17 +79,17 @@ export interface SettingsEntry {
 
 export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // Plan → Canvas and units
-  { id: 'units', page: 'canvas', label: 'Measurement system', hint: 'Feet and inches read 12′ 6″, the US venue standard. Metric reads 3.81 m.', terms: 'units metric imperial feet inches metres meters centimetres' },
-  { id: 'sheet', page: 'canvas', label: 'Default sheet', hint: 'The colour of the drawing sheet behind a plan: match the interface, always white paper, or always dark.', terms: 'background paper white black dark canvas colour' },
+  { id: 'units', page: 'canvas', label: 'Measurement system', hint: 'Feet and inches read 12′ 6″, the US venue standard. Metric reads 3.81 m.', terms: 'units metric imperial feet inches meters metres centimeters centimetres' },
+  { id: 'sheet', page: 'canvas', label: 'Default sheet', hint: 'The color of the drawing sheet behind a plan: match the interface, always white paper, or always dark.', terms: 'background paper white black dark canvas color colour gray grey' },
   { id: 'show-grid', page: 'canvas', label: 'Show grid', hint: 'Display the drafting grid when a plan opens.', terms: 'grid lines' },
   { id: 'auto-fit', page: 'canvas', label: 'Zoom to fit on open', hint: 'Frame the room automatically after loading.', terms: 'zoom fit frame open' },
 
-  // Plan → Default colours
-  { id: 'color-measurements', page: 'colours', label: 'Measurements colour', hint: 'Dimension lines, saved measurements and their lengths.', terms: 'dimension measure red arrow' },
-  { id: 'color-screens', page: 'colours', label: 'Projection screens colour', hint: 'Screens placed from the gear list.', terms: 'screen yellow projection' },
-  { id: 'color-text', page: 'colours', label: 'Text colour', hint: 'New text labels.', terms: 'label annotation' },
-  { id: 'color-lines', page: 'colours', label: 'Lines and shapes colour', hint: 'Lines, rectangles and ellipses you draw.', terms: 'rectangle ellipse shape line' },
-  { id: 'color-drape', page: 'colours', label: 'Drape and scenic colour', hint: 'Drape, pipe and scenic placed from the gear list.', terms: 'pipe drape scenic' },
+  // Plan → Default colors
+  { id: 'color-measurements', page: 'colours', label: 'Measurements color', hint: 'Dimension lines, saved measurements and their lengths.', terms: 'dimension measure red arrow' },
+  { id: 'color-screens', page: 'colours', label: 'Projection screens color', hint: 'Screens placed from the gear list.', terms: 'screen yellow projection' },
+  { id: 'color-text', page: 'colours', label: 'Text color', hint: 'New text labels.', terms: 'label annotation' },
+  { id: 'color-lines', page: 'colours', label: 'Lines and shapes color', hint: 'Lines, rectangles and ellipses you draw.', terms: 'rectangle ellipse shape line' },
+  { id: 'color-drape', page: 'colours', label: 'Drape and scenic color', hint: 'Drape, pipe and scenic placed from the gear list.', terms: 'pipe drape scenic' },
 
   // Plan → Mouse and trackpad
   {
@@ -106,10 +106,10 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: 'nudge', page: 'snap', label: 'Arrow-key nudge', hint: 'How far one arrow-key press moves the selection.', terms: 'arrow keys move nudge keyboard' },
   { id: 'fine-nudge', page: 'snap', label: 'Shift + arrow nudge', hint: 'How far Shift + arrow moves the selection, for fine positioning.', terms: 'fine small arrow shift nudge' },
   { id: 'bulk-delete', page: 'selection', label: 'Warn before bulk delete', hint: 'Ask before deleting this many items or more at once. 0 turns the warning off.', terms: 'delete warning confirm safety' },
-  { id: 'object-snap', page: 'snap', label: 'Snap to nearby objects', hint: 'Align centres and edges while dragging.', terms: 'smart guides align object snap' },
+  { id: 'object-snap', page: 'snap', label: 'Snap to nearby objects', hint: 'Align centers and edges while dragging.', terms: 'smart guides align object snap centres' },
   { id: 'open-properties', page: 'selection', label: 'Open Properties on selection', hint: 'Bring the inspector to the selected item.', terms: 'inspector properties select' },
   { id: 'stack-markers', page: 'selection', label: 'Stack markers', hint: 'Hover card and numbered height tags for stacked pieces.', terms: 'stack height layers peek' },
-  { id: 'sightlines', page: 'selection', label: 'Sightline grades on seats', hint: 'Colour every chair by its view of the screen. Off by default; very busy on large plans.', terms: 'sightline seats chairs view screen' },
+  { id: 'sightlines', page: 'selection', label: 'Sightline grades on seats', hint: 'Color every chair by its view of the screen. Off by default; very busy on large plans.', terms: 'sightline seats chairs view screen' },
 
   // Plan → Print / CAD export
   { id: 'print-scale', page: 'print', label: 'Print scale', hint: 'The drawing scale Print to PDF starts with.', terms: 'print pdf scale 1/8' },
@@ -170,6 +170,8 @@ const fold = (text: string) =>
     .replace(/colour/g, 'color')
     .replace(/metre/g, 'meter')
     .replace(/centre/g, 'center')
+    .replace(/grey/g, 'gray')
+    .replace(/behaviour/g, 'behavior')
     .replace(/[^a-z0-9/]+/g, ' ')
     .trim();
 
