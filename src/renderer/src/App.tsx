@@ -153,7 +153,7 @@ import {
   IconUndo,
   IconUngroup,
   IconWarning,
-  Mark,
+  BrandTile,
 } from './icons.js';
 import type { Scene } from '../../format/scene.js';
 import type { PlanBackground } from '../../format/companion.js';
@@ -8313,7 +8313,7 @@ export function App() {
             </div>
           ) : (
             <div className="brand">
-              <Mark />
+              <BrandTile size={18} />
               <span>VenueDraft</span>
             </div>
           )}
@@ -10403,7 +10403,7 @@ export function App() {
               />
             ) : (
               <div className="placeholder">
-                <Mark size={34} className="placeholder-mark" />
+                <BrandTile size={44} className="placeholder-mark" />
                 <h1>No gear list open</h1>
                 <p>
                   Import the gear list your rental system prints — or start a blank list and type lines by hand /
