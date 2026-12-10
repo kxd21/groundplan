@@ -134,6 +134,8 @@ interface Props {
   fitToken: number;
   /** Zoom by `factor` each time `n` changes (deck Zoom In / Zoom Out buttons). */
   zoomRequest?: { factor: number; n: number };
+  /** Centre the view on a point, zoomed so `span` (plan units) fills about a third of it, each time `n` changes. */
+  focusRequest?: { x: number; y: number; span: number; n: number };
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
   /**
@@ -451,6 +453,7 @@ export function PlanCanvas({
   sightlineMarkers = [],
   fitToken,
   zoomRequest,
+  focusRequest,
   selection,
   focusIds = null,
   onSelect,
@@ -1234,6 +1237,27 @@ export function PlanCanvas({
 
   const zoomByRef = useRef(zoomBy);
   zoomByRef.current = zoomBy;
+  // "Needs a look": jump to one problem on the plan.
+  const focusSeen = useRef(focusRequest?.n ?? 0);
+  useEffect(() => {
+    if (!focusRequest || focusRequest.n === focusSeen.current) return;
+    focusSeen.current = focusRequest.n;
+    const el = wrapRef.current;
+    const width = el ? el.clientWidth : size.width;
+    const height = el ? el.clientHeight : size.height;
+    if (width < 10 || height < 10) return;
+    const gutter = targetRotationRef.current ? 0 : RULER;
+    const span = Math.max(focusRequest.span, 120);
+    const scale = Math.min(4, Math.max(0.0015, Math.min(width - gutter, height - gutter) / (span * 3)));
+    const next = {
+      scale,
+      offsetX: (width + gutter) / 2 - focusRequest.x * scale,
+      offsetY: (height + gutter) / 2 + focusRequest.y * scale,
+    };
+    viewRef.current = next;
+    setView(next);
+  }, [focusRequest, size.width, size.height]);
+
   const zoomSeen = useRef(zoomRequest?.n ?? 0);
   useEffect(() => {
     if (!zoomRequest || zoomRequest.n === zoomSeen.current) return;

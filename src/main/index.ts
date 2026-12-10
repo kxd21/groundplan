@@ -9778,7 +9778,7 @@ function seedSeatingTemplate(
 
   // "Fix this show": repair what an old plan got wrong, then save the result
   // as a copy. The original file is never overwritten (Prince, Dec 10).
-  handle('plan:fix-show', async () => {
+  async function fixShow(agentTarget?: string) {
     const s = session;
     if (!s) return { ok: false, reason: 'no plan is open' };
     const fixes = findDuplicateItems(s.scene);
@@ -9796,18 +9796,23 @@ function seedSeatingTemplate(
       if (!result.ok) return { ok: false, reason: result.reason };
     }
     const changes = fixes.map((f) => `Removed a second "${f.name}" drawn on top of another`);
-    const pick = await dialog.showSaveDialog({
-      title: 'Save the fixed show as a copy',
-      defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
-      filters: saveAsFilters(s.path),
-    });
-    if (pick.canceled || !pick.filePath) return { ok: true, cancelled: true, changes };
-    if (samePath(pick.filePath, s.path)) {
+    const filePath = agentTarget
+      ? agentTarget
+      : (
+          await dialog.showSaveDialog({
+            title: 'Save the fixed show as a copy',
+            defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
+            filters: saveAsFilters(s.path),
+          })
+        ).filePath;
+    if (!filePath) return { ok: true, cancelled: true, changes };
+    if (samePath(filePath, s.path)) {
       return { ok: false, reason: 'Pick a new name: the fixed show is saved as a copy, never over the original.', changes };
     }
-    const saved = await savePlanDocument(true, grantPath(pick.filePath));
+    const saved = await savePlanDocument(true, grantPath(filePath));
     return { ...saved, changes };
-  });
+  }
+  handle('plan:fix-show', () => fixShow());
 
   // --- saving -------------------------------------------------------------
 

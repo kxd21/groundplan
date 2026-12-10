@@ -1,8 +1,8 @@
 /**
  * Survey a folder of Room Viewer plans (.rv4) the way the 3D view reads them,
  * and print what looks wrong: names that fall to a generic model, how each
- * speaker and lighting name is classified, drape that doesn't chain into runs,
- * chairs whose front points away from their table, and stacked duplicates.
+ * speaker and lighting name is classified, and the Show health checks (lone
+ * drape, chairs facing away from their table, items drawn twice) per plan.
  *
  *   npx tsx tools/old-shows-survey.ts <folder> [--limit N] [--json out.json]
  *
@@ -13,9 +13,11 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import { Session } from '../src/main/session.js';
-import { readRoom, type Item3D } from '../src/renderer/src/gear3d/placement.js';
+import { readRoom } from '../src/renderer/src/gear3d/placement.js';
 import { gearKind } from '../src/renderer/src/gear3d/recipes.js';
 import { elevationCategory } from '../src/renderer/src/elevation-profiles.js';
+import { showHealth } from '../src/renderer/src/gear3d/show-health.js';
+import { findDuplicateItems } from '../src/format/fix-show.js';
 
 const args = process.argv.slice(2);
 const dir = args[0];
@@ -61,15 +63,16 @@ let opened = 0;
 let chairs = 0;
 let awayChairs = 0;
 const perFile: unknown[] = [];
+const scores: number[] = [];
+const lowScores: Array<[number, string]> = [];
 
-const FT = 120;
-const dist = (a: Item3D, b: Item3D) => Math.hypot(a.x - b.x, a.y - b.y);
 
 for (const path of sample) {
   const file = basename(path);
   let room;
+  let session: Session;
   try {
-    const session = new Session(path, readFileSync(path));
+    session = new Session(path, readFileSync(path));
     room = readRoom(session.scene);
   } catch (e) {
     problems.failedToOpen.push(`${file}: ${(e as Error).message}`);
@@ -93,29 +96,19 @@ for (const path of sample) {
       s.files.add(file);
       names.set(key, s);
     }
-    if (run.sectionIds.length === 1) problems.loneDrape.push(`${file}: ${run.sectionNames[0]}`);
   }
-  // Chairs: is the nearest table in front of the chair?
-  const tables = room.items.filter((it) => (it.kind.startsWith('table') || it.kind === 'desk') && !/\bcart\b|\bhigh\s*boy|\bcocktail\b/i.test(it.name) && Math.max(it.w, it.d) >= 400);
-  for (const c of room.items.filter((it) => it.kind === 'chair')) {
-    chairs++;
-    let best: Item3D | null = null;
-    for (const t of tables) if (!best || dist(c, t) < dist(c, best)) best = t;
-    if (!best || dist(c, best) > 6 * FT) continue;
-    const dot = Math.cos(c.facing) * (best.x - c.x) + Math.sin(c.facing) * (best.y - c.y);
-    if (dot < 0) {
-      awayChairs++;
-      if (problems.chairsFacingAway.length < 60) problems.chairsFacingAway.push(`${file}: "${c.name}" #${c.id} faces away from "${best.name}"`);
-    }
+  // The same checks as the Show health score in the app.
+  const health = showHealth(room, findDuplicateItems(session.scene));
+  scores.push(health.score);
+  if (health.score < 100) lowScores.push([health.score, file]);
+  for (const issue of health.issues) {
+    if (issue.check === 'drape') problems.loneDrape.push(`${file}: ${issue.name}`);
+    else if (issue.check === 'chairs') problems.chairsFacingAway.push(`${file}: "${issue.name}" #${issue.ids[0]} ${issue.note.toLowerCase()}`);
+    else if (issue.check === 'stacked') problems.stacked.push(`${file}: "${issue.name}" #${issue.ids[0]} drawn twice`);
   }
-  // The same item drawn twice on the same spot.
-  const seen = new Map<string, Item3D>();
-  for (const it of room.items) {
-    const key = `${it.name}|${Math.round(it.x / 6)}|${Math.round(it.y / 6)}`;
-    const o = seen.get(key);
-    if (o && problems.stacked.length < 60) problems.stacked.push(`${file}: "${it.name}" #${it.id} sits on #${o.id}`);
-    seen.set(key, it);
-  }
+  const chairCheck = health.checks.find((c) => c.id === 'chairs')!;
+  chairs += chairCheck.total;
+  awayChairs += chairCheck.total - chairCheck.ok;
   if (jsonOut) {
     perFile.push({
       file,
@@ -128,6 +121,9 @@ for (const path of sample) {
 const out: string[] = [];
 out.push(`# Old shows survey`, '', `${opened} of ${sample.length} sampled plans opened (${files.length} in the folder).`, '');
 out.push(`Chairs facing away from their nearest table: ${awayChairs} of ${chairs}.`, '');
+const avg = scores.length ? Math.round(scores.reduce((n, v) => n + v, 0) / scores.length) : 100;
+out.push(`Show health: average ${avg}; ${scores.filter((v) => v === 100).length} of ${scores.length} plans score 100.`, '');
+out.push('Lowest scores:', '', ...lowScores.sort((p, q) => p[0] - q[0]).slice(0, 20).map(([v, f]) => `- ${v} ${f}`), '');
 const group = (pred: (n: string, s: NameStat) => boolean, title: string, max = 120) => {
   const rows = [...names.entries()].filter(([n, s]) => pred(n, s)).sort((a, b) => b[1].count - a[1].count).slice(0, max);
   out.push(`## ${title} (${rows.length})`, '', '| name | kind | elevation | count | plans | avg w×d in |', '|---|---|---|---|---|---|');
