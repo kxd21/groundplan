@@ -4163,6 +4163,38 @@ export function App() {
     [selectedIds, applied],
   );
 
+  /** Hand-set heights for the 3D view, read back after every plan change. */
+  const [elevations3d, setElevations3d] = useState<ReadonlyMap<number, number>>(() => new Map());
+  useEffect(() => {
+    if (planView !== '3d' || !doc) return;
+    let live = true;
+    void api.elevationOverrides().then((rows) => {
+      if (!live) return;
+      setElevations3d((current) => {
+        const next = new Map(rows.map((row) => [row.id, row.elevation] as const));
+        if (next.size === current.size && [...next].every(([id, e]) => current.get(id) === e)) return current;
+        return next;
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [planView, doc]);
+
+  /** Raise or lower items from the 3D view: one undo step for the lot. */
+  const liftInThreeD = useCallback(
+    async (ids: number[], elevation: number | null) => {
+      if (!doc?.editable || !ids.length) return;
+      const reply = await api.setElevations(ids, elevation);
+      if (!reply.ok) notify(reply.reason ?? 'Could not set height');
+      else {
+        if (reply.doc) setDoc(reply.doc as Doc);
+        showStatus(reply.note ?? 'Height saved', 2400);
+      }
+    },
+    [doc?.editable, notify, showStatus],
+  );
+
   /** Changes the "turn while placing" angle and turns the piece just placed to match. */
   const turnWhilePlacing = useCallback(
     (delta: number) => {
@@ -10593,6 +10625,18 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    editable={doc.editable}
+                    units={unitSystem}
+                    snapStep={snapStep}
+                    objectSnap={objectSnap}
+                    elevations={elevations3d}
+                    onMove={(dx, dy) => moveSelection(dx, dy)}
+                    onRotate={(degrees) => rotateSelection(degrees)}
+                    onLift={liftInThreeD}
+                    onDuplicate={() => void duplicateSelection()}
+                    onDelete={() => void deleteSelection()}
+                    onDropGear={dropGear}
+                    onDropItem={dropItem}
                   />
                 </Suspense>
               ) : planView !== 'top' && doc ? (

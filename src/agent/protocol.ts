@@ -429,6 +429,18 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'set_height',
+    description:
+      'Set how high objects sit: the underside\'s height above the floor, in feet (a truss trim, a monitor on a ' +
+      'shelf, a speaker flown overhead). 0 stands them on the floor; clear: true goes back to the usual height for ' +
+      'that kind of gear. One undo step for all of them. The 3D view, elevations and reports use it.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, heightFt: num('Underside above the floor, feet'), clear: { type: 'boolean' } },
+      required: ['ids'],
+    },
+  },
+  {
     name: 'duplicate_objects',
     description: 'Copy objects, offset by a distance in feet. Returns the new ids.',
     inputSchema: {

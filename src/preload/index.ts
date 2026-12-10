@@ -958,6 +958,17 @@ const api = {
   ): Promise<EditReply & { note?: string }> =>
     ipcRenderer.invoke('plan:set-elevation', key, elevation),
 
+  /** One height above floor for several items, in one undo step (null clears). */
+  setElevations: (
+    ids: number[],
+    elevation: number | null,
+  ): Promise<EditReply & { note?: string }> =>
+    ipcRenderer.invoke('plan:set-elevations', ids, elevation),
+
+  /** Hand-set heights by item id, for the 3D view. */
+  elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>
+    ipcRenderer.invoke('plan:elevation-overrides'),
+
   selectionElevation: (
     nodeId: number,
   ): Promise<{ key: string; elevation: number; inferred: boolean } | null> =>

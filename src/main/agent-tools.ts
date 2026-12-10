@@ -1361,6 +1361,15 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return finish(await call('edit:batch', 'rotate-each', idList(args.ids), args.degrees));
         }
 
+        case 'set_height': {
+          needPlan();
+          if (args.clear !== true) requireNumbers(args, ['heightFt']);
+          if (args.clear !== true && (args.heightFt as number) < 0) throw new Error('heightFt must be 0 or more');
+          return finish(
+            await call('plan:set-elevations', idList(args.ids), args.clear === true ? null : feetToUnits(args.heightFt as number)),
+          );
+        }
+
         case 'duplicate_objects': {
           needPlan();
           requireNumbers(args, ['dxFt', 'dyFt']);

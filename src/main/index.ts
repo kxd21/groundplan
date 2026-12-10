@@ -370,6 +370,8 @@ import {
   scaleCompanionBackground,
   selectionElevation,
   setInstanceElevation,
+  setElevations,
+  elevationOverrides,
   setPendingCeilingHeight,
   sightlineMarkers,
   updatePlanBackground,
@@ -2272,6 +2274,8 @@ const RESULT_CHANNELS = new Set([
   'plan:set-elevation',
   'plan:selection-elevation',
   'plan:selection-elevations',
+  'plan:set-elevations',
+  'plan:elevation-overrides',
   'plan:linked-set',
   'plan:sightline-markers',
   'plan:background-set',
@@ -8542,6 +8546,39 @@ function seedSeatingTemplate(
     }
     return { ok: true, note, doc: describe(s) };
   });
+
+  handle('plan:set-elevations', async (_event, ids: number[], elevation: number | null) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: 'nothing selected' };
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setElevations(
+          s,
+          ids.map(Number).filter(Number.isFinite),
+          elevation == null || !Number.isFinite(Number(elevation)) ? null : Math.max(0, Number(elevation)),
+          unitSystem(),
+        );
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    try {
+      await savePlanModel(s.path, s.savedArchiveBody());
+      planSidecarPending = false;
+    } catch (error) {
+      planSidecarPending = true;
+      schedulePlanRecovery(s);
+      console.error('[groundplan] could not save elevation:', error);
+    }
+    return { ok: true, note, doc: describe(s) };
+  });
+
+  handle('plan:elevation-overrides', () => (session ? elevationOverrides(session) : []));
 
   handle('plan:selection-elevation', (_event, nodeId: number) =>
     session ? selectionElevation(session, Number(nodeId)) : null,
