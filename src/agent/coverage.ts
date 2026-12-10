@@ -177,6 +177,7 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'plan:space-warnings', // check_space (same check, with detail)
     'plan:elevation-overrides', // get_object elevationFt (same heights)
     'plan:chairs-of-tables', // move_objects / duplicate_objects withChairs
+    'ui:scale', // set_view interfaceSize (the renderer calls it)
     'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
     'plan:hang-plot-export', // export_plan hang-plot
     'plan:report-export', // export_plan report

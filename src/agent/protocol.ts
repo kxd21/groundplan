@@ -687,7 +687,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       '(camera: fit, front, top, left, right; turnDeg orbits; zoom 2 = twice as close), choose how 3D walls show ' +
       '(walls3d: auto drops the walls between you and the room, up, low), and turn Present mode on or off (present: ' +
       'plan only, no toolbars, for showing a client). Your coordinates stay the same in every view. Use ' +
-      'get_plan_image with view to look at the result.',
+      'get_plan_image with view to look at the result. interfaceSize sets how big text and buttons are, like Settings → ' +
+      'Interface size: "auto" fits the display, or 90, 100, 110, 125, 140 percent. Change it only when the user asks.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -699,6 +700,10 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         zoom: num('3D only: move closer (2 = twice as close) or further away (0.5)'),
         walls3d: { type: 'string', enum: ['auto', 'up', 'low'], description: '3D only: how walls are drawn' },
         present: { type: 'boolean', description: 'true for Present mode (no toolbars), false to leave it' },
+        interfaceSize: {
+          description: 'Interface size: "auto" or a percent (90, 100, 110, 125, 140)',
+          anyOf: [{ type: 'string', enum: ['auto'] }, { type: 'number', enum: [90, 100, 110, 125, 140] }],
+        },
       },
     },
   },
