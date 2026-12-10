@@ -279,8 +279,8 @@ export default function BuildStageDialog({
           title={rebuild ? 'Edit stage' : 'Build a stage'}
           subtitle={
             rebuild
-              ? 'Changes replace the current stage · stairs stay linked'
-              : 'Stock decks tile automatically · place at the front of the room'
+              ? 'Replaces this stage. Stairs stay linked.'
+              : 'Stock decks, tiled for you.'
           }
           mark={<IconStageDeck size={18} />}
           onClose={onClose}

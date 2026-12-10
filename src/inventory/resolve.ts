@@ -78,7 +78,7 @@ export function resolveInventoryQuery(
       return {
         status: 'ambiguous',
         candidates: loose.slice(0, 12),
-        reason: `${loose.length} items match “${query.trim()}”. Use an exact catalogue name`,
+        reason: `${loose.length} items match “${query.trim()}”. Use an exact catalog name`,
       };
     }
     return { status: 'none', reason: `no inventory item matches “${query.trim()}”` };
@@ -95,7 +95,7 @@ export function resolveInventoryQuery(
     return {
       status: 'ambiguous',
       candidates: tied.map((row) => row.item).slice(0, 12),
-      reason: `“${query.trim()}” is not an exact catalogue name`,
+      reason: `“${query.trim()}” is not an exact catalog name`,
     };
   }
 

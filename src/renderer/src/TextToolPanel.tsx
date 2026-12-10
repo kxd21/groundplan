@@ -57,7 +57,7 @@ export default function TextToolPanel({
         <span className="text-tool-hero-copy">
           <small>Annotation tool</small>
           <strong>{active ? 'Text ready to place' : 'Add text to the plan'}</strong>
-          <span>{active ? 'Click anywhere on the drawing. The tool stays active for repeated labels.' : 'Compose a label, choose its color, then start placement.'}</span>
+          <span>{active ? 'Click the plan to add a label. The tool stays on.' : 'Compose a label, choose its color, then start placement.'}</span>
         </span>
         <b>{active ? 'ACTIVE' : 'T'}</b>
       </div>
@@ -166,7 +166,7 @@ export default function TextToolPanel({
       </div>
 
       <p className="text-tool-aftercare">
-        After placement, choose Select and double-click a label to edit it directly on the plan. Quick formatting appears above; full typography stays in Properties.
+        Double-click a label to edit it. More text options are in Properties.
       </p>
     </div>
   );
