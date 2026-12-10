@@ -120,7 +120,7 @@ export function ControlSurfaceSettings() {
         </p>
       )}
 
-      <div className="control-surface-block">
+      <div className="control-surface-block" data-setting-id="stream-deck">
         <strong>Elgato Stream Deck</strong>
         <p className="settings-note">
           {status?.streamDeckInstalled === false
@@ -148,7 +148,7 @@ export function ControlSurfaceSettings() {
         )}
       </div>
 
-      <div className="control-surface-block">
+      <div className="control-surface-block" data-setting-id="loupedeck">
         <strong>Loupedeck Live and Loupedeck CT</strong>
         <p className="settings-note">
           {status?.loupedeckProfileInstalled
@@ -173,7 +173,7 @@ export function ControlSurfaceSettings() {
         )}
       </div>
 
-      <div className="control-surface-block" aria-labelledby="deck-profiles-title">
+      <div className="control-surface-block" aria-labelledby="deck-profiles-title" data-setting-id="deck-profiles">
         <strong id="deck-profiles-title">Deck profiles</strong>
         <p className="settings-note">
           {appName} updates your Stream Deck and Loupedeck profiles by itself. If a deck ever loses its {appName}{' '}
@@ -208,7 +208,7 @@ export function ControlSurfaceSettings() {
         )}
       </div>
 
-      <div className="control-surface-block">
+      <div className="control-surface-block" data-setting-id="button-links">
         <strong>Other button panels</strong>
         <p className="settings-note">
           In Loupedeck, Logi Options+, Razer, X-keys or Companion, make an action that opens a link (Loupedeck: a
