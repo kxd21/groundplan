@@ -203,6 +203,10 @@ export interface InstanceOverride {
   seats?: number;
   label?: string;
   layer?: string;
+  /** Where a light is pointed: plan point (tenths of an inch) and height above the floor. */
+  aim?: { x: number; y: number; z: number };
+  /** A cable run's height above the floor at each of its points (plan units), when it climbs a truss or drops from gear. */
+  rise?: number[];
 }
 
 export const normaliseName = (text: string): string =>

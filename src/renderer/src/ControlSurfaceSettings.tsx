@@ -41,7 +41,7 @@ export function ControlSurfaceSettings() {
       setMessage(
         reply.ok
           ? reply.restarted
-            ? 'Done. Stream Deck restarted with the VenueDraft buttons, and the VenueDraft profile comes up whenever VenueDraft is open.'
+            ? 'Done. The VenueDraft buttons are on your Stream Deck.'
             : `The buttons are installed. ${reply.reason ?? ''}`
           : (reply.reason ?? 'Stream Deck could not be set up.'),
       );
@@ -109,25 +109,24 @@ export function ControlSurfaceSettings() {
       <div className="settings-card-title">
         <strong id="control-surface-title">Stream Deck &amp; Loupedeck</strong>
         <span>
-          Put VenueDraft shortcuts on hardware buttons: New plan, Hand tool, Quick rotate, Export, New asset, Quick
-          calculator and more. A press brings VenueDraft forward and runs the command.
+          Put VenueDraft commands on hardware buttons. A press brings VenueDraft forward and runs it.
         </span>
       </div>
 
       {status && !status.linksRegistered && (
         <p className="settings-note is-dependency-warning" role="status">
-          This is a development copy, so it does not receive button presses. The installed VenueDraft does.
+          Development copy: button presses go to the installed VenueDraft.
         </p>
       )}
 
-      <div className="control-surface-block">
+      <div className="control-surface-block" data-setting-id="stream-deck">
         <strong>Elgato Stream Deck</strong>
         <p className="settings-note">
           {status?.streamDeckInstalled === false
-            ? 'The Stream Deck app was not found on this computer. Install it from elgato.com first, or save the plugin file for later.'
+            ? 'Stream Deck app not found. Install it from elgato.com, or save the plugin for later.'
             : status?.pluginInstalled
-              ? 'Installed. A VenueDraft profile comes up on your Stream Deck whenever VenueDraft is open, and the buttons are under “VenueDraft” in the Stream Deck action list.'
-              : 'One click installs the buttons and a VenueDraft profile that comes up whenever VenueDraft is open. Stream Deck restarts once to load them.'}
+              ? 'Installed. The profile shows whenever VenueDraft is open.'
+              : 'Installs the buttons and a profile. Stream Deck restarts once.'}
         </p>
         <div className="control-surface-actions">
           <button type="button" className="btn-primary" disabled={busy} onClick={() => void installStreamDeck()}>
@@ -148,12 +147,12 @@ export function ControlSurfaceSettings() {
         )}
       </div>
 
-      <div className="control-surface-block">
+      <div className="control-surface-block" data-setting-id="loupedeck">
         <strong>Loupedeck Live and Loupedeck CT</strong>
         <p className="settings-note">
           {status?.loupedeckProfileInstalled
             ? `Installed. The ${appName} profile comes up on your Loupedeck whenever ${appName} is in front.`
-            : `Save the ${appName} profile to Downloads, then import it in the Loupedeck app: plan tools on the touch keys, Undo / Redo and rotate on the knobs, and it comes up whenever ${appName} is in front.`}
+            : `Save the ${appName} profile to Downloads, then import it in the Loupedeck app.`}
         </p>
         <div className="control-surface-actions">
           <button type="button" className="btn-primary" disabled={loupedeckBusy} onClick={() => void saveLoupedeck()}>
@@ -173,11 +172,10 @@ export function ControlSurfaceSettings() {
         )}
       </div>
 
-      <div className="control-surface-block" aria-labelledby="deck-profiles-title">
+      <div className="control-surface-block" aria-labelledby="deck-profiles-title" data-setting-id="deck-profiles">
         <strong id="deck-profiles-title">Deck profiles</strong>
         <p className="settings-note">
-          {appName} updates your Stream Deck and Loupedeck profiles by itself. If a deck ever loses its {appName}{' '}
-          profile, download them all here and import the one for your deck again.
+          Profiles update by themselves. If a deck loses its profile, download and import it again.
         </p>
         <div className="control-surface-actions">
           <button type="button" className="btn-outline" disabled={profilesBusy} onClick={() => void saveProfiles()}>
@@ -208,11 +206,10 @@ export function ControlSurfaceSettings() {
         )}
       </div>
 
-      <div className="control-surface-block">
+      <div className="control-surface-block" data-setting-id="button-links">
         <strong>Other button panels</strong>
         <p className="settings-note">
-          In Loupedeck, Logi Options+, Razer, X-keys or Companion, make an action that opens a link (Loupedeck: a
-          Custom action of type <b>Run</b>), paste a link below, and put it on a button.
+          Other panels (Logi Options+, Razer, X-keys, Companion): make an action that opens a link and paste one below. In Loupedeck use a Custom action of type <b>Run</b>.
         </p>
         <ul className="control-surface-links">{starter.map(row)}</ul>
         <details className="control-surface-more">

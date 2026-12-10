@@ -234,6 +234,60 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'list_inventory',
+    description:
+      "The company's equipment inventory, grouped the way the app shows it: crew order (Venue, Staging, Drape, Tables, " +
+      'Seating & furniture, Audio, Video, Lighting, Rigging & truss, Power & cable, Catering, Decor & games, Other). ' +
+      'by "department" (default) lists departments with counts under each group; by "category" lists drawing categories. ' +
+      'Give group, department or mounting to list the items (name, size, owned, mounting). A ground-stacked and a flown ' +
+      'version of the same speaker are separate items ("L-Acoustics Kiva II" flies, "L-Acoustics Kiva II Ground Stack" stands).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        by: { type: 'string', enum: ['department', 'category'], description: 'How to group. Default department.' },
+        group: str('Only this group, e.g. "Audio"'),
+        department: str('List the items in this department, e.g. "Speakers"'),
+        mounting: {
+          type: 'string',
+          enum: ['ground', 'flown'],
+          description:
+            'Only gear that stands on the floor (stacks, stands, tripods, fast-folds, trees, Genie lifts, towers) or only gear that is flown (hung from truss, bumpers, motors, clamps)',
+        },
+        limit: num('Most items to list when a group or department is given. Default 100'),
+      },
+    },
+  },
+  {
+    name: 'get_inventory_item',
+    description:
+      "One inventory item's details page: name, group, department, category, mounting (ground or flown), footprint in feet, owned, notes, jobs used on, " +
+      'whether it has a drawn plan symbol, and which views (plan, front, side) exist for it. Find names with search_library or list_inventory.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: str('Exact item name (or its id)') },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'update_inventory_item',
+    description:
+      "Edit an inventory item, as its details page does: rename it, move it to another department, set its footprint, " +
+      'owned quantity or notes. Changes the company inventory, not the open plan; there is no plan Undo for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: str('Exact current name (or id) of the item'),
+        newName: str('New name'),
+        department: str('Department, e.g. "Speakers" or "Video"'),
+        widthFt: num('Footprint across, feet (give depthFt too)'),
+        depthFt: num('Footprint front to back, feet (give widthFt too)'),
+        owned: num('Whole number on hand; -1 clears it'),
+        notes: str('Notes; "" clears them'),
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'place_items',
     description:
       'Place one or more library items by name anywhere in the room: x and y in feet (the center of each item), ' +
@@ -417,7 +471,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         name: str('Label for the run, e.g. "Power run" or "Signal run"'),
         points: {
           type: 'array',
-          items: { type: 'object', properties: { xFt: { type: 'number' }, yFt: { type: 'number' } }, required: ['xFt', 'yFt'] },
+          items: {
+            type: 'object',
+            properties: { xFt: { type: 'number' }, yFt: { type: 'number' }, heightFt: { type: 'number', description: 'Height above the floor (up a truss or wall); counts in the length' } },
+            required: ['xFt', 'yFt'],
+          },
         },
       },
       required: ['points'],
@@ -467,6 +525,22 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         withChairs: { type: 'boolean', description: 'Copy the chairs round copied tables too (default true)' },
       },
       required: ['ids', 'dxFt', 'dyFt'],
+    },
+  },
+  {
+    name: 'aim_lights',
+    description:
+      'Point lights (or speakers) at a spot: plan position in feet and height above the floor (default 0, the floor; use the deck height to aim at a stage). The 3D view turns them and draws the beams. clear: true puts them back to the default. Leave out xFt and yFt to read where they point now.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids,
+        xFt: { type: 'number' },
+        yFt: { type: 'number' },
+        heightFt: { type: 'number', description: 'Height of the target above the floor, in feet' },
+        clear: { type: 'boolean' },
+      },
+      required: ['ids'],
     },
   },
   {
@@ -714,6 +788,90 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
         },
       },
     },
+  },
+  {
+    name: 'seat_view',
+    description:
+      'Seat view, for showing a client what a guest sees: the 3D view opens and the camera sits in a chair at seated ' +
+      'eye height, turned to the stage. action "sit" takes a chair id (from get_plan), a seat number (1 = front row, ' +
+      'left as the audience sees it) or xFt/yFt (the nearest chair). "next"/"previous" step seat by seat, row by row. ' +
+      '"pick" asks the user to click a chair, "exit" goes back to the overview, "status" reports without changing ' +
+      'anything. "measure" pins a red measurement on screen between two objects (ids: the clear gap) or two points ' +
+      '(points: [{xFt, yFt}, {xFt, yFt}]); "clear" removes them. Good for answering "how far is it from here to ' +
+      'there?" in a meeting. distances: true draws and returns the distances from the seat to each screen (eye to ' +
+      'the middle of the picture), to the stage edge and to any selected objects; outside seat view, the clear gaps ' +
+      'between the selected objects in turn. show picks which of those. turnRightDeg/turnUpDeg turn the eye. "rate" ' +
+      'colors every chair good/fair/poor by its view of the screens (distance in picture heights, angle off the screen, ' +
+      'gear in the way; with no screens, the stage) and returns the counts, the current seat\'s rating and the worst ' +
+      'seats with reasons; "worst" sits in the worst one. ratings: false turns the colors off.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status', 'measure', 'clear', 'rate', 'worst'] },
+        ratings: { type: 'boolean', description: 'Turn seat ratings on or off' },
+        ids: { type: 'array', items: { type: 'number' }, description: 'measure: two object ids' },
+        points: {
+          type: 'array',
+          items: { type: 'object', properties: { xFt: { type: 'number' }, yFt: { type: 'number' } } },
+          description: 'measure: two points, feet from the top-left of the room',
+        },
+        show: {
+          type: 'object',
+          description: 'Which distances the distances toggle draws',
+          properties: { screens: { type: 'boolean' }, stage: { type: 'boolean' }, selected: { type: 'boolean' } },
+        },
+        id: num('Chair id to sit in'),
+        seat: num('Seat number, from 1, in seat order'),
+        xFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),
+        yFt: num('Sit in the chair nearest this point (feet from the top-left of the room)'),
+        distances: { type: 'boolean', description: 'Show distances (and return them)' },
+        turnRightDeg: num('Turn the eye right (negative: left), degrees'),
+        turnUpDeg: num('Tilt the eye up (negative: down), degrees'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'export_3d',
+    description:
+      'Write a client handout from the 3D view, without any dialog. what: "picture" (PNG of the 3D view as it is now, ' +
+      'measurements included), "video" (MP4, or WebM where MP4 is not available, gliding through saved views; views ' +
+      'names them, default all; holdSeconds per view, default 2.5), or "ratings" (PDF: a top-down seat map in green, ' +
+      'amber and red with the seats to check and why). path is the full file path; ask the user where if they did not say.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        what: { type: 'string', enum: ['picture', 'video', 'ratings'] },
+        path: { type: 'string' },
+        views: { type: 'array', items: { type: 'string' }, description: 'video: saved view names or ids, in order' },
+        holdSeconds: num('video: seconds to hold on each view'),
+      },
+      required: ['what', 'path'],
+    },
+  },
+  {
+    name: 'list_views',
+    description:
+      'Saved 3D views kept with the plan (named camera angles such as "From FOH" or "CEO table"), in order. fromSeat is ' +
+      'the chair id when the view was saved sitting in a chair.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'save_view',
+    description:
+      'Save what the 3D view shows now as a named view (it opens 3D if needed). Sit first with seat_view to save the ' +
+      'view from a chair. Undo removes it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Name, e.g. "From FOH"; default "View N"' } } },
+  },
+  {
+    name: 'go_to_view',
+    description: 'Fly the 3D view to a saved view, by name or id (it opens 3D if needed). A view from a chair sits in it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, id: { type: 'string' } } },
+  },
+  {
+    name: 'delete_view',
+    description: 'Delete a saved view, by name or id. Undo brings it back.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, id: { type: 'string' } } },
   },
   {
     name: 'group_objects',
@@ -1273,6 +1431,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
 /** Tools that only look: an MCP client may run these without asking. */
 export const READ_ONLY_TOOLS = new Set([
   'check_clearance',
+  'list_inventory',
+  'get_inventory_item',
   'get_plan',
   'get_plan_image',
   'get_object',

@@ -33,8 +33,16 @@ import { COLUMN_SPEAKER, LINE_ARRAY, drapeHeight } from './elevation-profiles.js
 import { castsShadow, FT, IN, Kit, materialFor, type BuiltModel } from './gear3d/kit.js';
 import { readRoom, type Item3D, type Room3D } from './gear3d/placement.js';
 import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwooferHeight, trussSize } from './gear3d/recipes.js';
+import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
+import { SeatViewHud } from './SeatViewHud.js';
+import { MAX_SAVED_VIEWS, newViewId, nextViewName, type SavedView } from '../../format/saved-views.js';
+import { seatControl } from './seat-control.js';
 import { attachPlanEdit, toggleKey, type Hanger, type PlanEdit } from './plan3d-edit.js';
 import { snapPlanPoint } from './snap.js';
+import { Select } from './ui/Select.js';
+import type { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { cableGeometry, cablePickGeometry, cableRadius, cableStroke, routeCable } from './cable3d.js';
+import { CABLE_KINDS, type CableKind } from '../../format/cable.js';
 import './plan3d-edit.css';
 
 /** Plan units (tenths of an inch) to metres. */
@@ -60,6 +68,20 @@ interface Props {
   objectSnap?: boolean;
   /** Hand-set heights above floor by item id, plan units. */
   elevations?: ReadonlyMap<number, number>;
+  /** Where lights are pointed (plan units; z above the floor). Turns them and draws their beams. */
+  aims?: ReadonlyMap<number, { x: number; y: number; z: number }>;
+  /** Heights along cable runs that leave the floor, by run id (plan units per point). */
+  cableRises?: ReadonlyMap<number, readonly number[]>;
+  /** Line up or space out the selection (the plan's own arrange commands). */
+  onArrange?: (mode: 'align-center' | 'align-middle' | 'distribute-horizontal' | 'distribute-vertical') => void;
+  /** Place a cable run drawn in 3D (plan units; z above the floor). */
+  onCable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>, ends: { from?: string; to?: string }) => Promise<unknown> | void;
+  /** The plan's Power run / Signal run tool, used in 3D: draw that kind of run here. */
+  cableTool?: CableKind | null;
+  /** The 3D cable tool finished or was cancelled. */
+  onCableDone?: () => void;
+  /** Point lights from the 3D view (plan units). */
+  onAim?: (ids: number[], target: { x: number; y: number; z: number } | null) => Promise<unknown> | void;
   onMove?: (dx: number, dy: number) => Promise<unknown>;
   onRotate?: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
   onLift?: (ids: number[], elevation: number | null) => Promise<unknown>;
@@ -134,6 +156,8 @@ interface Built {
   names: Map<number, string>;
   noClash: Set<number>;
   exits: Array<{ id: number; x: number; y: number; facing: number; w: number; d: number }>;
+  /** Placed cable runs by id, for selection. */
+  cables: Map<number, THREE.Mesh>;
   dispose: () => void;
 }
 
@@ -664,9 +688,145 @@ export function buildScene(room: Room3D, ceilingUnits: number, paper: boolean, h
     names,
     noClash,
     exits,
+    cables: new Map(),
     dispose: () => {
       for (const d of disposables) d.dispose();
     },
+  };
+}
+
+/** A run the cable tool drew ends in its kind's short label: "Power run (PWR)". */
+const CABLE_NAME = new RegExp(`\\((${CABLE_KINDS.map((k) => k.shortLabel).join('|')})\\)\\s*$`, 'i');
+
+/**
+ * Cable runs as real cable: a tube that lies on the floor, climbs straight up
+ * where the run rises to a truss or gear, and bends round its corners. Each
+ * run can be clicked to select it.
+ */
+function addCables(
+  built: Built,
+  planScene: Scene,
+  rises: ReadonlyMap<number, readonly number[]> | undefined,
+  hidden: ReadonlySet<number> | undefined,
+): void {
+  const byRun = new Map<number, { owner: string; pts: number[] }>();
+  for (const prim of planScene.primitives) {
+    const owner = prim.owner ?? '';
+    if (!CABLE_NAME.test(owner)) continue;
+    const pts = prim.pts as unknown as number[];
+    if (!Array.isArray(pts) || pts.length < 4) continue;
+    const id = prim.selectId;
+    if (id == null || hidden?.has(id)) continue;
+    const run = byRun.get(id);
+    // A run drawn as several pieces: join them end to end.
+    if (run) run.pts.push(...pts);
+    else byRun.set(id, { owner, pts: [...pts] });
+  }
+  if (!byRun.size) return;
+  const group = new THREE.Group();
+  group.name = 'cables';
+  const mats = new Map<string, THREE.MeshStandardMaterial>();
+  const sleeveMat = new THREE.MeshBasicMaterial();
+  const strokes: Array<ReturnType<typeof cableStroke> & object> = [];
+  const tubes: THREE.BufferGeometry[] = [];
+  for (const [id, run] of byRun) {
+    const short = CABLE_NAME.exec(run.owner)?.[1]?.toUpperCase();
+    const spec = CABLE_KINDS.find((k) => k.shortLabel === short) ?? CABLE_KINDS[0]!;
+    let mat = mats.get(spec.id);
+    if (!mat) {
+      mat = new THREE.MeshStandardMaterial({ color: spec.stroke, roughness: 0.55, metalness: 0.05 });
+      mats.set(spec.id, mat);
+    }
+    const count = run.pts.length >> 1;
+    const z = rises?.get(id);
+    const heights = z && z.length === count ? z : null;
+    const points: THREE.Vector3[] = [];
+    for (let i = 0; i < count; i++) {
+      points.push(new THREE.Vector3(run.pts[2 * i]! * M, (heights?.[i] ?? 0) * M, run.pts[2 * i + 1]! * M));
+    }
+    const radius = cableRadius(spec.id);
+    const path = routeCable(points, radius);
+    const geo = cableGeometry(path, radius);
+    const pickGeo = cablePickGeometry(path);
+    if (!geo || !pickGeo) continue;
+    const tube = new THREE.Mesh(geo, mat);
+    tube.castShadow = true;
+    tube.raycast = () => {};
+    group.add(tube);
+    // A few pixels wide from afar, where the real-size tube vanishes.
+    const stroke = cableStroke(path, spec.stroke, spec.id === 'power' ? 3 : 2.25);
+    if (stroke) {
+      group.add(stroke);
+      strokes.push(stroke);
+    }
+    // What a click hits: a fat invisible sleeve round the run.
+    const mesh = new THREE.Mesh(pickGeo, sleeveMat);
+    mesh.visible = false;
+    mesh.userData.ids = [id];
+    mesh.userData.cable = true;
+    mesh.userData.path = path;
+    mesh.userData.stroke = spec.stroke;
+    group.add(mesh);
+    built.pick.push(mesh);
+    built.cables.set(id, mesh);
+    tubes.push(geo);
+  }
+  built.scene.add(group);
+  const dispose = built.dispose;
+  built.dispose = () => {
+    dispose();
+    for (const m of built.cables.values()) m.geometry.dispose();
+    for (const g of tubes) g.dispose();
+    for (const l of strokes) {
+      l.geometry.dispose();
+      l.material.dispose();
+    }
+    sleeveMat.dispose();
+    for (const m of mats.values()) m.dispose();
+  };
+}
+
+/** Half the beam angle of a drawn beam: a 25° spot, a typical mid-zoom. */
+const BEAM_HALF = (12.5 * Math.PI) / 180;
+
+/** A soft cone from each aimed light to its target, so the focus reads at a glance. */
+function addBeams(built: Built, aims: ReadonlyMap<number, { x: number; y: number; z: number }> | undefined): void {
+  if (!aims?.size) return;
+  const mat = new THREE.MeshBasicMaterial({
+    color: '#fff1c2',
+    transparent: true,
+    opacity: 0.13,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+  const group = new THREE.Group();
+  group.name = 'beams';
+  const disposables: Array<{ dispose(): void }> = [mat];
+  for (const [id, a] of aims) {
+    if (!built.fixtures.has(id)) continue;
+    const box = built.footprints.get(id);
+    if (!box) continue;
+    const from = box.getCenter(new THREE.Vector3());
+    const to = new THREE.Vector3(a.x * M, a.z * M, a.y * M);
+    const length = from.distanceTo(to);
+    if (length < 0.2) continue;
+    const geo = new THREE.ConeGeometry(Math.tan(BEAM_HALF) * length, length, 28, 1, true);
+    // Apex at the light, open end at the target.
+    geo.translate(0, -length / 2, 0);
+    const cone = new THREE.Mesh(geo, mat);
+    cone.position.copy(from);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize());
+    cone.raycast = () => {};
+    cone.renderOrder = 5;
+    group.add(cone);
+    disposables.push(geo);
+  }
+  built.scene.add(group);
+  const dispose = built.dispose;
+  built.dispose = () => {
+    for (const d of disposables) d.dispose();
+    dispose();
   };
 }
 
@@ -711,6 +871,7 @@ export function Plan3DView(props: Props) {
   });
   const editing = canEdit && editOn;
   const [readout, setReadout] = useState<{ text?: string; elevation?: number } | null>(null);
+  const [cableKind, setCableKind] = useState<CableKind | null>(null);
   const [heightDraft, setHeightDraft] = useState('');
   const [previewTick, setPreviewTick] = useState(0);
   // Read live by the edit layer's handlers, which outlive any one render.
@@ -774,7 +935,10 @@ export function Plan3DView(props: Props) {
     controls: OrbitControls;
     env: THREE.Texture;
     built: Built | null;
-    selection: THREE.Box3Helper[];
+    room: Room3D | null;
+    /** Seat view: sit in a chair, look around, distances (seat-view.ts). */
+    seat: SeatView;
+    selection: Array<THREE.Box3Helper | THREE.Mesh | Line2>;
     request: () => void;
     fit: () => void;
     view: (preset: ViewPreset) => void;
@@ -783,6 +947,15 @@ export function Plan3DView(props: Props) {
   const wallModeRef = useRef(wallMode);
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
+  const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
+  // Saved views live with the plan (its sidecar), so undo and reopen keep them.
+  const [views, setViews] = useState<SavedView[]>([]);
+  const viewsRef = useRef(views);
+  viewsRef.current = views;
+  // Seat view calls back into the latest props without re-creating the view.
+  const pinsTimer = useRef(0);
+  const liveRef = useRef({ units, onSelect, selectedIds, planScene });
+  liveRef.current = { units, onSelect, selectedIds, planScene };
 
   // Renderer, camera and controls live as long as the view.
   useEffect(() => {
@@ -837,12 +1010,14 @@ export function Plan3DView(props: Props) {
       const st = stateRef.current;
       if (!st || !st.built) return;
       drawing = true;
-      const moving = controls.update();
+      // Seated, the eye belongs to seat view and the orbit controls rest.
+      const moving = st.seat.takesControl() ? st.seat.tick() : controls.update();
       drawing = false;
-      if (updateWalls(st.built, camera, wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
+      if (updateWalls(st.built, camera, st.seat.seated ? 'up' : wallModeRef.current)) renderer.shadowMap.needsUpdate = true;
       const t0 = performance.now();
       renderer.render(st.built.scene, camera);
       const took = performance.now() - t0;
+      st.seat.afterRender();
       if ((gesture || moving) && took > 14 && !slow && fullRatio > 1) {
         slow = true;
         renderer.setPixelRatio(1);
@@ -924,8 +1099,8 @@ export function Plan3DView(props: Props) {
         renderer,
         request,
         built: () => stateRef.current?.built ?? null,
-        // Seat view (when present) has the pointer while you pick a seat or sit.
-        busy: () => !!(stateRef.current as { seat?: { active?: boolean } } | null)?.seat?.active,
+        // Seat view has the pointer while you pick a seat, sit, or measure.
+        busy: () => !!stateRef.current?.seat && (stateRef.current.seat.active || stateRef.current.seat.measuring),
       },
       {
         M,
@@ -938,6 +1113,13 @@ export function Plan3DView(props: Props) {
         move: async (dx, dy) => live.current.props.onMove?.(dx, dy),
         copy: async (dx, dy) => live.current.props.onCopy?.(dx, dy),
         rotate: async (degrees, pivot) => live.current.props.onRotate?.(degrees, pivot),
+        aim: async (ids, target) => live.current.props.onAim?.(ids, target),
+        cable: async (kind, points, ends) => live.current.props.onCable?.(kind, points, ends),
+        cableMode: (kind) => {
+          setCableKind(kind);
+          if (!kind) live.current.props.onCableDone?.();
+        },
+        aimOf: (id) => live.current.props.aims?.get(id) ?? null,
         lift: async (ids, elevation) => {
           // Stand them at the new height straight away, so the rebuilt room
           // does not drop them to the floor while the height is read back.
@@ -968,9 +1150,58 @@ export function Plan3DView(props: Props) {
     const ro = new ResizeObserver(resize);
     ro.observe(wrap);
 
-    stateRef.current = { renderer, camera, controls, env, built: null, selection: [], request, fit, view, nudge };
+    const seat = new SeatView(
+      {
+        canvas,
+        wrap,
+        camera,
+        controls,
+        request,
+        scene: () => stateRef.current?.built?.scene ?? null,
+        pick: () => stateRef.current?.built?.pick ?? [],
+        surfaces: () => stateRef.current?.built?.walls.map((w) => w.mesh) ?? [],
+        footprints: () => stateRef.current?.built?.footprints ?? new Map(),
+        room: () => stateRef.current?.room ?? null,
+        units: () => liveRef.current.units,
+        onPins: (pins) => {
+          window.clearTimeout(pinsTimer.current);
+          pinsTimer.current = window.setTimeout(() => void window.groundplan?.setSeatPins?.(pins).catch(() => undefined), 300);
+        },
+        texts: () =>
+          liveRef.current.planScene.primitives
+            .filter((p) => p.type === 'text' && p.text && p.pts.length >= 2)
+            .map((p) => ({ x: p.pts[0]!, y: p.pts[1]!, text: p.text! })),
+        select: (id, extend) => {
+          const { onSelect: select, selectedIds: ids } = liveRef.current;
+          if (id == null) select([]);
+          else if (extend) select(ids.includes(id) ? ids.filter((s) => s !== id) : [...ids, id]);
+          else select([id]);
+        },
+      },
+      setSeatState,
+    );
+    // Measurements kept with the plan (also put back when another plan opens; see below).
+    void window.groundplan
+      ?.seatPins?.()
+      .then((pins) => {
+        if (Array.isArray(pins) && pins.length && stateRef.current?.seat === seat) seat.setPins(pins);
+      })
+      .catch(() => undefined);
+    stateRef.current = { renderer, camera, controls, env, built: null, room: null, seat, selection: [], request, fit, view, nudge };
     // Development builds expose the camera so screenshot scripts can frame a shot.
-    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = { camera, controls, request };
+    if ((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV) (window as unknown as { __plan3d?: unknown }).__plan3d = {
+        camera,
+        controls,
+        request,
+        seat,
+        built: () => stateRef.current?.built,
+        idsAt: (x: number, y: number) => {
+          const rect = canvas.getBoundingClientRect();
+          const ray = new THREE.Raycaster();
+          ray.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), camera);
+          return ray.intersectObjects(stateRef.current?.built?.pick ?? [], false).map((h) => (h.object.userData.ids as number[] | undefined)?.[h.instanceId ?? 0]);
+        },
+      };
     resize();
     return () => {
       ro.disconnect();
@@ -978,6 +1209,7 @@ export function Plan3DView(props: Props) {
       edit.detach();
       editRef.current = null;
       detachNav();
+      seat.dispose();
       if (frame) cancelAnimationFrame(frame);
       controls.dispose();
       stateRef.current?.built?.dispose();
@@ -1013,11 +1245,23 @@ export function Plan3DView(props: Props) {
     const st = stateRef.current;
     if (!st) return;
     const room = readRoom(planScene);
+    // Cable runs are lines on the plan, not gear: draw them as cables on the floor.
+    room.items = room.items.filter((it) => !CABLE_NAME.test(it.name));
+    // Aimed items turn to face their target (lights, and speakers an AI aimed).
+    const aims = live.current.props.aims;
+    if (aims?.size) {
+      for (const it of room.items) {
+        const a = aims.get(it.id);
+        if (a && Math.hypot(a.x - it.x, a.y - it.y) > 1) it.facing = Math.atan2(a.y - it.y, a.x - it.x);
+      }
+    }
     const built = buildScene(room, ceiling, paper, hiddenIds);
     built.scene.environment = st.env;
     built.scene.environmentIntensity = 0.35;
     built.scene.background = new THREE.Color(paper ? '#f4f4f2' : '#0b0b0c');
     addLights(built.scene, built.bounds);
+    addBeams(built, aims);
+    addCables(built, planScene, live.current.props.cableRises, hiddenIds);
     // Nothing in the room moves on its own: skip the per-frame matrix work.
     built.scene.traverse((o) => {
       o.updateMatrix();
@@ -1027,7 +1271,9 @@ export function Plan3DView(props: Props) {
     st.renderer.shadowMap.needsUpdate = true;
     st.built?.dispose();
     st.built = built;
+    st.room = room;
     st.selection = [];
+    st.seat.rebuilt();
     editRef.current?.rebuilt(planScene);
     editRef.current?.setLifts(lifts.current);
     if (firstBuild.current) {
@@ -1035,7 +1281,7 @@ export function Plan3DView(props: Props) {
       st.fit();
     }
     st.request();
-  }, [planScene, ceiling, paper, hiddenIds]);
+  }, [planScene, ceiling, paper, hiddenIds, props.aims, props.cableRises]);
 
   const frameKey = props.frame ? JSON.stringify(props.frame) : '';
   // Selection: a thin accent box around each selected item.
@@ -1061,6 +1307,12 @@ export function Plan3DView(props: Props) {
     }
     st.request();
   }, [warningIds, planScene, ceiling, paper, hiddenIds]);
+  // Seated, the view is the guest's: the red warning boxes stay in the overview.
+  const seatedNow = seatState.mode === 'seated';
+  useEffect(() => {
+    for (const h of warningBoxes.current) h.visible = !seatedNow;
+    stateRef.current?.request();
+  }, [seatedNow, warningIds, planScene]);
 
   useEffect(() => {
     const st = stateRef.current;
@@ -1073,6 +1325,18 @@ export function Plan3DView(props: Props) {
     st.selection = [];
     const accent = getComputedStyle(wrapRef.current ?? document.documentElement).getPropertyValue('--accent').trim() || '#0a84ff';
     for (const id of selectedIds) {
+      const run = st.built.cables.get(id);
+      if (run) {
+        // A selected cable glows blue (selected) through whatever is in front.
+        const glow = cableStroke(run.userData.path as THREE.Vector3[], '#0a84ff', 6, { overlay: true, opacity: 0.6 });
+        if (glow) {
+          glow.renderOrder = 10;
+          st.built.scene.add(glow);
+          glow.updateMatrixWorld(true);
+          st.selection.push(glow);
+        }
+        continue;
+      }
       const box = editRef.current?.boxOf(id) ?? st.built.footprints.get(id);
       if (!box) continue;
       const helper = new THREE.Box3Helper(box.clone().expandByScalar(0.03), new THREE.Color(accent));
@@ -1091,6 +1355,22 @@ export function Plan3DView(props: Props) {
     lifts.current = new Map(props.elevations ?? []);
     editRef.current?.setLifts(lifts.current);
   }, [props.elevations]);
+
+  // The rail's Power run / Signal run tools draw here when 3D is showing.
+  const cableTool = props.cableTool ?? null;
+  useEffect(() => {
+    if (!cableTool || !canEdit) return;
+    if (!editOn) {
+      setEditOn(true);
+      return;
+    }
+    editRef.current?.startCable(cableTool);
+  }, [cableTool, canEdit, editOn]);
+  useEffect(() => {
+    if (!cableTool && cableKind) editRef.current?.cancelCable();
+    // Only when the rail tool goes off, not when a run starts from the bar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cableTool]);
 
   useEffect(() => {
     try {
@@ -1132,10 +1412,115 @@ export function Plan3DView(props: Props) {
     stateRef.current?.request();
   }, [wallMode]);
 
+  useEffect(() => {
+    stateRef.current?.seat.setSelection(selectedIds);
+  }, [selectedIds]);
+
+  // Read the views again whenever the plan changes: undo, redo and the AI can
+  // change them too.
+  const [viewsToken, setViewsToken] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void window.groundplan
+      ?.savedViews?.()
+      .then((list) => {
+        if (live) setViews(Array.isArray(list) ? list : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [planScene, viewsToken]);
+  useEffect(() => {
+    stateRef.current?.seat.setViews(views);
+  }, [views]);
+  // Measurements kept with the plan: put back when a plan opens here.
+  const pinsFor = useRef<string | null>(null);
+  useEffect(() => {
+    const key = planScene.title ?? '';
+    if (pinsFor.current === key) return;
+    pinsFor.current = key;
+    void window.groundplan
+      ?.seatPins?.()
+      .then((pins) => {
+        if (pinsFor.current === key && Array.isArray(pins)) stateRef.current?.seat.setPins(pins);
+      })
+      .catch(() => undefined);
+  }, [planScene]);
+  const writeViews = async (next: SavedView[]): Promise<boolean> => {
+    setViews(next);
+    try {
+      const reply = await window.groundplan?.setSavedViews?.(next);
+      if (reply?.ok && Array.isArray(reply.views)) setViews(reply.views);
+      return !!reply?.ok;
+    } catch {
+      return false;
+    }
+  };
+  const saveView = async (name?: string): Promise<SavedView | null> => {
+    const seat = stateRef.current?.seat;
+    const list = viewsRef.current;
+    if (!seat || list.length >= MAX_SAVED_VIEWS) return null;
+    const view: SavedView = { id: newViewId(), name: name?.trim() || nextViewName(list), ...seat.capturePose() };
+    return (await writeViews([...list, view])) ? view : null;
+  };
+  const planName = () => (planScene.title || 'Plan').replace(/\.[^.]+$/, '').replace(/^VD\./, '');
+  const shareFailed = (error: unknown) => {
+    const seat = stateRef.current?.seat;
+    seat?.say(error instanceof Error ? error.message : String(error));
+  };
+  const sharePicture = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      const blob = await seat.snapshot();
+      await window.groundplan?.saveSeatFile?.({ kind: 'png', suggestedName: `${planName()} 3D.png`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const shareTour = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      const { blob, ext } = await seat.recordTour(viewsRef.current);
+      await window.groundplan?.saveSeatFile?.({ kind: ext, suggestedName: `${planName()} views.${ext}`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const shareRatings = async () => {
+    const seat = stateRef.current?.seat;
+    if (!seat) return;
+    try {
+      await window.groundplan?.saveSeatFile?.({ kind: 'pdf', suggestedName: `${planName()} seat views.pdf`, html: seat.reportHtml(planName()) });
+    } catch (error) {
+      shareFailed(error);
+    }
+  };
+  const saveViewRef = useRef(saveView);
+  saveViewRef.current = saveView;
+  // The window's AI bridge reaches saved views through this.
+  useEffect(() => {
+    seatControl.views = { save: (name) => saveViewRef.current(name), reload: () => setViewsToken((t) => t + 1), list: () => viewsRef.current };
+    return () => {
+      seatControl.views = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    stateRef.current?.seat.refreshOverlay();
+  }, [units]);
+
   const down = useRef<{ x: number; y: number } | null>(null);
 
   return (
-    <div className="plan-3d" ref={wrapRef} role="application" aria-label="3D view of the plan">
+    <div
+      className={`plan-3d${seatState.mode === 'seated' ? ' is-seated' : seatState.mode === 'pick' ? ' is-picking' : ''}${seatState.measuring ? ' is-measuring' : ''}${seatState.presenting ? ' is-presenting' : ''}`}
+      ref={wrapRef}
+      role="application"
+      aria-label="3D view of the plan"
+    >
       <canvas
         ref={canvasRef}
         tabIndex={0}
@@ -1166,6 +1551,8 @@ export function Plan3DView(props: Props) {
           const hit = ray.intersectObjects(st.built.pick, false)[0];
           const ids = hit?.object.userData.ids as number[] | undefined;
           const id = hit && ids ? ids[hit.instanceId ?? 0] : undefined;
+          // Picking a seat: a chair click sits in it.
+          if (st.seat.click(id, e.shiftKey || e.metaKey)) return;
           if (id == null) {
             onSelect([]);
             return;
@@ -1231,12 +1618,62 @@ export function Plan3DView(props: Props) {
           >
             Edit
           </button>
-          {readout ? (
+          {cableKind ? (
+            <>
+              <span className="plan-3d-sep" aria-hidden="true" />
+              <Select
+                className="plan-3d-arrange"
+                aria-label="Cable type"
+                title="What this run carries"
+                value={cableKind}
+                onChange={(e) => editRef.current?.startCable(e.target.value as CableKind)}
+              >
+                {CABLE_KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {k.label}
+                  </option>
+                ))}
+              </Select>
+              <span className="plan-3d-readout" aria-live="polite" title="Shift keeps 45° steps · Alt places exactly · Backspace takes back a point">
+                {readout?.text ?? ''}
+              </span>
+              <button type="button" className="plan-3d-primary" onClick={() => editRef.current?.finishCable()}>
+                Place run
+              </button>
+              <button type="button" onClick={() => editRef.current?.cancelCable()}>
+                Cancel
+              </button>
+            </>
+          ) : readout ? (
             <span className="plan-3d-readout" aria-live="polite">
               {readout.elevation != null ? `Height ${readout.elevation > 0.5 ? formatLength(readout.elevation, units) : '0 (floor)'}` : readout.text}
             </span>
           ) : editing && !selectedIds.length ? (
-            <span className="plan-3d-hint">Click an item, then drag it</span>
+            <>
+              <span className="plan-3d-hint">Click an item, then drag it</span>
+              {props.onCable && (
+                <>
+                  <span className="plan-3d-sep" aria-hidden="true" />
+                  <Select
+                    className="plan-3d-arrange"
+                    aria-label="Draw a cable run"
+                    title="Draw a cable run: click points on the floor, gear or truss, then press Enter"
+                    value=""
+                    onChange={(e) => {
+                      const kind = e.target.value as CableKind | '';
+                      if (kind) editRef.current?.startCable(kind);
+                    }}
+                  >
+                    <option value="">Cable run</option>
+                    {CABLE_KINDS.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.label}
+                      </option>
+                    ))}
+                  </Select>
+                </>
+              )}
+            </>
           ) : editing ? (
             <>
               <span className="plan-3d-sep" aria-hidden="true" />
@@ -1267,6 +1704,29 @@ export function Plan3DView(props: Props) {
                 />
               </label>
               <span className="plan-3d-sep" aria-hidden="true" />
+              {selectedIds.length > 1 && props.onArrange && (
+                <Select
+                  className="plan-3d-arrange"
+                  aria-label="Arrange the selection"
+                  title="Line up or space out the selection along the plan's axes"
+                  value=""
+                  onChange={(e) => {
+                    const mode = e.target.value as Parameters<NonNullable<Props['onArrange']>>[0] | '';
+                    if (mode) props.onArrange?.(mode);
+                  }}
+                >
+                  <option value="">Arrange</option>
+                  <option value="align-middle">Line up in a row</option>
+                  <option value="align-center">Line up in a column</option>
+                  <option value="distribute-horizontal">Space evenly in a row</option>
+                  <option value="distribute-vertical">Space evenly in a column</option>
+                </Select>
+              )}
+              {selectedIds.some((id) => props.aims?.has(id)) && (
+                <button type="button" title="Point the selected lights back the default way" onClick={() => void props.onAim?.(selectedIds, null)}>
+                  Clear aim
+                </button>
+              )}
               <button type="button" title="Duplicate (⌘D / Ctrl+D)" onClick={() => props.onDuplicate?.()}>
                 Duplicate
               </button>
@@ -1337,6 +1797,38 @@ export function Plan3DView(props: Props) {
           </button>
         ))}
       </div>
+      {failed ? null : (
+        <SeatViewHud
+          state={seatState}
+          act={{
+            enter: () => stateRef.current?.seat.enter(selectedIds),
+            exit: () => stateRef.current?.seat.exit(),
+            step: (dir) => stateRef.current?.seat.step(dir),
+            lookAhead: () => stateRef.current?.seat.resetLook(),
+            distances: (on) => stateRef.current?.seat.setDistances(on),
+            show: (patch) => stateRef.current?.seat.setShow(patch),
+            measuring: (on) => stateRef.current?.seat.setMeasuring(on),
+            undo: () => stateRef.current?.seat.undoMeasurement(),
+            clear: () => stateRef.current?.seat.clearMeasurements(),
+            present: () => stateRef.current?.seat.togglePresent(),
+            help: (on) => stateRef.current?.seat.toggleHelp(on),
+            ratings: (on) => stateRef.current?.seat.setRatings(on),
+            worst: () => stateRef.current?.seat.sitWorst(),
+            picture: () => void sharePicture(),
+            tour: () => void shareTour(),
+            stopTour: () => stateRef.current?.seat.stopTour(),
+            ratingsPdf: () => void shareRatings(),
+            saveView: (name) => void saveView(name),
+            goView: (id) => {
+              const view = viewsRef.current.find((v) => v.id === id);
+              if (view) stateRef.current?.seat.goToView(view);
+            },
+            renameView: (id, name) => void writeViews(viewsRef.current.map((v) => (v.id === id ? { ...v, name } : v))),
+            deleteView: (id) => void writeViews(viewsRef.current.filter((v) => v.id !== id)),
+          }}
+          views={views}
+        />
+      )}
     </div>
   );
 }

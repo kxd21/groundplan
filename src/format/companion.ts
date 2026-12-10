@@ -35,6 +35,7 @@ import type { RVDocument } from './rv.js';
 import type { AspectRatio, InstanceOverride, ItemSpec, Obstruction } from './definition.js';
 import type { RoomModel, WallSegment } from './room.js';
 import { parseShowBrief, type ShowBrief } from './show-brief.js';
+import { parsePins, parseSavedViews, type SavedPin, type SavedView } from './saved-views.js';
 import type { SeatingStyle } from './seating-plan.js';
 import type { Rail, Ramp, StageBuild, StageLevel, Stair, StairEdge } from './stage.js';
 import type { UnitSystem } from './units.js';
@@ -158,6 +159,10 @@ export interface CompanionDocument {
    * trailer and are kept in step from here.
    */
   showBrief?: ShowBrief;
+  /** Named 3D camera angles for walking a client through the room. */
+  savedViews?: SavedView[];
+  /** Measurements kept on screen in the 3D view. */
+  seatPins?: SavedPin[];
 }
 
 /** The sidecar path for a plan. */
@@ -556,6 +561,13 @@ function parseOverride(value: unknown): InstanceOverride | null {
   override.seats = nonNegative(value.seats);
   if (typeof value.label === 'string' && value.label) override.label = value.label;
   if (typeof value.layer === 'string' && value.layer) override.layer = value.layer;
+  if (Array.isArray(value.rise) && value.rise.every((n) => typeof n === 'number' && Number.isFinite(n))) {
+    override.rise = (value.rise as number[]).map((n) => Math.max(0, n));
+  }
+  if (isRecord(value.aim)) {
+    const { x, y, z } = value.aim;
+    if ([x, y, z].every((n) => typeof n === 'number' && Number.isFinite(n))) override.aim = { x: x as number, y: y as number, z: Math.max(0, z as number) };
+  }
 
   // A key with nothing attached to it is noise from a deleted edit.
   const meaningful = Object.keys(override).some((k) => k !== 'key' && override[k as keyof InstanceOverride] != null);
@@ -641,6 +653,8 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
   const seating = parseCompanionSeating(value.seating);
   // Absent on every plan predating the brief, which must still open.
   const showBrief = parseShowBrief(value.showBrief);
+  const savedViews = parseSavedViews(value.savedViews);
+  const seatPins = parsePins(value.seatPins);
   return {
     format: COMPANION_FORMAT,
     version: COMPANION_VERSION,
@@ -660,5 +674,7 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
     ...(seating ? { seating } : {}),
     ...(value.roomIsDerived === true ? { roomIsDerived: true } : {}),
     ...(showBrief ? { showBrief } : {}),
+    ...(savedViews.length ? { savedViews } : {}),
+    ...(seatPins.length ? { seatPins } : {}),
   };
 }

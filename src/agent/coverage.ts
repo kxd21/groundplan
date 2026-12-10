@@ -38,6 +38,7 @@ export const AI_FEATURES: readonly string[] = [
   'AV: projection maths and placing projectors at the right throw, LED walls, cable runs.',
   'Reports and paperwork: seating, counts, load, cables, AV, show brief, stock allocation; export PDF, SVG, DXF, PNG, CSV, pull sheet, hang plot and plan report.',
   'Plan versions: save, restore, rename and delete snapshots (plan_versions).',
+  'Seat view for clients: seat_view sits in any chair in 3D, measures, and rates every seat by its view of the screens; saved views (save_view, go_to_view); export_3d writes a 3D picture, a video through the saved views, or a seat ratings PDF.',
   'Layout kits: apply a saved room setup or save this one (layout_kits).',
   'Fix old Room Viewer shows: remove items drawn twice on one spot (fix_show).',
   'Gear list document: departments, packages, prep ticks, compare with the plan, CSV (gear_list).',
@@ -176,9 +177,13 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'plan:fix-show', // fix_show finds and removes the doubles; save_plan writes the copy without a dialog
     'plan:space-warnings', // check_space (same check, with detail)
     'plan:elevation-overrides', // get_object elevationFt (same heights)
+    'plan:cable-rises', // add_cable_run heightFt sets them; only the 3D view reads them back
     'plan:chairs-of-tables', // move_objects / duplicate_objects withChairs
     'ui:scale', // set_view interfaceSize (the renderer calls it)
     'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
+    'plan:seat-pins', // seat_view measure / clear (the 3D view keeps its measurements with the plan)
+    'plan:set-seat-pins', // seat_view measure / clear
+    'export:seat-file', // export_3d (host writes the file, no dialog)
     'plan:hang-plot-export', // export_plan hang-plot
     'plan:report-export', // export_plan report
     'command:run', // run_command

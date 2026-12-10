@@ -31,6 +31,9 @@ import type { UnitSystem } from '../../format/units.js';
 import { collectJointItems, connectedRun, drapePivot, snapDrapeJoints, snapSwing, type JointItem } from './item-joints.js';
 import { applySnap, collectSnapSegments, editSnapStep, snapScalar, type Bounds, type SnapFeatures, type SnapGuides } from './snap.js';
 import { formatLength, parseLength } from '../../format/units.js';
+import { cableSpec, type CableKind } from '../../format/cable.js';
+import type { Line2 } from 'three/examples/jsm/lines/Line2.js';
+import { cableGeometry, cableRadius, cableStroke, pathLength, routeCable, segmentCrossesRect, snapDirection, stockFor } from './cable3d.js';
 
 /** One drawn copy of an item: an instance of a shared model, or a mesh of its own. */
 interface Drawn {
@@ -70,6 +73,8 @@ export interface EditableBuilt {
   noClash?: Set<number>;
   /** Space kept clear in front of and behind each door (plan units, rotated rects). */
   exits?: Array<{ id: number; x: number; y: number; facing: number; w: number; d: number }>;
+  /** Placed cable runs, which a new run passes over rather than plugging into. */
+  cables?: Map<number, THREE.Object3D>;
 }
 
 /** Whether a plan-axis box overlaps a rotated rect (separating axes). */
@@ -146,6 +151,14 @@ export interface EditActions {
   move: (dx: number, dy: number) => Promise<unknown>;
   /** Place a copy of the selection (and its chairs) a plan-unit delta away. */
   copy?: (dx: number, dy: number) => Promise<unknown>;
+  /** Point lights at a plan point and height (plan units). */
+  aim?: (ids: number[], target: { x: number; y: number; z: number }) => Promise<unknown>;
+  /** Draw a cable run through these plan points (z above the floor, all plan units). */
+  cable?: (kind: CableKind, points: Array<{ x: number; y: number; z: number }>, ends: { from?: string; to?: string }) => Promise<unknown>;
+  /** The cable tool turned on (with its kind) or off. */
+  cableMode?: (kind: CableKind | null) => void;
+  /** Where a light points now (plan units), if it has been aimed. */
+  aimOf?: (id: number) => { x: number; y: number; z: number } | null;
   /** Turn the selection (plan degrees, +x towards +y); a pivot turns one drape section about its joint. */
   rotate: (degrees: number, pivot?: { x: number; y: number }) => Promise<unknown>;
   /** The one selected item's own frame (plan units, angle of its width axis in degrees), for size handles. */
@@ -245,6 +258,7 @@ type Drag =
       grab: number;
       moved: boolean;
     }
+  | { kind: 'aim'; id: number; from: THREE.Vector3; target: THREE.Vector3; moved: boolean }
   | { kind: 'box'; x0: number; y0: number; x1: number; y1: number; add: boolean; moved: boolean }
   | { kind: 'menu'; client: { x: number; y: number } };
 
@@ -259,6 +273,12 @@ export interface PlanEdit {
   baseOf: (id: number) => number;
   /** Selection boxes after any preview transform. */
   boxOf: (id: number) => THREE.Box3 | null;
+  /** Start drawing a cable run: click points on the floor, gear or truss; Enter or double-click finishes. */
+  startCable: (kind: CableKind) => void;
+  /** Place the run drawn so far (two points or more). */
+  finishCable: () => void;
+  /** Stop drawing without placing anything. */
+  cancelCable: () => void;
   detach: () => void;
 }
 
@@ -334,9 +354,24 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     sizeHits.push(hitMesh);
     sizeGroup.add(knobMesh, hitMesh);
   }
-  handles.add(turn, lift, sizeGroup);
+  // Aim: a target on the floor or stage for one selected light, tied to it by a line.
+  const aimGeo = new THREE.TorusGeometry(0.16, 0.025, 8, 40);
+  aimGeo.rotateX(Math.PI / 2);
+  const aimDotGeo = new THREE.SphereGeometry(0.05, 12, 8);
+  const aimHitGeo = new THREE.SphereGeometry(0.26, 10, 8);
+  const aimRing = new THREE.Mesh(aimGeo, handleMat);
+  const aimDot = new THREE.Mesh(aimDotGeo, handleMat);
+  const aimHit = new THREE.Mesh(aimHitGeo, new THREE.MeshBasicMaterial({ visible: false }));
+  aimHit.userData.handle = 'aim';
+  const aimLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const aimLineMat = new THREE.LineDashedMaterial({ color: HANDLE_COLOR, dashSize: 0.15, gapSize: 0.1, depthTest: false, transparent: true });
+  const aimLine = new THREE.Line(aimLineGeo, aimLineMat);
+  const aimGroup = new THREE.Group();
+  aimGroup.add(aimRing, aimDot, aimHit);
+  for (const m of [aimRing, aimDot, aimLine]) m.renderOrder = 30;
+  handles.add(turn, lift, sizeGroup, aimGroup, aimLine);
   for (const m of [ring, knob, shaft, head, tail]) m.renderOrder = 30;
-  const handleHits = [...sizeHits, ringHit, knob, liftHit];
+  const handleHits = [...sizeHits, ringHit, knob, liftHit, aimHit];
 
   const ndcOf = (e: { clientX: number; clientY: number }): THREE.Vector2 => {
     const r = canvas.getBoundingClientRect();
@@ -626,6 +661,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     dx: number,
     dy: number,
     off: boolean,
+    ray?: THREE.Raycaster,
   ): { snap: { dx: number; dy: number } | null; rise: number; text: string } | null => {
     const built = host.built();
     if (dragIds.length !== 1 || !built?.hangers?.length || !built.fixtures?.has(dragIds[0]!)) return null;
@@ -636,7 +672,22 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     const x0 = c.x / M;
     const y0 = c.z / M;
     const was = hangAt(built.hangers, x0, y0);
-    const now = off ? null : hangAt(built.hangers, x0 + dx, y0 + dy);
+    // Pointing at the truss itself counts, not only the floor below it: from a
+    // raised camera the floor under the pointer lies well past the truss.
+    let now = off ? null : hangAt(built.hangers, x0 + dx, y0 + dy);
+    if (!off && !now && ray) {
+      let best = Infinity;
+      for (const h of built.hangers) {
+        const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -h.bar), new THREE.Vector3());
+        if (!at) continue;
+        const caught = hangAt([h], at.x / M, at.z / M);
+        const d = at.distanceTo(ray.ray.origin);
+        if (caught && d < best) {
+          best = d;
+          now = caught;
+        }
+      }
+    }
     const tall = box.max.y - box.min.y;
     if (now) {
       const target = now.hanger.under ? now.hanger.bar - tall : now.hanger.bar;
@@ -659,6 +710,23 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       .makeTranslation(pivot.x, 0, pivot.z)
       .multiply(new THREE.Matrix4().makeRotationY(a))
       .multiply(new THREE.Matrix4().makeTranslation(-pivot.x, 0, -pivot.z));
+  };
+
+  /** A light's aim point in the world: its saved aim, or the floor 2 m out from under it toward the room's middle. */
+  const aimWorld = (id: number, from: THREE.Vector3): THREE.Vector3 => {
+    const a = actions.aimOf?.(id);
+    if (a) return new THREE.Vector3(a.x * M, a.z * M, a.y * M);
+    const built = host.built();
+    const mid = new THREE.Vector3();
+    if (built) {
+      const all = new THREE.Box3();
+      for (const b of built.footprints.values()) all.union(b);
+      if (!all.isEmpty()) all.getCenter(mid);
+    }
+    const dir = new THREE.Vector3(mid.x - from.x, 0, mid.z - from.z);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+    dir.normalize().multiplyScalar(2);
+    return new THREE.Vector3(from.x + dir.x, 0.01, from.z + dir.z);
   };
 
   const placeHandles = () => {
@@ -715,6 +783,22 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
         sizeHits[i]!.scale.setScalar(k);
       });
     }
+    // Aim target for one light: where it points, or a spot on the floor below it.
+    const light = ids.length === 1 && !!actions.aim && host.built()?.fixtures?.has(ids[0]!) ? ids[0]! : null;
+    aimGroup.visible = aimLine.visible = light != null;
+    if (light != null) {
+      const from = new THREE.Vector3(c.x, (box.min.y + box.max.y) / 2, c.z);
+      const t = drag?.kind === 'aim' ? drag.target : aimWorld(light, from);
+      aimGroup.position.copy(t);
+      aimGroup.scale.setScalar(k);
+      aimLine.geometry.setFromPoints([from, t]);
+      aimLine.computeLineDistances();
+      // The light's own handles would clutter its beam: keep only the aim and lift.
+      turn.visible = false;
+      sizeGroup.visible = false;
+    } else {
+      turn.visible = true;
+    }
     handles.updateMatrixWorld(true);
     // Matrices are frozen elsewhere in the room; keep these live.
     handles.traverse((o) => {
@@ -722,14 +806,15 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     });
   };
 
-  const hot = (which: 'turn' | 'lift' | 'size' | null) => {
+  const hot = (which: 'turn' | 'lift' | 'size' | 'aim' | null) => {
     for (const m of sizeKnobs) m.material = which === 'size' ? handleHot : handleMat;
     for (const m of [ring, knob]) m.material = which === 'turn' ? handleHot : handleMat;
     for (const m of [shaft, head, tail]) m.material = which === 'lift' ? handleHot : handleMat;
+    for (const m of [aimRing, aimDot]) m.material = which === 'aim' ? handleHot : handleMat;
   };
 
   let sizeSide: { which: 'w' | 'h'; sign: number } | null = null;
-  const handleAt = (ray: THREE.Raycaster): 'turn' | 'lift' | 'size' | null => {
+  const handleAt = (ray: THREE.Raycaster): 'turn' | 'lift' | 'size' | 'aim' | null => {
     if (!handles.visible) return null;
     const hit = ray.intersectObjects(
       handleHits.filter((h) => h.parent !== sizeGroup || sizeGroup.visible),
@@ -744,7 +829,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       if (top && actions.selection().includes(top.id) && top.point.distanceTo(ray.ray.origin) < hit.distance) return null;
     }
     sizeSide = (hit?.object.userData.side as typeof sizeSide) ?? null;
-    return (hit?.object.userData.handle as 'turn' | 'lift' | 'size' | undefined) ?? null;
+    return (hit?.object.userData.handle as 'turn' | 'lift' | 'size' | 'aim' | undefined) ?? null;
   };
 
   const fmtDeg = (d: number) => `${d > 0 ? '+' : ''}${Math.round(d * 10) / 10}°`;
@@ -759,8 +844,263 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
 
   let rightDown: { x: number; y: number } | null = null;
 
+  // Cable drawing: points placed by clicks, a live cable to the pointer.
+  type CablePt = { p: THREE.Vector3; name?: string; on?: 'gear' | 'truss' | 'deck' };
+  let cable: { kind: CableKind; pts: CablePt[]; hover: CablePt | null; down: { x: number; y: number; button: number } | null } | null = null;
+  const cableMat = new THREE.MeshStandardMaterial({ color: '#b3453a', roughness: 0.55, transparent: true, opacity: 0.95 });
+  const cableMesh = new THREE.Mesh(new THREE.BufferGeometry(), cableMat);
+  cableMesh.renderOrder = 31;
+  // Strokes a few pixels wide: one in the room, one faintly through whatever stands in front.
+  let cableColor = '#b3453a';
+  const cableStrokes = new THREE.Group();
+  cableStrokes.renderOrder = 32;
+  const cableDotGeo = new THREE.SphereGeometry(0.035, 12, 8);
+  const cableDotMat = new THREE.MeshBasicMaterial({ color: '#b3453a', depthTest: false, transparent: true });
+  const cableSnapGeo = new THREE.TorusGeometry(0.12, 0.012, 6, 32).rotateX(Math.PI / 2);
+  const cableSnapMat = new THREE.MeshBasicMaterial({ color: HANDLE_COLOR, depthTest: false, transparent: true });
+  const cableDots = new THREE.Group();
+  cableDots.renderOrder = 32;
+  const cableParts = [cableMesh, cableStrokes, cableDots];
+  /** Gear names a run never plugs into: furniture, scenery and the room. */
+  const NOT_GEAR = /chair|table|standard \d|drape|door|wall|window|stage|riser|deck|stair|column|people|person|audience|technician|crew|operator|presenter|figure|lectern|podium|plant|bar\b|\bround\b|^\s*\d+(\.\d+)?\s*('|"|in|ft)?\s*x\s*\d/i;
+  /**
+   * Gear or truss near the pointer on screen, for runs that end at thin things
+   * (a light tree's pole, a speaker on a stand) a ray would slip past.
+   */
+  const nearGear = (e: { clientX: number; clientY: number }): CablePt | null => {
+    const built = host.built();
+    if (!built) return null;
+    const rect = canvas.getBoundingClientRect();
+    const screen = (v: THREE.Vector3) => {
+      const p = v.clone().project(camera);
+      return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height, ok: p.z < 1 };
+    };
+    let best: CablePt | null = null;
+    let bestD = 22;
+    // Hidden behind something else (a drape, other gear): not a target.
+    const hidden = (at: THREE.Vector3, id: number) => {
+      const dir = at.clone().sub(camera.position);
+      const far = dir.length();
+      const ray = new THREE.Raycaster(camera.position.clone(), dir.normalize(), 0, far);
+      const first = stackAt(ray, built.pick).find((h) => !built.cables?.has(h.id));
+      return !!first && first.id !== id && first.point.distanceTo(camera.position) < far - 0.3;
+    };
+    for (const [id, box] of built.footprints) {
+      if (built.cables?.has(id)) continue;
+      const name = built.names?.get(id) ?? '';
+      if (!name || NOT_GEAR.test(name)) continue;
+      const size = box.getSize(new THREE.Vector3());
+      const centre = box.getCenter(new THREE.Vector3());
+      const long = Math.max(size.x, size.z);
+      if (box.min.y > 1.2 && long > 1.5 && Math.min(size.x, size.z) < 0.9) {
+        // Truss: distance to its centre line, underneath.
+        const alongX = size.x >= size.z;
+        const a = alongX ? new THREE.Vector3(box.min.x, box.min.y, centre.z) : new THREE.Vector3(centre.x, box.min.y, box.min.z);
+        const b = alongX ? new THREE.Vector3(box.max.x, box.min.y, centre.z) : new THREE.Vector3(centre.x, box.min.y, box.max.z);
+        const sa = screen(a);
+        const sb = screen(b);
+        if (!sa.ok || !sb.ok) continue;
+        const vx = sb.x - sa.x;
+        const vy = sb.y - sa.y;
+        const t = Math.max(0, Math.min(1, ((e.clientX - sa.x) * vx + (e.clientY - sa.y) * vy) / (vx * vx + vy * vy || 1)));
+        const d = Math.hypot(sa.x + vx * t - e.clientX, sa.y + vy * t - e.clientY);
+        const at = a.clone().lerp(b, t);
+        if (d < bestD && !hidden(at, id)) {
+          bestD = d;
+          best = { p: at, name, on: 'truss' };
+        }
+        continue;
+      }
+      if (long > 2.5) continue;
+      const plug = new THREE.Vector3(centre.x, box.min.y > 0.3 ? box.min.y : 0, centre.z);
+      for (const at of [plug, centre]) {
+        const sp = screen(at);
+        if (!sp.ok) continue;
+        const d = Math.hypot(sp.x - e.clientX, sp.y - e.clientY);
+        if (d < bestD && !hidden(at, id)) {
+          bestD = d;
+          best = { p: plug, name, on: 'gear' };
+        }
+      }
+    }
+    return best;
+  };
+  /**
+   * Where a click lands. Small gear catches the run at its middle (at the floor,
+   * or under it when it is flown); truss catches it along its underside; a
+   * stage deck takes it across its top. On the floor the run keeps to 45° steps
+   * of the room when it is close (Shift: always). Alt places it exactly.
+   */
+  const cablePoint = (e: { clientX: number; clientY: number; shiftKey?: boolean; altKey?: boolean }): CablePt | null => {
+    const ray = rayOf(e);
+    const built = host.built();
+    const free = !!e.altKey;
+    const near = free ? null : nearGear(e);
+    if (near) return near;
+    const hit = built && !free ? stackAt(ray, built.pick).find((h) => !built.cables?.has(h.id)) : undefined;
+    const box = hit && built?.footprints.get(hit.id);
+    if (hit && box && built) {
+      const name = built.names?.get(hit.id) || undefined;
+      const size = box.getSize(new THREE.Vector3());
+      const centre = box.getCenter(new THREE.Vector3());
+      const long = Math.max(size.x, size.z);
+      if (box.min.y > 1.2 && long > 1.5 && Math.min(size.x, size.z) < 0.9) {
+        // Truss: along its centre line, tied under it.
+        const p = hit.point.clone();
+        if (size.x >= size.z) p.z = centre.z;
+        else p.x = centre.x;
+        p.x = Math.min(box.max.x, Math.max(box.min.x, p.x));
+        p.z = Math.min(box.max.z, Math.max(box.min.z, p.z));
+        p.y = box.min.y;
+        return { p, name, on: 'truss' };
+      }
+      if (long > 2.5 && box.max.y < 1.5) return { p: hit.point.clone().setY(box.max.y), name, on: 'deck' };
+      if (long <= 2.5 && !NOT_GEAR.test(name ?? '')) return { p: new THREE.Vector3(centre.x, box.min.y > 0.3 ? box.min.y : 0, centre.z), name, on: 'gear' };
+    }
+    const floor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    if (!floor) return null;
+    const last = cable?.pts[cable.pts.length - 1];
+    return { p: last && !free ? snapDirection(last.p, floor, !!e.shiftKey) : floor };
+  };
+  /** First exit the run crosses on the floor, by name. */
+  const exitCrossed = (path: THREE.Vector3[]): string | null => {
+    const built = host.built();
+    for (let i = 1; i < path.length; i++) {
+      const a = path[i - 1]!;
+      const b = path[i]!;
+      if (a.y > 0.3 || b.y > 0.3) continue;
+      for (const z of built?.exits ?? []) {
+        if (segmentCrossesRect(a, b, z, M)) return built?.names?.get(z.id) || 'a door';
+      }
+    }
+    return null;
+  };
+  const drawCable = () => {
+    const built = host.built();
+    if (!cable || !built) {
+      for (const o of cableParts) o.removeFromParent();
+      return;
+    }
+    if (cableMesh.parent !== built.scene) built.scene.add(...cableParts);
+    const pts = cable.hover ? [...cable.pts, cable.hover] : cable.pts;
+    const radius = cableRadius(cable.kind);
+    const path = routeCable(
+      pts.map((q) => q.p),
+      radius,
+    );
+    cableMesh.geometry.dispose();
+    cableMesh.geometry = cableGeometry(path, radius) ?? new THREE.BufferGeometry();
+    for (const l of [...cableStrokes.children] as Line2[]) {
+      l.removeFromParent();
+      l.geometry.dispose();
+      l.material.dispose();
+    }
+    const solid = cableStroke(path, cableColor, cable.kind === 'power' ? 3 : 2.25);
+    const ghost = cableStroke(path, cableColor, 2, { overlay: true, opacity: 0.35 });
+    if (solid) cableStrokes.add(solid);
+    if (ghost) {
+      ghost.renderOrder = 32;
+      cableStrokes.add(ghost);
+    }
+    for (const c of [...cableDots.children]) cableDots.remove(c);
+    const scaleAt = (p: THREE.Vector3) => Math.max(0.6, Math.min(4, camera.position.distanceTo(p) / 10));
+    for (const q of cable.pts) {
+      const dot = new THREE.Mesh(cableDotGeo, cableDotMat);
+      dot.position.copy(q.p);
+      dot.scale.setScalar(scaleAt(q.p));
+      cableDots.add(dot);
+    }
+    if (cable.hover?.on && cable.hover.on !== 'deck') {
+      // A blue ring says the run will plug into this gear or tie to this truss.
+      const ring = new THREE.Mesh(cableSnapGeo, cableSnapMat);
+      ring.position.copy(cable.hover.p).setY(cable.hover.p.y + 0.01);
+      ring.scale.setScalar(scaleAt(cable.hover.p));
+      cableDots.add(ring);
+    }
+    for (const o of [...cableParts, ...cableDots.children]) {
+      o.matrixAutoUpdate = true;
+      o.updateMatrixWorld(true);
+    }
+    const spec = cableSpec(cable.kind);
+    const { units } = actions.snap();
+    const length = pathLength(path);
+    const parts: string[] = [spec.label];
+    if (pts.length >= 2) {
+      parts.push(formatLength(length / M, units));
+      const stock = stockFor(length, units === 'metric');
+      parts.push(stock ? `pull a ${stock}` : 'longer than stock: split it');
+    }
+    const from = cable.pts[0]?.name;
+    const to = cable.hover?.name;
+    if (from && to && from !== to) parts.push(`${from} to ${to}`);
+    else if (to) parts.push(cable.pts.length ? `to ${to}` : `from ${to}`);
+    else if (from) parts.push(`from ${from}`);
+    const exit = exitCrossed(path);
+    if (exit) parts.push(`Crosses the ${exit} exit: route around it or add a ramp`);
+    else parts.push(cable.pts.length < 1 ? 'Click the start' : cable.pts.length < 2 ? 'Click the next point' : 'Enter or right-click to finish');
+    actions.readout({ text: parts.join(' · ') });
+    actions.cableMode?.(cable.kind);
+    host.request();
+  };
+  const endCable = async (place: boolean) => {
+    const c = cable;
+    const placing = place && !!c && c.pts.length >= 2;
+    // Placing a run keeps the tool on for the next one; Esc or Cancel ends it.
+    cable = placing && c ? { kind: c.kind, pts: [], hover: null, down: null } : null;
+    if (!cable) {
+      canvas.style.cursor = '';
+      actions.readout(null);
+      actions.cableMode?.(null);
+    }
+    drawCable();
+    if (placing && c && actions.cable) {
+      const from = c.pts[0]!.name;
+      const to = c.pts[c.pts.length - 1]!.name;
+      await actions.cable(
+        c.kind,
+        c.pts.map((q) => ({ x: q.p.x / M, y: q.p.z / M, z: Math.max(0, q.p.y / M) })),
+        { from, to },
+      );
+    }
+  };
+  const onCableDown = (e: PointerEvent) => {
+    if (!cable) return false;
+    cable.down = { x: e.clientX, y: e.clientY, button: e.button };
+    // Leave a drag to the camera; a click (no drag) places a point on release.
+    return true;
+  };
+  const onCableUp = (e: PointerEvent) => {
+    if (!cable?.down) return false;
+    const down = cable.down;
+    cable.down = null;
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+    if (moved > 4 || down.button !== e.button) return true;
+    if (e.button === 2) {
+      // Right-click finishes the run (with the point under the pointer, if new).
+      const p = cablePoint(e);
+      const last = cable.pts[cable.pts.length - 1];
+      if (p && cable.pts.length >= 1 && (!last || last.p.distanceTo(p.p) > 0.05)) cable.pts.push(p);
+      void endCable(cable.pts.length >= 2);
+      return true;
+    }
+    if (e.button !== 0) return true;
+    const p = cablePoint(e);
+    if (!p) return true;
+    const last = cable.pts[cable.pts.length - 1];
+    // A second click on the last point (a double-click) finishes the run.
+    if (last && last.p.distanceTo(p.p) < 0.05) {
+      if (cable.pts.length >= 2) void endCable(true);
+      return true;
+    }
+    cable.pts.push(p);
+    cable.hover = null;
+    drawCable();
+    return true;
+  };
+
   const onDown = (e: PointerEvent) => {
     if (host.busy?.() || space) return;
+    if (onCableDown(e)) return;
     if (e.button === 2) {
       // Right-drag pans; a right-click without a drag opens the menu on release.
       rightDown = { x: e.clientX, y: e.clientY };
@@ -813,7 +1153,11 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const box = unionBox(ids)!;
       const c = box.getCenter(new THREE.Vector3());
       const f = which === 'size' ? actions.frame?.() : null;
-      if (which === 'size') {
+      if (which === 'aim') {
+        const id = ids[0]!;
+        const from = new THREE.Vector3(c.x, (box.min.y + box.max.y) / 2, c.z);
+        drag = { kind: 'aim', id, from, target: aimWorld(id, from), moved: false };
+      } else if (which === 'size') {
         if (!f || !sizeSide) return;
         const a = (f.angle * Math.PI) / 180;
         const axis =
@@ -912,6 +1256,14 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   };
 
   const onMove = (e: PointerEvent) => {
+    if (cable && !drag) {
+      if (!e.buttons) {
+        cable.hover = cablePoint(e);
+        canvas.style.cursor = cable.hover?.on ? 'copy' : 'crosshair';
+        drawCable();
+      }
+      return;
+    }
     if (!drag) {
       if (e.buttons || host.busy?.()) {
         setHover(null);
@@ -937,6 +1289,25 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       drag.y1 = e.clientY;
       drag.moved = drag.moved || Math.hypot(drag.x1 - drag.x0, drag.y1 - drag.y0) > 4;
       drawBand(drag.moved ? drag : null);
+      return;
+    }
+    if (drag.kind === 'aim') {
+      // The target lands on whatever is under the pointer (a stage deck, a
+      // table) other than the light itself, else on the floor.
+      const ray = rayOf(e);
+      const { units } = actions.snap();
+      const built = host.built();
+      const id = drag.id;
+      const hit = built ? stackAt(ray, built.pick).find((h) => h.id !== id) : undefined;
+      const onFloor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      const p = hit?.point ?? onFloor;
+      if (!p) return;
+      drag.target.copy(p).setY(p.y + 0.01);
+      drag.moved = true;
+      placeHandles();
+      host.request();
+      const throwM = drag.from.distanceTo(drag.target);
+      actions.readout({ text: `Aim · ${formatLength(throwM / M, units)} throw` });
       return;
     }
     const ray = rayOf(e);
@@ -972,7 +1343,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       }
       // A light dragged onto a truss or light tree snaps onto it and goes up;
       // pulled off one, it comes back down to the floor.
-      const hang = hangPreview(drag.ids, drag.dx, drag.dy, free || alt);
+      const hang = hangPreview(drag.ids, drag.dx, drag.dy, free || alt, ray);
       if (hang?.snap) {
         drag.dx = hang.snap.dx;
         drag.dy = hang.snap.dy;
@@ -1105,7 +1476,9 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
     }
     const before = host.built();
     try {
-      if (d.kind === 'size') {
+      if (d.kind === 'aim') {
+        await actions.aim?.([d.id], { x: d.target.x / M, y: d.target.z / M, z: Math.max(0, d.target.y / M) });
+      } else if (d.kind === 'size') {
         await actions.resize?.(d.id, d.width, d.height);
       } else if (d.kind === 'move') {
         if (Math.abs(d.dx) < 0.5 && Math.abs(d.dy) < 0.5) {
@@ -1125,6 +1498,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   };
 
   const onUp = (e: PointerEvent) => {
+    if (onCableUp(e)) return;
     if (e.button === 2 && rightDown) {
       const moved = Math.hypot(e.clientX - rightDown.x, e.clientY - rightDown.y);
       rightDown = null;
@@ -1161,6 +1535,30 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       d.dy = d.aim?.dy ?? d.dy;
     }
     applyTyped(d);
+  };
+  /** Enter finishes a cable run, Escape drops it, Backspace takes back the last point. */
+  const onCableKey = (e: KeyboardEvent) => {
+    if (cable) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        void endCable(true);
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        void endCable(false);
+        return;
+      }
+      if (e.key === 'Backspace') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        cable.pts.pop();
+        drawCable();
+        return;
+      }
+    }
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.code === 'Space') space = e.type === 'keydown';
@@ -1220,6 +1618,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
   wrap.addEventListener('pointerup', onUp, true);
   wrap.addEventListener('pointercancel', onCancel, true);
   window.addEventListener('keydown', onTypeDistance, true);
+  window.addEventListener('keydown', onCableKey, true);
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
   controls.addEventListener('change', onCamera);
@@ -1287,6 +1686,22 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       joints = collectJointItems(planScene.primitives.map((p) => ({ type: p.type, pts: p.pts, selectId: p.selectId, owner: p.owner, visible: true })));
       placeHandles();
     },
+    startCable(kind) {
+      if (cable) cable.kind = kind;
+      else cable = { kind, pts: [], hover: null, down: null };
+      const color = cableSpec(kind).stroke;
+      cableMat.color.set(color);
+      cableColor = color;
+      cableDotMat.color.set(color);
+      canvas.style.cursor = 'crosshair';
+      drawCable();
+    },
+    finishCable() {
+      if (cable) void endCable(cable.pts.length >= 2);
+    },
+    cancelCable() {
+      if (cable) void endCable(false);
+    },
     setLifts(lifts) {
       const built = host.built();
       if (!built) return;
@@ -1337,6 +1752,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       wrap.removeEventListener('pointerup', onUp, true);
       wrap.removeEventListener('pointercancel', onCancel, true);
       window.removeEventListener('keydown', onTypeDistance, true);
+      window.removeEventListener('keydown', onCableKey, true);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('keyup', onKey);
       controls.removeEventListener('change', onCamera);
@@ -1358,7 +1774,19 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       clearClash();
       clashMat.dispose();
       handles.removeFromParent();
-      for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo]) g.dispose();
+      for (const g of [ringGeo, ringHitGeo, knobGeo, shaftGeo, headGeo, tailGeo, liftHitGeo, sizeGeo, sizeHitGeo, aimGeo, aimDotGeo, aimHitGeo, aimLineGeo]) g.dispose();
+      aimLineMat.dispose();
+      cableMesh.geometry.dispose();
+      cableMat.dispose();
+      for (const l of [...cableStrokes.children] as Line2[]) {
+        l.geometry.dispose();
+        l.material.dispose();
+      }
+      cableDotGeo.dispose();
+      cableDotMat.dispose();
+      cableSnapGeo.dispose();
+      cableSnapMat.dispose();
+      (aimHit.material as THREE.Material).dispose();
       for (const h of sizeHits) (h.material as THREE.Material).dispose();
       handleMat.dispose();
       handleHot.dispose();

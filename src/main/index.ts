@@ -220,7 +220,7 @@ import {
   VD_EXTENSION,
   vdFileName,
 } from './brand.js';
-import { printPlanToPdf, SCALES, type PrintRequest } from './print.js';
+import { printHtmlToPdf, printPlanToPdf, SCALES, type PrintRequest } from './print.js';
 import { scheduleToCsv, scheduleSummaryCsv, entryKey, type Schedule } from '../format/schedule.js';
 import { importGearPdf } from '../gear/import-pdf.js';
 import { loadGearFileWithStatus, saveGearFile, GEAR_EXTENSION } from '../gear/store.js';
@@ -263,10 +263,9 @@ import { resolveInventoryQuery, resolveFailureMessage } from '../inventory/resol
 import {
   classify,
   CATEGORY_LABELS,
-  LAYER_LABELS,
-  LAYER_ORDER,
   type Category,
 } from '../inventory/classify.js';
+import { categoryRailGroups, departmentRailGroups } from '../inventory/groups.js';
 import { loadInventory, loadInventoryWithStatus, saveInventory, inventoryPath } from '../inventory/store.js';
 import { exportInventoryPack, importInventoryPack } from '../inventory/share.js';
 import {
@@ -349,6 +348,11 @@ import {
   planShowBrief,
   setShowBrief,
   persistShowBrief,
+  planSavedViews,
+  setSavedViews,
+  persistSavedViews,
+  planSeatPins,
+  setSeatPins,
   planCableSchedule,
   planLegend,
   planLoad,
@@ -375,6 +379,11 @@ import {
   setInstanceElevation,
   setElevations,
   elevationOverrides,
+  aimOverrides,
+  cableRises,
+  setAim,
+  overrideKeysById,
+  rekeyOverrides,
   setPendingCeilingHeight,
   sightlineMarkers,
   updatePlanBackground,
@@ -1553,7 +1562,9 @@ let harvestCloseRequested = false;
 export interface InventoryState {
   items: Array<Omit<InventoryItem, 'photoDataUrl'> & { hasPhoto?: boolean; photoDataUrl?: never }>;
   departments: Array<{ name: string; count: number }>;
-  /** Category counts, already grouped into the drawing's layer families. */
+  /** The same departments under gear groups, in crew order, for the rail. */
+  departmentGroups: Array<{ group: string; departments: Array<{ name: string; count: number }> }>;
+  /** Category counts under gear groups, in crew order. */
   groups: Array<{
     layer: string;
     label: string;
@@ -1579,14 +1590,8 @@ function inventoryState(
   department: string | null = null,
   category: Category | null = null,
 ): InventoryState {
-  const counts = categoriesOf(inventory);
-  const groups = LAYER_ORDER.map((layer) => ({
-    layer,
-    label: LAYER_LABELS[layer],
-    categories: counts
-      .filter((c) => c.layer === layer)
-      .map((c) => ({ id: c.id, label: CATEGORY_LABELS[c.id], count: c.count })),
-  })).filter((g) => g.categories.length > 0);
+  // Same groups, in the same crew order, as the plan's Gear tab.
+  const groups = categoryRailGroups(categoriesOf(inventory), (id) => CATEGORY_LABELS[id]);
 
   // Photos stay on the main-process inventory; list payloads only flag that one
   // exists so the UI can fetch it for visible rows.
@@ -1598,6 +1603,7 @@ function inventoryState(
   return {
     items,
     departments: departmentsOf(inventory),
+    departmentGroups: departmentRailGroups(inventory.items),
     groups,
     total: inventory.items.length,
     path: inventoryFile,
@@ -2300,6 +2306,10 @@ const RESULT_CHANNELS = new Set([
   'plan:cable-schedule',
   'plan:show-brief',
   'plan:show-brief-set',
+  'plan:saved-views',
+  'plan:set-saved-views',
+  'plan:seat-pins',
+  'plan:set-seat-pins',
   'plan:led-wall',
   'versions:list',
   'versions:save',
@@ -2327,6 +2337,9 @@ const RESULT_CHANNELS = new Set([
   'plan:selection-elevations',
   'plan:set-elevations',
   'plan:elevation-overrides',
+  'plan:aims',
+  'plan:cable-rises',
+  'plan:set-aim',
   'plan:chairs-of-tables',
   'plan:check-clearance',
   'plan:linked-set',
@@ -2415,7 +2428,8 @@ function agentUiRequest(op: string, args: Record<string, unknown>): Promise<unkn
     const timer = setTimeout(() => {
       agentUiWaits.delete(id);
       reject(new Error('the window did not answer in time'));
-    }, 20_000);
+      // A tour video plays through every saved view in real time.
+    }, op === 'seat.export' ? 10 * 60_000 : 20_000);
     agentUiWaits.set(id, (reply) => {
       clearTimeout(timer);
       agentUiWaits.delete(id);
@@ -2511,6 +2525,10 @@ const agentToolDispatch = createAgentDispatcher({
     );
     grantPath(path);
     return fit;
+  },
+  printHtml: async (html, path) => {
+    await printHtmlToPdf(html, path);
+    grantPath(path);
   },
   dxf: () => {
     if (!session) throw new Error('no plan is open');
@@ -2849,7 +2867,10 @@ function applyEdit(
   s.checkpoint();
   let result: EditRunResult;
   try {
+    // Heights, aims and labels follow an item that moves (they are keyed by position).
+    const keyed = options?.sidecarOnly ? null : overrideKeysById(s);
     result = run(s);
+    if (result.ok && keyed) rekeyOverrides(s, keyed);
     if (!result.ok) {
       // Nothing changed; drop both halves of the transaction. The rollback
       // puts the side state (links, room model, dimension links) back too.
@@ -8019,6 +8040,31 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     return { ...reply, brief };
   });
 
+  /* ── Saved 3D views ───────────────────────────────────────────────────── */
+
+  handle('plan:saved-views', () => (session ? planSavedViews() : []));
+
+  handle('plan:set-saved-views', async (_event, views: unknown) => {
+    if (!session) return { ok: false, reason: 'no plan is open' };
+    let next: unknown = [];
+    // Sidecar-only, but through applyEdit so Save view and Delete take an undo step.
+    const reply = applyEdit(
+      (s) => {
+        const result = setSavedViews(s, views, unitSystem());
+        next = result.views ?? [];
+        return { ok: true, text: 'Views updated' };
+      },
+      { sidecarOnly: true },
+    );
+    if (reply.ok) await persistSavedViews(session);
+    return { ...reply, views: next };
+  });
+
+  handle('plan:seat-pins', () => (session ? planSeatPins() : []));
+  handle('plan:set-seat-pins', async (_event, pins: unknown) =>
+    session ? { ok: true, pins: await setSeatPins(session, pins, unitSystem()) } : { ok: false, reason: 'no plan is open' },
+  );
+
   handle('plan:cable-schedule', () => (session ? planCableSchedule(session) : null));
 
   handle('plan:load-summary', () => {
@@ -8551,12 +8597,18 @@ function seedSeatingTemplate(
     }),
   );
 
-  handle('plan:add-cable-path', (_event, name: string, points: Array<{ x: number; y: number }>, kind?: CableKind) =>
+  handle('plan:add-cable-path', (_event, name: string, points: Array<{ x: number; y: number; z?: number }>, kind?: CableKind) =>
     applyEdit((s) =>
       addCablePath(
         s,
         typeof name === 'string' ? name : 'Power run',
-        Array.isArray(points) ? points : [],
+        Array.isArray(points)
+          ? points.map((p: { x: number; y: number; z?: number }) => ({
+              x: Number(p.x),
+              y: Number(p.y),
+              ...(Number.isFinite(Number(p.z)) && Number(p.z) > 0 ? { z: Number(p.z) } : {}),
+            }))
+          : [],
         typeof kind === 'string' ? kind : undefined,
       ),
     ),
@@ -8685,6 +8737,41 @@ function seedSeatingTemplate(
   });
 
   handle('plan:elevation-overrides', () => (session ? elevationOverrides(session) : []));
+
+  /** Where lights are pointed, by id, for the 3D view's beams. */
+  handle('plan:aims', () => (session ? aimOverrides(session) : []));
+  handle('plan:cable-rises', () => (session ? cableRises(session) : []));
+
+  /** Point lights at a plan point and height (one undo step), or clear their aim with null. */
+  handle('plan:set-aim', async (_event, ids: number[], target: { x: number; y: number; z: number } | null) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: 'Nothing selected. Select a light first.' };
+    const clean =
+      target && [target.x, target.y, target.z].every((n) => Number.isFinite(Number(n)))
+        ? { x: Number(target.x), y: Number(target.y), z: Math.max(0, Number(target.z)) }
+        : null;
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const set = setAim(s, ids.map(Number).filter(Number.isFinite), clean, unitSystem());
+        if (set.ok) note = set.note;
+        return set.ok ? { ok: true, text: set.note } : { ok: false, reason: set.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    try {
+      await savePlanModel(s.path, s.savedArchiveBody());
+      planSidecarPending = false;
+    } catch (error) {
+      planSidecarPending = true;
+      schedulePlanRecovery(s);
+      console.error('[groundplan] could not save aim:', error);
+    }
+    return { ok: true, note, doc: describe(s) };
+  });
 
   /** Chairs that follow the selected tables when they move or turn (for live previews). */
   handle('plan:chairs-of-tables', (_event, ids: number[]) =>
@@ -9973,6 +10060,36 @@ function seedSeatingTemplate(
     });
     return grantPath(result.filePath);
   });
+
+  /* The 3D view's picture, tour video and seat ratings page (seat view). */
+  handle(
+    'export:seat-file',
+    async (_event, payload: { kind: 'png' | 'mp4' | 'webm' | 'pdf'; suggestedName: string; data?: Uint8Array; html?: string }) => {
+      const kinds = {
+        png: { title: 'Save picture', name: 'PNG image' },
+        mp4: { title: 'Save video', name: 'MP4 video' },
+        webm: { title: 'Save video', name: 'WebM video' },
+        pdf: { title: 'Save seat ratings', name: 'PDF' },
+      } as const;
+      const kind = kinds[payload?.kind];
+      if (!kind || typeof payload.suggestedName !== 'string') throw new Error('invalid export');
+      if (payload.kind === 'pdf' ? typeof payload.html !== 'string' || payload.html.length > 50 * 1024 * 1024 : !(payload.data instanceof Uint8Array) || payload.data.byteLength > 500 * 1024 * 1024) {
+        throw new Error('invalid or oversized export');
+      }
+      const result = await dialog.showSaveDialog({
+        title: kind.title,
+        defaultPath: payload.suggestedName,
+        filters: [{ name: kind.name, extensions: [payload.kind] }],
+      });
+      if (result.canceled || !result.filePath) return null;
+      if (payload.kind === 'pdf') await printHtmlToPdf(payload.html!, result.filePath);
+      else
+        await atomicWriteFile(result.filePath, Buffer.from(payload.data!), {
+          backupPath: existsSync(result.filePath) ? `${result.filePath}.bak` : undefined,
+        });
+      return grantPath(result.filePath);
+    },
+  );
 
   handle('schedule:build', async (): Promise<Schedule | null> => {
     if (!session) return null;

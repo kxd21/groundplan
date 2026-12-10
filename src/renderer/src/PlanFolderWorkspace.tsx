@@ -312,7 +312,7 @@ export default function PlanFolderWorkspace({
                   {folder.favorite && <small title="Favorite"><IconStar size={12} filled /></small>}
                 </button>
               ))}
-              {!folderRows.length && <p>No folders yet.</p>}
+              {!folderRows.length && <p>No folders yet. Name one below.</p>}
             </div>
             <div className="folder-create-inline">
               <input value={newFolderName} onChange={(event) => setNewFolderName(event.target.value)} placeholder={scope === 'folder' && folderId ? 'New subfolder…' : 'New folder…'} onKeyDown={(event) => { if (event.key === 'Enter') createFolder(); }} />

@@ -53,6 +53,11 @@
   --ds-font: 13px;
   --ds-font-sm: 12px;
   --ds-font-title: 15px;
+  /* Type and control scale (see "Size scale" at the end): four text sizes and
+     three control heights. Interface size (Settings) zooms all of them. */
+  --ds-font-xs: 11px;
+  --ds-h-xs: 24px;
+  --ds-rail-w: 164px;
 }
 
 :root[data-theme='dark'],
@@ -82,7 +87,8 @@
  * .btn-outline / .btn = bordered; .btn-ghost = no chrome; .btn-danger = red.
  */
 
-:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .btn-outline, .btn-danger, .btn-ghost, .sheet-actions > button, .actions-row > button) {
+/* A red icon button (row trash can) keeps its icon size, so it lines up with the icons beside it. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .btn-outline, .btn-danger:not(:where(.icon-btn)), .btn-ghost, .sheet-actions > button, .actions-row > button) {
   display: inline-flex;
   min-height: var(--ds-h);
   align-items: center;
@@ -1105,4 +1111,122 @@
 
 :is(.app, :root)[data-theme]:not(#vd) .show-setup-section .show-setup-or {
   color: var(--ds-muted-fg);
+}
+
+/* ── Size scale ─────────────────────────────────────────────────────────────
+   Text uses four sizes: --ds-font-xs 11 (status and counts), --ds-font-sm 12
+   (secondary), --ds-font 13 (controls and body), --ds-font-title 15.
+   Controls use three heights: --ds-h-sm 28 (toolbar and panel buttons),
+   --ds-h 32 (title bar, tabs, main buttons), and --ds-h-xs 24 only for icons
+   inside list rows and the status bar. Rail rows stay 26px so every tool fits. */
+
+/* Title bar: every control the same 32px height as Export. */
+:is(.app, :root)[data-theme]:not(#vd) .ribbon-titlebar :is(.titlebar-pill, .titlebar-search, .titlebar-sidebar-toggle) {
+  min-height: var(--ds-h);
+  height: var(--ds-h);
+  font-size: var(--ds-font);
+}
+:is(.app, :root)[data-theme]:not(#vd) .ribbon-titlebar .titlebar-sidebar-toggle {
+  min-width: var(--ds-h);
+}
+
+/* Segmented switches (Plan/Gear/Inventory, Grid/Objects, Top/Front/Side/3D). */
+:is(.app, :root)[data-theme]:not(#vd) :is(.workspace-tabs, .plan-view-mode, .tool-options-seg) > button {
+  min-height: var(--ds-h-sm);
+  height: var(--ds-h-sm);
+  font-size: var(--ds-font);
+}
+
+/* Second toolbar row: View, More, compass, snap step all 28px. */
+:is(.app, :root)[data-theme]:not(#vd) .ribbon-panel :is(.ribbon-menu-button, .view-compass, .ribbon-action, .toolbar-select) {
+  min-height: var(--ds-h-sm);
+  height: var(--ds-h-sm);
+  font-size: var(--ds-font);
+}
+:is(.app, :root)[data-theme]:not(#vd) .ribbon-panel .ribbon-action.icon-btn {
+  min-width: var(--ds-h-sm);
+}
+
+/* Canvas zoom bar. */
+:is(.app, :root)[data-theme]:not(#vd) .zoom-cluster :is(.icon-btn, .view-compass) {
+  min-height: var(--ds-h-sm);
+  height: var(--ds-h-sm);
+  min-width: var(--ds-h-sm);
+}
+
+/* Open plan tabs. */
+:is(.app, :root)[data-theme]:not(#vd) .plan-document-tabs :is(.plan-document-tab-main, .plan-document-tab-actions > button) {
+  min-height: var(--ds-h-xs);
+  font-size: var(--ds-font-sm);
+}
+:is(.app, :root)[data-theme]:not(#vd) .plan-document-tab-close {
+  width: var(--ds-h-xs);
+  height: var(--ds-h-xs);
+  min-height: var(--ds-h-xs);
+  font-size: var(--ds-font);
+}
+
+/* Inspector tabs: 32px like the other tab bars. */
+:is(.app, :root)[data-theme]:not(#vd) .inspector-tabs > button {
+  min-height: var(--ds-h);
+  height: var(--ds-h);
+  font-size: var(--ds-font);
+}
+
+/* Layers panel: Show all / Hide all, search and group actions get real
+   padding instead of 5px, and row icons a 24px target. */
+:is(.app, :root)[data-theme]:not(#vd) .layer-bulk-actions > button {
+  min-height: var(--ds-h-sm);
+  padding-inline: var(--ds-space-2);
+  font-size: var(--ds-font-sm);
+}
+:is(.app, :root)[data-theme]:not(#vd) .layer-search input {
+  min-height: var(--ds-h-sm) !important;
+  height: var(--ds-h-sm) !important;
+  font-size: var(--ds-font-sm);
+}
+:is(.app, :root)[data-theme]:not(#vd) :is(.layer-group-select, .layer-group-visibility) {
+  min-height: var(--ds-h-sm);
+  align-self: center;
+  padding-inline: var(--ds-space-2) !important;
+  font-size: var(--ds-font-sm) !important;
+}
+:is(.app, :root)[data-theme]:not(#vd) :is(.layer-eye, .layer-lock, .layer-print, .layer-tree-toggle) {
+  min-width: var(--ds-h-xs);
+  min-height: var(--ds-h-xs);
+}
+:is(.app, :root)[data-theme]:not(#vd) :is(.layer-empty-toggle, .background-add-inline, .editor-rail-toggle) {
+  font-size: var(--ds-font-sm);
+}
+:is(.app, :root)[data-theme]:not(#vd) .editor-rail-toggle {
+  min-height: var(--ds-h-xs);
+}
+
+/* Status bar and banners. */
+:is(.app, :root)[data-theme]:not(#vd) .status-reload-gear {
+  min-height: var(--ds-h-xs);
+  font-size: var(--ds-font-xs);
+}
+:is(.app, :root)[data-theme]:not(#vd) :is(.whats-new-banner-close, .whats-new-banner-more) {
+  min-height: var(--ds-h);
+  height: var(--ds-h);
+  font-size: var(--ds-font);
+}
+
+/* Tool rail with names: wide enough that no tool name is cut off
+   ("Projector + screen" needed 106px, the old 150px rail gave it 96). */
+:is(.app, :root)[data-theme]:not(#vd) .body.is-plan-dock:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: var(--ds-rail-w) minmax(0, 1fr);
+}
+:is(.app, :root)[data-theme]:not(#vd) .body.is-plan-dock.is-left-open:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: var(--ds-rail-w) 284px minmax(0, 1fr);
+}
+:is(.app, :root)[data-theme]:not(#vd) .body.is-plan-dock.is-right-open:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: var(--ds-rail-w) minmax(0, 1fr) min(var(--inspector-w, 276px), 62vw);
+}
+:is(.app, :root)[data-theme]:not(#vd) .body.is-plan-dock.is-left-open.is-right-open:has(> .editor-tool-rail.is-labelled) {
+  grid-template-columns: var(--ds-rail-w) 284px minmax(0, 1fr) min(var(--inspector-w, 276px), 62vw);
+}
+:is(.app, :root)[data-theme]:not(#vd) .body > .editor-tool-rail.is-labelled {
+  width: var(--ds-rail-w);
 }

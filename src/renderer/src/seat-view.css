@@ -1,0 +1,587 @@
+/* Seat view in the 3D view (SeatViewHud.tsx, seat-view.ts).
+   Light bars with a solid black main button (white in dark mode), outline
+   secondary buttons; blue only for a toggle that is on. */
+
+.plan-3d {
+  --seat-bg: rgba(255, 255, 255, 0.94);
+  --seat-fg: #111;
+  --seat-muted: #6b6b6b;
+  --seat-border: rgba(0, 0, 0, 0.12);
+  --seat-hover: rgba(0, 0, 0, 0.06);
+  --seat-primary: #111;
+  --seat-primary-fg: #fff;
+  --seat-on: #0a6cff;
+}
+.app[data-theme='dark'] .plan-3d {
+  --seat-bg: rgba(28, 28, 30, 0.94);
+  --seat-fg: #f2f2f2;
+  --seat-muted: #a1a1a6;
+  --seat-border: rgba(255, 255, 255, 0.14);
+  --seat-hover: rgba(255, 255, 255, 0.08);
+  --seat-primary: #fafafa;
+  --seat-primary-fg: #111;
+  --seat-on: #2f86ff;
+}
+
+.seat-bar {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--seat-border);
+  border-radius: 12px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  font-size: 12.5px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.seat-bar.is-top {
+  top: 14px;
+  right: 14px;
+}
+.seat-bar.is-seated {
+  left: 0;
+  right: 0;
+  bottom: 18px;
+  width: max-content;
+  margin-inline: auto;
+  flex-direction: column;
+  align-items: stretch;
+  max-width: calc(100% - 28px);
+  padding: 8px 8px 6px;
+}
+.seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.seat-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.seat-bar .seat-primary {
+  border: 1px solid var(--seat-primary);
+  background: var(--seat-primary);
+  color: var(--seat-primary-fg);
+}
+.seat-bar .seat-primary:hover {
+  opacity: 0.88;
+}
+.seat-bar .seat-outline,
+.seat-bar .seat-toggle {
+  border: 1px solid var(--seat-border);
+  background: transparent;
+  color: var(--seat-fg);
+}
+.seat-bar .seat-outline:hover,
+.seat-bar .seat-toggle:hover {
+  background: var(--seat-hover);
+  /* The app's button:hover sets its own ink, which the 3D view's light tokens don't match. */
+  color: var(--seat-fg);
+}
+.seat-bar .seat-toggle.is-on {
+  border-color: var(--seat-on);
+  background: var(--seat-on);
+  color: #fff;
+}
+.seat-bar .seat-icon-btn {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--seat-fg);
+}
+.seat-bar .seat-icon-btn:hover {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
+}
+.seat-bar button:focus-visible {
+  outline: 2px solid var(--seat-on);
+  outline-offset: 1px;
+}
+
+.seat-where {
+  display: flex;
+  flex-direction: column;
+  min-width: 130px;
+  max-width: 220px;
+  padding: 0 4px;
+  line-height: 1.25;
+  text-align: center;
+}
+.seat-where strong {
+  font-weight: 600;
+}
+.seat-where span {
+  overflow: hidden;
+  color: var(--seat-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: var(--seat-border);
+}
+.seat-hint {
+  width: 0;
+  min-width: 100%;
+  margin: 2px 0 0;
+  color: var(--seat-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+.seat-banner {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+  max-width: calc(100% - 28px);
+  padding: 8px 14px;
+  border: 1px solid var(--seat-border);
+  border-radius: 999px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  font-size: 12.5px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  pointer-events: none;
+}
+.seat-banner.is-pick {
+  font-weight: 600;
+}
+
+/* Seated: a clean picture for the client; the orbit bars step aside. */
+.plan-3d.is-seated .plan-3d-hud {
+  display: none;
+}
+.plan-3d.is-seated > canvas {
+  cursor: grab;
+}
+.plan-3d.is-picking > canvas {
+  cursor: crosshair;
+}
+
+.seat-measure-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.seat-measure-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+/* Measuring and meeting mode. */
+.seat-bar .seat-outline[aria-pressed='true'] {
+  border-color: var(--seat-fg);
+}
+.seat-split {
+  position: relative;
+  display: inline-flex;
+}
+.seat-bar .seat-split .is-left {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.seat-bar .seat-split .is-right {
+  width: 26px;
+  padding: 0;
+  justify-content: center;
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.seat-bar .seat-split .is-right.is-on {
+  border-left-color: rgba(255, 255, 255, 0.35);
+}
+.seat-menu {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 250px;
+  padding: 6px;
+  border: 1px solid var(--seat-border);
+  border-radius: 10px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.seat-bar.is-seated .seat-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.seat-menu-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.seat-menu-item:hover {
+  background: var(--seat-hover);
+}
+.seat-menu-item input {
+  margin: 2px 0 0;
+  accent-color: var(--seat-on);
+}
+.seat-menu-item span {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.seat-menu-item small {
+  color: var(--seat-muted);
+  font-size: 11px;
+}
+.seat-bar .seat-menu-item.is-action {
+  width: 100%;
+  height: auto;
+  padding: 7px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--seat-fg);
+  text-align: left;
+  white-space: normal;
+}
+.seat-bar .seat-menu-item.is-action:hover:not(:disabled) {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
+}
+.seat-bar .seat-menu-item.is-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.seat-bar button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.seat-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.seat-banner.is-measure,
+.seat-banner:has(button) {
+  pointer-events: auto;
+}
+.seat-banner.is-measure > span {
+  font-weight: 600;
+}
+.seat-banner.is-quiet {
+  top: 14px;
+}
+.seat-banner.is-legend {
+  gap: 14px;
+}
+.seat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.seat-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.seat-link {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--seat-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.seat-link:hover {
+  color: var(--seat-fg);
+}
+.seat-link.is-strong {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--seat-primary);
+  color: var(--seat-primary-fg);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.plan-3d.is-measuring > canvas {
+  cursor: crosshair;
+}
+.seat-measure-label.is-live {
+  background: #fff;
+  color: #c4282d;
+  border: 1.5px solid #e5484d;
+}
+.seat-measure-label.is-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.seat-measure-remove {
+  display: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.seat-measure-label.is-pin:hover .seat-measure-remove,
+.seat-measure-remove:focus-visible {
+  display: inline-block;
+}
+
+.seat-keys {
+  position: absolute;
+  z-index: 6;
+  top: 64px;
+  right: 14px;
+  width: 260px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--seat-border);
+  border-radius: 12px;
+  background: var(--seat-bg);
+  color: var(--seat-fg);
+  font-size: 12.5px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+}
+.plan-3d.is-seated .seat-keys {
+  top: auto;
+  bottom: 110px;
+}
+.seat-keys-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.seat-keys-head .seat-icon-btn {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--seat-fg);
+  cursor: pointer;
+}
+.seat-keys dl {
+  margin: 0;
+}
+.seat-keys dl > div {
+  display: flex;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--seat-border);
+}
+.seat-keys dt {
+  flex: 0 0 82px;
+}
+.seat-keys dd {
+  margin: 0;
+  color: var(--seat-muted);
+}
+.seat-keys kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--seat-border);
+  border-radius: 4px;
+  font: inherit;
+  font-size: 11.5px;
+}
+
+/* Present: the 3D view fills the screen; everything reads from across a table. */
+.plan-3d.is-presenting {
+  background: #0b0b0c;
+}
+.plan-3d.is-presenting .seat-bar {
+  font-size: 14px;
+}
+.plan-3d.is-presenting .seat-bar button {
+  height: 38px;
+  padding: 0 14px;
+}
+.plan-3d.is-presenting .seat-bar .seat-icon-btn,
+.plan-3d.is-presenting .seat-bar .seat-split .is-right {
+  width: 38px;
+  padding: 0;
+}
+.plan-3d.is-presenting .seat-measure-label {
+  padding: 5px 11px;
+  font-size: 16px;
+}
+.plan-3d.is-presenting .seat-banner {
+  font-size: 14px;
+}
+/* In the overview the tools bar holds the top; notes sit at the bottom,
+   above the view pills. */
+.plan-3d:not(.is-seated) .seat-banner {
+  top: auto;
+  bottom: 60px;
+}
+.seat-banner {
+  white-space: nowrap;
+}
+.seat-bar .seat-icon-btn:hover,
+.seat-bar .seat-icon-btn:focus-visible {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
+}
+
+/* Saved views menu. */
+.seat-count {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--seat-hover);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+.seat-menu.is-views {
+  width: 290px;
+}
+.seat-view-save {
+  display: flex;
+  gap: 6px;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid var(--seat-border);
+}
+.seat-menu input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--seat-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--seat-fg);
+  font: inherit;
+}
+.seat-menu input[type='text']:focus {
+  outline: 2px solid var(--seat-on);
+  outline-offset: -1px;
+}
+.seat-menu .seat-outline {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--seat-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--seat-fg);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seat-view-list {
+  max-height: 260px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.seat-view-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+.seat-view-list li:hover,
+.seat-view-list li.is-current {
+  background: var(--seat-hover);
+}
+.seat-view-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--seat-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.seat-view-go span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-view-list li.is-current .seat-view-go {
+  font-weight: 600;
+}
+.seat-view-list .seat-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--seat-muted);
+  cursor: pointer;
+}
+.seat-view-list .seat-icon-btn:hover {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
+}
+.seat-view-list .seat-icon-btn.is-danger:hover {
+  color: #e5484d;
+}
+.seat-menu-note {
+  margin: 6px 4px 2px;
+  color: var(--seat-muted);
+  font-size: 11px;
+}

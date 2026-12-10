@@ -12,6 +12,7 @@ import type {
   ReloadShapesResult,
 } from '../main/index.js';
 import type { ShowBrief as ShowBriefView } from '../format/show-brief.js';
+import type { SavedPin, SavedView } from '../format/saved-views.js';
 import type { ShowLinkState } from '../main/show-project.js';
 import type { RecoveryEntry } from '../main/recovery.js';
 import type {
@@ -855,7 +856,8 @@ const api = {
 
   placeCablePath: (
     name: string,
-    points: Array<{ x: number; y: number }>,
+    /** z is height above the floor, so rises count in the length. */
+    points: Array<{ x: number; y: number; z?: number }>,
     /** Omit to read the kind out of the run's name. */
     kind?: 'power' | 'audio' | 'video' | 'network' | 'fiber' | 'dmx',
   ): Promise<EditReply & { note?: string }> =>
@@ -940,6 +942,22 @@ const api = {
   ): Promise<EditReply & { brief?: ShowBriefView | null }> =>
     ipcRenderer.invoke('plan:show-brief-set', patch),
 
+  /** The plan's saved 3D views. */
+  savedViews: (): Promise<SavedView[]> => ipcRenderer.invoke('plan:saved-views'),
+
+  /** Replaces the plan's saved 3D views (one undo step). */
+  setSavedViews: (views: SavedView[]): Promise<EditReply & { views?: SavedView[] }> => ipcRenderer.invoke('plan:set-saved-views', views),
+
+  /** Saves the 3D view's picture or tour video (bytes) or seat ratings page (HTML, printed to PDF), asking where. */
+  saveSeatFile: (payload: { kind: 'png' | 'mp4' | 'webm' | 'pdf'; suggestedName: string; data?: Uint8Array; html?: string }): Promise<string | null> =>
+    ipcRenderer.invoke('export:seat-file', payload),
+
+  /** Measurements kept in the 3D view. */
+  seatPins: (): Promise<SavedPin[]> => ipcRenderer.invoke('plan:seat-pins'),
+
+  /** Remembers the 3D view's measurements with the plan (written to the sidecar now). */
+  setSeatPins: (pins: SavedPin[]): Promise<{ ok: boolean; pins?: SavedPin[]; reason?: string }> => ipcRenderer.invoke('plan:set-seat-pins', pins),
+
   /** Cable footage by type, drawn and rounded to stock lengths. */
   cableSchedule: (): Promise<{
     lines: Array<{ kind: string; label: string; runs: number; feet: number; orderFeet: number }>;
@@ -982,6 +1000,11 @@ const api = {
   /** Hand-set heights by item id, for the 3D view. */
   elevationOverrides: (): Promise<Array<{ id: number; elevation: number }>> =>
     ipcRenderer.invoke('plan:elevation-overrides'),
+  /** Where lights are pointed (plan units; z above the floor). */
+  aims: (): Promise<Array<{ id: number; x: number; y: number; z: number }>> => ipcRenderer.invoke('plan:aims'),
+  cableRises: (): Promise<Array<{ id: number; z: number[] }>> => ipcRenderer.invoke('plan:cable-rises'),
+  setAim: (ids: number[], target: { x: number; y: number; z: number } | null): Promise<EditReply & { note?: string }> =>
+    ipcRenderer.invoke('plan:set-aim', ids, target),
 
   selectionElevation: (
     nodeId: number,

@@ -16,6 +16,8 @@ import type { RVNode } from '../format/rv.js';
 import { measureNode, nodeCentre, shapeFacing } from '../format/edit.js';
 import { buildSchedule } from '../format/schedule.js';
 import { feetToUnits, unitsToFeet, type BridgeCallReply } from '../agent/protocol.js';
+import { gearGroup, gearGroupRank } from '../inventory/groups.js';
+import { mountingOf } from '../inventory/mounting.js';
 import { AGENT_GUIDE } from '../agent/guide.js';
 import { JOINT_FAMILIES, collectJointItems, connectedRun, nextSectionOffset, joinedJoints } from '../renderer/src/item-joints.js';
 import {
@@ -28,6 +30,7 @@ import {
   type ViewingRule,
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
+import { findSavedView, parseSavedViews } from '../format/saved-views.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
 import { readRoom } from '../renderer/src/gear3d/placement.js';
 import { showHealth } from '../renderer/src/gear3d/show-health.js';
@@ -66,6 +69,8 @@ export interface AgentHostContext {
   outputPath?(path: unknown, extension: string): string;
   writeFile?(path: string, data: string | Buffer): Promise<void>;
   printPdf?(request: Record<string, unknown>, path: string): Promise<{ fits: boolean; overBy: number; pages?: number }>;
+  /** Prints a self-contained HTML page to PDF. */
+  printHtml?(html: string, path: string): Promise<void>;
   dxf?(): { text: string; blocks?: number; inserts?: number; loose?: number };
   scheduleCsv?(): Promise<string>;
   /** Pull sheet, hang plot (CSV) or plan report (Markdown), counted against the stock the user owns. */
@@ -669,6 +674,10 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
   /** Tools that read or switch plans; everything else edits and reports its changes. */
   const READ_ONLY = new Set([
     'check_clearance',
+    // Inventory tools change the company library, never the open plan.
+    'list_inventory',
+    'get_inventory_item',
+    'update_inventory_item',
     'get_plan',
     'get_plan_image',
     'get_object',
@@ -949,6 +958,83 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             view = await ui('view.camera', { camera: cam, turnDeg, zoom, walls3d });
           }
           return { ok: true, result: { ok: true, ...view } };
+        }
+
+        case 'seat_view': {
+          needPlan();
+          const action = String(args.action ?? 'status');
+          const ask: Record<string, unknown> = {
+            action,
+            distances: args.distances,
+            turnRightDeg: args.turnRightDeg,
+            turnUpDeg: args.turnUpDeg,
+            show: args.show,
+            ratings: args.ratings,
+          };
+          if (action === 'measure') {
+            if (Array.isArray(args.ids) && args.ids.length === 2) ask.ids = idList(args.ids);
+            else if (Array.isArray(args.points) && args.points.length === 2) {
+              const pts = args.points as Array<Record<string, unknown>>;
+              pts.forEach((pt) => requireNumbers(pt, ['xFt', 'yFt']));
+              ask.points = pts.map((pt) => at(pt.xFt, pt.yFt));
+            } else throw new Error('measure needs ids (two objects) or points (two {xFt, yFt})');
+          }
+          if (action === 'sit') {
+            if (finite(args.id)) ask.id = Number(args.id);
+            else if (finite(args.seat)) ask.seat = Number(args.seat);
+            else if (finite(args.xFt) && finite(args.yFt)) Object.assign(ask, at(args.xFt, args.yFt));
+            else throw new Error('sit needs id, seat, or xFt and yFt');
+          }
+          const seen = await ui('seat.set', ask);
+          // Distances come back in metres from the 3D view; the bridge speaks feet.
+          const measurements = Array.isArray(seen.measurements)
+            ? (seen.measurements as Array<{ label: string; metres: number }>).map((m) => ({
+                label: m.label,
+                distanceFt: Math.round((m.metres / 0.3048) * 100) / 100,
+              }))
+            : [];
+          return { ok: true, result: { ok: true, ...seen, measurements } };
+        }
+
+        case 'export_3d': {
+          needPlan();
+          if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
+          const what = String(args.what ?? '');
+          if (!['picture', 'video', 'ratings'].includes(what)) throw new Error('what must be picture, video or ratings');
+          const made = (await ui('seat.export', { what, views: args.views, holdSeconds: args.holdSeconds })) as Record<string, unknown>;
+          const ext = String(made.ext ?? 'png');
+          const path = ctx.outputPath(args.path, ext);
+          if (typeof made.html === 'string') {
+            if (!ctx.printHtml) throw new Error('printing needs the VenueDraft app');
+            await ctx.printHtml(made.html, path);
+          } else await ctx.writeFile(path, Buffer.from(String(made.base64 ?? ''), 'base64'));
+          return { ok: true, result: { ok: true, path, ...(made.views ? { views: made.views } : {}) } };
+        }
+
+        case 'list_views': {
+          needPlan();
+          const views = parseSavedViews(await ctx.invoke('plan:saved-views'));
+          return { ok: true, result: { views: views.map((v) => ({ id: v.id, name: v.name, fromSeat: v.seatId ?? null })) } };
+        }
+
+        case 'save_view': {
+          needPlan();
+          const name = typeof args.name === 'string' ? args.name : undefined;
+          return { ok: true, result: { ok: true, ...(await ui('views.save', { name })) } };
+        }
+
+        case 'go_to_view':
+        case 'delete_view': {
+          needPlan();
+          const key = String(args.name ?? args.id ?? '').trim();
+          if (!key) throw new Error('give the view name or id (list_views shows them)');
+          const views = parseSavedViews(await ctx.invoke('plan:saved-views'));
+          const view = findSavedView(views, key);
+          if (!view) throw new Error(`no saved view "${key}" (list_views shows them)`);
+          if (tool === 'go_to_view') return { ok: true, result: { ok: true, ...(await ui('views.go', { view })) } };
+          const reply = await call('plan:set-saved-views', views.filter((v) => v.id !== view.id));
+          if (reply.ok) await ui('views.reload').catch(() => undefined);
+          return finish(reply);
         }
 
         case 'set_elevation': {
@@ -1658,6 +1744,131 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return finish(reply, reply.ok ? describeRoom(ctx) : undefined);
         }
 
+        case 'list_inventory':
+        case 'get_inventory_item':
+        case 'update_inventory_item': {
+          type Row = {
+            id: string;
+            name: string;
+            department?: string;
+            category?: string;
+            view?: string;
+            width?: number;
+            height?: number;
+            quantityOwned?: number | null;
+            notes?: string;
+            timesSeen?: number;
+            symbolPath?: string;
+            tracedIcon?: unknown;
+          };
+          type State = {
+            items?: Row[];
+            total?: number;
+            departmentGroups?: Array<{ group: string; departments: Array<{ name: string; count: number }> }>;
+            groups?: Array<{ label: string; categories: Array<{ id: string; label: string; count: number }> }>;
+          };
+          const state = ((await ctx.invoke('inventory:list', '', null, null)) ?? {}) as State;
+          const rows = state.items ?? [];
+          const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+          const brief = (item: Row) => ({
+            name: item.name,
+            department: item.department,
+            category: item.category,
+            widthFt: finite(item.width) ? unitsToFeet(item.width) : undefined,
+            depthFt: finite(item.height) ? unitsToFeet(item.height) : undefined,
+            owned: item.quantityOwned ?? undefined,
+            mounting: mountingOf(item) ?? undefined,
+          });
+
+          if (tool === 'list_inventory') {
+            const by = args.by === 'category' ? 'category' : 'department';
+            const group = typeof args.group === 'string' ? args.group : '';
+            const department = typeof args.department === 'string' ? args.department : '';
+            const mounting = args.mounting === 'ground' || args.mounting === 'flown' ? args.mounting : '';
+            const limit = finite(args.limit) && args.limit > 0 ? Math.min(500, Math.floor(args.limit)) : 100;
+            if (group || department || mounting) {
+              const picked = rows
+                .filter((item) => !mounting || mountingOf(item) === mounting)
+                .filter((item) => !department || same(item.department ?? 'Unfiled', department))
+                .filter((item) => !group || same(gearGroup(item).group, group))
+                .sort(
+                  (a, b) =>
+                    gearGroupRank(gearGroup(a).group) - gearGroupRank(gearGroup(b).group) ||
+                    (a.department ?? '').localeCompare(b.department ?? '') ||
+                    a.name.localeCompare(b.name, undefined, { numeric: true }),
+                );
+              return {
+                ok: true,
+                result: {
+                  group: group || undefined,
+                  department: department || undefined,
+                  mounting: mounting || undefined,
+                  found: picked.length,
+                  items: picked.slice(0, limit).map(brief),
+                  note: picked.length ? undefined : 'nothing there; call list_inventory with no arguments for the groups and departments',
+                },
+              };
+            }
+            const groups =
+              by === 'department'
+                ? (state.departmentGroups ?? []).map((g) => ({ group: g.group, departments: g.departments }))
+                : (state.groups ?? []).map((g) => ({
+                    group: g.label,
+                    categories: g.categories.map((c) => ({ id: c.id, name: c.label, count: c.count })),
+                  }));
+            return { ok: true, result: { by, total: state.total ?? rows.length, groups } };
+          }
+
+          const wanted = typeof args.name === 'string' ? args.name : typeof args.id === 'string' ? args.id : '';
+          const item = rows.find((row) => row.id === wanted) ?? rows.find((row) => same(row.name, wanted));
+          if (!item) {
+            return { ok: false, reason: `no inventory item called "${wanted}"; find the exact name with search_library or list_inventory` };
+          }
+
+          if (tool === 'get_inventory_item') {
+            const base = item.name.replace(/\s*\((FV|SV|FV-SV|FV & SV|FV\/SV|R|RV|FV-RV)\)\s*$/i, '').trim();
+            const siblings = rows.filter((row) => row.name.replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase() === base.toLowerCase());
+            const views = [...new Set(siblings.map((row) => row.view ?? 'plan'))];
+            return {
+              ok: true,
+              result: {
+                ...brief(item),
+                id: item.id,
+                group: gearGroup(item).group,
+                notes: item.notes,
+                usedOnJobs: item.timesSeen,
+                hasPlanSymbol: Boolean(item.symbolPath || item.tracedIcon),
+                views,
+                note: 'the app shows this item with Top, Front, Side and 3D views on its details page (Inventory, click the item)',
+              },
+            };
+          }
+
+          const patch: Record<string, unknown> = {};
+          if (typeof args.newName === 'string' && args.newName.trim()) patch.name = args.newName.trim();
+          if (typeof args.department === 'string' && args.department.trim()) patch.department = args.department.trim();
+          if (typeof args.notes === 'string') patch.notes = args.notes;
+          if (finite(args.owned)) {
+            if (args.owned < 0) patch.quantityOwned = null;
+            else if (Number.isInteger(args.owned)) patch.quantityOwned = args.owned;
+            else return { ok: false, reason: 'owned must be a whole number (or -1 to clear it)' };
+          }
+          if (args.widthFt !== undefined || args.depthFt !== undefined) {
+            if (!finite(args.widthFt) || !finite(args.depthFt) || args.widthFt <= 0 || args.depthFt <= 0) {
+              return { ok: false, reason: 'give both widthFt and depthFt, as positive numbers of feet' };
+            }
+            patch.width = feetToUnits(args.widthFt);
+            patch.height = feetToUnits(args.depthFt);
+          }
+          if (!Object.keys(patch).length) {
+            return { ok: false, reason: 'nothing to change; give newName, department, widthFt + depthFt, owned or notes' };
+          }
+          const reply = (await ctx.invoke('inventory:update', item.id, patch)) as { ok: boolean; reason?: string; changed?: boolean };
+          if (!reply?.ok) return { ok: false, reason: reply?.reason ?? 'could not update that item' };
+          ui('inventory.refresh').catch(() => undefined);
+          return { ok: true, result: { ok: true, changed: Boolean(reply.changed), item: brief({ ...item, ...patch } as Row) } };
+        }
+
         case 'search_library': {
           const query = typeof args.query === 'string' ? args.query : '';
           const limit = finite(args.limit) && args.limit > 0 ? Math.min(100, Math.floor(args.limit)) : 25;
@@ -1973,7 +2184,14 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               : kind === 'power'
                 ? 'Power run'
                 : 'Signal run';
-          return finish(await call('plan:add-cable-path', name, raw.map((p) => at(p.xFt, p.yFt)), kind));
+          return finish(
+            await call(
+              'plan:add-cable-path',
+              name,
+              raw.map((p) => ({ ...at(p.xFt, p.yFt), ...(finite(p.heightFt) && p.heightFt > 0 ? { z: feetToUnits(p.heightFt) } : {}) })),
+              kind,
+            ),
+          );
         }
 
         case 'move_objects': {
@@ -2009,6 +2227,29 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               withChairs: args.withChairs !== false,
             }),
           );
+        }
+
+        case 'aim_lights': {
+          needPlan();
+          if (args.clear === true) return finish(await call('plan:set-aim', idList(args.ids), null));
+          if (args.xFt == null && args.yFt == null) {
+            // No target: report where these lights point now.
+            const frame = frameOf(ctx.session());
+            const wanted = new Set(idList(args.ids));
+            const aims = (await call('plan:aims')) as unknown as Array<{ id: number; x: number; y: number; z: number }>;
+            return {
+              ok: true,
+              result: {
+                aims: aims
+                  .filter((a) => wanted.has(a.id))
+                  .map((a) => ({ id: a.id, xFt: unitsToFeet(a.x - frame.originX), yFt: unitsToFeet(frame.originY - a.y), heightFt: unitsToFeet(a.z) })),
+              },
+            };
+          }
+          requireNumbers(args, ['xFt', 'yFt']);
+          const point = at(args.xFt, args.yFt);
+          const z = finite(args.heightFt) ? Math.max(0, feetToUnits(args.heightFt)) : 0;
+          return finish(await call('plan:set-aim', idList(args.ids), { x: point.x, y: point.y, z }));
         }
 
         case 'check_clearance': {

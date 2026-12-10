@@ -28,6 +28,23 @@ export interface ReleaseEntry {
 
 export const CHANGELOG: ReleaseEntry[] = [
   {
+    version: '1.4.4',
+    date: '2026-12-10',
+    title: 'Seat view, aim lights and run cable in 3D, easier Settings, gear in crew order',
+    changes: [
+      { kind: 'new', text: 'Aim lights in 3D: drag the aim ring onto the stage and a beam shows where it points. Aims are saved with the plan.' },
+      { kind: 'new', text: 'Cable runs in 3D: Power run and Signal run lie on the floor, climb truss and plug into gear, with the length and the stock cable to pull.' },
+      { kind: 'new', text: 'Line up and space out the selection in 3D.' },
+      { kind: 'new', text: 'Seat view: sit in any chair in 3D, look around, and see distances to the stage and screens. Rate seats and find the worst one.' },
+      { kind: 'new', text: 'Each gear item has a details page with Top, Front, Side and 3D views.' },
+      { kind: 'improved', text: 'Settings has smaller sections and a search that jumps to the setting.' },
+      { kind: 'improved', text: 'Gear categories run in the order a crew builds a room, from Venue and Staging to Catering and Décor. Inventory can sort by department.' },
+      { kind: 'improved', text: 'One set of text and button sizes across the window.' },
+      { kind: 'improved', text: 'Clearer wording: empty lists say what to do next, and notes are shorter.' },
+      { kind: 'fixed', text: 'The title bar logo was cropped.' },
+    ],
+  },
+  {
     version: '1.4.3',
     date: '2026-12-10',
     title: 'Edit in 3D, show health, and AI assistants that can do more',

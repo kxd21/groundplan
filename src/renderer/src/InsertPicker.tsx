@@ -233,7 +233,7 @@ export default function InsertPicker({
                 })}
           </ul>
           {!query.trim() && children.length === 0 && (
-            <p className="hint">Nothing in this category yet.</p>
+            <p className="hint">Nothing in this category yet. Pick another one.</p>
           )}
           {query.trim() && filteredLeaves.length === 0 && (
             <p className="hint">No catalog matches for “{query.trim()}”.</p>

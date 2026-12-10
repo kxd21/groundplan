@@ -60,6 +60,7 @@ import { PlanCanvas } from './PlanCanvas.js';
 import { GearView, GearSummary } from './GearView.js';
 import { GearPalette } from './GearPalette.js';
 import { InventoryView, type InventoryState } from './InventoryView.js';
+import { departmentGroup, sortByGearGroup } from '../../inventory/groups.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
 // The 3D view brings three.js with it; load it only when someone opens 3D.
@@ -223,6 +224,8 @@ import type { GroundplanApi } from '../../preload/index.js';
 import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './view-rotation.js';
 import { Select } from './ui/Select.js';
 import { FileRow } from './ui/FileRow.js';
+import { seatControl } from './seat-control.js';
+import { findSavedView, parseSavedView } from '../../format/saved-views.js';
 
 declare global {
   interface Window {
@@ -4243,6 +4246,55 @@ export function App() {
     };
   }, [planView, doc]);
 
+  /** Where lights are pointed, read back after every plan change (3D beams). */
+  const [aims3d, setAims3d] = useState<ReadonlyMap<number, { x: number; y: number; z: number }>>(() => new Map());
+  useEffect(() => {
+    if (planView !== '3d' || !doc) return;
+    let live = true;
+    void api.aims().then((rows) => {
+      if (!live) return;
+      setAims3d((current) => {
+        const next = new Map(rows.map((r) => [r.id, { x: r.x, y: r.y, z: r.z }] as const));
+        const same =
+          next.size === current.size &&
+          [...next].every(([id, a]) => {
+            const b = current.get(id);
+            return !!b && b.x === a.x && b.y === a.y && b.z === a.z;
+          });
+        return same ? current : next;
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [planView, doc]);
+
+  /** Heights along cable runs that climb a truss or drop from gear (3D only). */
+  const [cableRises3d, setCableRises3d] = useState<ReadonlyMap<number, readonly number[]>>(() => new Map());
+  useEffect(() => {
+    if (planView !== '3d' || !doc) return;
+    let live = true;
+    void api.cableRises().then((rows) => {
+      if (!live) return;
+      setCableRises3d((current) => {
+        const same = rows.length === current.size && rows.every((r) => current.get(r.id)?.join() === r.z.join());
+        return same ? current : new Map(rows.map((r) => [r.id, r.z] as const));
+      });
+    });
+    return () => {
+      live = false;
+    };
+  }, [planView, doc]);
+
+  /** Point lights from the 3D view: one undo step. */
+  const aimInThreeD = useCallback(
+    async (ids: number[], target: { x: number; y: number; z: number } | null) => {
+      if (!doc?.editable || !ids.length) return;
+      applied(await api.setAim(ids, target));
+    },
+    [doc?.editable, applied],
+  );
+
   /** Raise or lower items from the 3D view: one undo step for the lot. */
   const liftInThreeD = useCallback(
     async (ids: number[], elevation: number | null) => {
@@ -7784,6 +7836,10 @@ export function App() {
       }
       case 'selection.get':
         return { ids: selectedIds };
+      case 'inventory.refresh':
+        // An assistant edited the company inventory; show it.
+        setInventoryVersion((v) => v + 1);
+        return { ok: true };
       case 'selection.set': {
         const ids = idsOf(args.ids);
         setSelectionScope(null);
@@ -7871,6 +7927,110 @@ export function App() {
             tilePages: true,
           },
         };
+      }
+      case 'seat.export': {
+        // The 3D view's picture, a video through the saved views, or the seat
+        // ratings page; the main process writes the file.
+        if (!scene) throw new Error('no plan is open');
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.current?.ready() && seatControl.views) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        const toBase64 = async (blob: Blob) => {
+          const bytes = new Uint8Array(await blob.arrayBuffer());
+          let text = '';
+          for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+          return btoa(text);
+        };
+        if (args.what === 'picture') return { ext: 'png', base64: await toBase64(await seat.snapshot()) };
+        if (args.what === 'video') {
+          const all = seatControl.views?.list() ?? [];
+          const names = Array.isArray(args.views) ? args.views.map(String) : null;
+          const chosen = names ? names.map((k) => findSavedView(all, k)).filter((v): v is NonNullable<typeof v> => !!v) : all;
+          if (!chosen.length) throw new Error(names ? 'none of those views are saved (list_views shows them)' : 'save a view first');
+          const hold = typeof args.holdSeconds === 'number' && args.holdSeconds > 0 ? Math.min(30, args.holdSeconds) * 1000 : undefined;
+          const { blob, ext } = await seat.recordTour(chosen, hold);
+          return { ext, base64: await toBase64(blob), views: chosen.map((v) => v.name) };
+        }
+        if (args.what === 'ratings') {
+          const name = (doc?.name ?? 'Plan').replace(/\.[^.]+$/, '');
+          return { ext: 'pdf', html: seat.reportHtml(name) };
+        }
+        throw new Error('what must be picture, video or ratings');
+      }
+      case 'views.save':
+      case 'views.go':
+      case 'views.reload': {
+        // Saved 3D views (seat-view.ts, Plan3DView): save the current camera,
+        // or fly to a saved one. reload re-reads the list after the AI deleted one.
+        if (!scene) throw new Error('no plan is open');
+        if (op === 'views.reload') {
+          seatControl.views?.reload();
+          return { ok: true };
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.current?.ready() && seatControl.views) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        const views = seatControl.views;
+        if (!seat || !views) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (op === 'views.save') {
+          const saved = await views.save(typeof args.name === 'string' && args.name.trim() ? args.name.trim() : undefined);
+          if (!saved) throw new Error('the view was not saved (a plan keeps at most 50 views)');
+          return { view: { id: saved.id, name: saved.name, fromSeat: saved.seatId ?? null } };
+        }
+        const view = parseSavedView(args.view);
+        if (!view) throw new Error('that saved view is damaged');
+        seat.goToView(view);
+        return { view: { id: view.id, name: view.name }, ...seat.report() };
+      }
+      case 'seat.set': {
+        // Seat view in the 3D view (seat-view.ts): sit in a chair and look
+        // from it, with distances to the screens, the stage and selected items.
+        if (!scene) throw new Error('no plan is open');
+        const action = String(args.action ?? 'status');
+        const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+        if (action === 'status' || action === 'exit' || (action === 'clear' && !seatControl.current)) {
+          const open = seatControl.current;
+          if (action === 'exit') open?.exit();
+          return open ? open.report() : { mode: 'off', view3d: false };
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!seatControl.current?.ready() && Date.now() - started < 20000) await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        if (!seat) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (typeof args.distances === 'boolean') seat.setDistances(args.distances);
+        if (args.show && typeof args.show === 'object') {
+          const show = args.show as Record<string, unknown>;
+          seat.setShow({
+            ...(typeof show.screens === 'boolean' ? { screens: show.screens } : {}),
+            ...(typeof show.stage === 'boolean' ? { stage: show.stage } : {}),
+            ...(typeof show.selected === 'boolean' ? { selected: show.selected } : {}),
+          });
+        }
+        if (typeof args.ratings === 'boolean') seat.setRatings(args.ratings);
+        if (action === 'rate') seat.setRatings(true);
+        else if (action === 'worst' && !seat.sitWorst()) throw new Error('no seat could be rated: add a screen or a stage');
+        if (action === 'measure') {
+          const pair = idsOf(args.ids);
+          const pts = Array.isArray(args.points) ? (args.points as Array<{ x: number; y: number }>) : [];
+          if (pair.length === 2) {
+            if (seat.measureObjects(pair[0]!, pair[1]!) == null) throw new Error('one of those objects is not in the 3D view');
+          } else if (pts.length === 2) seat.measurePlanPoints(pts[0]!, pts[1]!);
+          else throw new Error('measure needs two object ids or two points');
+        } else if (action === 'clear') seat.clearMeasurements();
+        if (action === 'sit') {
+          const found = seat.sitBy({ id: num(args.id), number: num(args.seat), x: num(args.x), y: num(args.y) });
+          if (!found) throw new Error('no chair there: give a chair id, a seat number from 1, or a point near a chair');
+        } else if (action === 'next') seat.step(1);
+        else if (action === 'previous') seat.step(-1);
+        else if (action === 'pick') seat.enter([]);
+        if (num(args.turnRightDeg) || num(args.turnUpDeg)) seat.turn(num(args.turnRightDeg) ?? 0, num(args.turnUpDeg) ?? 0);
+        return seat.report();
       }
       default:
         throw new Error(`the window does not know "${op}"`);
@@ -9775,12 +9935,19 @@ export function App() {
                 </li>
 
                 {libGrouping === 'department'
-                  ? inventory?.departments.map((d) => (
-                      <li key={d.name}>
-                        <button className={libDept === d.name ? 'active' : ''} onClick={() => setLibDept(d.name)}>
-                          <span className="fname">{d.name}</span>
-                          <span className="num" style={{ color: 'var(--ink-3)' }}>{d.count}</span>
-                        </button>
+                  ? (inventory?.departmentGroups ?? []).map((group) => (
+                      <li key={group.group} className="rail-group">
+                        <span className="rail-group-title">{group.group}</span>
+                        <ul>
+                          {group.departments.map((d) => (
+                            <li key={d.name}>
+                              <button className={libDept === d.name ? 'active' : ''} onClick={() => setLibDept(d.name)}>
+                                <span className="fname">{d.name}</span>
+                                <span className="num" style={{ color: 'var(--ink-3)' }}>{d.count}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
                       </li>
                     ))
                   : inventory?.groups.map((group) => (
@@ -9816,7 +9983,7 @@ export function App() {
               </div>
               {gear ? (
                 <ul className="file-list">
-                  {gear.lists[gearIndex]?.departments.map((d) => (
+                  {sortByGearGroup(gear.lists[gearIndex]?.departments ?? [], (d) => departmentGroup(d.name)).map((d) => (
                     <li key={d.id}>
                       <button
                         onClick={() => {
@@ -10386,7 +10553,7 @@ export function App() {
                       ) : (
                         <div className="layer-no-results">
                           <strong>No placed items yet</strong>
-                          <span>Use Inventory or Gear list to add the first item.</span>
+                          <span>Drag gear from the library onto the plan.</span>
                         </div>
                       )}
                       <div className="plan-items-exports">
@@ -10790,12 +10957,28 @@ export function App() {
                     paper={paper}
                     selectedIds={selectedIds}
                     onSelect={setSelectedIds}
+                    units={unitSystem}
                     warningIds={spaceWarningIds}
                     editable={doc.editable}
-                    units={unitSystem}
                     snapStep={snapStep}
                     objectSnap={objectSnap}
                     elevations={elevations3d}
+                    aims={aims3d}
+                    onArrange={(mode) => void arrangeSelection(mode)}
+                    onCable={async (kind, points) => {
+                      if (!doc?.editable) return;
+                      // A plain name on purpose: a gear name in it ("to Truss") would
+                      // make counts and checks read the run as that gear.
+                      const base = kind === 'dmx' ? 'DMX' : kind === 'video' ? 'Video' : kind[0]!.toUpperCase() + kind.slice(1);
+                      applied(await api.placeCablePath(`${base} run`, points, kind));
+                    }}
+                    cableRises={cableRises3d}
+                    cableTool={isPressed(tool, powerCableChoice) ? 'power' : isPressed(tool, signalCableChoice) ? 'audio' : null}
+                    onCableDone={() => {
+                      const choice = isPressed(tool, powerCableChoice) ? powerCableChoice : isPressed(tool, signalCableChoice) ? signalCableChoice : null;
+                      if (choice) dispatchTool({ type: 'toggle', choice });
+                    }}
+                    onAim={(ids, target) => aimInThreeD(ids, target)}
                     onMove={(dx, dy) => moveSelection(dx, dy)}
                     onCopy={(dx, dy) => copySelectionBy(dx, dy)}
                     onRotate={(degrees, pivot) =>
@@ -11619,7 +11802,7 @@ export function App() {
               </section>
             </div>
           )}
-          {toolBannerState && (
+          {toolBannerState && !(planView === '3d' && (isPressed(tool, powerCableChoice) || isPressed(tool, signalCableChoice))) && (
             <div
               className={`arming${tool.tool.kind === 'path' ? ' is-path' : ''}${
                 tool.tool.kind === 'span' && tool.tool.span.what === 'measure' ? ' is-measure' : ''
@@ -12317,7 +12500,7 @@ export function App() {
                 <div className="section-title">
                   <span>No gear list</span>
                 </div>
-                <p className="hint">Totals and prep progress appear here once a list is loaded.</p>
+                <p className="hint">Open or import a gear list to see totals here.</p>
               </div>
             )
           ) : doc ? (
@@ -14147,8 +14330,7 @@ export function App() {
                       : 'Room size appears after the outline is finished.'}
                   </p>
                   <p className="room-inspect-gate-copy">
-                    Open room layout for full resize and reshape. Edit walls stays on the plan so Place
-                    can stay armed — same as <kbd>room.edit</kbd> / <kbd>room.walls</kbd>.
+                    Open room layout to resize or reshape. Edit walls works right on the plan.
                   </p>
                   <div className="show-setup-actions room-inspect-gate-actions">
                     <button
@@ -14538,7 +14720,7 @@ export function App() {
                   })}
                   {organizedLayers.length === 0 && (
                     <div className="layer-no-results">
-                      <strong>No matching layers</strong>
+                      <strong>No matching layers. Clear the search.</strong>
                       <span>Try walls, gear, dimensions or shapes.</span>
                     </div>
                   )}
