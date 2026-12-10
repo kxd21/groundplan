@@ -5,8 +5,9 @@ import { RenameNotice } from './RenameNotice.js';
 import { UpdateOfferDialog } from './UpdateOfferDialog.js';
 import { ChangelogDialog } from './ChangelogDialog.js';
 import { WhatsNewBanner } from './WhatsNewBanner.js';
+import { ShowHealthButton } from './ShowHealthButton.js';
 import { fieldHasUncommittedTyping, installFieldUndoTracking } from './field-undo.js';
-import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset } from './item-joints.js';
+import { collectJointItems, connectedRun, isDrapeName, nextSectionOffset, snapDrapeJoints } from './item-joints.js';
 import type { JoinedEnd } from './wall-joins.js';
 import './update-progress.css';
 import {
@@ -805,6 +806,7 @@ export function App() {
   const [fitToken, setFitToken] = useState(0);
   /** Zoom in / out from a command (deck buttons); n bumps on each press. */
   const [zoomRequest, setZoomRequest] = useState({ factor: 1, n: 0 });
+  const [focusRequest, setFocusRequest] = useState({ x: 0, y: 0, span: 0, n: 0 });
   /**
    * How far this window's plan view is turned, in degrees clockwise on screen.
    * The plan itself never turns (view-rotation.ts), so this is not saved with
@@ -2470,6 +2472,22 @@ export function App() {
     return {};
   }, [notify]);
 
+  /**
+   * A drape section stamped near the free end of a run locks onto it, the
+   * same as dragging it there would (Prince, Dec 10). Reach: 3 ft.
+   */
+  const snapPlacedDrape = useCallback(async (created: number[], placed: Doc) => {
+    if (created.length !== 1 || !placed.editable) return;
+    const id = created[0]!;
+    const prims = placed.scene.primitives;
+    if (!prims.some((p) => (p.selectId || p.nodeId) === id && isDrapeName(p.owner))) return;
+    const items = collectJointItems(prims.map((p) => ({ type: p.type, pts: p.pts, selectId: p.selectId || p.nodeId, owner: p.owner })));
+    const snap = snapDrapeJoints(items, [id], { dx: 0, dy: 0 }, 1, 3 * UNITS_PER_FOOT);
+    if (!snap || Math.hypot(snap.dx, snap.dy) < 1) return;
+    const reply = (await api.batch('move', [id], snap.dx, snap.dy, { allowOverlap: true })) as { ok: boolean; doc?: Doc };
+    if (reply.ok && reply.doc) setDoc(reply.doc);
+  }, []);
+
   const attachPlacedToParent = useCallback(
     async (createdIds: number[] | undefined) => {
       if (placeOnParentId == null || !createdIds?.length) return;
@@ -2589,6 +2607,7 @@ export function App() {
           setSelection(null);
           if (effect.do === 'placeInventory' || effect.do === 'placeGear') {
             void attachPlacedToParent(result.created);
+            void snapPlacedDrape(result.created, result.doc as Doc);
           }
         }
         if (result.status) {
@@ -2638,6 +2657,7 @@ export function App() {
                   setSelectedIds(retryResult.created);
                   setSelection(null);
                   void attachPlacedToParent(retryResult.created);
+                  void snapPlacedDrape(retryResult.created, retryResult.doc as Doc);
                 }
                 setSetupCompleted((current) => ({ ...current, insert: true }));
                 showStatus(retryResult.status ?? 'Placed');
@@ -2665,7 +2685,7 @@ export function App() {
       }
       dispatchTool({ type: 'settled', epoch: effect.epoch, ok: result.ok });
     },
-    [dispatchTool, notify, openCreateDialog, persistNewRoomOutlineIfNeeded, showStatus, customRoomPrefs, layoutKits, attachPlacedToParent, placeOnParentId],
+    [dispatchTool, notify, openCreateDialog, persistNewRoomOutlineIfNeeded, showStatus, customRoomPrefs, layoutKits, attachPlacedToParent, snapPlacedDrape, placeOnParentId],
   );
 
   const finishRoomOutline = useCallback(() => {
@@ -10732,6 +10752,7 @@ export function App() {
               sightlineMarkers={sightlineMarkers}
               fitToken={fitToken}
               zoomRequest={zoomRequest}
+              focusRequest={focusRequest}
               viewRotation={viewRotation}
               onViewRotationChange={(degrees) => turnView(degrees)}
               levelLabels={levelLabels}
@@ -14557,6 +14578,17 @@ export function App() {
           >
             {missingLibraryItems ? `${missingLibraryItems} not found · Reload gear` : 'Reload gear'}
           </button>
+        )}
+        {view === 'plan' && doc && (
+          <ShowHealthButton
+            scene={doc.scene}
+            onJump={(issue) => {
+              setSelectionScope(null);
+              setSelectedIds(issue.ids);
+              setFocusRequest((r) => ({ x: issue.x, y: issue.y, span: 10 * UNITS_PER_FOOT, n: r.n + 1 }));
+            }}
+            onFix={() => runCommand('plan.fix-show')}
+          />
         )}
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (

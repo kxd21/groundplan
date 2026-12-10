@@ -29,6 +29,9 @@ import {
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
+import { readRoom } from '../renderer/src/gear3d/placement.js';
+import { showHealth } from '../renderer/src/gear3d/show-health.js';
+import { findDuplicateItems } from '../format/fix-show.js';
 
 export interface AgentHostContext {
   /** Runs a registered IPC handler as if the window had called it. */
@@ -54,6 +57,8 @@ export interface AgentHostContext {
   dxf?(): { text: string; blocks?: number; inserts?: number; loose?: number };
   scheduleCsv?(): Promise<string>;
   savePlanAs?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; cancelled?: boolean }>;
+  /** Fix this show, saved as a copy at `path` (never over the open file). */
+  fixShow?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; changes?: string[] }>;
   commands?(): Array<{ id: string; title: string; section?: string }>;
   runCommand?(id: string): Promise<{ ok: boolean; reason?: string }>;
   /** Objects that travel with this one (stage and its stairs, stacks). */
@@ -547,6 +552,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
     'get_selection',
     'select_objects',
     'get_report',
+    'show_health',
     'list_layers',
     'set_layer',
     'set_object_state',
@@ -1417,6 +1423,43 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           return done
             ? { ok: true, result: { ok: true, steps: done } }
             : { ok: false, reason: `nothing to ${tool}` };
+        }
+
+        case 'show_health': {
+          const session = needPlan();
+          const frame = frameOf(session);
+          const health = showHealth(readRoom(session.scene), findDuplicateItems(session.scene));
+          const ft = (u: number) => Math.round(unitsToFeet(u) * 10) / 10;
+          return {
+            ok: true,
+            result: {
+              score: health.score,
+              checks: health.checks.filter((c) => c.total > 0).map((c) => ({ check: c.id, label: c.label, ok: c.ok, of: c.total })),
+              needsALook: health.issues.slice(0, 200).map((i) => ({
+                check: i.check,
+                ids: i.ids,
+                name: i.name,
+                note: i.note,
+                xFt: ft(i.x - frame.originX),
+                yFt: ft(frame.originY - i.y),
+              })),
+              more: Math.max(0, health.issues.length - 200),
+            },
+          };
+        }
+
+        case 'fix_show': {
+          const session = needPlan();
+          if (!ctx.fixShow || !ctx.outputPath) throw new Error('Fix this show needs the VenueDraft app');
+          if (typeof args.path !== 'string' || !args.path.trim()) throw new Error('give path: where to save the fixed copy');
+          const target = ctx.outputPath(args.path, /\.rv4\s*$/i.test(args.path) ? 'rv4' : 'vd');
+          if (session.path && target === session.path) throw new Error('the fixed show is saved as a copy, never over the open file');
+          const reply = await ctx.fixShow(target);
+          if (!reply.ok) return { ok: false, reason: reply.reason ?? 'the show could not be fixed' };
+          return {
+            ok: true,
+            result: { ok: true, file: reply.path ?? target, changes: reply.changes ?? [], note: 'The window now edits the fixed copy; the original is untouched.' },
+          };
         }
 
         case 'save_plan': {

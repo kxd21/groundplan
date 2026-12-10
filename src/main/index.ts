@@ -2406,6 +2406,9 @@ function agentOutputPath(path: unknown, extension: string): string {
   return target;
 }
 
+/** Fix this show, once the IPC handlers are registered (an assistant's fix_show). */
+let fixShowForAgent: ((target?: string) => Promise<unknown>) | null = null;
+
 const agentToolDispatch = createAgentDispatcher({
   invoke: async (channel, ...args) => {
     const handler = ipcHandlers.get(channel);
@@ -2452,6 +2455,16 @@ const agentToolDispatch = createAgentDispatcher({
     if (!session) throw new Error('no plan is open');
     const { schedule } = await buildStableSchedule(session.loaded.document, session.path);
     return scheduleToCsv(schedule, placementElevations(session));
+  },
+  fixShow: async (path) => {
+    if (!fixShowForAgent) throw new Error('Fix this show needs the VenueDraft window');
+    if (!PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
+      throw new Error(`save as a plan file (${PLAN_EXTENSIONS.join(', ')})`);
+    }
+    const reply = (await fixShowForAgent(path)) as { ok: boolean; reason?: string; path?: string; changes?: string[] };
+    const target = agentTargetWindow();
+    if (reply.ok && session) target?.webContents.send('agent:doc', { doc: describe(session), opened: true });
+    return reply;
   },
   savePlanAs: async (path) => {
     if (!PLAN_EXTENSIONS.includes(extname(path).toLowerCase())) {
@@ -9613,7 +9626,7 @@ function seedSeatingTemplate(
 
   // "Fix this show": repair what an old plan got wrong, then save the result
   // as a copy. The original file is never overwritten (Prince, Dec 10).
-  handle('plan:fix-show', async () => {
+  async function fixShow(agentTarget?: string) {
     const s = session;
     if (!s) return { ok: false, reason: 'no plan is open' };
     const fixes = findDuplicateItems(s.scene);
@@ -9631,18 +9644,25 @@ function seedSeatingTemplate(
       if (!result.ok) return { ok: false, reason: result.reason };
     }
     const changes = fixes.map((f) => `Removed a second "${f.name}" drawn on top of another`);
-    const pick = await dialog.showSaveDialog({
-      title: 'Save the fixed show as a copy',
-      defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
-      filters: saveAsFilters(s.path),
-    });
-    if (pick.canceled || !pick.filePath) return { ok: true, cancelled: true, changes };
-    if (samePath(pick.filePath, s.path)) {
+    // An assistant names the copy itself (fix_show); a person picks it.
+    const filePath = agentTarget
+      ? agentTarget
+      : (
+          await dialog.showSaveDialog({
+            title: 'Save the fixed show as a copy',
+            defaultPath: fixedCopyName(saveAsDefaultPath(s.path)),
+            filters: saveAsFilters(s.path),
+          })
+        ).filePath;
+    if (!filePath) return { ok: true, cancelled: true, changes };
+    if (samePath(filePath, s.path)) {
       return { ok: false, reason: 'Pick a new name: the fixed show is saved as a copy, never over the original.', changes };
     }
-    const saved = await savePlanDocument(true, grantPath(pick.filePath));
+    const saved = await savePlanDocument(true, grantPath(filePath));
     return { ...saved, changes };
-  });
+  }
+  handle('plan:fix-show', () => fixShow());
+  fixShowForAgent = fixShow;
 
   // --- saving -------------------------------------------------------------
 

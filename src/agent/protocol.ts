@@ -577,6 +577,25 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'show_health',
+    description:
+      'Show health, the score in the status bar: what an old plan still gets wrong, read the way the 3D view reads it. ' +
+      'Checks drape joined into lines, chairs facing their tables, nothing drawn twice, and gear with a 3D model. ' +
+      'needsALook lists each problem with the ids to select (select_objects) and where it is.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'fix_show',
+    description:
+      'Fix this show: removes items drawn twice on the same spot, then saves the result as a copy at path. ' +
+      'Never overwrites the open file; the window then edits the copy.',
+    inputSchema: {
+      type: 'object',
+      properties: { path: str('Where to save the fixed copy, e.g. "~/Desktop/Show (fixed).vd"') },
+      required: ['path'],
+    },
+  },
+  {
     name: 'set_show_info',
     description:
       'Fill in the show brief that prints in the title block and drives the reports: show name, client, job number, ' +
