@@ -586,8 +586,13 @@ function columnSpeaker(k: Kit, w: number, d: number, name: string): void {
   });
 }
 
+/** A subwoofer's height (m) from its width, as the sub recipe draws it. */
+export function subwooferHeight(w: number): number {
+  return Math.min(Math.max(w * 0.85, 20 * IN), 34 * IN);
+}
+
 function subwoofer(k: Kit, w: number, d: number): void {
-  const h = Math.min(Math.max(w * 0.85, 20 * IN), 34 * IN);
+  const h = subwooferHeight(w);
   k.box(w, h, d, { mat: 'satin:black', r: 0.012 });
   k.group({ at: [0, h / 2, d / 2 + 0.003], rot: [90, 0, 0] }, (k) => {
     k.cyl(Math.min(w, h) * 0.38, 0.008, { mat: 'rubber:#111' });
