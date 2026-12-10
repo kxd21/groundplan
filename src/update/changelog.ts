@@ -37,6 +37,7 @@ export const CHANGELOG: ReleaseEntry[] = [
       { kind: 'new', text: 'Line up and space out the selection in 3D.' },
       { kind: 'new', text: 'Seat view: sit in any chair in 3D, look around, and see distances to the stage and screens. Rate seats and find the worst one.' },
       { kind: 'new', text: 'Each gear item has a details page with Top, Front, Side and 3D views.' },
+      { kind: 'improved', text: 'Easier to start: a first-run Home that shows where to begin, one Help button, and plain words and numbers throughout.' },
       { kind: 'improved', text: 'Settings has smaller sections and a search that jumps to the setting.' },
       { kind: 'improved', text: 'Gear categories run in the order a crew builds a room, from Venue and Staging to Catering and Décor. Inventory can sort by department.' },
       { kind: 'improved', text: 'One set of text and button sizes across the window.' },
