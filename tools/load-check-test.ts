@@ -1,0 +1,73 @@
+/**
+ * 3D clashes and load ratings for the AI's check_space (src/format/load-check.ts).
+ *
+ *   npx tsx tools/load-check-test.ts
+ */
+import { spatialCheck, weightOf, type SpatialItem } from '../src/format/load-check.js';
+
+let passed = 0;
+let failed = 0;
+const check = (name: string, ok: boolean, detail?: unknown) => {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? '  ok ' : ' FAIL'} ${name}${!ok && detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 400)}` : ''}`);
+};
+
+const FT = 120;
+let next = 1;
+const box = (name: string, category: SpatialItem['category'], x: number, y: number, w: number, d: number, bottom: number, top: number, weightLb?: number): SpatialItem => ({
+  id: next++,
+  name,
+  category,
+  minX: x * FT,
+  minY: y * FT,
+  maxX: (x + w) * FT,
+  maxY: (y + d) * FT,
+  bottom: bottom * FT,
+  top: top * FT,
+  weightLb,
+});
+
+// A stage with a speaker sunk into it, and a podium standing on it.
+const stage = box('Stage 8x4', 'riser', 0, 0, 8, 4, 0, 2);
+const sunk = box('Speaker', 'speaker', 1, 1, 1.5, 1.5, 0, 3);
+const podium = box('Podium', 'podium', 5, 1, 2, 2, 2, 6);
+let report = spatialCheck([stage, sunk, podium]);
+check('a speaker inside a deck is a clash', report.conflicts.some((c) => [c.a, c.b].includes(sunk.id) && c.hint.includes('2 ft')), report.conflicts);
+check('a podium on the deck is not a clash', !report.conflicts.some((c) => [c.a, c.b].includes(podium.id)));
+const deckLoad = report.loads.find((l) => l.id === stage.id);
+check('the deck carries the podium against 125 lb/sq ft', deckLoad?.ratedLb === 4000 && deckLoad.status === 'ok', deckLoad);
+
+// Three line-array boxes on one Genie lift: over 650 lb.
+const lift = box('Genie Lift', 'lift', 20, 20, 7, 4, 0, 20);
+const boxes = [0, 1, 2].map((i) => box('Kiva II', 'speaker', 21 + i * 2, 21, 2, 1.5, 0, 1, 250));
+report = spatialCheck([lift, ...boxes]);
+const liftLoad = report.loads.find((l) => l.id === lift.id);
+check('gear over a lift rides it', liftLoad?.carries.length === 3, liftLoad);
+check('750 lb on a Genie lift is over its 650 lb', liftLoad?.status === 'over' && liftLoad.loadLb === 750, liftLoad);
+check('riding a lift is not a clash', report.conflicts.length === 0, report.conflicts);
+
+// A projector set on a drape upright.
+const upright = box('Drape Upright', 'drape-upright', 40, 0, 1.5, 1.5, 0, 8);
+const projector = box('Projector', 'projector', 40, 0, 1.5, 1.5, 8, 9);
+report = spatialCheck([upright, projector]);
+check('drape is not rated for a projector', report.loads[0]?.status === 'not-rated-for-this', report.loads);
+check('the projector weight is estimated when unknown', weightOf(projector).estimated && weightOf(projector).weightLb === 60);
+
+// Chairs at a table, and a projector flown over seating.
+const table = box('Round 72"', 'table-round', 60, 0, 6, 6, 0, 2.5);
+const chair = box('Banquet Chair', 'chair', 59.5, 2, 1.5, 1.5, 0, 3);
+const flown = box('Projector', 'projector', 60, 0, 1.5, 1.5, 14, 15);
+report = spatialCheck([table, chair, flown]);
+check('chairs tucked under a table are not a clash', report.conflicts.length === 0, report.conflicts);
+
+// Two speakers in the same spot clash; focus limits the report.
+const s1 = box('Speaker A', 'speaker', 80, 0, 2, 2, 0, 4);
+const s2 = box('Speaker B', 'speaker', 81, 0, 2, 2, 0, 4);
+const far = box('Speaker C', 'speaker', 90, 0, 2, 2, 0, 4);
+const s3 = box('Speaker D', 'speaker', 90.5, 0, 2, 2, 0, 4);
+check('two speakers in one place clash', spatialCheck([s1, s2]).conflicts.length === 1);
+check('ids limit the report to those items', spatialCheck([s1, s2, far, s3], new Set([s1.id])).conflicts.length === 1);
+
+console.log(`\nload check: ${passed} passed, ${failed} failed`);
+if (failed) process.exit(1);

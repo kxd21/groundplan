@@ -236,7 +236,9 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'place_items',
     description:
-      'Place one or more library items by name at positions in feet (the center of each item). ' +
+      'Place one or more library items by name anywhere in the room: x and y in feet (the center of each item), ' +
+      'elevationFt for its height above the floor, or onTopOf to stand it on another object, and rotationDeg. ' +
+      'The reply lists any 3D clashes and any support now carrying more than it is rated for. ' +
       'Doors and windows snap to the nearest wall and turn to face it. Unknown names are drawn as a labelled box at the size given. ' +
       'An item that would overlap something is refused with what it hit; move it, or set allowOverlap for things that sit on ' +
       'others (a podium on a stage, a laptop on a table). ' +
@@ -254,6 +256,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
               xFt: { type: 'number' },
               yFt: { type: 'number' },
               rotationDeg: num('Clockwise; optional'),
+              elevationFt: num('Height of its underside above the floor, e.g. 14 for a flown projector (optional)'),
+              onTopOf: num('Id of what it stands on (a stage, a lift, a table): it is raised to that object\'s top (optional)'),
               allowOverlap: { type: 'boolean', description: 'Place even where it overlaps something (e.g. a podium on a stage)' },
             },
             required: ['name', 'xFt', 'yFt'],
@@ -551,7 +555,9 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'get_object',
     description:
-      'Everything about one or more objects: name, kind, layer, center, size, facing, color, text and font for labels, ' +
+      'Everything about one or more objects: name, what it is, layer, center, size including height, height above the ' +
+      'floor, weight (estimated when the library has none), what it is rated to carry, what it rests on or carries, ' +
+      'what it clashes with in 3D, facing, color, text and font for labels, ' +
       'what it is grouped or linked with, and for drape and truss the joints at its ends and the run it belongs to.',
     inputSchema: { type: 'object', properties: { ids }, required: ['ids'] },
   },
@@ -927,6 +933,19 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'check_space',
+    description:
+      'Check the plan in 3D: objects that clash (their footprints overlap AND their heights overlap: a speaker inside a ' +
+      'stage deck, a projector hung through truss), and loads: what each stage deck, lift, truss, stand, table or drape ' +
+      'carries against what that kind of thing is rated for (a Genie lift 650 lb, a deck 125 lb per square foot, drape ' +
+      'carries fabric only). Weights come from the library, or a typical weight marked estimated. Give ids to check ' +
+      'just those. Run it after placing gear in the air or on other gear, and tell the user about anything over.',
+    inputSchema: {
+      type: 'object',
+      properties: { ids, limit: num('Most clashes to list (default 100)') },
+    },
+  },
+  {
     name: 'clear_plan',
     description:
       'Take a whole kind of thing off the plan in one step: what "seating" (tables and chairs), "gear" (placed ' +
@@ -1071,6 +1090,7 @@ export const READ_ONLY_TOOLS = new Set([
   'calculate_projection',
   'get_settings',
   'get_app_info',
+  'check_space',
   'help',
 ]);
 

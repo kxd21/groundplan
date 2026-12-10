@@ -31,6 +31,10 @@ import { PROJECTORS } from '../format/projector-lenses.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
 import { releasesUpTo } from '../update/changelog.js';
 import { AI_FEATURES } from '../agent/coverage.js';
+import { placedItems } from './plan-model.js';
+import { CATEGORY_LABELS, classify } from '../inventory/classify.js';
+import { kindOf, ratingFor, spatialCheck, weightOf, type SpatialItem } from '../format/load-check.js';
+import { worldAabb } from './overlap-check.js';
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const VIEW_MODES = new Set(['top', 'front', 'side', '3d']);
@@ -505,6 +509,62 @@ const ALIGN_MODES: Record<string, string> = {
   'distribute-vertical': 'distribute-vertical',
 };
 
+/** Every placed item as a box in space, for clash and load checks. */
+function spatialItems(session: Session): SpatialItem[] {
+  const out: SpatialItem[] = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const node = session.index.byId.get(item.nodeId);
+    const box = node ? worldAabb(node) : null;
+    if (!box) continue;
+    const category = kindOf(item.name, classify(item.name).category);
+    out.push({
+      id: item.nodeId,
+      name: item.name,
+      category,
+      minX: box.minX,
+      minY: box.minY,
+      maxX: box.maxX,
+      maxY: box.maxY,
+      bottom: item.elevation,
+      top: Math.max(item.top, item.elevation),
+      weightLb: item.spec.weightLb ?? undefined,
+    });
+  }
+  return out;
+}
+
+/** What a placed item is, how big it is in 3D, what it weighs and carries, and what it hits. */
+function spaceFacts(items: SpatialItem[], id: number): Record<string, unknown> | null {
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item) return null;
+  const report = spatialCheck(items, new Set([id]));
+  const weight = weightOf(item);
+  const rating = ratingFor(item.name, item.category);
+  const load = report.loads.find((l) => l.id === id);
+  const restsOn = report.loads.filter((l) => l.carries.some((c) => c.id === id)).map((l) => ({ id: l.id, name: l.name }));
+  return {
+    whatItIs: item.category && item.category !== 'not-drawn' ? CATEGORY_LABELS[item.category] : undefined,
+    heightFt: unitsToFeet(item.top - item.bottom) || undefined,
+    topFt: unitsToFeet(item.top),
+    weightLb: weight.weightLb,
+    weightEstimated: weight.estimated || undefined,
+    rated: rating
+      ? {
+          loadLb: rating.ratedLb,
+          perSqFtLb: rating.perSqFtLb,
+          carriesOnly: rating.onlyCarries ? 'drape' : undefined,
+          notASupport: rating.notASupport || undefined,
+          basis: rating.basis,
+        }
+      : undefined,
+    restsOn: restsOn.length ? restsOn : undefined,
+    carrying: load ? { loadLb: load.loadLb, status: load.status, note: load.note, items: load.carries } : undefined,
+    clashesWith: report.conflicts.length
+      ? report.conflicts.map((c) => ({ id: c.a === id ? c.b : c.a, name: c.a === id ? c.bName : c.aName, hint: c.hint }))
+      : undefined,
+  };
+}
+
 const LENGTH_NOTE = 'Lengths in settings (snapStep, nudgeStep, fineNudgeStep) are in tenths of an inch: 120 = 1 ft.';
 
 export function createAgentDispatcher(ctx: AgentHostContext) {
@@ -538,6 +598,28 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         ...extra,
       },
     };
+  };
+
+  /** Puts placed items at a height above the floor (null: back to their usual height). */
+  const setHeights = async (list: number[], height: number | null): Promise<BridgeCallReply> => {
+    const info = (await ctx.invoke('plan:selection-elevations', list)) as Array<{ id: number; key: string }>;
+    const done: number[] = [];
+    const refused: Array<{ id: number; reason: string }> = [];
+    let last: EditReply | null = null;
+    for (const row of info ?? []) {
+      if (!row.key) {
+        refused.push({ id: row.id, reason: 'not a placed item (labels, walls and lines have no height)' });
+        continue;
+      }
+      const reply = (await ctx.invoke('plan:set-elevation', row.key, height === null ? null : feetToUnits(height))) as EditReply;
+      if (reply.ok) {
+        done.push(row.id);
+        last = reply;
+      } else refused.push({ id: row.id, reason: reply.reason ?? 'refused' });
+    }
+    if (last?.doc) ctx.showDoc(last.doc, false);
+    if (!done.length) return { ok: false, reason: refused[0]?.reason ?? 'nothing to change' };
+    return { ok: true, result: { ok: true, set: done.length, heightFt: height, refused: refused.length ? refused : undefined } };
   };
 
   /** Heights above the floor for get_object, keyed by id (placed items only). */
@@ -683,9 +765,16 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const joints = jointItems(session);
           const list = idList(args.ids).slice(0, 100);
           const heights = await elevationsOf(list);
+          const space = spatialItems(session);
           return {
             ok: true,
-            result: { objects: list.map((id) => ({ ...detailObject(session, id, frame, ctx.linked, joints), ...heights.get(id) })) },
+            result: {
+              objects: list.map((id) => ({
+                ...detailObject(session, id, frame, ctx.linked, joints),
+                ...heights.get(id),
+                ...spaceFacts(space, id),
+              })),
+            },
           };
         }
 
@@ -838,24 +927,28 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const height = args.heightFt === null ? null : finite(args.heightFt) ? args.heightFt : undefined;
           if (height === undefined) throw new Error('heightFt must be a number of feet, or null to clear it');
           if (height !== null && height < 0) throw new Error('heightFt cannot be below the floor');
-          const info = (await ctx.invoke('plan:selection-elevations', list)) as Array<{ id: number; key: string }>;
-          const done: number[] = [];
-          const refused: Array<{ id: number; reason: string }> = [];
-          let last: EditReply | null = null;
-          for (const row of info ?? []) {
-            if (!row.key) {
-              refused.push({ id: row.id, reason: 'not a placed item (labels, walls and lines have no height)' });
-              continue;
-            }
-            const reply = (await ctx.invoke('plan:set-elevation', row.key, height === null ? null : feetToUnits(height))) as EditReply;
-            if (reply.ok) {
-              done.push(row.id);
-              last = reply;
-            } else refused.push({ id: row.id, reason: reply.reason ?? 'refused' });
-          }
-          if (last?.doc) ctx.showDoc(last.doc, false);
-          if (!done.length) return { ok: false, reason: refused[0]?.reason ?? 'nothing to change' };
-          return { ok: true, result: { ok: true, set: done.length, heightFt: height, refused: refused.length ? refused : undefined } };
+          return setHeights(list, height);
+        }
+
+        case 'check_space': {
+          const session = needPlan();
+          const items = spatialItems(session);
+          const focus = Array.isArray(args.ids) && args.ids.length ? new Set(idList(args.ids)) : undefined;
+          const report = spatialCheck(items, focus);
+          const problems = report.loads.filter((l) => l.status !== 'ok');
+          const limit = finite(args.limit) && args.limit > 0 ? Math.min(500, Math.floor(args.limit)) : 100;
+          return {
+            ok: true,
+            result: {
+              checked: focus ? focus.size : items.length,
+              clashes: report.conflicts.slice(0, limit).map((c) => ({ ...c })),
+              moreClashes: report.conflicts.length > limit ? report.conflicts.length - limit : undefined,
+              loadProblems: problems.slice(0, limit),
+              loadsOk: report.loads.filter((l) => l.status === 'ok').map((l) => ({ id: l.id, name: l.name, note: l.note })),
+              note:
+                'Planning check, not a rigging sign-off. Weights marked estimated are typical for the kind of item; ratings are conservative typical figures with their basis.',
+            },
+          };
         }
 
         case 'clear_plan': {
@@ -1290,7 +1383,18 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               continue;
             }
             const point = at(item.xFt, item.yFt);
-            const overlap = item.allowOverlap === true || args.allowOverlap === true;
+            // Up in the air or on top of something: the floor-plan overlap check
+            // does not apply; check_space below looks at it in 3D instead.
+            let height: number | undefined = finite(item.elevationFt) && item.elevationFt >= 0 ? item.elevationFt : undefined;
+            if (finite(item.onTopOf)) {
+              const base = spatialItems(needPlan()).find((candidate) => candidate.id === item.onTopOf);
+              if (!base) {
+                results.push({ name, ok: false, reason: `onTopOf ${item.onTopOf} is not a placed item; use get_plan` });
+                continue;
+              }
+              height = unitsToFeet(base.top);
+            }
+            const overlap = item.allowOverlap === true || args.allowOverlap === true || (height ?? 0) > 0;
             const placed = overlap
               ? await call('plan:place-gear', name, point.x, point.y, { allowOverlap: true })
               : await call('plan:place-gear', name, point.x, point.y);
@@ -1304,14 +1408,32 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               const turned = await call('plan:rotate', id, item.rotationDeg);
               if (turned.doc) lastDoc = turned.doc;
             }
+            if (id != null && height != null && height > 0) {
+              if (lastDoc) ctx.showDoc(lastDoc, false);
+              const raised = await setHeights([id], height);
+              if (!raised.ok) results.push({ name, ok: true, id, how: placed.method, heightNote: raised.reason });
+              else results.push({ name, ok: true, id, how: placed.method, elevationFt: height });
+              continue;
+            }
             results.push({ name, ok: true, id, how: placed.method });
           }
           if (lastDoc) ctx.showDoc(lastDoc, false);
           const placedCount = results.filter((r) => r.ok).length;
+          // What the new items hit in 3D, and anything now carrying too much.
+          const newIds = results.map((r) => r.id).filter((id): id is number => finite(id));
+          const session = ctx.session();
+          const report = session && newIds.length ? spatialCheck(spatialItems(session), new Set(newIds)) : null;
+          const loadProblems = report?.loads.filter((l) => l.status !== 'ok' && l.status !== 'weights-unknown');
           return {
             ok: placedCount > 0,
             reason: placedCount ? undefined : 'nothing was placed: ' + JSON.stringify(results),
-            result: { placed: placedCount, of: list.length, results },
+            result: {
+              placed: placedCount,
+              of: list.length,
+              results,
+              clashes: report?.conflicts.length ? report.conflicts : undefined,
+              loadProblems: loadProblems?.length ? loadProblems : undefined,
+            },
           };
         }
 

@@ -32,6 +32,8 @@ export const AI_FEATURES: readonly string[] = [
   'Gear from the library and the user\'s own inventory (search_library), with overlap checks; Genie and scissor lifts, truss, drape.',
   'Drape and truss runs that join at their uprights; tech drape (3-5 ft) for FOH masking; drape height comes from its name, 8 ft by default, never over 16 ft; screens cut into a drape run get a valance and skirt in 3D.',
   'Heights: set_elevation hangs projectors, speakers and truss; Front/Side elevations and the 3D view show them.',
+  'Anywhere in space: place_items takes x, y, height (elevationFt or onTopOf) and rotation; get_object gives what an item is, its 3D size, weight and rating.',
+  'Clashes and weight ratings: check_space finds 3D clashes and supports (lifts, decks, stands, tables, drape, truss) carrying more than they are rated for.',
   'Views: Top, Front, Side and 3D (set_view mode), aim the 3D camera, Present mode; get_plan_image view "3d" | "front" | "side" to look.',
   'AV: projection maths and placing projectors at the right throw, LED walls, cable runs.',
   'Reports and paperwork: seating, pull sheet counts, load, cables, AV, show brief; export PDF, SVG, DXF, PNG, CSV.',
