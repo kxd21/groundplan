@@ -12,6 +12,7 @@ import type {
   ReloadShapesResult,
 } from '../main/index.js';
 import type { ShowBrief as ShowBriefView } from '../format/show-brief.js';
+import type { SavedView } from '../format/saved-views.js';
 import type { ShowLinkState } from '../main/show-project.js';
 import type { RecoveryEntry } from '../main/recovery.js';
 import type {
@@ -932,6 +933,12 @@ const api = {
     patch: Partial<ShowBriefView>,
   ): Promise<EditReply & { brief?: ShowBriefView | null }> =>
     ipcRenderer.invoke('plan:show-brief-set', patch),
+
+  /** The plan's saved 3D views. */
+  savedViews: (): Promise<SavedView[]> => ipcRenderer.invoke('plan:saved-views'),
+
+  /** Replaces the plan's saved 3D views (one undo step). */
+  setSavedViews: (views: SavedView[]): Promise<EditReply & { views?: SavedView[] }> => ipcRenderer.invoke('plan:set-saved-views', views),
 
   /** Cable footage by type, drawn and rounded to stock lengths. */
   cableSchedule: (): Promise<{

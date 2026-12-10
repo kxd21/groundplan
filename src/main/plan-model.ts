@@ -33,6 +33,7 @@ import {
 } from '../format/av.js';
 import type { CompanionDocument, CompanionSeating, PlanBackground } from '../format/companion.js';
 import { createCompanion, parsePlanBackground } from '../format/companion.js';
+import { parseSavedViews, type SavedView } from '../format/saved-views.js';
 import { instanceKey, resolveInstances, SpecLibrary, type PlacedItem } from '../format/definition.js';
 import {
   angleDimension,
@@ -369,6 +370,7 @@ export async function savePlanModel(planPath: string, body: Buffer): Promise<voi
     // full lost its name, client, venue and headcount on the next save with no
     // warning and nothing in the file to recover it from.
     !!companion.showBrief ||
+    !!companion.savedViews?.length ||
     companion.overrides.length > 0 ||
     companion.library.length > 0;
   if (!worthKeeping) return;
@@ -2623,6 +2625,37 @@ export function addLedWall(
 export function comparePlanWith(session: Session, snapshot: Buffer): PlanDiff {
   const before = loadBuffer(snapshot, session.path);
   return diffPlans(placedItems(before.document), placedItems(session.loaded.document));
+}
+
+/* ── Saved 3D views ──────────────────────────────────────────────────────── */
+
+/** The plan's saved 3D views, in order. */
+export function planSavedViews(): SavedView[] {
+  return state.companion?.savedViews ?? [];
+}
+
+/** Replaces the plan's saved views (the caller runs this inside applyEdit). */
+export function setSavedViews(session: Session, views: unknown, units: UnitSystem): ModelEdit & { views?: SavedView[] } {
+  if (!state.companion) state.companion = createCompanion(session.loaded.document, units);
+  const next = parseSavedViews(views);
+  if (next.length) state.companion.savedViews = next;
+  else delete state.companion.savedViews;
+  return { ok: true, views: next };
+}
+
+/**
+ * Writes the views to the sidecar now, like the show brief: they live only
+ * there, and a view saved in a meeting must not wait for a plan save.
+ */
+export async function persistSavedViews(session: Session): Promise<void> {
+  if (!state.companion) return;
+  state.companion.roomIsDerived = state.derived;
+  try {
+    await saveCompanion(session.path, session.savedArchiveBody(), state.companion);
+    state.freshness = 'fresh';
+  } catch {
+    // Kept in memory; the next save tries again.
+  }
 }
 
 /* ── The show brief ──────────────────────────────────────────────────────── */

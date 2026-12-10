@@ -28,6 +28,7 @@ import {
   type ViewingRule,
 } from '../format/projection.js';
 import { PROJECTORS } from '../format/projector-lenses.js';
+import { findSavedView, parseSavedViews } from '../format/saved-views.js';
 import { classifyFurnitureName, countFurniture } from '../renderer/src/furniture-counts.js';
 
 export interface AgentHostContext {
@@ -782,6 +783,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             turnRightDeg: args.turnRightDeg,
             turnUpDeg: args.turnUpDeg,
             show: args.show,
+            ratings: args.ratings,
           };
           if (action === 'measure') {
             if (Array.isArray(args.ids) && args.ids.length === 2) ask.ids = idList(args.ids);
@@ -806,6 +808,32 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               }))
             : [];
           return { ok: true, result: { ok: true, ...seen, measurements } };
+        }
+
+        case 'list_views': {
+          needPlan();
+          const views = parseSavedViews(await ctx.invoke('plan:saved-views'));
+          return { ok: true, result: { views: views.map((v) => ({ id: v.id, name: v.name, fromSeat: v.seatId ?? null })) } };
+        }
+
+        case 'save_view': {
+          needPlan();
+          const name = typeof args.name === 'string' ? args.name : undefined;
+          return { ok: true, result: { ok: true, ...(await ui('views.save', { name })) } };
+        }
+
+        case 'go_to_view':
+        case 'delete_view': {
+          needPlan();
+          const key = String(args.name ?? args.id ?? '').trim();
+          if (!key) throw new Error('give the view name or id (list_views shows them)');
+          const views = parseSavedViews(await ctx.invoke('plan:saved-views'));
+          const view = findSavedView(views, key);
+          if (!view) throw new Error(`no saved view "${key}" (list_views shows them)`);
+          if (tool === 'go_to_view') return { ok: true, result: { ok: true, ...(await ui('views.go', { view })) } };
+          const reply = await call('plan:set-saved-views', views.filter((v) => v.id !== view.id));
+          if (reply.ok) await ui('views.reload').catch(() => undefined);
+          return finish(reply);
         }
 
         case 'group_objects':

@@ -347,6 +347,9 @@ import {
   planShowBrief,
   setShowBrief,
   persistShowBrief,
+  planSavedViews,
+  setSavedViews,
+  persistSavedViews,
   planCableSchedule,
   planLegend,
   planLoad,
@@ -2248,6 +2251,8 @@ const RESULT_CHANNELS = new Set([
   'plan:cable-schedule',
   'plan:show-brief',
   'plan:show-brief-set',
+  'plan:saved-views',
+  'plan:set-saved-views',
   'plan:led-wall',
   'versions:list',
   'versions:save',
@@ -7908,6 +7913,26 @@ if (!MCP_MODE) app.whenReady().then(async () => {
     // a document save meant a brief typed at plan creation never reached it.
     if (reply.ok) await persistShowBrief(session);
     return { ...reply, brief };
+  });
+
+  /* ── Saved 3D views ───────────────────────────────────────────────────── */
+
+  handle('plan:saved-views', () => (session ? planSavedViews() : []));
+
+  handle('plan:set-saved-views', async (_event, views: unknown) => {
+    if (!session) return { ok: false, reason: 'no plan is open' };
+    let next: unknown = [];
+    // Sidecar-only, but through applyEdit so Save view and Delete take an undo step.
+    const reply = applyEdit(
+      (s) => {
+        const result = setSavedViews(s, views, unitSystem());
+        next = result.views ?? [];
+        return { ok: true, text: 'Views updated' };
+      },
+      { sidecarOnly: true },
+    );
+    if (reply.ok) await persistSavedViews(session);
+    return { ...reply, views: next };
   });
 
   handle('plan:cable-schedule', () => (session ? planCableSchedule(session) : null));

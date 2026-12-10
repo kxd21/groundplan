@@ -1,6 +1,8 @@
 /** Seat view geometry: clear gaps between shapes and seat order. */
 import assert from 'node:assert/strict';
 import { closestOnPolygon, gapBetween, insidePolygon, seatOrder } from '../src/renderer/src/seat-view.js';
+import { rateSeat, rateSight, ratingLine, type Sight } from '../src/renderer/src/seat-ratings.js';
+import { findSavedView, nextViewName, parseSavedViews } from '../src/format/saved-views.js';
 
 type P = [number, number];
 const sq = (x: number, z: number, s = 1): P[] => [
@@ -38,5 +40,47 @@ const seats = [
 const order = seatOrder(seats, [0, 0], [0, 5]).map((s) => s.n);
 // Front row first, left to right as the audience sees the stage, then the next row.
 assert.deepEqual(order, ['a1', 'a2', 'a3', 'b1', 'b2', 'b3']);
+
+// Seat ratings: rules of thumb.
+const sight = (over: Partial<Sight> = {}): Sight => ({
+  target: 'Screen',
+  distance: 10,
+  picture: 2,
+  offAxis: 10,
+  up: 8,
+  blocked: 'clear',
+  ...over,
+});
+assert.equal(rateSight(sight()).grade, 0); // 5 picture heights, straight on
+assert.equal(rateSight(sight({ distance: 14 })).grade, 1); // 7 heights
+assert.equal(rateSight(sight({ distance: 20 })).grade, 2); // 10 heights
+assert.equal(rateSight(sight({ distance: 2 })).grade, 1); // too close
+assert.equal(rateSight(sight({ offAxis: 50 })).grade, 1);
+assert.equal(rateSight(sight({ offAxis: 70 })).grade, 2);
+assert.equal(rateSight(sight({ up: 35 })).grade, 1);
+assert.equal(rateSight(sight({ blocked: 'partly', blocker: 'Truss' })).grade, 1);
+const blocked = rateSight(sight({ blocked: 'blocked', blocker: 'Line array' }));
+assert.equal(blocked.grade, 2);
+assert.equal(blocked.reasons[0], 'Line array blocks the screen');
+// The best screen counts; a blocked one does not spoil a clear one.
+assert.equal(rateSeat([sight({ blocked: 'blocked' }), sight()])!.grade, 0);
+assert.equal(rateSeat([]), null);
+assert.equal(ratingLine(rateSeat([sight()])), 'Good view');
+assert.equal(ratingLine(rateSeat([sight({ offAxis: 50 })])), 'Fair view: 50° off to the side of the screen');
+// Worse seats score higher inside a grade.
+assert.ok(rateSight(sight({ distance: 15 })).score > rateSight(sight({ distance: 13 })).score);
+
+// Saved views: damaged entries and repeats are dropped; names are found case-blind.
+const views = parseSavedViews([
+  { id: 'a', name: 'From FOH', position: [0, 1, 2], target: [0, 1, 0] },
+  { id: 'a', name: 'Again', position: [0, 1, 2], target: [0, 1, 0] },
+  { id: 'b', name: '', position: [0, 1, 2], target: [0, 1, 0] },
+  { id: 'c', name: 'CEO table', position: [0, 1], target: [0, 1, 0] },
+  { id: 'd', name: 'Seat 12', position: [1, 1, 1], target: [0, 1, 0], seatId: 12, fov: 58 },
+]);
+assert.deepEqual(views.map((v) => v.id), ['a', 'd']);
+assert.equal(findSavedView(views, 'from foh')?.id, 'a');
+assert.equal(findSavedView(views, 'd')?.seatId, 12);
+assert.equal(nextViewName(views), 'View 3');
 
 console.log('seat-view-test: ok');

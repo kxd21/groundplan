@@ -4,6 +4,15 @@
  * own bundle: the 3D view stays lazy-loaded.
  */
 import type { SeatView } from './seat-view.js';
+import type { SavedView } from '../../format/saved-views.js';
+
+/** What the 3D view on screen offers for saved views (Plan3DView). */
+export interface ViewsControl {
+  /** Saves where the camera is now. */
+  save: (name?: string) => Promise<SavedView | null>;
+  /** Reads the plan's views again after something else changed them. */
+  reload: () => void;
+}
 
 /** The seat view of the 3D view on screen; null while the 3D view is closed. */
-export const seatControl: { current: SeatView | null } = { current: null };
+export const seatControl: { current: SeatView | null; views: ViewsControl | null } = { current: null, views: null };

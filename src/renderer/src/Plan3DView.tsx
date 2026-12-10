@@ -31,6 +31,8 @@ import { buildGear, drapeScreen, drapeSection, heightFromName, liftTop, subwoofe
 import type { UnitSystem } from '../../format/units.js';
 import { SEAT_START, SeatView, type SeatState } from './seat-view.js';
 import { SeatViewHud } from './SeatViewHud.js';
+import { MAX_SAVED_VIEWS, newViewId, nextViewName, type SavedView } from '../../format/saved-views.js';
+import { seatControl } from './seat-control.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -614,6 +616,10 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
   wallModeRef.current = wallMode;
   const [failed, setFailed] = useState<string | null>(null);
   const [seatState, setSeatState] = useState<SeatState>(SEAT_START);
+  // Saved views live with the plan (its sidecar), so undo and reopen keep them.
+  const [views, setViews] = useState<SavedView[]>([]);
+  const viewsRef = useRef(views);
+  viewsRef.current = views;
   // Seat view calls back into the latest props without re-creating the view.
   const liveRef = useRef({ units, onSelect, selectedIds });
   liveRef.current = { units, onSelect, selectedIds };
@@ -865,6 +871,51 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
     stateRef.current?.seat.setSelection(selectedIds);
   }, [selectedIds]);
 
+  // Read the views again whenever the plan changes: undo, redo and the AI can
+  // change them too.
+  const [viewsToken, setViewsToken] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void window.groundplan
+      ?.savedViews?.()
+      .then((list) => {
+        if (live) setViews(Array.isArray(list) ? list : []);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [planScene, viewsToken]);
+  useEffect(() => {
+    stateRef.current?.seat.setViews(views);
+  }, [views]);
+  const writeViews = async (next: SavedView[]): Promise<boolean> => {
+    setViews(next);
+    try {
+      const reply = await window.groundplan?.setSavedViews?.(next);
+      if (reply?.ok && Array.isArray(reply.views)) setViews(reply.views);
+      return !!reply?.ok;
+    } catch {
+      return false;
+    }
+  };
+  const saveView = async (name?: string): Promise<SavedView | null> => {
+    const seat = stateRef.current?.seat;
+    const list = viewsRef.current;
+    if (!seat || list.length >= MAX_SAVED_VIEWS) return null;
+    const view: SavedView = { id: newViewId(), name: name?.trim() || nextViewName(list), ...seat.capturePose() };
+    return (await writeViews([...list, view])) ? view : null;
+  };
+  const saveViewRef = useRef(saveView);
+  saveViewRef.current = saveView;
+  // The window's AI bridge reaches saved views through this.
+  useEffect(() => {
+    seatControl.views = { save: (name) => saveViewRef.current(name), reload: () => setViewsToken((t) => t + 1) };
+    return () => {
+      seatControl.views = null;
+    };
+  }, []);
+
   useEffect(() => {
     stateRef.current?.seat.refreshOverlay();
   }, [units]);
@@ -989,7 +1040,17 @@ export function Plan3DView({ scene: planScene, ceiling, paper, selectedIds, onSe
             clear: () => stateRef.current?.seat.clearMeasurements(),
             present: () => stateRef.current?.seat.togglePresent(),
             help: (on) => stateRef.current?.seat.toggleHelp(on),
+            ratings: (on) => stateRef.current?.seat.setRatings(on),
+            worst: () => stateRef.current?.seat.sitWorst(),
+            saveView: (name) => void saveView(name),
+            goView: (id) => {
+              const view = viewsRef.current.find((v) => v.id === id);
+              if (view) stateRef.current?.seat.goToView(view);
+            },
+            renameView: (id, name) => void writeViews(viewsRef.current.map((v) => (v.id === id ? { ...v, name } : v))),
+            deleteView: (id) => void writeViews(viewsRef.current.filter((v) => v.id !== id)),
           }}
+          views={views}
         />
       )}
     </div>

@@ -24,6 +24,9 @@
  *              middle of the picture), the stage edge and selected items; in
  *              the overview, the clear gap between items selected in turn.
  *              Its menu picks which.
+ *   G          Seat ratings: every chair turns green, amber or red by its view
+ *              of the screens (distance, angle, anything in the way); see
+ *              seat-ratings.ts. "Show worst seat" sits in the worst one.
  *   F          Present: the 3D view fills the screen, with larger labels.
  *   ?          the keys, on screen.
  *
@@ -37,6 +40,8 @@ import { formatLength, UNITS_PER_INCH, type UnitSystem } from '../../format/unit
 import { IN } from './gear3d/kit.js';
 import type { Item3D, Room3D } from './gear3d/placement.js';
 import { seatControl } from './seat-control.js';
+import type { SavedView } from '../../format/saved-views.js';
+import { GRADE_NAMES, rateSeat, ratingLine, type SeatRating, type Sight } from './seat-ratings.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -70,12 +75,20 @@ export interface SeatState {
   presenting: boolean;
   /** The keys card is open. */
   help: boolean;
+  /** The saved view last gone to, for stepping through them. */
+  viewId: string | null;
   /** 1-based position of the current seat in seat order, 0 when not seated. */
   seat: number;
   seats: number;
   seatName: string;
   /** A short line for the bar (what to do next, or why nothing happened). */
   hint: string;
+  /** Chairs are coloured by their view of the screens. */
+  ratings: boolean;
+  /** Good, fair and poor seats, when rated. */
+  ratingCounts: [number, number, number] | null;
+  /** The current seat's rating, one line ("Good view"). */
+  seatRating: string;
 }
 
 export interface SeatHost {
@@ -242,11 +255,33 @@ export const SEAT_START: SeatState = {
   pending: false,
   presenting: false,
   help: false,
+  viewId: null,
   seat: 0,
   seats: 0,
   seatName: '',
   hint: '',
+  ratings: false,
+  ratingCounts: null,
+  seatRating: '',
 };
+
+/** Seat rating colours: good, fair, poor. */
+export const GRADE_COLORS = ['#30a46c', '#f5a524', RED] as const;
+
+/** Gear that is never in the way of a seated guest's view (below the eye, or the guests themselves). */
+const NEVER_BLOCKS = new Set(['chair', 'table-round', 'table-rect', 'desk', 'person', 'door', 'stairs', 'not-drawn']);
+
+/** A screen picture as seat ratings sees it (world metres). */
+interface ScreenInfo {
+  c: THREE.Vector3;
+  /** Picture width and height. */
+  w: number;
+  h: number;
+  /** Unit normal on the floor (either face). */
+  nx: number;
+  nz: number;
+  id?: number;
+}
 
 function ease(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -290,6 +325,10 @@ export class SeatView {
   /** A press in the overview while measuring: a click if it does not move. */
   private press: { id: number; x: number; y: number } | null = null;
   private measures: SeatMeasure[] = [];
+  /** Ratings by chair id, while ratings are on. */
+  private rated = new Map<number, SeatRating>();
+  private ratingMesh: THREE.InstancedMesh | null = null;
+  private ratingTimer = 0;
 
   constructor(host: SeatHost, onChange: (s: SeatState) => void) {
     this.host = host;
@@ -566,6 +605,79 @@ export class SeatView {
     this.pitch = -0.03;
   }
 
+  // --- Saved views ---------------------------------------------------------
+
+  private views: SavedView[] = [];
+
+  /** The plan's saved views, for PageUp / PageDown (and a presenter's clicker). */
+  setViews(views: SavedView[]): void {
+    this.views = views;
+    if (this.state.viewId && !views.some((v) => v.id === this.state.viewId)) this.set({ viewId: null });
+  }
+
+  /** Where the camera is now, as a saved view would keep it (seated: the chair too). */
+  capturePose(): Omit<SavedView, 'id' | 'name'> {
+    const { camera, controls } = this.host;
+    const r = (n: number) => Math.round(n * 1000) / 1000;
+    const pos = camera.position;
+    let target = controls.target;
+    if (this.seated || this.glide) {
+      const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+      target = pos.clone().addScaledVector(dir, 3);
+    }
+    return {
+      position: [r(pos.x), r(pos.y), r(pos.z)],
+      target: [r(target.x), r(target.y), r(target.z)],
+      fov: r(camera.fov),
+      ...(this.seated && this.current ? { seatId: this.current.id } : {}),
+    };
+  }
+
+  /** Goes to a saved view: sits in its chair, or glides the overview camera there. */
+  goToView(view: SavedView): void {
+    this.clearHover();
+    const target = new THREE.Vector3(...view.target);
+    const fov = view.fov ?? (view.seatId != null ? SEAT_FOV : 40);
+    if (view.seatId != null) {
+      if (!this.seats.length) this.collectSeats();
+      const seat = this.seats.find((s) => s.id === view.seatId);
+      if (seat) {
+        this.sit(seat);
+        const d = target.clone().sub(this.eye(seat));
+        this.yaw = Math.atan2(-d.x, -d.z);
+        this.pitch = THREE.MathUtils.clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -1.35, 1.35);
+        this.startGlide(this.seatPose(seat, fov));
+        this.set({ viewId: view.id });
+        return;
+      }
+    }
+    // An orbit view: leave seat view where we are (no trip home) and glide.
+    const { camera, controls } = this.host;
+    if (this.state.mode !== 'off') {
+      this.current = null;
+      this.home = null;
+      this.set({ mode: 'off', seat: 0, seatName: '', hint: '' });
+    }
+    controls.enabled = false;
+    const pos = new THREE.Vector3(...view.position);
+    this.startGlide(this.poseLookingAt(pos, target, fov), () => {
+      camera.position.copy(pos);
+      controls.target.copy(target);
+      this.restoreControls();
+    });
+    this.set({ viewId: view.id });
+    this.refreshOverlay();
+  }
+
+  /** Steps to the next (+1) or previous (-1) saved view. */
+  stepView(dir: 1 | -1): boolean {
+    if (!this.views.length) return false;
+    const i = this.views.findIndex((v) => v.id === this.state.viewId);
+    const next = this.views[i < 0 ? (dir > 0 ? 0 : this.views.length - 1) : (i + dir + this.views.length) % this.views.length]!;
+    this.goToView(next);
+    return true;
+  }
+
   /** Seat view as the AI bridge reports it. */
   report(): Record<string, unknown> {
     const s = this.state;
@@ -578,7 +690,243 @@ export class SeatView {
       distances: s.distances,
       measuring: s.measuring,
       measurements: this.measures.map((m) => ({ label: m.label, metres: m.metres })),
+      ...(s.ratings ? this.ratingsReport() : {}),
     };
+  }
+
+  // --- Seat ratings ------------------------------------------------------------
+
+  /** Colours every chair by its view (G). */
+  setRatings(on: boolean): void {
+    if (on === this.state.ratings) return;
+    if (!on) {
+      this.clearRatings();
+      this.set({ ratings: false, ratingCounts: null, seatRating: '' });
+      return;
+    }
+    this.set({ ratings: true });
+    this.computeRatings();
+  }
+
+  /** Sits in the worst-rated seat. Returns false when nothing is rated. */
+  sitWorst(): boolean {
+    if (!this.state.ratings) this.setRatings(true);
+    let worst: Seat | null = null;
+    let score = -Infinity;
+    for (const seat of this.seats) {
+      const r = this.rated.get(seat.id);
+      if (r && r.score > score) {
+        score = r.score;
+        worst = seat;
+      }
+    }
+    if (!worst) return false;
+    this.sit(worst);
+    return true;
+  }
+
+  /** Ratings for the AI bridge: counts, the current seat, and the worst few. */
+  private ratingsReport(): Record<string, unknown> {
+    const c = this.state.ratingCounts;
+    const one = (seat: Seat) => {
+      const r = this.rated.get(seat.id);
+      return r
+        ? { seat: this.seats.indexOf(seat) + 1, id: seat.id, name: seat.name, rating: GRADE_NAMES[r.grade].toLowerCase(), reasons: r.reasons }
+        : null;
+    };
+    const worst = this.seats
+      .filter((seat) => (this.rated.get(seat.id)?.grade ?? 0) > 0)
+      .sort((a, b) => this.rated.get(b.id)!.score - this.rated.get(a.id)!.score)
+      .slice(0, 5)
+      .map(one);
+    return {
+      ratings: c ? { good: c[0], fair: c[1], poor: c[2] } : null,
+      currentRating: this.current ? one(this.current) : null,
+      worstSeats: worst,
+    };
+  }
+
+  private computeRatings(): void {
+    window.clearTimeout(this.ratingTimer);
+    this.clearRatings();
+    if (!this.seats.length) this.collectSeats();
+    const room = this.host.room();
+    const scene = this.host.scene();
+    if (!room || !scene) return;
+    const fp = this.host.footprints();
+    const byId = new Map(room.items.map((it) => [it.id, it]));
+    let targets: ScreenInfo[] = this.screenInfo(room, fp);
+    let target = 'Screen';
+    if (!targets.length) {
+      // No screens: rate the view of the stage, at a standing presenter's head.
+      const risers = room.items.filter((it) => it.kind === 'riser' && fp.has(it.id));
+      if (risers.length) {
+        let ax = 0;
+        let az = 0;
+        let area = 0;
+        let top = 0;
+        for (const r of risers) {
+          const a = Math.max(r.w * r.d, 1);
+          ax += r.x * a;
+          az += r.y * a;
+          area += a;
+          top = Math.max(top, fp.get(r.id)!.max.y);
+        }
+        targets = [{ c: new THREE.Vector3((ax / area) * M, top + 1.6, (az / area) * M), w: 0, h: 0, nx: 0, nz: 1 }];
+        target = 'Stage';
+      }
+    }
+    if (!targets.length || !this.seats.length) {
+      this.set({ ratingCounts: null, seatRating: '', hint: 'Add a screen or a stage to rate the seats.' });
+      return;
+    }
+
+    // What can be in the way: gear, by its box first (cheap), then its mesh.
+    const boxes: Array<{ id: number; box: THREE.Box3 }> = [];
+    for (const [id, box] of fp) {
+      const it = byId.get(id);
+      if (it && NEVER_BLOCKS.has(it.kind)) continue;
+      boxes.push({ id, box });
+    }
+    const meshesOf = new Map<number, THREE.Object3D[]>();
+    for (const obj of this.host.pick()) {
+      for (const id of (obj.userData.ids as number[] | undefined) ?? []) {
+        const list = meshesOf.get(id);
+        if (!list) meshesOf.set(id, [obj]);
+        else if (list[list.length - 1] !== obj) list.push(obj);
+      }
+    }
+    const ray = new THREE.Ray();
+    const caster = new THREE.Raycaster();
+    const hitAt = new THREE.Vector3();
+    const dir = new THREE.Vector3();
+    /** What blocks the line from eye to point, if anything. */
+    const blockerOf = (eye: THREE.Vector3, point: THREE.Vector3, skip?: number): number | null => {
+      dir.subVectors(point, eye);
+      // Stop short of the picture, so its own frame and drape are not "in the way".
+      const far = dir.length() - 0.25;
+      if (far <= 0) return null;
+      dir.normalize();
+      ray.set(eye, dir);
+      const near = new Set<number>();
+      for (const b of boxes) {
+        if (b.id === skip) continue;
+        if (ray.intersectBox(b.box, hitAt) && hitAt.distanceTo(eye) < far) near.add(b.id);
+      }
+      if (!near.size) return null;
+      const meshes = new Set<THREE.Object3D>();
+      for (const id of near) for (const m of meshesOf.get(id) ?? []) meshes.add(m);
+      caster.set(eye, dir);
+      caster.far = far;
+      for (const hit of caster.intersectObjects([...meshes], false)) {
+        const ids = hit.object.userData.ids as number[] | undefined;
+        const id = ids?.[hit.instanceId ?? 0] ?? ids?.[0];
+        if (id != null && near.has(id)) return id;
+      }
+      return null;
+    };
+    const nameOf = (id: number) => {
+      const n = byId.get(id)?.name?.trim();
+      return n ? (n.length > 28 ? `${n.slice(0, 27)}…` : n) : 'Gear';
+    };
+
+    const counts: [number, number, number] = [0, 0, 0];
+    const corner = new THREE.Vector3();
+    for (const seat of this.seats) {
+      const eye = this.eye(seat);
+      const sights: Sight[] = [];
+      const nearest = targets
+        .map((t) => ({ t, d: t.c.distanceTo(eye) }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, 3);
+      for (const { t, d } of nearest) {
+        const hx = eye.x - t.c.x;
+        const hz = eye.z - t.c.z;
+        const flat = Math.hypot(hx, hz) || 1e-6;
+        const offAxis = t.w > 0 ? (Math.acos(Math.min(1, Math.abs((hx * t.nx + hz * t.nz) / flat))) * 180) / Math.PI : 0;
+        const up = (Math.atan2(t.c.y - eye.y, flat) * 180) / Math.PI;
+        let blocked: Sight['blocked'] = 'clear';
+        let blocker: number | null = blockerOf(eye, t.c, t.id);
+        if (blocker != null) blocked = 'blocked';
+        else if (t.w > 0) {
+          // The corners, a little in, for a view that is only partly cut off.
+          for (const [sx, sy] of [
+            [-1, -1],
+            [1, -1],
+            [-1, 1],
+            [1, 1],
+          ] as const) {
+            corner.set(t.c.x - t.nz * sx * t.w * 0.4, t.c.y + sy * t.h * 0.4, t.c.z + t.nx * sx * t.w * 0.4);
+            blocker = blockerOf(eye, corner, t.id);
+            if (blocker != null) {
+              blocked = 'partly';
+              break;
+            }
+          }
+        }
+        sights.push({
+          target,
+          distance: d,
+          picture: t.h,
+          offAxis,
+          up,
+          blocked,
+          ...(blocker != null ? { blocker: nameOf(blocker) } : {}),
+        });
+      }
+      const r = rateSeat(sights);
+      if (!r) continue;
+      this.rated.set(seat.id, r);
+      counts[r.grade]++;
+    }
+    this.drawRatings();
+    this.set({ ratingCounts: counts, seatRating: this.current ? ratingLine(this.rated.get(this.current.id) ?? null) : '' });
+  }
+
+  /** A coloured disc on the floor under each rated chair. */
+  private drawRatings(): void {
+    this.clearRatings(false);
+    const scene = this.host.scene();
+    const seats = this.seats.filter((s) => this.rated.has(s.id));
+    if (!scene || !seats.length) return;
+    const geo = new THREE.CircleGeometry(0.34, 28).rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    const mesh = new THREE.InstancedMesh(geo, mat, seats.length);
+    mesh.name = 'seat-ratings';
+    const colors = GRADE_COLORS.map((c) => new THREE.Color(c));
+    const m = new THREE.Matrix4();
+    seats.forEach((seat, i) => {
+      m.makeTranslation(seat.x, seat.floor + 0.012, seat.z);
+      mesh.setMatrixAt(i, m);
+      mesh.setColorAt(i, colors[this.rated.get(seat.id)!.grade]!);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.renderOrder = 1;
+    mesh.raycast = () => undefined;
+    scene.add(mesh);
+    this.ratingMesh = mesh;
+    this.host.request();
+  }
+
+  private clearRatings(forget = true): void {
+    if (forget) this.rated.clear();
+    const mesh = this.ratingMesh;
+    if (!mesh) return;
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+    (mesh.material as THREE.Material).dispose();
+    mesh.dispose();
+    this.ratingMesh = null;
+    this.host.request();
   }
 
   /** True once the room is read and its chairs are known. */
@@ -666,6 +1014,12 @@ export class SeatView {
       });
     }
     this.refreshOverlay();
+    if (this.state.ratings) {
+      // The plan changed: rate again once edits settle.
+      this.clearRatings();
+      window.clearTimeout(this.ratingTimer);
+      this.ratingTimer = window.setTimeout(() => this.computeRatings(), 300);
+    }
   }
 
   /** Moves the camera for this frame. Returns true while it is still gliding. */
@@ -713,6 +1067,8 @@ export class SeatView {
     this.detach();
     this.clearHover();
     this.clearOverlay();
+    window.clearTimeout(this.ratingTimer);
+    this.clearRatings();
     this.layer.remove();
     window.cancelAnimationFrame(this.hoverFrame);
   }
@@ -760,6 +1116,7 @@ export class SeatView {
       seat: this.seats.indexOf(seat) + 1,
       seatName: seat.name,
       hint: 'Drag to look around, or click another chair to move.',
+      seatRating: this.state.ratings ? ratingLine(this.rated.get(seat.id) ?? null) : '',
     });
     this.startGlide(this.seatPose(seat, SEAT_FOV));
     this.refreshOverlay();
@@ -941,8 +1298,19 @@ export class SeatView {
         case 'F':
           this.togglePresent();
           break;
+        case 'g':
+        case 'G':
+          this.setRatings(!st.ratings);
+          break;
         case '?':
           this.toggleHelp();
+          break;
+        case 'PageDown':
+          // Presenter clickers send PageDown / PageUp: next and previous view.
+          used = this.stepView(1);
+          break;
+        case 'PageUp':
+          used = this.stepView(-1);
           break;
         case 'Backspace':
         case 'Delete':
@@ -1275,14 +1643,20 @@ export class SeatView {
 
   /** Middles of every screen picture: placed screens and panels, and screens cut into drape. */
   private screens(room: Room3D, fp: Map<number, THREE.Box3>): THREE.Vector3[] {
-    const out: THREE.Vector3[] = [];
+    return this.screenInfo(room, fp).map((s) => s.c);
+  }
+
+  /** Every screen picture: its middle, size and facing. */
+  private screenInfo(room: Room3D, fp: Map<number, THREE.Box3>): ScreenInfo[] {
+    const out: ScreenInfo[] = [];
     for (const it of room.items) {
       if (it.kind !== 'screen' && it.kind !== 'flat-panel') continue;
       const box = fp.get(it.id);
       if (!box) continue;
       // Picture height from its width (16:9), hanging from the top of the frame.
-      const pic = Math.min((it.w * M * 9) / 16, box.max.y - box.min.y);
-      out.push(new THREE.Vector3(it.x * M, box.max.y - pic / 2, it.y * M));
+      const w = it.w * M;
+      const pic = Math.min((w * 9) / 16, box.max.y - box.min.y);
+      out.push({ c: new THREE.Vector3(it.x * M, box.max.y - pic / 2, it.y * M), w, h: pic, nx: Math.cos(it.facing), nz: Math.sin(it.facing), id: it.id });
     }
     for (const run of room.drapes) {
       const a = run.joints[0];
@@ -1290,9 +1664,17 @@ export class SeatView {
       if (!a || !b) continue;
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 1) continue;
+      const ux = (b[0] - a[0]) / len;
+      const uy = (b[1] - a[1]) / len;
       for (const o of run.openings) {
         const t = o.at / len;
-        out.push(new THREE.Vector3((a[0] + (b[0] - a[0]) * t) * M, ((o.bottom + o.top) / 2) * M, (a[1] + (b[1] - a[1]) * t) * M));
+        out.push({
+          c: new THREE.Vector3((a[0] + (b[0] - a[0]) * t) * M, ((o.bottom + o.top) / 2) * M, (a[1] + (b[1] - a[1]) * t) * M),
+          w: o.width * M,
+          h: (o.top - o.bottom) * M,
+          nx: -uy,
+          nz: ux,
+        });
       }
     }
     return out;

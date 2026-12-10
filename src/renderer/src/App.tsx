@@ -223,6 +223,7 @@ import { formatViewAngle, normalizeDegrees, nudgeForView, settleTwist } from './
 import { Select } from './ui/Select.js';
 import { FileRow } from './ui/FileRow.js';
 import { seatControl } from './seat-control.js';
+import { parseSavedView } from '../../format/saved-views.js';
 
 declare global {
   interface Window {
@@ -7706,6 +7707,33 @@ export function App() {
           },
         };
       }
+      case 'views.save':
+      case 'views.go':
+      case 'views.reload': {
+        // Saved 3D views (seat-view.ts, Plan3DView): save the current camera,
+        // or fly to a saved one. reload re-reads the list after the AI deleted one.
+        if (!scene) throw new Error('no plan is open');
+        if (op === 'views.reload') {
+          seatControl.views?.reload();
+          return { ok: true };
+        }
+        setPlanView('3d');
+        const started = Date.now();
+        while (!(seatControl.current?.ready() && seatControl.views) && Date.now() - started < 20000)
+          await new Promise((r) => setTimeout(r, 100));
+        const seat = seatControl.current;
+        const views = seatControl.views;
+        if (!seat || !views) throw new Error('the 3D view did not open (this computer may not have WebGL)');
+        if (op === 'views.save') {
+          const saved = await views.save(typeof args.name === 'string' && args.name.trim() ? args.name.trim() : undefined);
+          if (!saved) throw new Error('the view was not saved (a plan keeps at most 50 views)');
+          return { view: { id: saved.id, name: saved.name, fromSeat: saved.seatId ?? null } };
+        }
+        const view = parseSavedView(args.view);
+        if (!view) throw new Error('that saved view is damaged');
+        seat.goToView(view);
+        return { view: { id: view.id, name: view.name }, ...seat.report() };
+      }
       case 'seat.set': {
         // Seat view in the 3D view (seat-view.ts): sit in a chair and look
         // from it, with distances to the screens, the stage and selected items.
@@ -7731,6 +7759,9 @@ export function App() {
             ...(typeof show.selected === 'boolean' ? { selected: show.selected } : {}),
           });
         }
+        if (typeof args.ratings === 'boolean') seat.setRatings(args.ratings);
+        if (action === 'rate') seat.setRatings(true);
+        else if (action === 'worst' && !seat.sitWorst()) throw new Error('no seat could be rated: add a screen or a stage');
         if (action === 'measure') {
           const pair = idsOf(args.ids);
           const pts = Array.isArray(args.points) ? (args.points as Array<{ x: number; y: number }>) : [];

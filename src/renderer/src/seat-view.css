@@ -91,6 +91,8 @@
 .seat-bar .seat-outline:hover,
 .seat-bar .seat-toggle:hover {
   background: var(--seat-hover);
+  /* The app's button:hover sets its own ink, which the 3D view's light tokens don't match. */
+  color: var(--seat-fg);
 }
 .seat-bar .seat-toggle.is-on {
   border-color: var(--seat-on);
@@ -107,6 +109,7 @@
 }
 .seat-bar .seat-icon-btn:hover {
   background: var(--seat-hover);
+  color: var(--seat-fg);
 }
 .seat-bar button:focus-visible {
   outline: 2px solid var(--seat-on);
@@ -282,6 +285,20 @@
 .seat-banner.is-quiet {
   top: 14px;
 }
+.seat-banner.is-legend {
+  gap: 14px;
+}
+.seat-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.seat-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
 .seat-link {
   padding: 2px 4px;
   border: 0;
@@ -431,4 +448,118 @@
 .seat-bar .seat-icon-btn:focus-visible {
   background: var(--seat-hover);
   color: var(--seat-fg);
+}
+
+/* Saved views menu. */
+.seat-count {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--seat-hover);
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}
+.seat-menu.is-views {
+  width: 290px;
+}
+.seat-view-save {
+  display: flex;
+  gap: 6px;
+  padding: 2px 2px 8px;
+  border-bottom: 1px solid var(--seat-border);
+}
+.seat-menu input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--seat-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--seat-fg);
+  font: inherit;
+}
+.seat-menu input[type='text']:focus {
+  outline: 2px solid var(--seat-on);
+  outline-offset: -1px;
+}
+.seat-menu .seat-outline {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--seat-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--seat-fg);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.seat-view-list {
+  max-height: 260px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.seat-view-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 6px;
+}
+.seat-view-list li:hover,
+.seat-view-list li.is-current {
+  background: var(--seat-hover);
+}
+.seat-view-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--seat-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.seat-view-go span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seat-view-list li.is-current .seat-view-go {
+  font-weight: 600;
+}
+.seat-view-list .seat-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--seat-muted);
+  cursor: pointer;
+}
+.seat-view-list .seat-icon-btn:hover {
+  background: var(--seat-hover);
+  color: var(--seat-fg);
+}
+.seat-view-list .seat-icon-btn.is-danger:hover {
+  color: #e5484d;
+}
+.seat-menu-note {
+  margin: 6px 4px 2px;
+  color: var(--seat-muted);
+  font-size: 11px;
 }

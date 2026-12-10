@@ -659,11 +659,15 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       '(points: [{xFt, yFt}, {xFt, yFt}]); "clear" removes them. Good for answering "how far is it from here to ' +
       'there?" in a meeting. distances: true draws and returns the distances from the seat to each screen (eye to ' +
       'the middle of the picture), to the stage edge and to any selected objects; outside seat view, the clear gaps ' +
-      'between the selected objects in turn. show picks which of those. turnRightDeg/turnUpDeg turn the eye.',
+      'between the selected objects in turn. show picks which of those. turnRightDeg/turnUpDeg turn the eye. "rate" ' +
+      'colors every chair good/fair/poor by its view of the screens (distance in picture heights, angle off the screen, ' +
+      'gear in the way; with no screens, the stage) and returns the counts, the current seat\'s rating and the worst ' +
+      'seats with reasons; "worst" sits in the worst one. ratings: false turns the colors off.',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status', 'measure', 'clear'] },
+        action: { type: 'string', enum: ['sit', 'next', 'previous', 'pick', 'exit', 'status', 'measure', 'clear', 'rate', 'worst'] },
+        ratings: { type: 'boolean', description: 'Turn seat ratings on or off' },
         ids: { type: 'array', items: { type: 'number' }, description: 'measure: two object ids' },
         points: {
           type: 'array',
@@ -685,6 +689,30 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
       },
       required: ['action'],
     },
+  },
+  {
+    name: 'list_views',
+    description:
+      'Saved 3D views kept with the plan (named camera angles such as "From FOH" or "CEO table"), in order. fromSeat is ' +
+      'the chair id when the view was saved sitting in a chair.',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'save_view',
+    description:
+      'Save what the 3D view shows now as a named view (it opens 3D if needed). Sit first with seat_view to save the ' +
+      'view from a chair. Undo removes it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string', description: 'Name, e.g. "From FOH"; default "View N"' } } },
+  },
+  {
+    name: 'go_to_view',
+    description: 'Fly the 3D view to a saved view, by name or id (it opens 3D if needed). A view from a chair sits in it.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, id: { type: 'string' } } },
+  },
+  {
+    name: 'delete_view',
+    description: 'Delete a saved view, by name or id. Undo brings it back.',
+    inputSchema: { type: 'object', properties: { name: { type: 'string' }, id: { type: 'string' } } },
   },
   {
     name: 'group_objects',
