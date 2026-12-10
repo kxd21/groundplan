@@ -10216,7 +10216,7 @@ export function App() {
                       ) : (
                         <div className="layer-no-results">
                           <strong>No placed items yet</strong>
-                          <span>Use Inventory or Gear list to add the first item.</span>
+                          <span>Drag gear from the library onto the plan.</span>
                         </div>
                       )}
                       <div className="plan-items-exports">
@@ -12097,7 +12097,7 @@ export function App() {
                 <div className="section-title">
                   <span>No gear list</span>
                 </div>
-                <p className="hint">Totals and prep progress appear here once a list is loaded.</p>
+                <p className="hint">Open or import a gear list to see totals here.</p>
               </div>
             )
           ) : doc ? (
@@ -13927,8 +13927,7 @@ export function App() {
                       : 'Room size appears after the outline is finished.'}
                   </p>
                   <p className="room-inspect-gate-copy">
-                    Open room layout for full resize and reshape. Edit walls stays on the plan so Place
-                    can stay armed — same as <kbd>room.edit</kbd> / <kbd>room.walls</kbd>.
+                    Open room layout to resize or reshape. Edit walls works right on the plan.
                   </p>
                   <div className="show-setup-actions room-inspect-gate-actions">
                     <button
@@ -14318,7 +14317,7 @@ export function App() {
                   })}
                   {organizedLayers.length === 0 && (
                     <div className="layer-no-results">
-                      <strong>No matching layers</strong>
+                      <strong>No matching layers. Clear the search.</strong>
                       <span>Try walls, gear, dimensions or shapes.</span>
                     </div>
                   )}

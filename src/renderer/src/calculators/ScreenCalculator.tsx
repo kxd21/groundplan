@@ -223,8 +223,7 @@ export default function ScreenCalculator({ units, roomDepth, onSendToLens }: Pro
       </div>
 
       <p className="calc-caution">
-        4-6-8 rule: farthest seat within 4 (detailed), 6 (presentation) or 8 (video) image heights. DISCAS is AVIXA's ANSI/INFOCOMM
-        V202.01 standard; use its calculator for a formal design. Seated eye height is taken as 4 ft, standing 5 ft 6 in.
+        4-6-8 rule: farthest seat within 4, 6 or 8 image heights (detailed, slides, video). For a formal design use AVIXA DISCAS. Eye height: 4 ft seated, 5 ft 6 in standing.
       </p>
     </div>
   );

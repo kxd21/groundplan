@@ -168,10 +168,10 @@ export default function CreateDialog({
       : 'Brief, layout, and what the plan still needs';
   const guidance =
     !hasRoom || drawingRoomOutline
-      ? 'Fill in as much of the brief as you know, then import a site plan or draw the room.'
+      ? 'Fill in the brief, then add the room.'
       : layoutDone
-        ? 'Check the plan against the brief, adjust it, then issue the sheet.'
-        : 'Apply a room-fitted layout or launch a custom generator.';
+        ? 'Check it against the brief, then print.'
+        : 'Pick a layout for the room.';
 
   const sheet = (
     <div

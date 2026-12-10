@@ -396,8 +396,7 @@ export default function LensCalculator({ units, seed, onPlace, placeHint }: Prop
       )}
 
       <p className="calc-caution">
-        Throw ratios are for this projector's chip ({projector.source}). Lens shift varies by lens and shrinks when both axes are used; check the
-        manufacturer's calculator before you hang it. Brightness: aim for 15–25 fL in a dark room and 50+ with house lights up.
+        Throw ratios are for this projector's chip ({projector.source}). Check lens shift with the maker's calculator. Brightness: 15–25 fL dark, 50+ with house lights up.
       </p>
     </div>
   );

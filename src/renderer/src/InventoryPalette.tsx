@@ -549,7 +549,7 @@ export function InventoryPalette({
           </li>
         )}
         {(inventory?.total ?? 0) > 0 && items.length === 0 && (
-          <li className="empty">Nothing in the inventory matches that.</li>
+          <li className="empty">Nothing matches. Try another word.</li>
         )}
       </ul>
 

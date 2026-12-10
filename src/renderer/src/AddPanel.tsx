@@ -484,9 +484,9 @@ export function AddPanel({
           </li>
         )}
 
-        {items.length === 0 && <li className="empty">Nothing to add yet.</li>}
+        {items.length === 0 && <li className="empty">Nothing to add yet. Import a gear list or add an item in Inventory.</li>}
         {items.length > 0 && filtered.length === 0 && (
-          <li className="empty">Nothing matches that search or category.</li>
+          <li className="empty">Nothing matches. Try another word or category.</li>
         )}
       </ul>
 

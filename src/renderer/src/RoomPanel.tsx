@@ -1941,8 +1941,7 @@ export default function RoomPanel({
             <div className="seating-empty-callout" role="status">
               <strong>No seating furniture yet</strong>
               <p>
-                Merge the starter hospitality set for banquet chairs, chiavari, rounds, and classroom
-                tables.
+                Add the starter set for banquet chairs, rounds and classroom tables.
               </p>
               <button
                 type="button"

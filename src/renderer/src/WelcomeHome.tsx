@@ -161,7 +161,7 @@ export default function WelcomeHome({
         <button onClick={onOpenFolder}><IconFolder size={15} /> Browse a folder</button>
         {onImportPdf ? <button onClick={onImportPdf}><IconLayers size={15} /> Build from a PDF</button> : null}
         {onOpenCommandPalette ? (
-          <button onClick={onOpenCommandPalette}><IconSearch size={15} /> Commands ({commandPaletteShortcut})</button>
+          <button onClick={onOpenCommandPalette} data-tooltip={`Commands (${commandPaletteShortcut})`} aria-keyshortcuts={commandPaletteShortcut}><IconSearch size={15} /> Commands</button>
         ) : null}
         <div className="welcome-nav-rule" />
         <button className="is-current"><Mark size={15} /> Home</button>
