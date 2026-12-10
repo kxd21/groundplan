@@ -97,6 +97,8 @@ export interface SettingsAppPreferences {
   toolDockOpen: boolean;
   toolDockCompact: boolean;
   toolDockSide: 'left' | 'right' | 'floating';
+  /** Interface size: 'auto' fits the display; a number is a fixed percentage. */
+  uiScale: 'auto' | 90 | 100 | 110 | 125 | 140;
 }
 
 const SCALES = [
@@ -151,10 +153,13 @@ const APP_DEFAULTS: SettingsAppPreferences = {
   toolDockOpen: true,
   toolDockCompact: false,
   toolDockSide: 'left',
+  uiScale: 'auto',
 };
 
 interface Props {
   appPreferences: SettingsAppPreferences;
+  /** The zoom in use now, and what Auto picks on this display. */
+  uiZoom?: { zoom: number; auto: number };
   onAppPreferences: (patch: Partial<SettingsAppPreferences>) => void;
   onClose: () => void;
   onError: (message: string) => void;
@@ -353,7 +358,7 @@ const themeIcon = (value: string) =>
     </svg>
   );
 
-export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onError }: Props) {
+export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClose, onError }: Props) {
   const [section, setSection] = useState<SettingsPageId>('canvas');
   const [query, setQuery] = useState('');
   const [activeResult, setActiveResult] = useState(0);
@@ -822,6 +827,7 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
           <>
             <div className="settings-health-strip" aria-label="Current application settings summary">
               <span><small>Theme</small><strong>{appPreferences.appearance === 'system' ? 'System' : appPreferences.appearance === 'dark' ? 'Dark' : 'Light'}</strong></span>
+              <span><small>Size</small><strong>{appPreferences.uiScale === 'auto' || appPreferences.uiScale == null ? `Auto (${Math.round((uiZoom?.auto ?? 1) * 100)}%)` : `${appPreferences.uiScale}%`}</strong></span>
               <span><small>Density</small><strong>{appPreferences.density === 'compact' ? 'Compact' : 'Comfortable'}</strong></span>
             </div>
             <section className="settings-card" aria-labelledby="settings-section-appearance">
@@ -833,6 +839,28 @@ export function SettingsDialog({ appPreferences, onAppPreferences, onClose, onEr
                     <option value="system" data-description="Switches with your computer’s appearance">Follow system</option>
                     <option value="light" data-description="Light panels and menus">Light</option>
                     <option value="dark" data-description="Black panels and menus">Dark</option>
+                  </Select>
+                </div>
+                <div className="setting" data-setting-id="ui-scale">
+                  <FieldLabel id="ui-scale" htmlFor="s-ui-scale" />
+                  <Select
+                    id="s-ui-scale"
+                    value={String(appPreferences.uiScale ?? 'auto')}
+                    onChange={(event) =>
+                      patchApp({
+                        uiScale:
+                          event.target.value === 'auto'
+                            ? 'auto'
+                            : (Number(event.target.value) as SettingsAppPreferences['uiScale']),
+                      })
+                    }
+                  >
+                    <option value="auto" data-description={`Fits this display: ${Math.round((uiZoom?.auto ?? 1) * 100)}%. Bigger screens get bigger text and buttons.`}>Auto</option>
+                    <option value="90" data-description="More of the plan on a small screen">90%</option>
+                    <option value="100" data-description="The size VenueDraft was drawn at">100%</option>
+                    <option value="110" data-description="A little larger">110%</option>
+                    <option value="125" data-description="Easier to read across a desk">125%</option>
+                    <option value="140" data-description="Large monitors and TVs">140%</option>
                   </Select>
                 </div>
                 <div className="setting" data-setting-id="density">

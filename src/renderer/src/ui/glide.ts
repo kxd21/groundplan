@@ -27,6 +27,11 @@ export const GLIDE_GROUPS = [
 let installed = false;
 
 function place(host: HTMLElement, target: HTMLElement) {
+  // The highlight is the host's ::before, placed from the host's own corner.
+  // Some groups are pinned `position: static` by older rules (the docked
+  // inspector tabs are), and then ::before would measure from some ancestor
+  // instead, landing off the tabs. Relative with no offsets moves nothing.
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
   const hostRect = host.getBoundingClientRect();
   const rect = target.getBoundingClientRect();
   const fresh = !host.hasAttribute('data-glide');

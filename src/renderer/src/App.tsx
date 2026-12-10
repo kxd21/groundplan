@@ -1474,6 +1474,21 @@ export function App() {
     localStorage.setItem('groundplan:density', density);
   }, [density]);
 
+  // Interface size: page zoom chosen from the display (Auto) or a fixed size.
+  const [uiScale, setUiScale] = useState<SettingsAppPreferences['uiScale']>(() => {
+    const stored = localStorage.getItem('groundplan:ui-scale');
+    const n = Number(stored);
+    return stored && stored !== 'auto' && [90, 100, 110, 125, 140].includes(n) ? (n as SettingsAppPreferences['uiScale']) : 'auto';
+  });
+  const [uiZoom, setUiZoom] = useState<{ zoom: number; auto: number }>({ zoom: 1, auto: 1 });
+  useEffect(() => {
+    localStorage.setItem('groundplan:ui-scale', String(uiScale));
+    api
+      .setUiScale?.(uiScale)
+      .then((reply) => reply && setUiZoom({ zoom: reply.zoom, auto: reply.auto }))
+      .catch(() => undefined);
+  }, [uiScale]);
+
   useEffect(() => {
     localStorage.setItem('groundplan:tooltips', String(showTooltips));
     if (!showTooltips) clearHoverTip();
@@ -7727,7 +7742,21 @@ export function App() {
         if (typeof args.rotationDeg === 'number' && Number.isFinite(args.rotationDeg)) {
           announceTurn(turnView(args.rotationDeg));
         }
-        return { rotationDeg: viewRotationRef.current };
+        if (args.interfaceSize != null) {
+          const want = args.interfaceSize === 'auto' ? 'auto' : Number(args.interfaceSize);
+          if (want !== 'auto' && ![90, 100, 110, 125, 140].includes(want)) {
+            throw new Error('interfaceSize must be "auto", 90, 100, 110, 125 or 140');
+          }
+          const mode = want as SettingsAppPreferences['uiScale'];
+          setUiScale(mode);
+          const reply = await api.setUiScale?.(mode);
+          return {
+            rotationDeg: viewRotationRef.current,
+            interfaceSize: mode,
+            interfaceZoomPercent: reply ? Math.round(reply.zoom * 100) : undefined,
+          };
+        }
+        return { rotationDeg: viewRotationRef.current, interfaceSize: uiScale };
       }
       case 'drawing.svg': {
         if (!scene) throw new Error('no plan is open');
@@ -8244,8 +8273,11 @@ export function App() {
             toolDockOpen,
             toolDockCompact,
             toolDockSide,
+            uiScale,
           }}
+          uiZoom={uiZoom}
           onAppPreferences={(change) => {
+            if (change.uiScale != null) setUiScale(change.uiScale);
             if (change.appearance) setAppearance(change.appearance);
             if (change.density) setDensity(change.density);
             if (change.showTooltips != null) setShowTooltips(change.showTooltips);

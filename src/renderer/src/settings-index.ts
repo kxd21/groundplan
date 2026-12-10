@@ -121,6 +121,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 
   // App → Appearance
   { id: 'theme', page: 'appearance', label: 'Interface theme', hint: 'Follow your computer, or always light or dark.', terms: 'theme dark light mode appearance' },
+  { id: 'ui-scale', page: 'appearance', label: 'Interface size', hint: 'How big text and buttons are. Auto fits this display.', terms: 'zoom scale text size font size bigger smaller larger display ui size magnify' },
   { id: 'density', page: 'appearance', label: 'Panel density', hint: 'Comfortable has roomier rows that are easier to hit. Compact fits more on screen.', terms: 'compact comfortable spacing size' },
   { id: 'tooltips', page: 'appearance', label: 'Show tool names on hover', hint: 'Display toolbar and control explanations.', terms: 'tooltips hover help tips' },
 
