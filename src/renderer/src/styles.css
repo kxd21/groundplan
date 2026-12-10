@@ -21951,3 +21951,23 @@ svg.add-item-preview {
   border-top: 1px solid var(--line, #e2e2e2);
 }
 .settings-embedded .control-surface-block > strong { font-size: 13.5px; }
+
+/* Save as layout: inline name field (Electron has no window.prompt). */
+.show-setup-kit-name {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.show-setup-kit-name input {
+  width: 100%;
+}
+
+.show-setup-kit-name-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
