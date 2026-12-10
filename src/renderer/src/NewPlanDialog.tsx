@@ -983,7 +983,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                     <section className="new-plan-builder-section">
                       <div className="new-plan-section-title">
                         <span>2</span>
-                        <div><strong>Set the geometry</strong><small>Feet, inches or metric.</small></div>
+                        <div><strong>Room size</strong><small>Feet, inches or meters.</small></div>
                       </div>
 
                       {shape === 'circle' ? (
@@ -1245,14 +1245,14 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                   <dl className="new-plan-room-stats">
                     <div><dt>Floor area</dt><dd>{formatArea(roomArea(previewRoom), units)}</dd></div>
                     <div><dt>Perimeter</dt><dd>{formatLength(roomPerimeter(previewRoom), units)}</dd></div>
-                    <div><dt>Wall runs</dt><dd>{previewRoom.walls.length}</dd></div>
-                    <div><dt>Curved</dt><dd>{previewRoom.walls.filter((wall) => wall.bulge).length}</dd></div>
+                    <div><dt>Walls</dt><dd>{previewRoom.walls.length}</dd></div>
+                    <div><dt>Curved walls</dt><dd>{previewRoom.walls.filter((wall) => wall.bulge).length}</dd></div>
                   </dl>
                 )}
 
                 {!customRoom && preview && !preview.ok && (
                   <div className="new-plan-geometry-error" role="alert">
-                    <strong>Adjust the geometry</strong>
+                    <strong>Check the room size</strong>
                     <span>{preview.reason}</span>
                   </div>
                 )}
@@ -1321,7 +1321,7 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
               {step === 'start'
                 ? 'Nothing is created until the last step.'
                 : step === 'room'
-                  ? 'Room geometry stays fully editable after creation.'
+                  ? 'You can change all of this later.'
                   : 'Creates an autosaved plan in Documents/VenueDraft.'}
             </span>
           </div>

@@ -251,6 +251,14 @@ interface LayerListItem {
 }
 
 /** Small type glyph for a row in the Layers tree, from its readable kind. */
+/**
+ * A plan's name as people read it: no file extension and no "VD." prefix.
+ * The prefix stays in the file name on disk; it is noise in the title bar.
+ */
+function planTitle(name: string): string {
+  return name.replace(/\.(vd|rv4|rs4|se4|ds4|rsd)$/i, '').replace(/^(VD\.)+/i, '').trim() || name;
+}
+
 function layerItemIcon(kind: string) {
   const k = kind.toLowerCase();
   if (k.includes('text') || k.includes('label')) return <IconText size={12} />;
@@ -293,8 +301,8 @@ const LAYER_GROUPS: Array<{
   label: string;
   description: string;
 }> = [
-  { id: 'structure', label: 'Plan structure', description: 'Room boundaries and zones' },
-  { id: 'content', label: 'Placed content', description: 'Gear and free geometry' },
+  { id: 'structure', label: 'Room', description: 'Walls and zones' },
+  { id: 'content', label: 'Gear', description: 'Gear and shapes' },
   { id: 'markup', label: 'Markup', description: 'Measurements and text, each on its own layer' },
 ];
 
@@ -1567,7 +1575,7 @@ export function App() {
       view === 'gear' && gear
         ? { path: gear.path, name: gear.lists[gearIndex]?.title ?? 'Gear list', dirty: gear.dirty }
         : view === 'plan' && doc
-        ? { path: doc.path, name: doc.name, dirty: doc.dirty || textEditDirty }
+        ? { path: doc.path, name: planTitle(doc.name), dirty: doc.dirty || textEditDirty }
           : view === 'inventory'
             ? { name: 'Gear inventory', dirty: false }
             : { name: 'VenueDraft', dirty: false };
@@ -2592,7 +2600,7 @@ export function App() {
           const pick = suggestKit(layoutKits, showBriefRef.current, { widthFt, depthFt });
           const kitId = pick && !pick.oversize && pick.score >= 0.6 ? pick.kitId : undefined;
           if (kitId) {
-            showStatus('Room ready: applying matching kit…', 4200);
+            showStatus('Room ready. Adding the best-fit layout…', 4200);
             setKitsBusy(true);
             void api
               .applyLayoutRecipe(kitId, {
@@ -2608,7 +2616,7 @@ export function App() {
                     seating: true,
                     insert: true,
                   }));
-                  showStatus(reply.text ?? 'Show kit applied', 5000);
+                  showStatus(reply.text ?? 'Layout added', 5000);
                   setFitToken((t) => t + 1);
                 } else if (reply.reason) {
                   notify(reply.reason);
@@ -2617,7 +2625,7 @@ export function App() {
               .catch((err) => notify(err instanceof Error ? err.message : String(err)))
               .finally(() => setKitsBusy(false));
           } else {
-            showStatus('Room ready: apply a kit or build the layout', 5200);
+            showStatus('Room ready. Pick a layout or build your own.', 5200);
           }
         }
       }
@@ -5223,7 +5231,7 @@ export function App() {
         if (isolationFocusIds != null) {
           e.preventDefault();
           setIsolationFocusIds(null);
-          showStatus('Exited solo');
+          showStatus('Showing everything');
           return;
         }
         // (3) Clear selection — only when already on Select with nothing else open.
@@ -6159,7 +6167,7 @@ export function App() {
     ) => {
       if (applyingKitRef.current) return false;
       if (!options?.assumeOpen && !doc?.editable) {
-        notify('Open an editable plan to apply a kit');
+        notify('Open an editable plan to add a layout');
         return false;
       }
       applyingKitRef.current = true;
@@ -6171,10 +6179,10 @@ export function App() {
       let replaceExistingGear = false;
       if (chairs > 0 && includeSeating && !options?.quiet) {
         const ok = await api.confirm({
-          title: 'Apply show kit?',
+          title: 'Replace the layout?',
           message: `This plan already has ${chairs.toLocaleString()} chairs.`,
           detail:
-            'Existing seating will be cleared and replaced with the kit layout, fitted to this room.',
+            'Seating on the plan is cleared and replaced with this layout, fitted to the room.',
           confirmLabel: 'Replace seating',
           danger: true,
         });
@@ -6214,11 +6222,11 @@ export function App() {
             seating: includeSeating ? true : current.seating,
             insert: includeGear || includeSeating ? true : current.insert,
           }));
-          showStatus(reply.text ?? 'Show kit applied', 5000);
+          showStatus(reply.text ?? 'Layout added', 5000);
           setFitToken((t) => t + 1);
           return true;
         }
-        notify(reply.reason ?? 'Could not apply show kit');
+        notify(reply.reason ?? 'Could not add the layout');
         return false;
       } catch (err) {
         notify(err instanceof Error ? err.message : String(err));
@@ -6982,7 +6990,7 @@ export function App() {
       if (isolationFocusIds != null) {
         entries.push(
           { id: 'sep-solo', separator: true },
-          { id: 'exit-solo', label: focusLayerId ? 'Leave layer focus' : 'Exit solo', onSelect: () => runCommand(focusLayerId ? 'view.focus-layer-exit' : 'isolation.exit') },
+          { id: 'exit-solo', label: focusLayerId ? 'Leave layer focus' : 'Show everything', onSelect: () => runCommand(focusLayerId ? 'view.focus-layer-exit' : 'isolation.exit') },
         );
       }
       const hidden = LAYERS.filter((layer) => !visible.has(layer.id)).length;
@@ -7150,13 +7158,13 @@ export function App() {
     }
     entries.push(
       isolationFocusIds != null
-        ? { id: 'exit-solo', label: focusLayerId ? 'Leave layer focus' : 'Exit solo', onSelect: () => runCommand(focusLayerId ? 'view.focus-layer-exit' : 'isolation.exit') }
+        ? { id: 'exit-solo', label: focusLayerId ? 'Leave layer focus' : 'Show everything', onSelect: () => runCommand(focusLayerId ? 'view.focus-layer-exit' : 'isolation.exit') }
         : {
             id: 'solo',
-            label: 'Solo selection',
+            label: 'Show only this',
             onSelect: () => {
               setIsolationFocusIds([...selectedIds]);
-              showStatus('Solo selection · Esc or Exit solo to leave', 3500);
+              showStatus('Showing only this. Press Esc to show everything.', 3500);
             },
           },
       {
@@ -7506,7 +7514,7 @@ export function App() {
         case 'isolation.exit':
           if (isolationFocusIds != null) {
             setIsolationFocusIds(null);
-            showStatus('Exited solo');
+            showStatus('Showing everything');
           }
           return;
         case 'seating.variant-save':
@@ -8266,12 +8274,12 @@ export function App() {
               // checklist on top of a finished banquet was the app answering
               // completed work with a list of that work — so the drawing is
               // what you land on, and the status line says what happened.
-              showStatus('Room ready: applying matching kit…', 4200);
+              showStatus('Room ready. Adding the best-fit layout…', 4200);
               void applyShowKit(options.applyKitId, { quiet: true, assumeOpen: true });
             } else {
               // No kit: the room is empty and Setup is a real next step.
               openCreateDialog();
-              showStatus('Room ready: apply a kit or build the layout', 5200);
+              showStatus('Room ready. Pick a layout or build your own.', 5200);
             }
             setFitToken((t) => t + 1);
             refreshRecent();
@@ -8406,7 +8414,7 @@ export function App() {
               <span className="seating-window-title">
                 <small>Choose how to seat the room</small>
                 <strong id="seating-window-title">Seating planner</strong>
-                <span title={doc.name}>{doc.name.replace(/\.[^.]+$/, '')}</span>
+                <span title={doc.name}>{planTitle(doc.name)}</span>
               </span>
               <span className={`inspector-access${doc.editable ? '' : ' is-readonly'}`}>
                 {doc.editable ? 'Editable' : 'Read only'}
@@ -8469,7 +8477,7 @@ export function App() {
                 onSoloSeatingBank={(ids) => {
                   setSelectedIds(ids);
                   setIsolationFocusIds(ids);
-                  showStatus('Solo seating section · Exit solo in Properties', 3500);
+                  showStatus('Showing only this section. Press Esc to show everything.', 3500);
                 }}
                 onSaveSeatingVariant={() => void saveSeatingLayoutVariant()}
                 layoutVariants={seatingLayoutVariants}
@@ -8483,8 +8491,8 @@ export function App() {
                   setPaletteQuery(prefer === 'tables' ? 'table' : 'chair');
                   showStatus(
                     prefer === 'tables'
-                      ? 'Choose one table in Assets — Seating is for full layouts'
-                      : 'Choose one chair in Assets — Seating is for full layouts',
+                      ? 'Choose one table in Add gear. Seating is for full layouts.'
+                      : 'Choose one chair in Add gear. Seating is for full layouts.',
                     4000,
                   );
                 }}
@@ -8683,7 +8691,7 @@ export function App() {
                 <IconSidebarLeft size={16} />
               </button>
               <div className="doc-title">
-                <strong>{doc.name.replace(/\.(vd|rv4|rs4|se4)$/i, '')}</strong>
+                <strong>{planTitle(doc.name)}</strong>
                 {!doc.editable ? (
                   <span className="doc-state is-readonly" title="This file does not reproduce byte for byte, so it cannot be saved">
                     <IconLock size={10} />
@@ -8736,23 +8744,22 @@ export function App() {
             </button>
             <button
               role="tab"
-              data-tooltip="Gear workspace"
+              data-tooltip="The gear list for this show"
               aria-selected={view === 'gear'}
               className={view === 'gear' ? 'active' : ''}
               onClick={() => showWorkspace('gear')}
             >
-              Gear
+              Gear list
               {gear && <span className="num">{gear.totals[gearIndex]?.pieces ?? 0}</span>}
             </button>
             <button
               role="tab"
-              data-tooltip="Inventory workspace"
+              data-tooltip="All the gear you own"
               aria-selected={view === 'inventory'}
               className={view === 'inventory' ? 'active' : ''}
               onClick={() => showWorkspace('inventory')}
             >
               Inventory
-              {inventory && inventory.total > 0 && <span className="num">{inventory.total}</span>}
             </button>
           </div>
 
@@ -9548,7 +9555,7 @@ export function App() {
                     disabled={busy}
                   >
                     {tab.dirty ? <span className="plan-tab-dirty" title="Unsaved changes" /> : <IconFile size={13} />}
-                    <span>{tab.name.replace(/\.[^.]+$/, '')}</span>
+                    <span title={tab.name}>{planTitle(tab.name)}</span>
                     {!tab.editable && <IconLock size={11} />}
                   </button>
                   {!active && (
@@ -9706,7 +9713,7 @@ export function App() {
               {
                 id: 'assets',
                 group: 'Library',
-                label: 'Assets',
+                label: 'Add gear',
                 icon: <IconPlus size={17} />,
                 active: workspace.mode === 'place',
                 disabled: !doc.editable,
@@ -12095,21 +12102,21 @@ export function App() {
               const suggested =
                 planIdentityFields.event.trim() ||
                 planIdentityFields.venue.trim() ||
-                'My show kit';
-              const name = window.prompt('Name this kit', suggested);
+                'My layout';
+              const name = window.prompt('Name this layout', suggested);
               if (name == null) return;
               const trimmed = name.trim();
               if (!trimmed) {
-                notify('Enter a kit name');
+                notify('Enter a layout name');
                 return;
               }
               const reply = await api.saveOpenPlanAsKit(trimmed);
               if (!reply.ok) {
-                notify(reply.reason ?? 'Could not save kit');
+                notify(reply.reason ?? 'Could not save the layout');
                 return;
               }
               refreshLayoutKits();
-              showStatus(`Saved kit “${trimmed}”`, 4000);
+              showStatus(`Saved layout “${trimmed}”`, 4000);
             })();
           }}
           onClearSeating={() => {
@@ -12681,10 +12688,10 @@ export function App() {
                         disabled={!selectedIds.length}
                         onClick={() => {
                           setIsolationFocusIds([...selectedIds]);
-                          showStatus('Solo selection · Esc or Exit solo to leave', 3500);
+                          showStatus('Showing only this. Press Esc to show everything.', 3500);
                         }}
                       >
-                        Solo selection
+                        Show only this
                       </button>
                       <button
                         type="button"
@@ -12692,10 +12699,10 @@ export function App() {
                         disabled={isolationFocusIds == null}
                         onClick={() => {
                           setIsolationFocusIds(null);
-                          showStatus('Exited solo');
+                          showStatus('Showing everything');
                         }}
                       >
-                        Exit solo
+                        Show everything
                       </button>
                     </div>
                     {isolationFocusIds != null && (

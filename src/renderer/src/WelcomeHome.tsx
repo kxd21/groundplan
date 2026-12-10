@@ -262,7 +262,7 @@ export default function WelcomeHome({
                   title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
                 >
                   <span className={`welcome-plan-preview preview-${index % 4}`} aria-hidden="true"><i /><i /><i /><i /><b /></span>
-                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{fileKind(entry.extension).label}{entry.size ? ` · ${formatFileSize(entry.size)}` : ''} · {entry.folder}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
+                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '').replace(/^(VD\.)+/i, '')}</strong><small>{fileKind(entry.extension).label}{entry.size ? ` · ${formatFileSize(entry.size)}` : ''} · {entry.folder}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
                 </button>
                 <FileMoreButton
                   name={entry.name.replace(/\.[^.]+$/, '')}

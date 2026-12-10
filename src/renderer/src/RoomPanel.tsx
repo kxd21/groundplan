@@ -2221,7 +2221,7 @@ export default function RoomPanel({
           </div>
           {(model?.seatingBanks?.length ?? 0) > 0 && (
             <>
-              <p className="hint">Solo dims everything outside a bank so you can edit one section.</p>
+              <p className="hint">Show only this dims the rest so you can edit one section.</p>
               <ul className="stack-pick-list" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
                 {model!.seatingBanks.map((bank) => (
                   <li key={bank.id} style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 6 }}>
@@ -2235,7 +2235,7 @@ export default function RoomPanel({
                         onSoloSeatingBank?.(bank.ids);
                       }}
                     >
-                      Solo
+                      Show only this
                     </button>
                   </li>
                 ))}

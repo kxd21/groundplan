@@ -164,10 +164,10 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'mode.place',
-    title: 'Assets',
-    subtitle: 'Stamp inventory and gear',
+    title: 'Add gear',
+    subtitle: 'Place gear from your inventory',
     section: 'Workspace',
-    keywords: ['equipment', 'insert', 'stamp'],
+    keywords: ['assets', 'equipment', 'insert', 'stamp', 'library'],
     when: (c) => c.workspace === 'plan' && c.hasDoc,
   },
   {
@@ -379,7 +379,7 @@ export const COMMAND_CATALOG: CommandDef[] = [
   },
   {
     id: 'isolation.exit',
-    title: 'Exit solo / isolation',
+    title: 'Show everything',
     section: 'View',
     keywords: ['solo', 'dim', 'focus'],
     when: (c) => c.hasDoc && c.workspace === 'plan',

@@ -566,7 +566,7 @@ export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClo
               <span><small>Units</small><strong>{drawing.units === 'metric' ? 'Metric' : 'Imperial'}</strong></span>
               <span><small>Grid snap</small><strong>{snapLabel}</strong></span>
               <span><small>Scroll</small><strong>{drawing.wheelPrimary === 'zoom' ? 'Zoom' : 'Pan'}</strong></span>
-              <span><small>Bulk safety</small><strong>{drawing.bulkDeleteWarning ? `${drawing.bulkDeleteWarning}+ items` : 'Off'}</strong></span>
+              <span><small>Delete warning</small><strong>{drawing.bulkDeleteWarning ? `${drawing.bulkDeleteWarning}+ items` : 'Off'}</strong></span>
             </div>
             <section className="settings-card" aria-labelledby="settings-section-canvas">
               <CardTitle page="canvas" />
@@ -772,7 +772,7 @@ export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClo
                   min={0}
                   max={100}
                   step={1}
-                  suffix=" objs"
+                  suffix=" items"
                   compact
                   value={drawing.bulkDeleteWarning}
                   onChange={(next) => applyLocal({ drawing: { ...drawing, bulkDeleteWarning: next } })}
@@ -882,7 +882,7 @@ export function SettingsDialog({ appPreferences, uiZoom, onAppPreferences, onClo
           <section className="settings-card" aria-labelledby="settings-section-panels">
             <CardTitle page="panels" />
             <div className="settings-check-grid three">
-              <Check id="panel-assets" label="Assets" checked={appPreferences.railOpen} onChange={(on) => patchApp({ railOpen: on })} />
+              <Check id="panel-assets" label="Add gear" checked={appPreferences.railOpen} onChange={(on) => patchApp({ railOpen: on })} />
               <Check id="panel-properties" label="Properties" checked={appPreferences.inspectorOpen} onChange={(on) => patchApp({ inspectorOpen: on })} />
               <Check id="panel-draw" label="Draw" checked={appPreferences.toolDockOpen} onChange={(on) => patchApp({ toolDockOpen: on })} />
             </div>

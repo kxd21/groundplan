@@ -286,7 +286,7 @@ const hoverProbe = await ev(`(async () => {
 
   const labeled = [...document.querySelectorAll('button')].find((b) => {
     const t = (b.textContent || '').replace(/\\s+/g, ' ').trim();
-    return /^(New|Open|Files|Assets)\\b/i.test(t);
+    return /^(New|Open|Files|Assets|Add gear)\\b/i.test(t);
   });
   const icon = [...document.querySelectorAll('button')].find((b) => {
     const r = b.getBoundingClientRect();
@@ -359,7 +359,7 @@ await measure('arm-Line', 1000, async () => {
   await sleep(150);
 });
 await measure('toggle-Assets', 1000, async () => {
-  await click({ match: '/^\\s*Assets\\s*$/' }, 'surface:Assets');
+  await click({ match: '/^\\s*(Assets|Add gear)\\s*$/' }, 'surface:Assets');
   await sleep(150);
 });
 {

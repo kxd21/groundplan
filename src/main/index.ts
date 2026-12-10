@@ -5315,7 +5315,7 @@ function buildMenu(): void {
           label: 'Panels & Tools',
           submenu: [
             { label: 'Files', click: () => focusedPlanWindow()?.webContents.send('menu:mode-browse') },
-            { label: 'Assets', click: () => focusedPlanWindow()?.webContents.send('menu:mode-place') },
+            { label: 'Add Gear', click: () => focusedPlanWindow()?.webContents.send('menu:mode-place') },
             { label: 'Properties', click: () => focusedPlanWindow()?.webContents.send('menu:mode-inspect') },
             { label: 'Show Setup', click: () => focusedPlanWindow()?.webContents.send('menu:mode-setup') },
             { label: 'All Tools', click: () => focusedPlanWindow()?.webContents.send('menu:mode-draw') },
@@ -6266,7 +6266,7 @@ if (!MCP_MODE) app.whenReady().then(async () => {
       (result.toppedUp ?? 0) > 0
         ? `Merged ${result.toppedUp} starter equipment shapes into the library.`
         : result.seeded
-          ? `Loaded ${result.items} starter equipment items.`
+          ? `Loaded ${result.items} starter gear items.`
           : 'Starter equipment was already present.';
     return inventoryMutateOk({
       seeded: result.seeded,
@@ -8294,7 +8294,7 @@ function seedSeatingTemplate(
 
   handle('plan:load-layout-kit', (_event, kitId: string) => {
     const recipe = loadLayoutKit(app.getPath('userData'), kitId);
-    if (!recipe) return { ok: false, reason: 'kit not found' };
+    if (!recipe) return { ok: false, reason: 'Layout not found' };
     return { ok: true, recipe };
   });
 
@@ -8317,10 +8317,10 @@ function seedSeatingTemplate(
       let recipe = recipeOrKitId;
       if (typeof options?.kitId === 'string') {
         recipe = loadLayoutKit(app.getPath('userData'), options.kitId);
-        if (!recipe) return { ok: false, reason: 'kit not found' };
+        if (!recipe) return { ok: false, reason: 'Layout not found' };
       } else if (typeof recipeOrKitId === 'string') {
         recipe = loadLayoutKit(app.getPath('userData'), recipeOrKitId);
-        if (!recipe) return { ok: false, reason: 'kit not found' };
+        if (!recipe) return { ok: false, reason: 'Layout not found' };
       }
       if (!isLayoutRecipe(recipe)) return { ok: false, reason: 'not a valid layout recipe' };
       const layout = recipe;
@@ -10554,7 +10554,7 @@ function seedSeatingTemplate(
   });
   if (starter.seeded) {
     inventoryMessages.push(
-      `Loaded ${starter.items} starter equipment items with shapes ready to place.`,
+      `Loaded ${starter.items} starter gear items, ready to place.`,
     );
   } else if (starter.toppedUp && starter.toppedUp > 0) {
     inventoryMessages.push(
