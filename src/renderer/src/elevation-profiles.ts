@@ -16,6 +16,7 @@
 
 import { UNITS_PER_INCH } from '../../format/units.js';
 import { classify, type Category } from '../../inventory/classify.js';
+import { LINE_ARRAY, mountingOf } from '../../inventory/mounting.js';
 
 const IN = UNITS_PER_INCH;
 const FT = 12 * IN;
@@ -341,7 +342,7 @@ export function materialLiftTop(name: string, trim: number): number {
 }
 
 /** Line-array PA (L-Acoustics Kiva, K2, Kara, VTX…): a curved hang of flat boxes. */
-export const LINE_ARRAY = /\bkiva\b|\bkara\b|\bk[123]\b|\bvtx\b|\bleopard\b|\bhdl\b|line\s*array/i;
+export { LINE_ARRAY } from '../../inventory/mounting.js';
 
 /**
  * A line-array hang, in plan units, from its plan footprint (one box) and the
@@ -354,7 +355,8 @@ export function lineArrayHang(span: number, across: number, name: string, trim: 
   const boxes = m ? Math.min(Math.max(Number(m[1]), 1), 24) : 6;
   const boxD = Math.min(span, across);
   const boxH = Math.max(Math.max(span, across) * 0.42, 8 * IN);
-  const stacked = /\bstack(ed)?\b|\bground\b|\bon\s*sub/i.test(name);
+  // Same rule the inventory uses to file it under Ground supported or Flown.
+  const stacked = mountingOf({ name, category: 'speaker' }) === 'ground';
   const top = stacked ? 30 * IN + boxes * boxH : Math.max(trim, boxes * boxH + 8 * FT);
   const splay = Array.from({ length: boxes }, (_, i) => Math.min(1 + i * 1.2, 10));
   return { boxes, boxH, boxD, top, splay, stacked };

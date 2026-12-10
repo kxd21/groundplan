@@ -234,6 +234,60 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'list_inventory',
+    description:
+      "The company's equipment inventory, grouped the way the app shows it: crew order (Venue, Staging, Drape, Tables, " +
+      'Seating & furniture, Audio, Video, Lighting, Rigging & truss, Power & cable, Catering, Decor & games, Other). ' +
+      'by "department" (default) lists departments with counts under each group; by "category" lists drawing categories. ' +
+      'Give group, department or mounting to list the items (name, size, owned, mounting). A ground-stacked and a flown ' +
+      'version of the same speaker are separate items ("L-Acoustics Kiva II" flies, "L-Acoustics Kiva II Ground Stack" stands).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        by: { type: 'string', enum: ['department', 'category'], description: 'How to group. Default department.' },
+        group: str('Only this group, e.g. "Audio"'),
+        department: str('List the items in this department, e.g. "Speakers"'),
+        mounting: {
+          type: 'string',
+          enum: ['ground', 'flown'],
+          description:
+            'Only gear that stands on the floor (stacks, stands, tripods, fast-folds, trees, Genie lifts, towers) or only gear that is flown (hung from truss, bumpers, motors, clamps)',
+        },
+        limit: num('Most items to list when a group or department is given. Default 100'),
+      },
+    },
+  },
+  {
+    name: 'get_inventory_item',
+    description:
+      "One inventory item's details page: name, group, department, category, mounting (ground or flown), footprint in feet, owned, notes, jobs used on, " +
+      'whether it has a drawn plan symbol, and which views (plan, front, side) exist for it. Find names with search_library or list_inventory.',
+    inputSchema: {
+      type: 'object',
+      properties: { name: str('Exact item name (or its id)') },
+      required: ['name'],
+    },
+  },
+  {
+    name: 'update_inventory_item',
+    description:
+      "Edit an inventory item, as its details page does: rename it, move it to another department, set its footprint, " +
+      'owned quantity or notes. Changes the company inventory, not the open plan; there is no plan Undo for it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: str('Exact current name (or id) of the item'),
+        newName: str('New name'),
+        department: str('Department, e.g. "Speakers" or "Video"'),
+        widthFt: num('Footprint across, feet (give depthFt too)'),
+        depthFt: num('Footprint front to back, feet (give widthFt too)'),
+        owned: num('Whole number on hand; -1 clears it'),
+        notes: str('Notes; "" clears them'),
+      },
+      required: ['name'],
+    },
+  },
+  {
     name: 'place_items',
     description:
       'Place one or more library items by name anywhere in the room: x and y in feet (the center of each item), ' +
@@ -1273,6 +1327,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
 /** Tools that only look: an MCP client may run these without asking. */
 export const READ_ONLY_TOOLS = new Set([
   'check_clearance',
+  'list_inventory',
+  'get_inventory_item',
   'get_plan',
   'get_plan_image',
   'get_object',

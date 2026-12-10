@@ -263,10 +263,9 @@ import { resolveInventoryQuery, resolveFailureMessage } from '../inventory/resol
 import {
   classify,
   CATEGORY_LABELS,
-  LAYER_LABELS,
-  LAYER_ORDER,
   type Category,
 } from '../inventory/classify.js';
+import { categoryRailGroups, departmentRailGroups } from '../inventory/groups.js';
 import { loadInventory, loadInventoryWithStatus, saveInventory, inventoryPath } from '../inventory/store.js';
 import { exportInventoryPack, importInventoryPack } from '../inventory/share.js';
 import {
@@ -1553,7 +1552,9 @@ let harvestCloseRequested = false;
 export interface InventoryState {
   items: Array<Omit<InventoryItem, 'photoDataUrl'> & { hasPhoto?: boolean; photoDataUrl?: never }>;
   departments: Array<{ name: string; count: number }>;
-  /** Category counts, already grouped into the drawing's layer families. */
+  /** The same departments under gear groups, in crew order, for the rail. */
+  departmentGroups: Array<{ group: string; departments: Array<{ name: string; count: number }> }>;
+  /** Category counts under gear groups, in crew order. */
   groups: Array<{
     layer: string;
     label: string;
@@ -1579,14 +1580,8 @@ function inventoryState(
   department: string | null = null,
   category: Category | null = null,
 ): InventoryState {
-  const counts = categoriesOf(inventory);
-  const groups = LAYER_ORDER.map((layer) => ({
-    layer,
-    label: LAYER_LABELS[layer],
-    categories: counts
-      .filter((c) => c.layer === layer)
-      .map((c) => ({ id: c.id, label: CATEGORY_LABELS[c.id], count: c.count })),
-  })).filter((g) => g.categories.length > 0);
+  // Same groups, in the same crew order, as the plan's Gear tab.
+  const groups = categoryRailGroups(categoriesOf(inventory), (id) => CATEGORY_LABELS[id]);
 
   // Photos stay on the main-process inventory; list payloads only flag that one
   // exists so the UI can fetch it for visible rows.
@@ -1598,6 +1593,7 @@ function inventoryState(
   return {
     items,
     departments: departmentsOf(inventory),
+    departmentGroups: departmentRailGroups(inventory.items),
     groups,
     total: inventory.items.length,
     path: inventoryFile,

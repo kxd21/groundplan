@@ -87,7 +87,8 @@
  * .btn-outline / .btn = bordered; .btn-ghost = no chrome; .btn-danger = red.
  */
 
-:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .btn-outline, .btn-danger, .btn-ghost, .sheet-actions > button, .actions-row > button) {
+/* A red icon button (row trash can) keeps its icon size, so it lines up with the icons beside it. */
+:is(.app, :root)[data-theme]:not(#vd) :is(.btn-primary, .btn-solid, button.primary, .gp-guide-primary, .btn-outline, .btn-danger:not(:where(.icon-btn)), .btn-ghost, .sheet-actions > button, .actions-row > button) {
   display: inline-flex;
   min-height: var(--ds-h);
   align-items: center;

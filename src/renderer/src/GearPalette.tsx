@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 
+import { departmentGroup, sortByGearGroup } from '../../inventory/groups.js';
 import type { GearDepartment, GearItem, GearList } from '../../gear/model.js';
 import { IconEdit, IconSearch } from './icons.js';
 
@@ -39,7 +40,7 @@ function flattenItems(items: GearItem[], depth = 0): PaletteItem[] {
 
 function matchingDepartments(list: GearList | undefined, query: string) {
   const needle = query.trim().toLowerCase();
-  return (list?.departments ?? []).flatMap((department: GearDepartment) => {
+  return sortByGearGroup(list?.departments ?? [], (d) => departmentGroup(d.name)).flatMap((department: GearDepartment) => {
     const items = flattenItems(department.items).filter(
       (item) => !needle || item.description.toLowerCase().includes(needle) || department.name.toLowerCase().includes(needle),
     );

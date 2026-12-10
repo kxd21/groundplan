@@ -60,6 +60,7 @@ import { PlanCanvas } from './PlanCanvas.js';
 import { GearView, GearSummary } from './GearView.js';
 import { GearPalette } from './GearPalette.js';
 import { InventoryView, type InventoryState } from './InventoryView.js';
+import { departmentGroup, sortByGearGroup } from '../../inventory/groups.js';
 import AddPanel from './AddPanel.js';
 import { ElevationCanvas, type ElevationItem } from './ElevationCanvas.js';
 // The 3D view brings three.js with it; load it only when someone opens 3D.
@@ -7784,6 +7785,10 @@ export function App() {
       }
       case 'selection.get':
         return { ids: selectedIds };
+      case 'inventory.refresh':
+        // An assistant edited the company inventory; show it.
+        setInventoryVersion((v) => v + 1);
+        return { ok: true };
       case 'selection.set': {
         const ids = idsOf(args.ids);
         setSelectionScope(null);
@@ -9775,12 +9780,19 @@ export function App() {
                 </li>
 
                 {libGrouping === 'department'
-                  ? inventory?.departments.map((d) => (
-                      <li key={d.name}>
-                        <button className={libDept === d.name ? 'active' : ''} onClick={() => setLibDept(d.name)}>
-                          <span className="fname">{d.name}</span>
-                          <span className="num" style={{ color: 'var(--ink-3)' }}>{d.count}</span>
-                        </button>
+                  ? (inventory?.departmentGroups ?? []).map((group) => (
+                      <li key={group.group} className="rail-group">
+                        <span className="rail-group-title">{group.group}</span>
+                        <ul>
+                          {group.departments.map((d) => (
+                            <li key={d.name}>
+                              <button className={libDept === d.name ? 'active' : ''} onClick={() => setLibDept(d.name)}>
+                                <span className="fname">{d.name}</span>
+                                <span className="num" style={{ color: 'var(--ink-3)' }}>{d.count}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
                       </li>
                     ))
                   : inventory?.groups.map((group) => (
@@ -9816,7 +9828,7 @@ export function App() {
               </div>
               {gear ? (
                 <ul className="file-list">
-                  {gear.lists[gearIndex]?.departments.map((d) => (
+                  {sortByGearGroup(gear.lists[gearIndex]?.departments ?? [], (d) => departmentGroup(d.name)).map((d) => (
                     <li key={d.id}>
                       <button
                         onClick={() => {
