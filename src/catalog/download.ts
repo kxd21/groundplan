@@ -132,7 +132,7 @@ export async function downloadPackage(options: DownloadOptions): Promise<Downloa
     const abort = (): void => {
       response.destroy();
       // The partial file is kept on purpose: the next attempt resumes from it.
-      finish({ ok: false, reason: 'the download was cancelled' });
+      finish({ ok: false, reason: 'the download was canceled' });
     };
     signal?.addEventListener('abort', abort, { once: true });
 

@@ -280,19 +280,19 @@ export default function ShowSetupPanel({
           </div>
           <p>
             {drawingRoomOutline
-              ? 'Click each corner on the plan, then press Enter to close the room.'
-              : 'Start from a site plan when you have one, or draw directly on a blank sheet.'}
+              ? 'Click each corner. Enter closes it.'
+              : 'Import a site plan, or draw the walls.'}
           </p>
           <div className="show-setup-route-grid">
             {onOpenBackground && (
               <button type="button" className="show-setup-route" disabled={!editable} onClick={onOpenBackground}>
                 <IconFile size={20} />
-                <span><strong>{hasBackground ? 'Edit site plan' : 'Import site plan'}</strong><small>PDF or image · scale, align, then trace</small></span>
+                <span><strong>{hasBackground ? 'Edit site plan' : 'Import site plan'}</strong><small>PDF or image</small></span>
               </button>
             )}
             <button type="button" className="show-setup-route is-primary" disabled={!editable} onClick={onDrawRoomOutline}>
               <IconDrawPolygon size={20} />
-              <span><strong>{drawingRoomOutline ? 'Cancel drawing' : 'Draw room'}</strong><small>Click the corners · Enter closes the outline</small></span>
+              <span><strong>{drawingRoomOutline ? 'Cancel drawing' : 'Draw room'}</strong><small>Click the corners</small></span>
             </button>
           </div>
           {drawingRoomOutline && onFinishRoomAsRectangle && (
@@ -328,7 +328,7 @@ export default function ShowSetupPanel({
       {hasRoom && (
         <section className="show-setup-next-card">
           <h3>Layout</h3>
-          <p>Apply a complete starting point, then edit every object directly on the plan.</p>
+          <p>Start from a ready-made layout, then adjust.</p>
 
           <div className="show-setup-kit-hero">
             <div className="show-setup-kit-hero-head">
@@ -340,7 +340,7 @@ export default function ShowSetupPanel({
                     ? suggestion.reason
                     : brief?.targetAttendance || brief?.layoutType
                       ? 'Matched against the brief'
-                      : 'Set a headcount in the brief for a better match'}
+                      : 'Add a headcount for a better match'}
                 </small>
               </div>
             </div>
@@ -378,7 +378,7 @@ export default function ShowSetupPanel({
             </button>
           </div>
 
-          <div className="show-setup-or"><span>custom generators</span></div>
+          <div className="show-setup-or"><span>or build it yourself</span></div>
           <div className="show-setup-specialists">
             <button type="button" className={completed.stage ? 'is-done' : ''} disabled={!editable} onClick={onBuildStage}>
               <IconPlus size={16} /><span><strong>Stage</strong><small>Decks &amp; stairs</small></span>
@@ -413,7 +413,7 @@ export default function ShowSetupPanel({
           onClick={() => setAdvancedOpen((open) => !open)}
         >
           <span className="show-setup-phase-index">·</span>
-          <span><strong>Advanced &amp; reports</strong><small>Partial kits, recipe files, clearing, and schedules</small></span>
+          <span><strong>Advanced &amp; reports</strong><small>Partial kits, clearing, reports</small></span>
         </button>
         {advancedOpen && (
           <div className="show-setup-advanced-body">

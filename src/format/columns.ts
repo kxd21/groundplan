@@ -403,7 +403,7 @@ export function addColumnGrid(doc: RVDocument, grid: ColumnGridSpec): ColumnEdit
   if (!(columns >= 1 && rows >= 1)) return { ok: false, reason: 'a column grid needs at least one column and one row' };
   if (columns * rows > 400) return { ok: false, reason: 'that is more than 400 columns' };
   if ((columns > 1 && !(Math.abs(grid.spacingX) >= MIN_SIZE)) || (rows > 1 && !(Math.abs(grid.spacingY) >= MIN_SIZE))) {
-    return { ok: false, reason: 'enter the bay spacing between column centres' };
+    return { ok: false, reason: 'enter the bay spacing between column centers' };
   }
   const created: number[] = [];
   for (let row = 0; row < rows; row++) {

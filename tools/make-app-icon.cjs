@@ -3,7 +3,9 @@
  *
  *   npm run build:icon
  *
- * build/icon-small.svg is the same icon simplified for 16 to 32 px.
+ * build/icon-small.svg is the same icon simplified for 16 to 32 px, and
+ * build/icon-medium.svg a lighter version for 33 to 128 px (Dock, Finder,
+ * taskbar), so the details don't run together when the icon is small.
  *
  * Writes:
  *   build/icon.iconset/*.png   the macOS sizes, 16 pt to 512 pt @2x
@@ -35,12 +37,15 @@ const SVG = readFileSync(path.join(BUILD, 'icon.svg'), 'utf8');
  */
 const SMALL_SVG = readFileSync(path.join(BUILD, 'icon-small.svg'), 'utf8');
 const SMALL_MAX = 32;
+/** Fewer, more widely spaced details for 33 to 128 px. */
+const MEDIUM_SVG = readFileSync(path.join(BUILD, 'icon-medium.svg'), 'utf8');
+const MEDIUM_MAX = 128;
 
 /** The tile with a little air, for Windows, where icons fill their square. */
 const TILE_VIEWBOX = '84 84 856 856';
 
 function svgAt(size, viewBox) {
-  let svg = (size <= SMALL_MAX ? SMALL_SVG : SVG).replace(/\swidth="\d+"/, ` width="${size}"`).replace(/\sheight="\d+"/, ` height="${size}"`);
+  let svg = (size <= SMALL_MAX ? SMALL_SVG : size <= MEDIUM_MAX ? MEDIUM_SVG : SVG).replace(/\swidth="\d+"/, ` width="${size}"`).replace(/\sheight="\d+"/, ` height="${size}"`);
   if (viewBox) svg = svg.replace(/viewBox="[^"]*"/, `viewBox="${viewBox}"`);
   return svg;
 }

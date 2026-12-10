@@ -306,7 +306,7 @@ export function updatePlanFolder(
     folder.description = description ? description.slice(0, 240) : undefined;
   }
   if (patch.color != null) {
-    if (patch.color && !/^#[0-9a-f]{6}$/i.test(patch.color)) throw new Error('choose a valid folder colour');
+    if (patch.color && !/^#[0-9a-f]{6}$/i.test(patch.color)) throw new Error('choose a valid folder color');
     folder.color = patch.color ? patch.color.toLowerCase() : undefined;
   }
   if (patch.favorite != null) folder.favorite = patch.favorite || undefined;
