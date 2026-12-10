@@ -519,7 +519,7 @@ export function GearView({
           </div>
           <ul className="gear-inventory-results">
             {inventoryPicks.length === 0 ? (
-              <li className="empty">No inventory items match.</li>
+              <li className="empty">No inventory items match. Try another word.</li>
             ) : (
               inventoryPicks.map((item) => (
                 <li key={item.id}>

@@ -25,3 +25,5 @@ Short, plain, and the same word for the same thing. Read this before adding any 
 "Drawing" is still right for a CAD or PDF underlay ("Replace drawing…") and for the act of drawing ("Drawing the curve…").
 
 Code names, ids, stored keys and file names keep their old words. Only the text people read changes.
+
+The rules above are checked by `tools/copy-test.ts` (part of `npm test`).

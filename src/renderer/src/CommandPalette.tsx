@@ -120,7 +120,7 @@ export function CommandPalette({ open, catalog, context, onClose, platform, onSe
         </header>
         <div className="command-palette-list" ref={listRef} role="listbox" aria-label="Commands">
           {matches.length === 0 ? (
-            <p className="command-palette-empty">No matching actions</p>
+            <p className="command-palette-empty">No matching actions. Try another word.</p>
           ) : (
             matches.map((cmd, index) => (
               <button

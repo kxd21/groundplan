@@ -143,7 +143,7 @@ export function GearPalette({
 
         {!list && <p className="empty">Open a gear list to drag its items onto this plan.</p>}
         {list && departments.length === 0 && (
-          <p className="empty">{query.trim() ? 'Nothing matches that search.' : 'This gear list has no placeable lines.'}</p>
+          <p className="empty">{query.trim() ? 'Nothing matches. Try another word.' : 'This gear list has no placeable lines.'}</p>
         )}
       </div>
     </div>
