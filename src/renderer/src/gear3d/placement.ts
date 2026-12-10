@@ -685,7 +685,7 @@ type Chain = { joints: P[]; ids: number[]; names: string[] };
  * Old plans often draw a drape line as loose sections: overlapping, a few
  * inches apart, or stopping either side of a screen, without sharing upright
  * circles. Straight runs on the same line join into one when they overlap,
- * when the gap is under 3 ft, or when a screen stands in the gap (then the
+ * when the gap is 4 ft or less, or when a screen stands in the gap (then the
  * screen is cut into the joined run). A section wholly covered by another is
  * the same drape drawn twice and is dropped.
  */
@@ -729,7 +729,9 @@ export function mergeCollinear(runs: Chain[], screens: Array<{ x: number; y: num
     const lo = t0 > f.len ? f.len : t1;
     const hi = t0 > f.len ? t0 : 0;
     const gap = t0 > f.len ? t0 - f.len : -t1;
-    if (gap <= 3 * FT) return true;
+    // Scott's CP-Dallas drape: 6.5 ft sections stamped on a 10 ft pitch leave
+    // 42″ between them; that is one line of drape, not a row of gaps.
+    if (gap <= 4 * FT) return true;
     return screens.some((s) => {
       const t = f.along([s.x, s.y]);
       return Math.abs(f.off([s.x, s.y])) <= 3 * FT && t > Math.min(lo, hi) && t < Math.max(lo, hi) && gap <= s.w + 6 * FT;
