@@ -429,8 +429,9 @@ function circleCentres(item: RawItem): P[] {
   return out;
 }
 
-const FACES_AUDIENCE = new Set<GearKind>(['riser', 'stairs', 'screen', 'flat-panel', 'speaker', 'subwoofer', 'podium', 'moving-light', 'par-light', 'ellipsoidal', 'light-tree']);
-const FACES_STAGE = new Set<GearKind>(['confidence-monitor', 'camera', 'projector', 'mixer', 'lighting-console']);
+const FACES_AUDIENCE = new Set<GearKind>(['riser', 'stairs', 'screen', 'flat-panel', 'speaker', 'subwoofer', 'podium']);
+// Lights light the stage, so they aim at it like cameras and projectors do.
+const FACES_STAGE = new Set<GearKind>(['confidence-monitor', 'camera', 'projector', 'mixer', 'lighting-console', 'moving-light', 'par-light', 'ellipsoidal', 'light-tree']);
 
 export function readRoom(scene: Scene): Room3D {
   const raw = readItems(scene);
@@ -664,6 +665,134 @@ export function chainDrape(sections: Array<{ id: number; name: string; ends: [P,
   return out;
 }
 
+type Chain = { joints: P[]; ids: number[]; names: string[] };
+
+/**
+ * Old plans often draw a drape line as loose sections: overlapping, a few
+ * inches apart, or stopping either side of a screen, without sharing upright
+ * circles. Straight runs on the same line join into one when they overlap,
+ * when the gap is under 3 ft, or when a screen stands in the gap (then the
+ * screen is cut into the joined run). A section wholly covered by another is
+ * the same drape drawn twice and is dropped.
+ */
+export function mergeCollinear(runs: Chain[], screens: Array<{ x: number; y: number; w: number }>): Chain[] {
+  const list = runs.map((r) => ({ joints: [...r.joints], ids: [...r.ids], names: [...r.names] }));
+  // Each section's own ends as drawn, so later merges judge overlaps on them
+  // and not on the boundaries an earlier merge chose.
+  const drawn = new Map<number, [P, P]>();
+  for (const r of runs) r.ids.forEach((id, k) => drawn.set(id, [r.joints[k]!, r.joints[k + 1]!]));
+  const LINE_OFF = 18 * IN;
+  const PARALLEL = Math.sin((6 * Math.PI) / 180);
+  const frame = (r: Chain) => {
+    const a = r.joints[0]!;
+    const b = r.joints[r.joints.length - 1]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const ux = (b[0] - a[0]) / len;
+    const uy = (b[1] - a[1]) / len;
+    return {
+      a,
+      ux,
+      uy,
+      len,
+      along: (p: P) => (p[0] - a[0]) * ux + (p[1] - a[1]) * uy,
+      off: (p: P) => -(p[0] - a[0]) * uy + (p[1] - a[1]) * ux,
+    };
+  };
+  const joinable = (r0: Chain, q0_: Chain): boolean => {
+    // Judge against the longer run's line: a short, slightly skewed section
+    // drifts off when its line is carried far past its ends.
+    const [r, q] = frame(r0).len >= frame(q0_).len ? [r0, q0_] : [q0_, r0];
+    const f = frame(r);
+    const g = frame(q);
+    if (f.len < 2 * FT || g.len < 2 * FT) return false;
+    if (Math.abs(f.ux * g.uy - f.uy * g.ux) > PARALLEL) return false;
+    const q0 = q.joints[0]!;
+    const q1 = q.joints[q.joints.length - 1]!;
+    if (Math.abs(f.off(q0)) > LINE_OFF || Math.abs(f.off(q1)) > LINE_OFF) return false;
+    const t0 = Math.min(f.along(q0), f.along(q1));
+    const t1 = Math.max(f.along(q0), f.along(q1));
+    // Gap between [0, len] and [t0, t1]; negative when they overlap.
+    const lo = t0 > f.len ? f.len : t1;
+    const hi = t0 > f.len ? t0 : 0;
+    const gap = t0 > f.len ? t0 - f.len : -t1;
+    if (gap <= 3 * FT) return true;
+    return screens.some((s) => {
+      const t = f.along([s.x, s.y]);
+      return Math.abs(f.off([s.x, s.y])) <= 3 * FT && t > Math.min(lo, hi) && t < Math.max(lo, hi) && gap <= s.w + 6 * FT;
+    });
+  };
+  const combine = (r: Chain, q: Chain): Chain => {
+    // The joined line follows the drawn sections: their summed direction,
+    // through the middle of everything drawn.
+    const base = frame(r);
+    let sx = 0;
+    let sy = 0;
+    let mx = 0;
+    let my = 0;
+    let n = 0;
+    for (const c of [r, q]) {
+      c.ids.forEach((id, k) => {
+        const [p0, p1] = drawn.get(id) ?? [c.joints[k]!, c.joints[k + 1]!];
+        let dx = p1[0] - p0[0];
+        let dy = p1[1] - p0[1];
+        if (dx * base.ux + dy * base.uy < 0) (dx = -dx), (dy = -dy);
+        sx += dx;
+        sy += dy;
+        mx += p0[0] + p1[0];
+        my += p0[1] + p1[1];
+        n += 2;
+      });
+    }
+    const sl = Math.hypot(sx, sy) || 1;
+    const ux = sx / sl;
+    const uy = sy / sl;
+    const f = { a: [mx / n, my / n] as P, ux, uy, along: (p: P) => (p[0] - mx / n) * ux + (p[1] - my / n) * uy };
+    const segs: Array<{ t0: number; t1: number; id: number; name: string }> = [];
+    for (const c of [r, q]) {
+      c.ids.forEach((id, k) => {
+        const [p0, p1] = drawn.get(id) ?? [c.joints[k]!, c.joints[k + 1]!];
+        const u = f.along(p0);
+        const v = f.along(p1);
+        segs.push({ t0: Math.min(u, v), t1: Math.max(u, v), id, name: c.names[k]! });
+      });
+    }
+    segs.sort((x, y) => x.t0 - y.t0 || y.t1 - x.t1);
+    const kept: typeof segs = [];
+    let reach = -Infinity;
+    for (const sg of segs) {
+      if (sg.t1 <= reach + 1 * IN) continue; // drawn twice
+      kept.push(sg);
+      reach = Math.max(reach, sg.t1);
+    }
+    const ts = [kept[0]!.t0];
+    for (let k = 0; k < kept.length - 1; k++) {
+      const mid = (kept[k]!.t1 + kept[k + 1]!.t0) / 2;
+      ts.push(Math.max(mid, ts[ts.length - 1]! + 1 * IN));
+    }
+    ts.push(Math.max(kept[kept.length - 1]!.t1, ts[ts.length - 1]! + 1 * IN));
+    return {
+      joints: ts.map((t) => [f.a[0] + f.ux * t, f.a[1] + f.uy * t] as P),
+      ids: kept.map((k) => k.id),
+      names: kept.map((k) => k.name),
+    };
+  };
+  let changed = true;
+  while (changed) {
+    changed = false;
+    outer: for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        if (joinable(list[i]!, list[j]!)) {
+          list[i] = combine(list[i]!, list[j]!);
+          list.splice(j, 1);
+          changed = true;
+          break outer;
+        }
+      }
+    }
+  }
+  return list;
+}
+
 /** Throw ratio from a projector name ("Barco LC w/1.2 Lens"), else a common 1.5. */
 export function throwRatio(name: string): number {
   const m = name.match(/(\d+(?:\.\d+)?)\s*(?::\s*1)?\s*(?:lens|throw|tr\b)/i) ?? name.match(/\b(\d\.\d{1,2})\b/);
@@ -686,9 +815,10 @@ function screenAspect(name: string): number {
 function buildDrapeRuns(drapeItems: RawItem[], items: Item3D[], audience: P): DrapeRun[] {
   // Tech drape and regular drape never join into one run: they differ in height.
   const isTech = (d: RawItem) => TECH_DRAPE.test(d.name);
+  const screens = items.filter((it) => it.kind === 'screen').map((it) => ({ x: it.x, y: it.y, w: it.w }));
   const chained = [
-    ...chainDrape(drapeItems.filter((d) => !isTech(d)).map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) }))),
-    ...chainDrape(drapeItems.filter(isTech).map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) }))),
+    ...mergeCollinear(chainDrape(drapeItems.filter((d) => !isTech(d)).map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) }))), screens),
+    ...mergeCollinear(chainDrape(drapeItems.filter(isTech).map((d) => ({ id: d.id, name: d.name, ends: sectionEnds(d) }))), []),
   ];
   // Run each leg so its left-hand side (the drape's face) is towards the audience.
   for (const c of chained) {
