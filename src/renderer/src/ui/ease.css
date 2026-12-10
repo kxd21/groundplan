@@ -1,0 +1,187 @@
+/*
+ * Ease of use (audit package A, Dec 10): first-run Home, one Help button,
+ * the calmer New plan start step. Loads after design.css and brand.css and
+ * uses the same id-level boost so older long selectors don't win.
+ */
+
+/* ---- Home: New plan is a black primary, like every main button ---------- */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-nav > button.welcome-new {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-nav > button.welcome-new:hover {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary-hover);
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-nav > button.welcome-new {
+  color: #0a0a0a;
+  background: #fafafa;
+  border-color: #fafafa;
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-nav > button.welcome-new:hover {
+  background: #e5e5e5;
+}
+
+/* ---- Home on first run: three clear ways in ---------------------------- */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--ds-space-4);
+  margin: var(--ds-space-2) 0 var(--ds-space-8);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ds-space-2);
+  min-height: 168px;
+  padding: var(--ds-space-6);
+  text-align: left;
+  color: var(--ds-fg);
+  background: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card:hover {
+  border-color: var(--ds-ring-line);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+  transform: translateY(-1px);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card:focus-visible {
+  outline: 2px solid var(--ds-selection);
+  outline-offset: 2px;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card strong {
+  margin-top: var(--ds-space-2);
+  font-size: var(--ds-font-title);
+  font-weight: 600;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card small {
+  color: var(--ds-muted-fg);
+  font-size: var(--ds-font);
+  line-height: 1.45;
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--ds-fg);
+  background: var(--ds-muted);
+  border-radius: var(--ds-radius);
+}
+/* The one primary choice: black, like the New plan button beside it. */
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card.is-primary {
+  color: var(--ds-primary-fg);
+  background: var(--ds-primary);
+  border-color: var(--ds-primary);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card.is-primary small {
+  color: color-mix(in srgb, var(--ds-primary-fg) 72%, transparent);
+}
+:is(.app, :root)[data-theme]:not(#vd) .welcome-start-card.is-primary .welcome-start-icon {
+  color: var(--ds-primary-fg);
+  background: color-mix(in srgb, var(--ds-primary-fg) 14%, transparent);
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-start-card.is-primary {
+  color: #0a0a0a;
+  background: #fafafa;
+  border-color: #fafafa;
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-start-card.is-primary small {
+  color: #525252;
+}
+:is(.app, :root)[data-theme='dark']:not(#vd) .welcome-start-card.is-primary .welcome-start-icon {
+  color: #0a0a0a;
+  background: #ebebeb;
+}
+
+/* ---- Title bar Help ------------------------------------------------------ */
+:is(.app, :root)[data-theme]:not(#vd) .titlebar-pill.titlebar-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---- New plan: one height for every step, show details folded --------- */
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet {
+  height: min(720px, calc(100vh - 48px));
+  display: flex;
+  flex-direction: column;
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet > :is(.new-plan-start-step, .new-plan-body, .new-plan-review) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-more {
+  margin-top: var(--ds-space-4);
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-more > summary small {
+  margin-left: var(--ds-space-2);
+  color: var(--ds-muted-fg);
+  font-weight: 400;
+}
+:is(.app, :root)[data-theme]:not(#vd) .new-plan-sheet .new-plan-brief-more[open] .new-plan-brief {
+  margin-top: var(--ds-space-3);
+}
+
+/* ---- Plain words and numbers (audit package B) ------------------------- */
+
+/* Snap Grid / Objects: a soft tint when on, not a solid blue pill that
+   shouts on every selection. Blue still means "on". */
+:is(.app, :root)[data-theme]:not(#vd) .toolbar .tool-options-seg > button.is-on,
+:is(.app, :root)[data-theme]:not(#vd) .toolbar .tool-options-seg > button.is-on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ds-selection) 12%, transparent);
+  color: #0a58a6;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ds-selection) 35%, transparent);
+}
+.app[data-theme='dark']:not(#vd) .toolbar .tool-options-seg > button.is-on,
+.app[data-theme='dark']:not(#vd) .toolbar .tool-options-seg > button.is-on:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ds-selection) 20%, transparent);
+  color: #8cc4ff;
+}
+
+/* Numbers read in the app's own font. Monospace stays for code only. */
+:is(.app, :root)[data-theme]:not(#vd) :is(
+  .statusbar,
+  .statusbar span,
+  .statusbar button,
+  .statusbar .show-health-chip,
+  .status-space-list,
+  .inspector input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  .inspector select,
+  .toolbar .workspace-tabs button .num,
+  .zoom-cluster .zoom-level,
+  .zoom-cluster .view-turn-angle,
+  .rail .file-list.palette .palette-group-count,
+  .add-item-size,
+  .add-item-stock,
+  .room-refine-body .section-count,
+  .new-plan-sheet .new-plan-room-stats dd,
+  .toolbar .toolbar-select
+) {
+  font-family: var(--sh-font, inherit);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* The zoom readout is a drawing scale now (1" = 8'), so it needs room. */
+:is(.app, :root)[data-theme]:not(#vd) .zoom-cluster .zoom-level {
+  width: auto;
+  min-width: 56px;
+  padding: 0 4px;
+}
+
+/* Inventory "Symbol ready" tag: quiet gray, not accent blue. */
+:is(.app, :root)[data-theme]:not(#vd) .inv-symbol {
+  color: var(--ds-muted-fg);
+  border-color: var(--ds-border);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}

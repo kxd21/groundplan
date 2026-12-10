@@ -113,7 +113,9 @@ interface HarvestProgress {
 
 function sizeLabel(width?: number, height?: number, system: UnitSystem = 'imperial'): string {
   if (!width || !height) return '—';
-  return `${formatLength(width, system)} × ${formatLength(height, system)}`;
+  // Gear sizes read in whole inches: 6' 0.3" is noise on a rental list.
+  const opts = system === 'metric' ? {} : { precision: 0 };
+  return `${formatLength(width, system, opts)} × ${formatLength(height, system, opts)}`;
 }
 
 function sizeHint(system: UnitSystem): string {
@@ -128,7 +130,7 @@ const READINESS_FILTERS: Array<{ id: InventoryReadiness; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'placeable', label: 'Ready to place' },
   { id: 'needs-size', label: 'Needs size' },
-  { id: 'needs-shape', label: 'Needs outline' },
+  { id: 'needs-shape', label: 'No symbol yet' },
   { id: 'elevations', label: 'Elevations' },
 ];
 
@@ -873,7 +875,7 @@ export function InventoryView({
       <div className="inventory-column-head" aria-hidden>
         <span>Item</span>
         <span>Footprint</span>
-        <span>Jobs</span>
+        <span>Shows</span>
         <span>Actions</span>
       </div>
 
@@ -983,7 +985,7 @@ export function InventoryView({
                             : 'Places as the real drawn symbol'
                         }
                       >
-                        {item.mappedBy === 'auto' ? `matched · ${item.symbolName}` : 'outline ready'}
+                        {item.mappedBy === 'auto' ? `Looks like ${item.symbolName}` : 'Symbol ready'}
                       </span>
                     )}
                   </span>

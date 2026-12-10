@@ -16,6 +16,7 @@ import './ui/file-row.css';
 import './ui/design.css';
 // Brand gradient (PR 102). Must load after design.css.
 import './ui/brand.css';
+import './ui/ease.css';
 import { installGlide } from './ui/glide.js';
 
 installGlide();

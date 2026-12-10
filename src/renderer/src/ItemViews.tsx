@@ -80,7 +80,7 @@ function TopView({ name, width, depth, tracedIcon, thumb, units }: {
     <svg viewBox={`${-pad} ${-pad} ${width + pad * 2} ${depth + pad * 2}`} aria-label={`Top view of ${name}`}>
       <rect x={0} y={0} width={width} height={depth} className="item-view-line" vectorEffect="non-scaling-stroke" />
       <text x={width / 2} y={depth + pad * 0.7} className="item-view-dim" fontSize={span * 0.09} textAnchor="middle">
-        {formatLength(width, units)} × {formatLength(depth, units)}
+        {formatLength(width, units, units === 'metric' ? {} : { precision: 0 })} × {formatLength(depth, units, units === 'metric' ? {} : { precision: 0 })}
       </text>
     </svg>
   );

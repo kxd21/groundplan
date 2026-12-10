@@ -3186,9 +3186,12 @@ export function PlanCanvas({
         <button className="icon-btn" onClick={() => zoomBy(1 / 1.3)} title="Zoom out" aria-label="Zoom out">
           <IconMinus />
         </button>
-        <span className="zoom-level num" aria-label="Zoom level">
-          {formatZoomPercent(view.scale)}
-          <span className="readout-unit">%</span>
+        <span
+          className="zoom-level num"
+          aria-label={`Scale on screen ${formatViewScale(view.scale, units ?? 'imperial')}, zoom ${formatZoomPercent(view.scale)}%`}
+          title={`Zoom ${formatZoomPercent(view.scale)}%`}
+        >
+          {formatViewScale(view.scale, units ?? 'imperial')}
         </span>
         <button className="icon-btn" onClick={() => zoomBy(1.3)} title="Zoom in" aria-label="Zoom in">
           <IconPlus />
@@ -3503,8 +3506,31 @@ function drawPointSnap(ctx: CanvasRenderingContext2D, point: { x: number; y: num
   ctx.restore();
 }
 
+/** Two significant figures, so the scale reads like a drawing scale. */
+function roundScale(value: number): string {
+  if (value >= 100) return String(Math.round(value / 10) * 10);
+  if (value >= 10) return String(Math.round(value));
+  if (value >= 1) return String(Math.round(value * 10) / 10);
+  return String(Math.round(value * 100) / 100);
+}
+
 /**
- * The zoom readout: whole percent from 10% up, one decimal below, so the
+ * The zoom readout as a drawing scale: what one inch of screen covers
+ * (1" = 8'), or 1:100 in metric. A screen inch is 96 CSS pixels.
+ */
+function formatViewScale(scale: number, system: UnitSystem): string {
+  if (!(scale > 0)) return '—';
+  const unitsPerScreenInch = 96 / scale;
+  if (system === 'metric') {
+    const ratio = unitsPerScreenInch / (25.4 * (UNITS_PER_METRE / 1000));
+    return ratio >= 1 ? `1:${roundScale(ratio)}` : `${roundScale(1 / ratio)}:1`;
+  }
+  const feet = unitsPerScreenInch / 120;
+  return feet >= 1 ? `1" = ${roundScale(feet)}'` : `1" = ${roundScale(feet * 12)}"`;
+}
+
+/**
+ * The zoom percent (now in the readout's tooltip): whole percent from 10% up, one decimal below, so the
  * figure keeps a steady length as the wheel turns.
  */
 function formatZoomPercent(scale: number): string {

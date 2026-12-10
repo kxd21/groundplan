@@ -14,6 +14,7 @@ import {
   IconPaste,
   IconPlus,
   IconSearch,
+  IconSettings,
   IconStar,
   Mark,
   BrandTile,
@@ -38,6 +39,8 @@ interface Props {
   onOpenCommandPalette?: () => void;
   /** Opens the step-by-step drawing guide. */
   onOpenGuide?: () => void;
+  /** Opens the Help menu under the given button. */
+  onOpenHelp?: (anchor: HTMLElement) => void;
   commandPaletteShortcut?: string;
 }
 
@@ -114,8 +117,12 @@ export default function WelcomeHome({
   onOpenSettings,
   onOpenCommandPalette,
   onOpenGuide,
+  onOpenHelp,
   commandPaletteShortcut = '⌘K',
 }: Props) {
+  /* Nothing opened yet: show three clear ways in instead of tips and empty lists. */
+  const firstRun = recent.length === 0;
+  const hasFolders = !!folders?.folders.length;
   const [featureIndex, setFeatureIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [query, setQuery] = useState('');
@@ -167,18 +174,49 @@ export default function WelcomeHome({
         <button className="is-current"><Mark size={15} /> Home</button>
         <button onClick={() => onOpenFolderWorkspace()}><IconLayers size={15} /> Folder Workspace</button>
         <div className="welcome-nav-spacer" />
-        {onOpenGuide && <button onClick={onOpenGuide}><IconPointer size={15} /> Learn to draw a plan</button>}
-        <button onClick={onOpenShortcuts}><IconHelp size={15} /> Shortcuts & tips</button>
-        <button onClick={onOpenSettings}><IconEdit size={15} /> Settings</button>
-        <p>Open native Room Viewer files directly. VenueDraft never converts your original plan format.</p>
+        {onOpenHelp ? (
+          <button onClick={(event) => onOpenHelp(event.currentTarget)} aria-haspopup="menu"><IconHelp size={15} /> Help</button>
+        ) : (
+          <>
+            {onOpenGuide && <button onClick={onOpenGuide}><IconPointer size={15} /> Take the tour</button>}
+            <button onClick={onOpenShortcuts}><IconHelp size={15} /> Keyboard shortcuts</button>
+          </>
+        )}
+        <button onClick={onOpenSettings}><IconSettings size={15} /> Settings</button>
+        <p>Room Viewer plans open as they are. Nothing is converted.</p>
       </aside>
 
       <main className="welcome-content">
         <header className="welcome-heading">
-          <span><small>Welcome back</small><h1>What are you planning today?</h1></span>
-          <div className="welcome-global-search"><IconSearch size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a recent show…" aria-label="Find a recent show" /></div>
+          {firstRun ? (
+            <span><small>Welcome to VenueDraft</small><h1>Let's make your first plan</h1></span>
+          ) : (
+            <span><small>Welcome back</small><h1>What are you planning today?</h1></span>
+          )}
+          {!firstRun && <div className="welcome-global-search"><IconSearch size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find a recent show…" aria-label="Find a recent show" /></div>}
         </header>
 
+        {firstRun ? (
+          <section className="welcome-start" aria-label="Get started">
+            <button className="welcome-start-card" onClick={onOpenPlan}>
+              <span className="welcome-start-icon" aria-hidden="true"><IconFile size={22} /></span>
+              <strong>Open a Room Viewer plan</strong>
+              <small>Your .rv4 files open as they are. Nothing is converted.</small>
+            </button>
+            <button className="welcome-start-card is-primary" onClick={onNewPlan}>
+              <span className="welcome-start-icon" aria-hidden="true"><IconPlus size={22} /></span>
+              <strong>Start a new plan</strong>
+              <small>Pick a room size and a layout comes with it.</small>
+            </button>
+            {onOpenGuide && (
+              <button className="welcome-start-card" onClick={onOpenGuide}>
+                <span className="welcome-start-icon" aria-hidden="true"><IconPointer size={22} /></span>
+                <strong>Take the tour</strong>
+                <small>Draw a sectioned ballroom in 8 short steps.</small>
+              </button>
+            )}
+          </section>
+        ) : (
         <section
           className="welcome-feature"
           aria-label="VenueDraft feature tips"
@@ -209,7 +247,9 @@ export default function WelcomeHome({
             ))}
           </div>
         </section>
+        )}
 
+        {!firstRun && (
         <section className="welcome-section welcome-recents">
           <header><span><h2>Recent shows</h2><small>Continue where you left off</small></span>{recent.length > 8 && <button onClick={() => setShowAllRecent((all) => !all)}>{showAllRecent ? 'Show less' : `View all ${recent.length}`}</button>}</header>
           <div className="welcome-recent-grid">
@@ -222,7 +262,7 @@ export default function WelcomeHome({
                   title={entry.unavailableMessage ? `${entry.unavailableMessage}\n${entry.path}` : entry.path}
                 >
                   <span className={`welcome-plan-preview preview-${index % 4}`} aria-hidden="true"><i /><i /><i /><i /><b /></span>
-                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '')}</strong><small>{fileKind(entry.extension).label}{entry.size ? ` · ${formatFileSize(entry.size)}` : ''} · {entry.folder}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
+                  <span className="welcome-card-copy"><strong>{entry.name.replace(/\.[^.]+$/, '').replace(/^(VD\.)+/i, '')}</strong><small>{fileKind(entry.extension).label}{entry.size ? ` · ${formatFileSize(entry.size)}` : ''} · {entry.folder}</small><small>{entry.unavailable ? entry.unavailableMessage : openedLabel(entry.openedAt)}</small></span>
                 </button>
                 <FileMoreButton
                   name={entry.name.replace(/\.[^.]+$/, '')}
@@ -261,9 +301,11 @@ export default function WelcomeHome({
             )}
           </div>
         </section>
+        )}
 
+        {(!firstRun || hasFolders) && (
         <section className="welcome-section welcome-folders">
-          <header><span><h2>Plan folders</h2><small>Virtual filing: files stay on disk, VenueDraft only tracks membership</small></span><button onClick={() => onOpenFolderWorkspace()}>Open Folder Workspace</button></header>
+          <header><span><h2>Plan folders</h2><small>Group plans without moving the files.</small></span><button onClick={() => onOpenFolderWorkspace()}>Open Folder Workspace</button></header>
           <div className="welcome-folder-grid">
             {featuredFolders.map((folder) => {
               const planCount = folders?.plans.filter((plan) => plan.folderId === folder.id).length ?? 0;
@@ -281,6 +323,7 @@ export default function WelcomeHome({
             )}
           </div>
         </section>
+        )}
       </main>
     </div>
   );

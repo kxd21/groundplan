@@ -28,7 +28,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 // Settings text is being reworded on PR 95; drop this once it merges.
-const SKIP = new Set(['SettingsDialog.tsx']);
+const SKIP = new Set<string>();
 
 const problems: string[] = [];
 let checked = 0;

@@ -142,7 +142,7 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'workspace.gear', title: 'Workspace: Gear', section: 'Workspace' },
   { id: 'workspace.inventory', title: 'Workspace: Inventory', section: 'Workspace' },
   { id: 'mode.browse', title: 'Files', section: 'Workspace', shortcut: '⌘B' },
-  { id: 'mode.place', title: 'Assets', section: 'Workspace' },
+  { id: 'mode.place', title: 'Add gear', section: 'Workspace' },
   { id: 'mode.inspect', title: 'Properties', section: 'Workspace', shortcut: '⌘⇧B' },
   { id: 'mode.setup', title: 'Show Setup', section: 'Workspace' },
   { id: 'mode.draw', title: 'All canvas tools', section: 'Workspace' },
@@ -171,7 +171,7 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'view.front', title: 'Front elevation', section: 'View' },
   { id: 'view.side', title: 'Side elevation', section: 'View' },
   { id: 'view.3d', title: '3D view', section: 'View' },
-  { id: 'isolation.exit', title: 'Exit solo / isolation', section: 'View' },
+  { id: 'isolation.exit', title: 'Show everything', section: 'View' },
   { id: 'view.panels', title: 'Hide or show all panels', section: 'View', shortcut: 'Tab' },
   { id: 'view.present', title: 'Present mode', section: 'View', shortcut: 'F' },
   { id: 'view.panels-reset', title: 'Reset panel layout', section: 'View' },
@@ -209,8 +209,8 @@ export const COMMAND_LIST: CommandListEntry[] = [
   { id: 'edit.group', title: 'Group selection', section: 'Edit', shortcut: '⌘G' },
   { id: 'edit.ungroup', title: 'Ungroup selection', section: 'Edit', shortcut: '⌘⇧G' },
   { id: 'edit.select-all', title: 'Select all', section: 'Edit', shortcut: '⌘A' },
-  { id: 'guide.open', title: 'Guide: draw a diagram step by step', section: 'Help' },
-  { id: 'ai.draw', title: 'Ask AI to draw', section: 'Help' },
+  { id: 'guide.open', title: 'Take the tour: draw a plan step by step', section: 'Help' },
+  { id: 'ai.draw', title: 'Quick actions', section: 'Help' },
   { id: 'plan.reload-gear', title: 'Reload gear and shapes', section: 'Plan' },
 ];
 

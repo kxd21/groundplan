@@ -44,6 +44,8 @@ import { placedItems } from './plan-model.js';
 import { CATEGORY_LABELS, classify } from '../inventory/classify.js';
 import { kindOf, ratingFor, spatialCheck, weightOf, type SpatialItem } from '../format/load-check.js';
 import { worldAabb } from './overlap-check.js';
+import { suggestKit, type KitCandidate } from '../format/kit-fit.js';
+import type { ShowBrief } from '../format/show-brief.js';
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const VIEW_MODES = new Set(['top', 'front', 'side', '3d']);
@@ -1266,7 +1268,24 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
 
         case 'layout_kits': {
           if (args.action === 'list') {
-            return { ok: true, result: { kits: (await ctx.invoke('plan:list-layout-kits')) ?? [] } };
+            const kits = ((await ctx.invoke('plan:list-layout-kits')) ?? []) as KitCandidate[];
+            // The same pick Show Setup offers: the brief's headcount and layout
+            // first, else the biggest kit that fits the room as drawn.
+            const frame = frameOf(ctx.session());
+            const briefReply = ctx.session()
+              ? ((await ctx.invoke('plan:show-brief').catch(() => null)) as { brief?: ShowBrief } | null)
+              : null;
+            const suggestion = suggestKit(kits, briefReply?.brief ?? null, {
+              widthFt: frame.widthFt ?? undefined,
+              depthFt: frame.depthFt ?? undefined,
+            });
+            return {
+              ok: true,
+              result: {
+                kits,
+                ...(suggestion ? { suggested: { id: suggestion.kitId, why: suggestion.reason, oversize: suggestion.oversize } } : {}),
+              },
+            };
           }
           needPlan();
           if (args.action === 'save') {

@@ -773,6 +773,7 @@ const TABLE_STYLES = new Set<SeatingStyle>([
 ]);
 
 function summarise(room: RoomModel | null, source: RoomSummary['source'], units: UnitSystem): RoomSummary | null {
+  const wholeInches = units === 'metric' ? {} : { precision: 0 };
   if (!room || room.walls.length < 3) return null;
   const bounds = roomBounds(room);
   const width = bounds ? bounds.maxX - bounds.minX : 0;
@@ -834,10 +835,11 @@ function summarise(room: RoomModel | null, source: RoomSummary['source'], units:
     y: bounds ? bounds.minY : 0,
     areaText: formatArea(roomArea(room), units),
     perimeterText: formatLength(roomPerimeter(room), units),
+    // A summary, so whole inches: 69' 0.2" reads as noise.
     sizeText:
       room.ceilingHeight && room.ceilingHeight > 0
-        ? `${formatLength(width, units)} × ${formatLength(height, units)} × ${formatLength(room.ceilingHeight, units)} ceiling`
-        : `${formatLength(width, units)} × ${formatLength(height, units)}`,
+        ? `${formatLength(width, units, wholeInches)} × ${formatLength(height, units, wholeInches)} × ${formatLength(room.ceilingHeight, units, wholeInches)} ceiling`
+        : `${formatLength(width, units, wholeInches)} × ${formatLength(height, units, wholeInches)}`,
     ceilingText:
       room.ceilingHeight && room.ceilingHeight > 0 ? formatLength(room.ceilingHeight, units) : '',
     summary: describeRoom(room),

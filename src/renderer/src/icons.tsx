@@ -644,6 +644,17 @@ export function IconHelp({ size = 16, className }: IconProps) {
   );
 }
 
+/** Settings: a plain gear wheel. */
+export function IconSettings({ size = 16, className }: IconProps) {
+  return (
+    <svg {...base(size)} className={className}>
+      <circle cx="8" cy="8" r="2.1" />
+      <path d="M8 1.75v1.6M8 12.65v1.6M14.25 8h-1.6M3.35 8h-1.6M12.42 3.58l-1.13 1.13M4.71 11.29l-1.13 1.13M12.42 12.42l-1.13-1.13M4.71 4.71 3.58 3.58" />
+      <circle cx="8" cy="8" r="4.6" />
+    </svg>
+  );
+}
+
 /** Overflow menu — the ribbon controls that are reached once a session. */
 /**
  * Favourite marker. `filled` paints the interior so the on/off states differ by

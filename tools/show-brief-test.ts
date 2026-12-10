@@ -565,6 +565,13 @@ console.log('\nkit recommendation reads the brief, not the kit name');
   );
   check('the same kit in a room that holds it is not oversize', fits?.oversize === false, `${fits?.oversize}`);
 
+  const roomOnly = suggestKit(kits, emptyShowBrief('X'), { widthFt: 260, depthFt: 140 });
+  check(
+    'with only the room known, the biggest kit that fits wins (not the boardroom)',
+    !!roomOnly && roomOnly.kitId !== 'bundled:boardroom' && roomOnly.oversize === false,
+    `${roomOnly?.kitId}`,
+  );
+
   check('no kits means no suggestion', suggestKit([], emptyShowBrief('X'), room) === null);
   check(
     'nothing to go on means no suggestion rather than a guess',
