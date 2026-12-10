@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import { closestOnPolygon, gapBetween, insidePolygon, seatOrder } from '../src/renderer/src/seat-view.js';
 import { rateSeat, rateSight, ratingLine, type Sight } from '../src/renderer/src/seat-ratings.js';
+import * as THREE from 'three';
+import type { Room3D } from '../src/renderer/src/gear3d/placement.js';
+import { rateSeats } from '../src/renderer/src/seat-sightlines.js';
 import { findSavedView, nextViewName, parseSavedViews } from '../src/format/saved-views.js';
 
 type P = [number, number];
@@ -82,5 +85,46 @@ assert.deepEqual(views.map((v) => v.id), ['a', 'd']);
 assert.equal(findSavedView(views, 'from foh')?.id, 'a');
 assert.equal(findSavedView(views, 'd')?.seatId, 12);
 assert.equal(nextViewName(views), 'View 3');
+
+// Sightlines in a tiny room: a 10 ft screen at the front (facing +y), one
+// chair 30 ft back, and a speaker cabinet that can stand between them.
+{
+  const U = 120; // plan units per foot
+  const FTM = 0.3048;
+  const item = (id: number, kind: string, x: number, y: number, w: number, d: number, facing = Math.PI / 2) =>
+    ({ id, name: kind, kind, x: x * U, y: y * U, w: w * U, d: d * U, facing, outline: [] }) as unknown as Room3D['items'][number];
+  const room = {
+    walls: [],
+    partitions: [],
+    floorLines: [],
+    drapes: [],
+    items: [item(1, 'screen', 0, 0, 10, 1), item(2, 'chair', 0, 30, 1.5, 1.5, -Math.PI / 2), item(3, 'speaker', 8, 15, 2, 2)],
+    minX: -600,
+    minY: -100,
+    maxX: 600,
+    maxY: 4000,
+    stage: null,
+    audience: null,
+  } as Room3D;
+  const box = (x: number, y: number, w: number, d: number, h0: number, h1: number) =>
+    new THREE.Box3(new THREE.Vector3((x - w / 2) * FTM, h0 * FTM, (y - d / 2) * FTM), new THREE.Vector3((x + w / 2) * FTM, h1 * FTM, (y + d / 2) * FTM));
+  const fp = new Map([
+    [1, box(0, 0, 10, 1, 4, 12)],
+    [2, box(0, 30, 1.5, 1.5, 0, 3)],
+    [3, box(8, 15, 2, 2, 0, 12)],
+  ]);
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(2 * FTM, 12 * FTM, 2 * FTM));
+  cab.position.set(8 * FTM, 6 * FTM, 15 * FTM);
+  cab.updateMatrixWorld(true);
+  cab.userData.ids = [3];
+  const input = { room, footprints: fp, pick: [cab] };
+  assert.equal(rateSeats(input).get(2)?.grade, 0, 'clear view');
+  // Moving the cabinet 8 ft left puts it straight in the way.
+  const moved = rateSeats({ ...input, moved: new Map([[3, { dx: -8 * FTM, dz: 0 }]]) }).get(2)!;
+  assert.equal(moved.grade, 2, 'blocked view');
+  assert.equal(moved.reasons[0], 'speaker blocks the screen');
+  // only: just the seats asked for.
+  assert.equal(rateSeats({ ...input, only: [99] }).size, 0);
+}
 
 console.log('seat-view-test: ok');

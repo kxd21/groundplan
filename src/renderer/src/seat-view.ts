@@ -41,7 +41,8 @@ import { IN } from './gear3d/kit.js';
 import type { Item3D, Room3D } from './gear3d/placement.js';
 import { seatControl } from './seat-control.js';
 import type { SavedView } from '../../format/saved-views.js';
-import { GRADE_NAMES, rateSeat, ratingLine, type SeatRating, type Sight } from './seat-ratings.js';
+import { GRADE_NAMES, ratingLine, type SeatRating } from './seat-ratings.js';
+import { rateSeats, screenTargets } from './seat-sightlines.js';
 
 /** Plan units (tenths of an inch) to metres. */
 const M = IN / UNITS_PER_INCH;
@@ -268,20 +269,6 @@ export const SEAT_START: SeatState = {
 /** Seat rating colours: good, fair, poor. */
 export const GRADE_COLORS = ['#30a46c', '#f5a524', RED] as const;
 
-/** Gear that is never in the way of a seated guest's view (below the eye, or the guests themselves). */
-const NEVER_BLOCKS = new Set(['chair', 'table-round', 'table-rect', 'desk', 'person', 'door', 'stairs', 'not-drawn']);
-
-/** A screen picture as seat ratings sees it (world metres). */
-interface ScreenInfo {
-  c: THREE.Vector3;
-  /** Picture width and height. */
-  w: number;
-  h: number;
-  /** Unit normal on the floor (either face). */
-  nx: number;
-  nz: number;
-  id?: number;
-}
 
 function ease(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -751,134 +738,14 @@ export class SeatView {
     this.clearRatings();
     if (!this.seats.length) this.collectSeats();
     const room = this.host.room();
-    const scene = this.host.scene();
-    if (!room || !scene) return;
-    const fp = this.host.footprints();
-    const byId = new Map(room.items.map((it) => [it.id, it]));
-    let targets: ScreenInfo[] = this.screenInfo(room, fp);
-    let target = 'Screen';
-    if (!targets.length) {
-      // No screens: rate the view of the stage, at a standing presenter's head.
-      const risers = room.items.filter((it) => it.kind === 'riser' && fp.has(it.id));
-      if (risers.length) {
-        let ax = 0;
-        let az = 0;
-        let area = 0;
-        let top = 0;
-        for (const r of risers) {
-          const a = Math.max(r.w * r.d, 1);
-          ax += r.x * a;
-          az += r.y * a;
-          area += a;
-          top = Math.max(top, fp.get(r.id)!.max.y);
-        }
-        targets = [{ c: new THREE.Vector3((ax / area) * M, top + 1.6, (az / area) * M), w: 0, h: 0, nx: 0, nz: 1 }];
-        target = 'Stage';
-      }
-    }
-    if (!targets.length || !this.seats.length) {
+    if (!room || !this.host.scene()) return;
+    this.rated = rateSeats({ room, footprints: this.host.footprints(), pick: this.host.pick() });
+    if (!this.rated.size) {
       this.set({ ratingCounts: null, seatRating: '', hint: 'Add a screen or a stage to rate the seats.' });
       return;
     }
-
-    // What can be in the way: gear, by its box first (cheap), then its mesh.
-    const boxes: Array<{ id: number; box: THREE.Box3 }> = [];
-    for (const [id, box] of fp) {
-      const it = byId.get(id);
-      if (it && NEVER_BLOCKS.has(it.kind)) continue;
-      boxes.push({ id, box });
-    }
-    const meshesOf = new Map<number, THREE.Object3D[]>();
-    for (const obj of this.host.pick()) {
-      for (const id of (obj.userData.ids as number[] | undefined) ?? []) {
-        const list = meshesOf.get(id);
-        if (!list) meshesOf.set(id, [obj]);
-        else if (list[list.length - 1] !== obj) list.push(obj);
-      }
-    }
-    const ray = new THREE.Ray();
-    const caster = new THREE.Raycaster();
-    const hitAt = new THREE.Vector3();
-    const dir = new THREE.Vector3();
-    /** What blocks the line from eye to point, if anything. */
-    const blockerOf = (eye: THREE.Vector3, point: THREE.Vector3, skip?: number): number | null => {
-      dir.subVectors(point, eye);
-      // Stop short of the picture, so its own frame and drape are not "in the way".
-      const far = dir.length() - 0.25;
-      if (far <= 0) return null;
-      dir.normalize();
-      ray.set(eye, dir);
-      const near = new Set<number>();
-      for (const b of boxes) {
-        if (b.id === skip) continue;
-        if (ray.intersectBox(b.box, hitAt) && hitAt.distanceTo(eye) < far) near.add(b.id);
-      }
-      if (!near.size) return null;
-      const meshes = new Set<THREE.Object3D>();
-      for (const id of near) for (const m of meshesOf.get(id) ?? []) meshes.add(m);
-      caster.set(eye, dir);
-      caster.far = far;
-      for (const hit of caster.intersectObjects([...meshes], false)) {
-        const ids = hit.object.userData.ids as number[] | undefined;
-        const id = ids?.[hit.instanceId ?? 0] ?? ids?.[0];
-        if (id != null && near.has(id)) return id;
-      }
-      return null;
-    };
-    const nameOf = (id: number) => {
-      const n = byId.get(id)?.name?.trim();
-      return n ? (n.length > 28 ? `${n.slice(0, 27)}…` : n) : 'Gear';
-    };
-
     const counts: [number, number, number] = [0, 0, 0];
-    const corner = new THREE.Vector3();
-    for (const seat of this.seats) {
-      const eye = this.eye(seat);
-      const sights: Sight[] = [];
-      const nearest = targets
-        .map((t) => ({ t, d: t.c.distanceTo(eye) }))
-        .sort((a, b) => a.d - b.d)
-        .slice(0, 3);
-      for (const { t, d } of nearest) {
-        const hx = eye.x - t.c.x;
-        const hz = eye.z - t.c.z;
-        const flat = Math.hypot(hx, hz) || 1e-6;
-        const offAxis = t.w > 0 ? (Math.acos(Math.min(1, Math.abs((hx * t.nx + hz * t.nz) / flat))) * 180) / Math.PI : 0;
-        const up = (Math.atan2(t.c.y - eye.y, flat) * 180) / Math.PI;
-        let blocked: Sight['blocked'] = 'clear';
-        let blocker: number | null = blockerOf(eye, t.c, t.id);
-        if (blocker != null) blocked = 'blocked';
-        else if (t.w > 0) {
-          // The corners, a little in, for a view that is only partly cut off.
-          for (const [sx, sy] of [
-            [-1, -1],
-            [1, -1],
-            [-1, 1],
-            [1, 1],
-          ] as const) {
-            corner.set(t.c.x - t.nz * sx * t.w * 0.4, t.c.y + sy * t.h * 0.4, t.c.z + t.nx * sx * t.w * 0.4);
-            blocker = blockerOf(eye, corner, t.id);
-            if (blocker != null) {
-              blocked = 'partly';
-              break;
-            }
-          }
-        }
-        sights.push({
-          target,
-          distance: d,
-          picture: t.h,
-          offAxis,
-          up,
-          blocked,
-          ...(blocker != null ? { blocker: nameOf(blocker) } : {}),
-        });
-      }
-      const r = rateSeat(sights);
-      if (!r) continue;
-      this.rated.set(seat.id, r);
-      counts[r.grade]++;
-    }
+    for (const r of this.rated.values()) counts[r.grade]++;
     this.drawRatings();
     this.set({ ratingCounts: counts, seatRating: this.current ? ratingLine(this.rated.get(this.current.id) ?? null) : '' });
   }
@@ -1643,41 +1510,7 @@ export class SeatView {
 
   /** Middles of every screen picture: placed screens and panels, and screens cut into drape. */
   private screens(room: Room3D, fp: Map<number, THREE.Box3>): THREE.Vector3[] {
-    return this.screenInfo(room, fp).map((s) => s.c);
-  }
-
-  /** Every screen picture: its middle, size and facing. */
-  private screenInfo(room: Room3D, fp: Map<number, THREE.Box3>): ScreenInfo[] {
-    const out: ScreenInfo[] = [];
-    for (const it of room.items) {
-      if (it.kind !== 'screen' && it.kind !== 'flat-panel') continue;
-      const box = fp.get(it.id);
-      if (!box) continue;
-      // Picture height from its width (16:9), hanging from the top of the frame.
-      const w = it.w * M;
-      const pic = Math.min((w * 9) / 16, box.max.y - box.min.y);
-      out.push({ c: new THREE.Vector3(it.x * M, box.max.y - pic / 2, it.y * M), w, h: pic, nx: Math.cos(it.facing), nz: Math.sin(it.facing), id: it.id });
-    }
-    for (const run of room.drapes) {
-      const a = run.joints[0];
-      const b = run.joints[run.joints.length - 1];
-      if (!a || !b) continue;
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (len < 1) continue;
-      const ux = (b[0] - a[0]) / len;
-      const uy = (b[1] - a[1]) / len;
-      for (const o of run.openings) {
-        const t = o.at / len;
-        out.push({
-          c: new THREE.Vector3((a[0] + (b[0] - a[0]) * t) * M, ((o.bottom + o.top) / 2) * M, (a[1] + (b[1] - a[1]) * t) * M),
-          w: o.width * M,
-          h: (o.top - o.bottom) * M,
-          nx: -uy,
-          nz: ux,
-        });
-      }
-    }
-    return out;
+    return screenTargets(room, fp).map((s) => s.c);
   }
 
   private set(patch: Partial<SeatState>): void {
