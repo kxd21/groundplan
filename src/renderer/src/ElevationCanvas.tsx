@@ -13,7 +13,7 @@
  * Scroll to zoom, drag to pan, double-click to fit, click to select.
  */
 
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { UNITS_PER_INCH, formatLength, type UnitSystem } from '../../format/units.js';
 import { COLUMN_SPEAKER, LINE_ARRAY, SCISSOR_LIFT, elevationCategory, elevationProfile, materialLiftTop, nameHeight, type Profile } from './elevation-profiles.js';
@@ -65,6 +65,8 @@ interface Props {
   paper?: boolean;
   /** Items with an overload or a clash: outlined in red. */
   warningIds?: number[];
+  /** Frame these items each time `n` changes (Layers list, select_objects zoom). */
+  focusRequest?: { ids: number[]; n: number };
 }
 
 interface ViewBox {
@@ -207,6 +209,40 @@ function fitView(section: Section, cssW: number, cssH: number): ViewBox {
   };
 }
 
+/**
+ * Centres the given items, zoomed so they fill about a third of the view,
+ * but never further out than the whole-room fit. Null when none are drawn.
+ */
+function frameItems(
+  placed: Placed[],
+  ids: ReadonlySet<number>,
+  cssW: number,
+  cssH: number,
+  fitScale: number,
+): (ViewBox & { ring: number }) | null {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const p of placed) {
+    if (!ids.has(p.id)) continue;
+    const b = bbox(p);
+    x0 = Math.min(x0, b.x0);
+    x1 = Math.max(x1, b.x1);
+    y0 = Math.min(y0, b.y0);
+    y1 = Math.max(y1, b.y1);
+  }
+  if (!Number.isFinite(x0)) return null;
+  const span = Math.max(x1 - x0, y1 - y0, 8 * FT);
+  const scale = Math.max(fitScale, Math.min(cssW, cssH) / (span * 3));
+  return {
+    scale,
+    offsetX: cssW / 2 - ((x0 + x1) / 2) * scale,
+    offsetY: cssH / 2 + ((y0 + y1) / 2) * scale,
+    ring: Math.hypot(x1 - x0, y1 - y0) * scale,
+  };
+}
+
 function readCssVar(el: HTMLElement, name: string, fallback: string): string {
   const value = getComputedStyle(el).getPropertyValue(name).trim();
   return value || fallback;
@@ -304,12 +340,23 @@ function toScreen(x: number, y: number, view: ViewBox): { x: number; y: number }
   return { x: x * view.scale + view.offsetX, y: -y * view.scale + view.offsetY };
 }
 
-export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false, warningIds }: Props) {
+export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false, warningIds, focusRequest }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewRef = useRef<ViewBox>({ scale: 0.05, offsetX: 0, offsetY: 0 });
   const placedRef = useRef<Placed[]>([]);
   const fittedRef = useRef(false);
+  const focusSeen = useRef(focusRequest?.n ?? 0);
+  /** Items the last jump framed; refits keep them in view until the view or room changes. */
+  const focusIdsRef = useRef<ReadonlySet<number> | null>(null);
+  const [pulse, setPulse] = useState<{ n: number; x: number; y: number; d: number } | null>(null);
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse((p) => (p === pulse ? null : p)), 1300);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
+  const focusRef = useRef(focusRequest);
+  focusRef.current = focusRequest;
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; shift: boolean } | null>(null);
 
   const paint = useCallback(() => {
@@ -352,9 +399,21 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     });
     placedRef.current = placed;
 
+    const focus = focusRef.current;
+    let jumped = false;
+    if (focus && focus.n !== focusSeen.current) {
+      focusSeen.current = focus.n;
+      focusIdsRef.current = new Set(focus.ids);
+      fittedRef.current = false;
+      jumped = true;
+    }
     if (!fittedRef.current) {
-      viewRef.current = fitView(section, cssW, cssH);
+      const fit = fitView(section, cssW, cssH);
+      // A jump stays framed through a refit (the panel beside it resizing).
+      const framed = focusIdsRef.current ? frameItems(placed, focusIdsRef.current, cssW, cssH, fit.scale) : null;
+      viewRef.current = framed ? { scale: framed.scale, offsetX: framed.offsetX, offsetY: framed.offsetY } : fit;
       fittedRef.current = true;
+      if (jumped && framed) setPulse({ n: focus!.n, x: cssW / 2, y: cssH / 2, d: Math.max(36, framed.ring + 24) });
     }
     const view = viewRef.current;
     const ctx = canvas.getContext('2d');
@@ -366,7 +425,9 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     const ink = paper ? '#1b1b1b' : '#ececec';
     const ink2 = paper ? '#555555' : '#a8a8a8';
     const ink3 = paper ? '#8a8a8a' : '#6e6e6e';
-    const accent = readCssVar(wrap, '--accent', paper ? '#0062cc' : '#0a84ff');
+    // --accent is a neutral grey in the black-and-white theme (near-white in
+    // light mode), which hid the selection. Blue means selected.
+    const accent = readCssVar(wrap, '--gp-accent', paper ? '#0062cc' : '#0a84ff');
 
     ctx.fillStyle = sheet;
     ctx.fillRect(0, 0, cssW, cssH);
@@ -664,12 +725,13 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
   paintRef.current = paint;
   useEffect(() => {
     fittedRef.current = false;
+    focusIdsRef.current = null;
     paintRef.current();
   }, [planView, roomKey]);
 
   useEffect(() => {
     paint();
-  }, [paint, selectedIds, items]);
+  }, [paint, selectedIds, items, focusRequest?.n]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -771,6 +833,7 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
 
   const onDoubleClick = useCallback(() => {
     fittedRef.current = false;
+    focusIdsRef.current = null;
     paint();
   }, [paint]);
 
@@ -790,6 +853,14 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
         onDoubleClick={onDoubleClick}
         style={{ display: 'block', cursor: 'default', touchAction: 'none' }}
       />
+      {pulse && (
+        <span
+          key={pulse.n}
+          className="plan-focus-pulse"
+          aria-hidden
+          style={{ left: pulse.x, top: pulse.y, width: pulse.d, height: pulse.d }}
+        />
+      )}
     </div>
   );
 }

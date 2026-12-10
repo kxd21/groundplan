@@ -671,10 +671,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'select_objects',
     description:
       'Select objects in the window so the user sees which ones you mean (an empty list clears the selection). ' +
-      'zoom: true also frames them on screen.',
+      'zoom: true also takes the user to them, the same as clicking an item in the Layers list: the plan, Front/Side ' +
+      'or 3D view glides over and frames them, and a ring pulses round them. Use it to point things out.',
     inputSchema: {
       type: 'object',
-      properties: { ids: { ...ids, description: 'Object ids; [] clears' }, zoom: { type: 'boolean' } },
+      properties: {
+        ids: { ...ids, description: 'Object ids; [] clears' },
+        zoom: { type: 'boolean', description: 'Also take the user to them (center and frame in the current view)' },
+      },
       required: ['ids'],
     },
   },
