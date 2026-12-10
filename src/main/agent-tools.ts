@@ -62,6 +62,8 @@ export interface AgentHostContext {
   printPdf?(request: Record<string, unknown>, path: string): Promise<{ fits: boolean; overBy: number; pages?: number }>;
   dxf?(): { text: string; blocks?: number; inserts?: number; loose?: number };
   scheduleCsv?(): Promise<string>;
+  /** Pull sheet, hang plot (CSV) or plan report (Markdown), counted against the stock the user owns. */
+  paperwork?(kind: 'pull-sheet' | 'hang-plot' | 'report', show?: Record<string, string | undefined>): Promise<string>;
   savePlanAs?(path: string): Promise<{ ok: boolean; reason?: string; path?: string; cancelled?: boolean }>;
   commands?(): Array<{ id: string; title: string; section?: string }>;
   runCommand?(id: string): Promise<{ ok: boolean; reason?: string }>;
@@ -510,7 +512,7 @@ const ALIGN_MODES: Record<string, string> = {
 };
 
 /** Every placed item as a box in space, for clash and load checks. */
-function spatialItems(session: Session): SpatialItem[] {
+export function spatialItems(session: Session): SpatialItem[] {
   const out: SpatialItem[] = [];
   for (const item of placedItems(session.loaded.document)) {
     const node = session.index.byId.get(item.nodeId);
@@ -598,6 +600,16 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         ...extra,
       },
     };
+  };
+
+  /** What the shop owns, by name: the stock pull sheets count against. */
+  const ownedStock = async (): Promise<Array<{ name: string; quantity: number }>> => {
+    const state = (await ctx.invoke('inventory:list', '', null, null).catch(() => null)) as {
+      items?: Array<{ name: string; quantityOwned?: number | null }>;
+    } | null;
+    return (state?.items ?? [])
+      .filter((item) => typeof item.quantityOwned === 'number')
+      .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
   };
 
   /** Puts placed items at a height above the floor (null: back to their usual height). */
@@ -844,8 +856,13 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               return { ok: true, result: { kind: 'av', ...(((await ctx.invoke('plan:av-summary')) ?? {}) as object) } };
             case 'brief':
               return { ok: true, result: { kind: 'brief', ...(((await ctx.invoke('plan:show-brief')) ?? {}) as object) } };
+            case 'allocation':
+              return {
+                ok: true,
+                result: { kind: 'allocation', ...(((await ctx.invoke('plan:allocation', await ownedStock())) ?? {}) as object) },
+              };
             default:
-              throw new Error('kind must be counts, seating, load, cables, av or brief');
+              throw new Error('kind must be counts, seating, load, cables, av, brief or allocation');
           }
         }
 
@@ -975,7 +992,131 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call plan_versions list first');
             return finish(await call('versions:restore', args.id));
           }
-          throw new Error('action must be list, save or restore');
+          if (args.action === 'rename' || args.action === 'delete') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call plan_versions list first');
+            if (args.action === 'rename') {
+              const name = typeof args.name === 'string' ? args.name.trim() : '';
+              if (!name) throw new Error('name is required to rename a version');
+              const done = await ctx.invoke('versions:rename', args.id, name);
+              return done ? { ok: true, result: { ok: true } } : { ok: false, reason: 'no version with that id' };
+            }
+            const done = await ctx.invoke('versions:delete', args.id);
+            return done ? { ok: true, result: { ok: true } } : { ok: false, reason: 'no version with that id' };
+          }
+          throw new Error('action must be list, save, restore, rename or delete');
+        }
+
+        case 'layout_kits': {
+          if (args.action === 'list') {
+            return { ok: true, result: { kits: (await ctx.invoke('plan:list-layout-kits')) ?? [] } };
+          }
+          needPlan();
+          if (args.action === 'save') {
+            const name = typeof args.name === 'string' ? args.name.trim() : '';
+            if (!name) throw new Error('name is required to save a kit');
+            const reply = (await ctx.invoke('plan:save-open-as-kit', name)) as EditReply & { id?: string };
+            return reply && reply.ok !== false ? { ok: true, result: { ok: true, saved: reply } } : finish(reply);
+          }
+          if (args.action === 'apply') {
+            if (typeof args.id !== 'string' || !args.id) throw new Error('id is required: call layout_kits list first');
+            const include = Array.isArray(args.include) ? (args.include as string[]) : null;
+            const has = (part: string) => (include ? include.includes(part) : undefined);
+            return finish(
+              await call('plan:apply-layout-recipe', args.id, {
+                kitId: args.id,
+                replaceExistingSeating: args.replaceSeating === true,
+                replaceExistingGear: args.replaceGear === true,
+                includeStage: has('stage'),
+                includeSeating: has('seating'),
+                includeGear: has('gear'),
+                includeAnnotations: has('notes'),
+              }),
+            );
+          }
+          throw new Error('action must be list, apply or save');
+        }
+
+        case 'edit_gear': {
+          const id = typeof args.id === 'string' ? args.id : '';
+          const needId = () => {
+            if (!id) throw new Error('id is required: find it with search_library');
+          };
+          let reply: EditReply & { id?: string; changed?: boolean };
+          if (args.action === 'add') {
+            const name = typeof args.name === 'string' ? args.name.trim() : '';
+            if (!name) throw new Error('name is required');
+            reply = (await ctx.invoke('inventory:add', name, typeof args.department === 'string' ? args.department : undefined)) as typeof reply;
+          } else if (args.action === 'update') {
+            needId();
+            const patch: Record<string, unknown> = {};
+            if (typeof args.name === 'string' && args.name.trim()) patch.name = args.name.trim();
+            if (typeof args.department === 'string') patch.department = args.department;
+            if (typeof args.notes === 'string') patch.notes = args.notes;
+            // Inventory sizes are in plan units: tenths of an inch.
+            if (finite(args.widthIn) && args.widthIn > 0) patch.width = args.widthIn * 10;
+            if (finite(args.depthIn) && args.depthIn > 0) patch.height = args.depthIn * 10;
+            if (args.quantityOwned === null || finite(args.quantityOwned)) patch.quantityOwned = args.quantityOwned;
+            if (!Object.keys(patch).length) throw new Error('give at least one of name, department, widthIn, depthIn, notes, quantityOwned');
+            reply = (await ctx.invoke('inventory:update', id, patch)) as typeof reply;
+          } else if (args.action === 'duplicate') {
+            needId();
+            reply = (await ctx.invoke('inventory:duplicate', id, typeof args.name === 'string' ? args.name : undefined)) as typeof reply;
+          } else if (args.action === 'remove') {
+            needId();
+            reply = (await ctx.invoke('inventory:remove', id)) as typeof reply;
+          } else {
+            throw new Error('action must be add, update, duplicate or remove');
+          }
+          if (!reply?.ok) return { ok: false, reason: reply?.reason ?? 'refused' };
+          await ctx.ui?.('inventory.reload', {}).catch(() => undefined);
+          return { ok: true, result: { ok: true, id: reply.id ?? id, changed: reply.changed } };
+        }
+
+        case 'plan_folders': {
+          const id = typeof args.id === 'string' ? args.id : '';
+          const needId = () => {
+            if (!id) throw new Error('id is required: call plan_folders list first');
+          };
+          const parent = typeof args.parentId === 'string' && args.parentId ? args.parentId : null;
+          let reply: unknown;
+          switch (args.action) {
+            case 'list':
+              return { ok: true, result: (await ctx.invoke('plan-folders:list')) as object };
+            case 'create': {
+              const name = typeof args.name === 'string' ? args.name.trim() : '';
+              if (!name) throw new Error('name is required');
+              reply = await ctx.invoke('plan-folders:create', name, parent);
+              break;
+            }
+            case 'rename':
+              needId();
+              if (typeof args.name !== 'string' || !args.name.trim()) throw new Error('name is required');
+              reply = await ctx.invoke('plan-folders:rename', id, args.name.trim());
+              break;
+            case 'move':
+              needId();
+              reply = await ctx.invoke('plan-folders:move', id, parent);
+              break;
+            case 'remove':
+              needId();
+              reply = await ctx.invoke('plan-folders:remove', id);
+              break;
+            case 'add-current':
+              needId();
+              reply = await ctx.invoke('plan-folders:add-current', id);
+              break;
+            case 'remove-plan':
+              needId();
+              if (typeof args.path !== 'string' || !args.path) throw new Error('path is required');
+              reply = await ctx.invoke('plan-folders:remove-plan', id, args.path);
+              break;
+            default:
+              throw new Error('action must be list, create, rename, move, remove, add-current or remove-plan');
+          }
+          await ctx.ui?.('folders.reload', {}).catch(() => undefined);
+          const out = (reply ?? {}) as Record<string, unknown>;
+          if (out.ok === false) return { ok: false, reason: String(out.reason ?? 'refused') };
+          return { ok: true, result: { ok: true, ...out } };
         }
 
         case 'get_settings': {
@@ -1221,7 +1362,25 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const session = needPlan();
           if (!ctx.outputPath || !ctx.writeFile) throw new Error('exporting needs the VenueDraft app');
           const format = String(args.format ?? '');
-          if (!['pdf', 'svg', 'dxf', 'png', 'csv'].includes(format)) throw new Error('format must be pdf, svg, dxf, png or csv');
+          const PAPERWORK: Record<string, 'csv' | 'md'> = { 'pull-sheet': 'csv', 'hang-plot': 'csv', report: 'md' };
+          if (format in PAPERWORK) {
+            if (!ctx.paperwork) throw new Error('exporting needs the VenueDraft app');
+            const kind = format as 'pull-sheet' | 'hang-plot' | 'report';
+            const path = ctx.outputPath(args.path, PAPERWORK[kind]);
+            let show: Record<string, string | undefined> | undefined;
+            if (kind === 'report') {
+              const reply = (await ctx.invoke('plan:show-brief').catch(() => null)) as {
+                brief?: { name?: string; client?: string; venue?: string; eventStart?: string };
+              } | null;
+              const brief = reply?.brief;
+              show = { event: brief?.name || undefined, client: brief?.client, venue: brief?.venue, date: brief?.eventStart };
+            }
+            await ctx.writeFile(path, await ctx.paperwork(kind, show));
+            return { ok: true, result: { ok: true, path } };
+          }
+          if (!['pdf', 'svg', 'dxf', 'png', 'csv'].includes(format)) {
+            throw new Error('format must be pdf, svg, dxf, png, csv, pull-sheet, hang-plot or report');
+          }
           const path = ctx.outputPath(args.path, format);
           if (format === 'dxf') {
             const dxf = ctx.dxf!();
@@ -1333,6 +1492,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             view?: string;
             width?: number;
             height?: number;
+            quantityOwned?: number | null;
           };
           const state = (await ctx.invoke('inventory:list', '', null, null)) as { items?: Item[]; total?: number };
           // Elevations are drawings of the side of a thing; a top-down plan wants the plan view.
@@ -1350,8 +1510,10 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             .filter((r) => r.score >= Math.min(best, wanted.length))
             .slice(0, limit)
             .map(({ item }) => ({
+              id: item.id,
               name: item.name,
               department: item.department,
+              quantityOwned: typeof item.quantityOwned === 'number' ? item.quantityOwned : undefined,
               category: item.category,
               widthFt: finite(item.width) ? unitsToFeet(item.width) : undefined,
               depthFt: finite(item.height) ? unitsToFeet(item.height) : undefined,
@@ -1424,6 +1586,21 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
           const session = ctx.session();
           const report = session && newIds.length ? spatialCheck(spatialItems(session), new Set(newIds)) : null;
           const loadProblems = report?.loads.filter((l) => l.status !== 'ok' && l.status !== 'weights-unknown');
+          // Same name at the same spot is one placement to the plan file, so
+          // those copies share one height; say so instead of failing quietly.
+          const raisedIds = results.filter((r) => r.elevationFt != null).map((r) => r.id as number);
+          let sharedHeights: string | undefined;
+          if (raisedIds.length > 1) {
+            const keys = ((await ctx.invoke('plan:selection-elevations', raisedIds)) ?? []) as Array<{ id: number; key: string }>;
+            const seen = new Map<string, number[]>();
+            for (const row of keys) if (row.key) seen.set(row.key, [...(seen.get(row.key) ?? []), row.id]);
+            const doubled = [...seen.values()].filter((group) => group.length > 1);
+            if (doubled.length) {
+              sharedHeights =
+                `ids ${doubled.map((group) => group.join(', ')).join('; ')} have the same name at the same x/y, so they share one height. ` +
+                'Offset each by at least an inch (e.g. a line array: one object for the hang, or nudge each box) to give each its own height.';
+            }
+          }
           return {
             ok: placedCount > 0,
             reason: placedCount ? undefined : 'nothing was placed: ' + JSON.stringify(results),
@@ -1431,6 +1608,7 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               placed: placedCount,
               of: list.length,
               results,
+              sharedHeights,
               clashes: report?.conflicts.length ? report.conflicts : undefined,
               loadProblems: loadProblems?.length ? loadProblems : undefined,
             },

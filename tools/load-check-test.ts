@@ -3,7 +3,7 @@
  *
  *   npx tsx tools/load-check-test.ts
  */
-import { ratingFor, spatialCheck, trussCapacity, weightOf, type SpatialItem } from '../src/format/load-check.js';
+import { publishedWeightLb, ratingFor, spatialCheck, trussCapacity, weightOf, type SpatialItem } from '../src/format/load-check.js';
 
 let passed = 0;
 let failed = 0;
@@ -92,6 +92,21 @@ const liftR = box('Genie SLA-25', 'lift', 138, 49, 3, 3, 0, 20);
 report = spatialCheck([...run, ...lights, liftL, liftR]);
 const left = report.loads.find((l) => l.id === liftL.id);
 check('a lift under a truss run carries its share of the lights', !!left && left.loadLb > 800 && left.status === 'over', left);
+
+// Makers' weights: JTE GP 20.5 88 lb / 10 ft, Global Truss F34 12.5 kg / 2 m, Da-Lite Fast-Fold 16:9.
+const w20 = weightOf(box('20.5" Box Truss 10 ft', 'truss', 0, 0, 10, 2, 0, 2));
+check('a 10 ft 20.5" box truss weighs 88 lb from the sheet', w20.weightLb === 88 && !w20.estimated, w20);
+check('a 10 ft 12" box truss weighs 42 lb', publishedWeightLb(box('12" Box Truss 10 ft', 'truss', 0, 0, 10, 1, 0, 1)) === 42);
+check('a 10 ft 12" circle truss is weighed by its arc', publishedWeightLb(box('12" Circle Truss 10 ft Full Circle', 'truss', 0, 0, 10, 10, 0, 1)) === 132);
+check('a corner block has no per-foot weight', publishedWeightLb(box('12" Box Truss Corner Block 2-Way Corner', 'truss', 0, 0, 1, 1, 0, 1)) === undefined);
+check('a 7\'8" x 13\'8" Fast-Fold kit weighs 94 lb', publishedWeightLb(box('Fastfold 16:9 7\'8" x 13\'8"', 'screen', 0, 0, 14, 1, 0, 9)) === 94);
+check('a plain truss name keeps the typical estimate', weightOf(box('Truss 10\'', 'truss', 0, 0, 10, 1, 0, 1)).estimated);
+
+// Packed banquet chairs and a hang of one speaker model are meant to touch.
+report = spatialCheck([box('Chair', 'chair', 0, 0, 1.7, 1.9, 0, 3), box('Chair', 'chair', 1.5, 0, 1.7, 1.9, 0, 3)]);
+check('banquet chairs that tuck together are not a clash', report.conflicts.length === 0, report.conflicts);
+report = spatialCheck([box('L-Acoustics K2', 'speaker', 0, 0, 4.4, 1.7, 10, 12), box('L-Acoustics K2', 'speaker', 0, 0, 4.4, 1.7, 11, 13)]);
+check('boxes of one line array are not a clash', report.conflicts.length === 0, report.conflicts);
 
 console.log(`\nload check: ${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

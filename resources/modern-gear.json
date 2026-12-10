@@ -109,6 +109,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 52\" x 92\"",
     "name": "Fastfold 16:9 4'4\" x 7'8\"",
+    "weightLb": 63,
     "category": "screen",
     "dimensions": {
       "width": 960,
@@ -127,6 +128,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 58\" x 104\"",
     "name": "Fastfold 16:9 4'10\" x 8'8\"",
+    "weightLb": 71,
     "category": "screen",
     "dimensions": {
       "width": 1080,
@@ -145,6 +147,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 65\" x 116\"",
     "name": "Fastfold 16:9 5'5\" x 9'8\"",
+    "weightLb": 75,
     "category": "screen",
     "dimensions": {
       "width": 1200,
@@ -163,6 +166,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 79\" x 140\"",
     "name": "Fastfold 16:9 6'7\" x 11'8\"",
+    "weightLb": 90,
     "category": "screen",
     "dimensions": {
       "width": 1440,
@@ -181,6 +185,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 92\" x 164\"",
     "name": "Fastfold 16:9 7'8\" x 13'8\"",
+    "weightLb": 94,
     "category": "screen",
     "dimensions": {
       "width": 1680,
@@ -199,6 +204,7 @@
     "manufacturer": "Da-Lite",
     "model": "Fast-Fold Deluxe 16:9 90\" x 160\"",
     "name": "Fastfold 16:9 7'6\" x 13'4\"",
+    "weightLb": 94,
     "category": "screen",
     "dimensions": {
       "width": 1720,
@@ -1004,6 +1010,7 @@
     "manufacturer": "Global Truss",
     "model": "F34 1.64 ft",
     "name": "Global Truss F34 12\" — 1.64 ft",
+    "weightLb": 7,
     "category": "truss",
     "dimensions": {
       "width": 196.8,
@@ -1063,6 +1070,7 @@
     "manufacturer": "Global Truss",
     "model": "F34 3.28 ft",
     "name": "Global Truss F34 12\" — 3.28 ft",
+    "weightLb": 14,
     "category": "truss",
     "dimensions": {
       "width": 393.6,
@@ -1140,6 +1148,7 @@
     "manufacturer": "Global Truss",
     "model": "F34 4.92 ft",
     "name": "Global Truss F34 12\" — 4.92 ft",
+    "weightLb": 21,
     "category": "truss",
     "dimensions": {
       "width": 590.4,
@@ -1217,6 +1226,7 @@
     "manufacturer": "Global Truss",
     "model": "F34 6.56 ft",
     "name": "Global Truss F34 12\" — 6.56 ft",
+    "weightLb": 28,
     "category": "truss",
     "dimensions": {
       "width": 787.2,
@@ -1312,6 +1322,7 @@
     "manufacturer": "Global Truss",
     "model": "F34 8.2 ft",
     "name": "Global Truss F34 12\" — 8.2 ft",
+    "weightLb": 34,
     "category": "truss",
     "dimensions": {
       "width": 984,
@@ -1425,6 +1436,7 @@
     "manufacturer": "Global Truss",
     "model": "F34 9.84 ft",
     "name": "Global Truss F34 12\" — 9.84 ft",
+    "weightLb": 41,
     "category": "truss",
     "dimensions": {
       "width": 1180.8,
@@ -2178,6 +2190,7 @@
     "department": "Rigging",
     "model": "12in box truss 2ft",
     "name": "12\" Box Truss 2 ft",
+    "weightLb": 8,
     "dimensions": {
       "width": 240,
       "depth": 120,
@@ -2206,6 +2219,7 @@
     "department": "Rigging",
     "model": "12in box truss 4ft",
     "name": "12\" Box Truss 4 ft",
+    "weightLb": 17,
     "dimensions": {
       "width": 480,
       "depth": 120,
@@ -2234,6 +2248,7 @@
     "department": "Rigging",
     "model": "12in box truss 5ft",
     "name": "12\" Box Truss 5 ft",
+    "weightLb": 21,
     "dimensions": {
       "width": 600,
       "depth": 120,
@@ -2262,6 +2277,7 @@
     "department": "Rigging",
     "model": "12in box truss 8ft",
     "name": "12\" Box Truss 8 ft",
+    "weightLb": 34,
     "dimensions": {
       "width": 960,
       "depth": 120,
@@ -2290,6 +2306,7 @@
     "department": "Rigging",
     "model": "12in box truss 10ft",
     "name": "12\" Box Truss 10 ft",
+    "weightLb": 42,
     "dimensions": {
       "width": 1200,
       "depth": 120,
@@ -2453,6 +2470,7 @@
     "department": "Rigging",
     "model": "12in circle truss 5ft full",
     "name": "12\" Circle Truss 5 ft Full Circle",
+    "weightLb": 66,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2486,6 +2504,7 @@
     "department": "Rigging",
     "model": "12in circle truss 5ft half",
     "name": "12\" Circle Truss 5 ft Half Circle",
+    "weightLb": 33,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2518,6 +2537,7 @@
     "department": "Rigging",
     "model": "12in circle truss 5ft quarter",
     "name": "12\" Circle Truss 5 ft Quarter Arc",
+    "weightLb": 16,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2550,6 +2570,7 @@
     "department": "Rigging",
     "model": "12in circle truss 10ft full",
     "name": "12\" Circle Truss 10 ft Full Circle",
+    "weightLb": 132,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2583,6 +2604,7 @@
     "department": "Rigging",
     "model": "12in circle truss 10ft half",
     "name": "12\" Circle Truss 10 ft Half Circle",
+    "weightLb": 66,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2615,6 +2637,7 @@
     "department": "Rigging",
     "model": "12in circle truss 10ft quarter",
     "name": "12\" Circle Truss 10 ft Quarter Arc",
+    "weightLb": 33,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2647,6 +2670,7 @@
     "department": "Rigging",
     "model": "12in circle truss 15ft full",
     "name": "12\" Circle Truss 15 ft Full Circle",
+    "weightLb": 198,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2680,6 +2704,7 @@
     "department": "Rigging",
     "model": "12in circle truss 15ft half",
     "name": "12\" Circle Truss 15 ft Half Circle",
+    "weightLb": 99,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2712,6 +2737,7 @@
     "department": "Rigging",
     "model": "12in circle truss 15ft quarter",
     "name": "12\" Circle Truss 15 ft Quarter Arc",
+    "weightLb": 49,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2744,6 +2770,7 @@
     "department": "Rigging",
     "model": "12in circle truss 20ft full",
     "name": "12\" Circle Truss 20 ft Full Circle",
+    "weightLb": 264,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2777,6 +2804,7 @@
     "department": "Rigging",
     "model": "12in circle truss 20ft half",
     "name": "12\" Circle Truss 20 ft Half Circle",
+    "weightLb": 132,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2809,6 +2837,7 @@
     "department": "Rigging",
     "model": "12in circle truss 20ft quarter",
     "name": "12\" Circle Truss 20 ft Quarter Arc",
+    "weightLb": 66,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2841,6 +2870,7 @@
     "department": "Rigging",
     "model": "12in circle truss 30ft full",
     "name": "12\" Circle Truss 30 ft Full Circle",
+    "weightLb": 396,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2874,6 +2904,7 @@
     "department": "Rigging",
     "model": "12in circle truss 30ft half",
     "name": "12\" Circle Truss 30 ft Half Circle",
+    "weightLb": 198,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2906,6 +2937,7 @@
     "department": "Rigging",
     "model": "12in circle truss 30ft quarter",
     "name": "12\" Circle Truss 30 ft Quarter Arc",
+    "weightLb": 99,
     "truss": {
       "kind": "arc",
       "section": 12,
@@ -2938,6 +2970,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 2ft",
     "name": "20.5\" Box Truss 2 ft",
+    "weightLb": 18,
     "dimensions": {
       "width": 240,
       "depth": 205,
@@ -2966,6 +2999,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 4ft",
     "name": "20.5\" Box Truss 4 ft",
+    "weightLb": 35,
     "dimensions": {
       "width": 480,
       "depth": 205,
@@ -2994,6 +3028,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 5ft",
     "name": "20.5\" Box Truss 5 ft",
+    "weightLb": 44,
     "dimensions": {
       "width": 600,
       "depth": 205,
@@ -3022,6 +3057,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 8ft",
     "name": "20.5\" Box Truss 8 ft",
+    "weightLb": 70,
     "dimensions": {
       "width": 960,
       "depth": 205,
@@ -3050,6 +3086,7 @@
     "department": "Rigging",
     "model": "20.5in box truss 10ft",
     "name": "20.5\" Box Truss 10 ft",
+    "weightLb": 88,
     "dimensions": {
       "width": 1200,
       "depth": 205,
@@ -3213,6 +3250,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 10ft full",
     "name": "20.5\" Circle Truss 10 ft Full Circle",
+    "weightLb": 276,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3246,6 +3284,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 10ft half",
     "name": "20.5\" Circle Truss 10 ft Half Circle",
+    "weightLb": 138,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3278,6 +3317,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 10ft quarter",
     "name": "20.5\" Circle Truss 10 ft Quarter Arc",
+    "weightLb": 69,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3310,6 +3350,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 15ft full",
     "name": "20.5\" Circle Truss 15 ft Full Circle",
+    "weightLb": 415,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3343,6 +3384,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 15ft half",
     "name": "20.5\" Circle Truss 15 ft Half Circle",
+    "weightLb": 207,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3375,6 +3417,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 15ft quarter",
     "name": "20.5\" Circle Truss 15 ft Quarter Arc",
+    "weightLb": 104,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3407,6 +3450,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 20ft full",
     "name": "20.5\" Circle Truss 20 ft Full Circle",
+    "weightLb": 553,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3440,6 +3484,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 20ft half",
     "name": "20.5\" Circle Truss 20 ft Half Circle",
+    "weightLb": 276,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3472,6 +3517,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 20ft quarter",
     "name": "20.5\" Circle Truss 20 ft Quarter Arc",
+    "weightLb": 138,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3504,6 +3550,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 30ft full",
     "name": "20.5\" Circle Truss 30 ft Full Circle",
+    "weightLb": 829,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3537,6 +3584,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 30ft half",
     "name": "20.5\" Circle Truss 30 ft Half Circle",
+    "weightLb": 415,
     "truss": {
       "kind": "arc",
       "section": 20.5,
@@ -3569,6 +3617,7 @@
     "department": "Rigging",
     "model": "20.5in circle truss 30ft quarter",
     "name": "20.5\" Circle Truss 30 ft Quarter Arc",
+    "weightLb": 207,
     "truss": {
       "kind": "arc",
       "section": 20.5,

@@ -5853,6 +5853,38 @@ export function App() {
     [doc?.scene.unresolved],
   );
 
+  /** Overloads and 3D clashes, rechecked shortly after each edit. */
+  const [spaceWarnings, setSpaceWarnings] = useState<Awaited<ReturnType<GroundplanApi['spaceWarnings']>>>([]);
+  const [spaceWarningsOpen, setSpaceWarningsOpen] = useState(false);
+  useEffect(() => {
+    if (!doc) {
+      setSpaceWarnings([]);
+      return;
+    }
+    let live = true;
+    const timer = window.setTimeout(() => {
+      api
+        .spaceWarnings()
+        .then((list) => live && setSpaceWarnings(list ?? []))
+        .catch(() => undefined);
+    }, 400);
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
+  }, [doc]);
+  useEffect(() => {
+    if (!spaceWarnings.length) setSpaceWarningsOpen(false);
+  }, [spaceWarnings.length]);
+  useEffect(() => {
+    if (!spaceWarningsOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSpaceWarningsOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [spaceWarningsOpen]);
+
   const furnitureCounts = useMemo(
     () => countFurniture(doc?.scene.inventory ?? []),
     [doc?.scene.inventory],
@@ -7656,6 +7688,12 @@ export function App() {
       }
       case 'settings.reload':
         setSettingsVersion((v) => v + 1);
+        return { reloaded: true };
+      case 'inventory.reload':
+        inventoryChanged();
+        return { reloaded: true };
+      case 'folders.reload':
+        refreshPlanFolders();
         return { reloaded: true };
       case 'drawing.svg': {
         if (!scene) throw new Error('no plan is open');
@@ -14544,6 +14582,45 @@ export function App() {
           >
             {missingLibraryItems ? `${missingLibraryItems} not found · Reload gear` : 'Reload gear'}
           </button>
+        )}
+        {view === 'plan' && doc && spaceWarnings.length > 0 && (
+          <span className="status-space">
+            <button
+              type="button"
+              className="status-space-button"
+              aria-expanded={spaceWarningsOpen}
+              onClick={() => setSpaceWarningsOpen((open) => !open)}
+              title="Overloaded supports and gear that runs into other gear"
+            >
+              {spaceWarnings.length} {spaceWarnings.length === 1 ? 'warning' : 'warnings'}
+            </button>
+            {spaceWarningsOpen && (
+              <div className="status-space-list" role="dialog" aria-label="Plan warnings">
+                <div className="status-space-head">
+                  <span>Plan warnings</span>
+                  <span className="status-space-sub">Planning check, not a rigging sign-off</span>
+                </div>
+                <ul>
+                  {spaceWarnings.map((warning, index) => (
+                    <li key={`${warning.kind}-${warning.ids.join('-')}-${index}`}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectionScope(null);
+                          setSelectedIds(warning.ids);
+                        }}
+                      >
+                        <span className={`status-space-kind is-${warning.kind}`}>
+                          {warning.kind === 'load' ? 'Load' : 'Clash'}
+                        </span>
+                        <span>{warning.text}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </span>
         )}
         {view === 'plan' && doc && <span className="status-format num">RV4</span>}
         {view === 'plan' && selection && (

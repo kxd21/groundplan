@@ -224,7 +224,7 @@ export function typicalWeightLb(item: Pick<SpatialItem, 'name' | 'category' | 'm
     case 'podium':
       return 80;
     case 'truss':
-      // 12 in box truss is about 6 lb a foot.
+      // Box truss runs 4-9 lb a foot; publishedWeightLb knows the common sizes.
       return Math.round(lengthFt * 6);
     case 'person':
       return 180;
@@ -245,8 +245,65 @@ export interface Weighed {
   estimated: boolean;
 }
 
+/** Truss weight a foot, from makers' sheets. */
+const TRUSS_LB_PER_FT: Array<[RegExp, number]> = [
+  // James Thomas GP 20.5 box: 88 lb per 10 ft section.
+  [/\b20(\.5)?\s*("|in|inch)?\s*(x\s*20(\.5)?\s*("|in)?\s*)?(box\s*|circle\s*)?truss|\bgp\s*20/i, 8.8],
+  // Global Truss F34 (12 in box): 12.5 kg per 2 m section.
+  [/\bf34\b|\b12\s*("|in|inch)?\s*(box\s*|circle\s*)?truss/i, 4.2],
+];
+
+/**
+ * Da-Lite Fast-Fold Deluxe 16:9 kits (screen, frame, legs, case) by picture
+ * height in inches, from Da-Lite's spec sheet shipping weights.
+ */
+const FASTFOLD_16_9: Array<[number, number]> = [
+  [52, 63],
+  [58, 71],
+  [65, 75],
+  [79, 90],
+  [92, 94],
+];
+
+const feetInches = (text: string): number | undefined => {
+  const m = /(\d+)'\s*(?:(\d+)")?/.exec(text);
+  return m ? Number(m[1]) * 12 + Number(m[2] ?? 0) : undefined;
+};
+
+/**
+ * Weights published by the maker, for gear whose library row has none.
+ * Returns undefined when the name is not one we have a sheet for.
+ */
+export function publishedWeightLb(
+  item: Pick<SpatialItem, 'name' | 'category' | 'minX' | 'maxX' | 'minY' | 'maxY'>,
+): number | undefined {
+  const n = item.name;
+  const lower = n.toLowerCase();
+  if (/truss/.test(lower) && !/\b(corner|block|base|tower|tree|plate|lift)\b/.test(lower)) {
+    const rate = TRUSS_LB_PER_FT.find(([re]) => re.test(n))?.[1];
+    if (!rate) return undefined;
+    const circle = /(\d+(?:\.\d+)?)\s*ft\s+(full circle|half circle|quarter arc)/i.exec(n);
+    if (circle) {
+      const share = /full/i.test(circle[2]) ? 1 : /half/i.test(circle[2]) ? 0.5 : 0.25;
+      return Math.round(Math.PI * Number(circle[1]) * share * rate);
+    }
+    const named = /(\d+(?:\.\d+)?)\s*(?:ft|')(?![\w"])/i.exec(n.replace(/^.*?truss/i, ''));
+    const lengthFt = named ? Number(named[1]) : Math.max(item.maxX - item.minX, item.maxY - item.minY) / FOOT;
+    return lengthFt > 0 ? Math.round(lengthFt * rate) : undefined;
+  }
+  if (/fast\s*-?fold/i.test(n) && /16:9/.test(n)) {
+    const height = feetInches(n.replace(/^.*16:9/, ''));
+    if (height == null) return undefined;
+    const row = FASTFOLD_16_9.find(([h]) => Math.abs(h - height) <= 2);
+    return row?.[1];
+  }
+  return undefined;
+}
+
 export function weightOf(item: SpatialItem): Weighed {
   if (item.weightLb != null && item.weightLb > 0) return { weightLb: item.weightLb, estimated: false };
+  const published = publishedWeightLb(item);
+  if (published != null) return { weightLb: published, estimated: false };
   const typical = typicalWeightLb(item);
   return typical == null ? { estimated: false } : { weightLb: typical, estimated: true };
 }
@@ -284,6 +341,10 @@ function sharesSpaceOnPurpose(a: SpatialItem, b: SpatialItem): boolean {
   const pair = new Set([a.category, b.category]);
   const both = (x: Category, y: Category) => pair.has(x) && pair.has(y);
   if (pair.size === 1 && (a.category === 'riser' || a.category === 'drape' || a.category === 'truss')) return true;
+  // Banquet chairs tuck into each other's footprint round a table.
+  if (pair.size === 1 && a.category === 'chair') return true;
+  // Boxes of one model stacked or hung together are a line array, not a clash.
+  if (pair.size === 1 && (a.category === 'speaker' || a.category === 'subwoofer') && a.name === b.name) return true;
   return (
     both('chair', 'table-round') ||
     both('chair', 'table-rect') ||
@@ -507,4 +568,49 @@ export function spatialCheck(items: SpatialItem[], focus?: Set<number>): Spatial
   const order = { over: 0, 'not-rated-for-this': 1, 'not-a-support': 2, 'check-chart': 3, 'weights-unknown': 4, ok: 5 };
   loads.sort((p, q) => order[p.status] - order[q.status]);
   return { conflicts, loads };
+}
+
+/** One line for the plan's warning list: what's wrong, then the fix. */
+export interface SpaceWarning {
+  kind: 'load' | 'clash';
+  /** Items to select when the user clicks the warning. */
+  ids: number[];
+  text: string;
+}
+
+const list = (names: string[]): string => {
+  const unique = [...new Set(names)];
+  return unique.length > 2 ? `${unique.slice(0, 2).join(', ')} and ${unique.length - 2} more` : unique.join(' and ');
+};
+
+/**
+ * Warnings worth showing in the app: overloads, gear on something not made
+ * for it, and 3D clashes. Charts to check and unknown weights stay with the
+ * AI's check_space, where the detail is.
+ */
+export function spaceWarnings(report: SpatialReport, limit = 50): SpaceWarning[] {
+  const out: SpaceWarning[] = [];
+  for (const load of report.loads) {
+    const ids = [load.id, ...load.carries.map((c) => c.id)];
+    const carried = list(load.carries.map((c) => c.name));
+    if (load.status === 'over') {
+      out.push({
+        kind: 'load',
+        ids,
+        text: `${load.name} holds ${load.loadLb.toLocaleString('en-US')} lb, over its ${load.ratedLb?.toLocaleString('en-US')} lb rating. Lighten it or use a stronger support.`,
+      });
+    } else if (load.status === 'not-rated-for-this') {
+      out.push({ kind: 'load', ids, text: `${load.name} isn't made to hold ${carried}. Put it on a stand or truss.` });
+    } else if (load.status === 'not-a-support') {
+      out.push({ kind: 'load', ids, text: `${carried} sits on ${load.name}, which can't hold gear. Give it its own stand.` });
+    }
+  }
+  for (const clash of report.conflicts) {
+    out.push({
+      kind: 'clash',
+      ids: [clash.a, clash.b],
+      text: `${clash.aName} runs into ${clash.bName}. Move one, or set a height so one sits on or passes over the other.`,
+    });
+  }
+  return out.slice(0, limit);
 }

@@ -225,8 +225,8 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
   {
     name: 'search_library',
     description:
-      'Search the equipment and shape library (chairs, tables, doors, staging, AV, lighting, decor). ' +
-      'Returns names and sizes to pass to place_items or fill_seating.',
+      'Search the gear and shape library (chairs, tables, doors, staging, AV, lighting, decor). ' +
+      'Returns names and sizes to pass to place_items or fill_seating, the inventory id for edit_gear, and quantityOwned.',
     inputSchema: {
       type: 'object',
       properties: { query: str('Words to look for, e.g. "60in round", "double door", "8x4 riser"'), limit: num('Default 25') },
@@ -584,10 +584,11 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     description:
       'Plan reports, read from the drawing: counts (equipment and furniture by name, the pull sheet), seating ' +
       '(chairs, tables, seats per table), load (weight and power by layer), cables (every run with its length), ' +
-      'av (screens, projectors and sight lines) or brief (the show brief: client, venue, dates, attendance).',
+      'av (screens, projectors and sight lines), brief (the show brief: client, venue, dates, attendance) or ' +
+      'allocation (what the plan needs against the gear the shop owns, with shortfalls).',
     inputSchema: {
       type: 'object',
-      properties: { kind: { type: 'string', enum: ['counts', 'seating', 'load', 'cables', 'av', 'brief'] } },
+      properties: { kind: { type: 'string', enum: ['counts', 'seating', 'load', 'cables', 'av', 'brief', 'allocation'] } },
       required: ['kind'],
     },
   },
@@ -903,12 +904,14 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'export_plan',
     description:
       'Write the plan to a file without any dialog: pdf (the printed sheet with title block), svg, dxf (for CAD), ' +
-      'png (a picture), or csv (the pull sheet / equipment counts). Layers that are hidden or left off printing are left out. ' +
+      'png (a picture), csv (the item schedule with positions), pull-sheet (CSV of gear to pull, against the stock ' +
+      'owned), hang-plot (CSV of flown items with heights and weights) or report (Markdown: room, seating, gear, ' +
+      'load, sight lines). Layers that are hidden or left off printing are left out of pictures. ' +
       'path is the full file path to write; ask the user where if they did not say.',
     inputSchema: {
       type: 'object',
       properties: {
-        format: { type: 'string', enum: ['pdf', 'svg', 'dxf', 'png', 'csv'] },
+        format: { type: 'string', enum: ['pdf', 'svg', 'dxf', 'png', 'csv', 'pull-sheet', 'hang-plot', 'report'] },
         path: str('Full path of the file to write; the extension is added if missing'),
         scale: str('pdf/svg: drawing scale, e.g. "1/8" (1/8in = 1ft), "1/4", "1/16", or "fit"'),
         paper: str('pdf/svg: Letter, Legal, Tabloid, ARCH C, ARCH D, A4, A3 … (default: the plan\'s print setting)'),
@@ -964,13 +967,78 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     name: 'plan_versions',
     description:
       'Named snapshots of the open plan (File → Versions). action "list" shows them, "save" takes one now (do this ' +
-      'before a big change so the user can go back), "restore" brings one back as an edit the user can Undo.',
+      'before a big change so the user can go back), "restore" brings one back as an edit the user can Undo, ' +
+      '"rename" renames one, "delete" removes one (ask the user first).',
     inputSchema: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['list', 'save', 'restore'] },
-        name: str('A name for the snapshot when saving, e.g. "Before AI rebuild"'),
-        id: str('Version id from list, to restore'),
+        action: { type: 'string', enum: ['list', 'save', 'restore', 'rename', 'delete'] },
+        name: str('A name for the snapshot when saving or renaming, e.g. "Before AI rebuild"'),
+        id: str('Version id from list, to restore, rename or delete'),
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'layout_kits',
+    description:
+      'Saved layouts (kits): a whole room setup of stage, seating, gear and notes that can be dropped into any plan. ' +
+      'action "list" shows the kits, "apply" builds one into the open plan (fitted to the room; set replaceSeating / ' +
+      'replaceGear to clear what is there first), "save" saves the open plan as a kit named name.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'apply', 'save'] },
+        id: str('Kit id from list, to apply'),
+        name: str('Name for the kit when saving'),
+        replaceSeating: { type: 'boolean', description: 'apply: remove the plan\'s seating first' },
+        replaceGear: { type: 'boolean', description: 'apply: remove the plan\'s gear first' },
+        include: {
+          type: 'array',
+          items: { type: 'string', enum: ['stage', 'seating', 'gear', 'notes'] },
+          description: 'apply: only these parts of the kit (default all)',
+        },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'edit_gear',
+    description:
+      'Change the user\'s gear inventory (the shop\'s own list, not the plan). action "add" adds a row by name and ' +
+      'department, "update" changes name, department, size (widthIn/depthIn), notes or quantityOwned (what the ' +
+      'shop owns; pull sheets count against it), "duplicate" copies a row as a variation, "remove" deletes a row ' +
+      '(ask the user first). Ids come from search_library.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['add', 'update', 'duplicate', 'remove'] },
+        id: str('Inventory id, for update, duplicate and remove'),
+        name: str('Name, for add or update; for duplicate the copy\'s name'),
+        department: str('Department, e.g. "Audio", "Lighting", "Staging"'),
+        widthIn: { type: 'number', description: 'update: plan width in inches' },
+        depthIn: { type: 'number', description: 'update: plan depth in inches' },
+        notes: { type: 'string' },
+        quantityOwned: { type: ['number', 'null'], description: 'update: how many the shop owns (null: not tracked)' },
+      },
+      required: ['action'],
+    },
+  },
+  {
+    name: 'plan_folders',
+    description:
+      'The Plans page folders the user files shows in. action "list" shows folders and the plans in each, "create" ' +
+      'makes one (parentId to nest it), "rename", "move" (parentId null for the top level), "remove" deletes a folder ' +
+      '(plans stay on disk; ask first), "add-current" files the open plan in a folder, "remove-plan" takes a plan ' +
+      'out of a folder (the file stays).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'create', 'rename', 'move', 'remove', 'add-current', 'remove-plan'] },
+        id: str('Folder id from list'),
+        name: str('Folder name, for create or rename'),
+        parentId: { type: ['string', 'null'], description: 'Parent folder id, for create or move' },
+        path: str('remove-plan: the plan file path, as list shows it'),
       },
       required: ['action'],
     },
@@ -1098,7 +1166,7 @@ export const READ_ONLY_TOOLS = new Set([
 ]);
 
 /** Tools that take work away (the user can still Undo). */
-const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats']);
+const DESTRUCTIVE_TOOLS = new Set(['delete_objects', 'clear_plan', 'set_room', 'set_room_outline', 'fill_seating', 'undo', 'set_table_seats', 'edit_gear', 'plan_folders', 'layout_kits']);
 
 for (const tool of AGENT_TOOLS) {
   tool.annotations = {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { CLOUD_ONLY_ASSISTANTS } from '../../agent/assistants.js';
+import { CLOUD_ONLY_ASSISTANTS, SAMPLE_ASKS } from '../../agent/assistants.js';
 
 const api = window.groundplan;
 
@@ -383,6 +383,20 @@ export function AiAssistantSettings({ enabled, onChange }: Props) {
           );
         })}
       </ol>
+
+      <div className="ai-asks">
+        <strong>Try asking</strong>
+        <ul>
+          {SAMPLE_ASKS.map((ask, index) => (
+            <li key={ask}>
+              <q>{ask}</q>
+              <button type="button" className="ai-pill ghost" onClick={() => void copyText(`ask-${index}`, ask)}>
+                {copied === `ask-${index}` ? 'Copied' : 'Copy'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
 
       <details className="ai-cloud">
         <summary>Using ChatGPT, Gemini, Grok, Muse or Copilot in a browser or on your phone?</summary>

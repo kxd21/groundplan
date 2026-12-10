@@ -36,8 +36,11 @@ export const AI_FEATURES: readonly string[] = [
   'Clashes and weight ratings: check_space finds 3D clashes and supports (lifts, decks, stands, tables, drape, truss) carrying more than they are rated for.',
   'Views: Top, Front, Side and 3D (set_view mode), aim the 3D camera, Present mode; get_plan_image view "3d" | "front" | "side" to look.',
   'AV: projection maths and placing projectors at the right throw, LED walls, cable runs.',
-  'Reports and paperwork: seating, pull sheet counts, load, cables, AV, show brief; export PDF, SVG, DXF, PNG, CSV.',
-  'Plan versions: save a snapshot before a big change and restore it (plan_versions).',
+  'Reports and paperwork: seating, counts, load, cables, AV, show brief, stock allocation; export PDF, SVG, DXF, PNG, CSV, pull sheet, hang plot and plan report.',
+  'Plan versions: save, restore, rename and delete snapshots (plan_versions).',
+  'Layout kits: apply a saved room setup or save this one (layout_kits).',
+  'Plan folders on the Plans page (plan_folders).',
+  'Gear inventory edits: add, rename, resize, set quantity owned, duplicate, remove (edit_gear).',
   'Settings: units, snapping, print title block, default colors (get_settings / set_settings).',
   'Stream Deck and Loupedeck: install the plugin or save deck profiles (control_surfaces).',
   'Every menu command by id (run_command "list"): panels, docking reset, layers, tools, calculators.',
@@ -164,6 +167,10 @@ export const COMMAND_BRIDGE: Readonly<Record<string, string>> = {
 export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
   'reached another way (a tool does this through another handler or the host)': [
     'command:list', // run_command list
+    'plan:space-warnings', // check_space (same check, with detail)
+    'plan:pull-sheet-export', // export_plan pull-sheet (host writes the file, no dialog)
+    'plan:hang-plot-export', // export_plan hang-plot
+    'plan:report-export', // export_plan report
     'command:run', // run_command
     'edit:delete', // delete_objects → edit:batch
     'edit:duplicate', // duplicate_objects → edit:batch
@@ -261,25 +268,16 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'edit:attach-stairs',
     'edit:scale-to-dimension',
     'plan:background-set',
-    'plan:allocation',
-    'plan:pull-sheet-export',
-    'plan:hang-plot-export',
-    'plan:report-export',
-    'plan:apply-layout-recipe',
     'plan:export-layout-recipe',
-    'plan:list-layout-kits',
     'plan:load-layout-kit',
     'plan:import-layout-kit',
     'plan:save-layout-kit',
-    'plan:save-open-as-kit',
     'plan:list-bank-presets',
     'plan:save-bank-preset',
     'plan:delete-bank-preset',
     'schedule:key',
     'schedule:set-field',
     'show:link-current',
-    'versions:rename',
-    'versions:delete',
     'gear:new',
     'gear:open',
     'gear:open-path',
@@ -293,11 +291,7 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'gear:export-csv',
     'gear:reconcile',
     'gear:restore-last',
-    'inventory:add',
     'inventory:add-traced',
-    'inventory:update',
-    'inventory:duplicate',
-    'inventory:remove',
     'inventory:restore-last',
     'inventory:import',
     'inventory:import-pack',
@@ -306,15 +300,8 @@ export const IPC_NOT_BRIDGED: Readonly<Record<string, readonly string[]>> = {
     'inventory:map-symbols',
     'inventory:merge-starter',
     'inventory:absorb-gear',
-    'plan-folders:list',
-    'plan-folders:create',
-    'plan-folders:rename',
-    'plan-folders:remove',
-    'plan-folders:move',
     'plan-folders:update',
-    'plan-folders:add-current',
     'plan-folders:add-files',
-    'plan-folders:remove-plan',
     'plan-folders:update-plan',
     'plan-folders:transfer-plans',
     'plan-folders:cleanup-missing',
