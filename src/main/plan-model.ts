@@ -129,6 +129,27 @@ import { UNITS_PER_FOOT, type Point, type RVDocument, UNITS_PER_INCH } from '../
 import { addRoot, appendChild, indexDocument, rotateNode, type DocumentIndex } from '../format/edit.js';
 import { planBody, planName } from '../format/plan-skeleton.js';
 import { createSegment, createShape } from '../format/synthesize.js';
+import {
+  ELEVATOR_SIZE,
+  STAIR_WIDTH,
+  elevatorOutline,
+  feetText,
+  findFloor,
+  floorsByHeight,
+  mainFloor,
+  newFloorId,
+  nextFloorElevation,
+  nextFloorName,
+  floorBases,
+  itemFloors,
+  parseFloorArea,
+  stairOutline,
+  stairPlan,
+  turnOutline,
+  type Floor,
+  type FloorItem,
+  type FloorsInfo,
+} from '../format/floors.js';
 import { companionPathFor, loadCompanion, saveCompanion } from './companion-store.js';
 import type { Session } from './session.js';
 
@@ -174,6 +195,8 @@ interface PlanModelState {
   stage: StageBuild | null;
   /** Stage + stairs node ids from the last build (for rebuild / clear). */
   stageIds: number[];
+  /** Multi-floor plans: the floor being edited (new items go on it). */
+  activeFloor?: string | null;
 }
 
 const EMPTY: PlanModelState = {
@@ -372,6 +395,7 @@ export async function savePlanModel(planPath: string, body: Buffer): Promise<voi
     !!companion.showBrief ||
     !!companion.savedViews?.length ||
     !!companion.seatPins?.length ||
+    !!companion.floors?.length ||
     companion.overrides.length > 0 ||
     companion.library.length > 0;
   if (!worthKeeping) return;
@@ -2912,4 +2936,301 @@ export function planAllocation(
   const items = placedItems(session.loaded.document);
   const lines = allocate(items, new Map(owned.map((o) => [o.name, o.quantity])));
   return { lines, summary: summariseAllocation(lines) };
+}
+
+
+/* ── Floors (multi-level plans) ──────────────────────────────────────────── */
+
+function planCeiling(session: Session): number {
+  const room = resolvePlanRoom(session.loaded.document).room;
+  return room.ceilingHeight && room.ceilingHeight > 0 ? room.ceilingHeight : 0;
+}
+
+/** The plan's floors as entered (first = the floor unassigned items stand on). */
+export function planFloors(): Floor[] {
+  return state.companion?.floors ?? [];
+}
+
+/** The floor being edited, when the plan has more than one. */
+export function activeFloorId(): string | null {
+  const floors = planFloors();
+  if (floors.length < 2) return null;
+  const id = state.activeFloor;
+  return id && floors.some((f) => f.id === id) ? id : mainFloor(floors)!.id;
+}
+
+/** Floors, the active one, and which floor every placed item is on. */
+export function floorsInfo(session: Session): FloorsInfo {
+  const floors = planFloors();
+  if (floors.length < 2) return { floors: floorsByHeight(floors), active: null, items: [] };
+  const main = mainFloor(floors)!.id;
+  const known = new Set(floors.map((f) => f.id));
+  const byKey = new Map<string, InstanceOverride>();
+  for (const o of state.companion?.overrides ?? []) if (o.floor || o.toFloor || o.link) byKey.set(o.key, o);
+  const items: FloorItem[] = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const o = byKey.get(item.key);
+    const floor = o?.floor && known.has(o.floor) ? o.floor : main;
+    const row: FloorItem = { id: item.nodeId, floor };
+    if (o?.toFloor && known.has(o.toFloor) && o.toFloor !== floor) {
+      row.toFloor = o.toFloor;
+      row.link = o.link ?? 'stair';
+      // Stairs climb along their own +x: the drawn arrow (elevators: the door is
+      // on their −y). Room Viewer stores the turn with the opposite sign (see rotateNode).
+      row.climb = (-item.rotation * Math.PI) / 180;
+    }
+    items.push(row);
+  }
+  return { floors: floorsByHeight(floors), active: activeFloorId(), items };
+}
+
+/**
+ * Which floors each item stands on (stairs and elevators: every floor they
+ * reach), and how high its floor is. Null on a one-floor plan. Clash checks use
+ * this so a balcony table never collides with the chairs below it.
+ */
+export function floorMembership(session: Session): { floors: Map<number, Set<string>>; base: Map<number, number>; active: string | null } | null {
+  const info = floorsInfo(session);
+  if (info.floors.length < 2) return null;
+  const floors = new Map<number, Set<string>>();
+  for (const it of info.items) floors.set(it.id, itemFloors(it, info.floors));
+  return { floors, base: floorBases(info), active: info.active };
+}
+
+function mergeOverride(key: string, patch: Partial<InstanceOverride>): void {
+  const companion = state.companion!;
+  const prior = companion.overrides.find((o) => o.key === key);
+  const rest = companion.overrides.filter((o) => o.key !== key);
+  const merged: InstanceOverride = { ...(prior ?? {}), ...patch, key };
+  for (const k of Object.keys(merged) as Array<keyof InstanceOverride>) if (merged[k] == null) delete merged[k];
+  if (Object.keys(merged).some((k) => k !== 'key')) rest.push(merged);
+  companion.overrides = rest;
+}
+
+/** Switches the floor being edited. Not an undo step: it is a view choice. */
+export function setActiveFloor(key: unknown): ModelEdit & { active?: string } {
+  const floor = findFloor(planFloors(), key);
+  if (!floor) return { ok: false, reason: 'No such floor. Add a floor first.' };
+  state.activeFloor = floor.id;
+  return { ok: true, active: floor.id, note: `Editing ${floor.name}` };
+}
+
+export interface FloorEdit {
+  op: 'add' | 'update' | 'remove';
+  /** update / remove: id, name or number. */
+  floor?: string | number;
+  name?: string;
+  /** Above the ground floor, plan units. */
+  elevation?: number;
+  /** Floor to ceiling, plan units; 0 clears it. */
+  height?: number;
+  /** Part of the room it covers; null makes it the whole room. */
+  area?: unknown;
+}
+
+/**
+ * Adds, changes or removes a floor (run inside applyEdit, sidecar only).
+ * The first floor added to a plain plan also makes "Floor 1" for what is
+ * already drawn, so a plan goes from one floor to two in one step.
+ */
+export function editFloors(session: Session, edit: FloorEdit, units: UnitSystem): ModelEdit & { floor?: Floor } {
+  const doc = session.loaded.document;
+  if (!state.companion) state.companion = createCompanion(doc, units);
+  const companion = state.companion;
+  const floors = [...(companion.floors ?? [])];
+  if (edit.op === 'add') {
+    if (!floors.length) floors.push({ id: 'floor-1', name: 'Floor 1', elevation: 0 });
+    if (floors.length >= 20) return { ok: false, reason: 'A plan can have 20 floors at most.' };
+    const elevation = Number.isFinite(edit.elevation) ? Number(edit.elevation) : nextFloorElevation(floors, planCeiling(session));
+    const floor: Floor = { id: newFloorId(floors), name: edit.name?.trim().slice(0, 60) || nextFloorName(floors), elevation };
+    if (edit.height && edit.height > 0) floor.height = edit.height;
+    const area = parseFloorArea(edit.area);
+    if (area) floor.area = area;
+    floors.push(floor);
+    companion.floors = floors;
+    state.activeFloor = floor.id;
+    return { ok: true, floor, note: `Added ${floor.name} at ${feetText(floor.elevation)}` };
+  }
+  const floor = findFloor(floors, edit.floor);
+  if (!floor) return { ok: false, reason: 'No such floor.' };
+  const at = floors.findIndex((f) => f.id === floor.id);
+  if (edit.op === 'remove') {
+    if (floors.length <= 1) return { ok: false, reason: 'A plan keeps at least one floor.' };
+    // Items on it are not deleted: they go to the floor that takes over.
+    floors.splice(at, 1);
+    // Unassigned items stand on the first floor, so items on the removed
+    // floor (and on the new first floor) simply lose their floor.
+    const fallback = mainFloor(floors)!.id;
+    let moved = 0;
+    for (const o of companion.overrides) {
+      if (o.floor === floor.id) moved++;
+      if (o.floor === floor.id || o.floor === fallback) delete o.floor;
+      if (o.toFloor === floor.id) {
+        delete o.toFloor;
+        delete o.link;
+      }
+    }
+    companion.overrides = companion.overrides.filter((o) => Object.keys(o).some((k) => k !== 'key' && o[k as keyof InstanceOverride] != null));
+    // One floor left is a plain plan again.
+    if (floors.length === 1 && floors[0]!.elevation === 0 && !floors[0]!.area) {
+      delete companion.floors;
+      for (const o of companion.overrides) delete o.floor;
+    } else companion.floors = floors;
+    if (state.activeFloor === floor.id) state.activeFloor = null;
+    return { ok: true, note: `Removed ${floor.name}${moved ? `; ${moved} item${moved === 1 ? '' : 's'} moved to ${mainFloor(floors)?.name ?? 'the floor below'}` : ''}` };
+  }
+  const next: Floor = { ...floor };
+  if (typeof edit.name === 'string' && edit.name.trim()) next.name = edit.name.trim().slice(0, 60);
+  if (edit.elevation != null && Number.isFinite(Number(edit.elevation))) next.elevation = Number(edit.elevation);
+  if (edit.height != null && Number.isFinite(Number(edit.height))) {
+    if (Number(edit.height) > 0) next.height = Number(edit.height);
+    else delete next.height;
+  }
+  if (edit.area === null) delete next.area;
+  else if (edit.area !== undefined) {
+    const area = parseFloorArea(edit.area);
+    if (!area) return { ok: false, reason: 'That area is too small. Use at least 1 ft by 1 ft.' };
+    next.area = area;
+  }
+  floors[at] = next;
+  companion.floors = floors;
+  return { ok: true, floor: next, note: `${next.name} updated` };
+}
+
+/** Puts items on a floor (one undo step). */
+export function assignFloor(session: Session, ids: number[], key: unknown, units: UnitSystem): ModelEdit {
+  const floors = planFloors();
+  const floor = findFloor(floors, key);
+  if (!floor) return { ok: false, reason: 'No such floor.' };
+  const wanted = new Set(ids);
+  const items = placedItems(session.loaded.document).filter((item) => wanted.has(item.nodeId));
+  if (!items.length) return { ok: false, reason: 'Nothing selected can go on a floor. Walls belong to every floor.' };
+  if (!state.companion) state.companion = createCompanion(session.loaded.document, units);
+  const main = mainFloor(floors)!.id;
+  for (const item of items) {
+    const prior = state.companion.overrides.find((o) => o.key === item.key);
+    // A stair keeps its rise: moving it moves both ends.
+    let toFloor = prior?.toFloor;
+    if (toFloor && prior?.floor !== floor.id) {
+      const from = floors.find((f) => f.id === (prior?.floor ?? main));
+      const to = floors.find((f) => f.id === toFloor);
+      if (from && to) {
+        const want = floor.elevation + (to.elevation - from.elevation);
+        toFloor = floorsByHeight(floors).find((f) => f.id !== floor.id && Math.abs(f.elevation - want) < UNITS_PER_INCH)?.id ?? toFloor;
+      }
+    }
+    mergeOverride(item.key, { floor: floor.id === main ? undefined : floor.id, toFloor: toFloor === floor.id ? undefined : toFloor });
+  }
+  return { ok: true, note: `${items.length === 1 ? items[0]!.name : `${items.length} items`} on ${floor.name}` };
+}
+
+/**
+ * New items go on the floor being edited. applyEdit passes the ids that
+ * existed before the edit; anything new gets the active floor.
+ */
+export function placedIdsForFloors(session: Session): Set<number> | null {
+  const active = activeFloorId();
+  if (!active || active === mainFloor(planFloors())?.id) return null;
+  return new Set(placedItems(session.loaded.document).map((item) => item.nodeId));
+}
+
+export function tagNewItemsWithFloor(session: Session, before: Set<number>): number {
+  const active = activeFloorId();
+  if (!active || !state.companion) return 0;
+  let tagged = 0;
+  for (const item of placedItems(session.loaded.document)) {
+    if (before.has(item.nodeId)) continue;
+    const prior = state.companion.overrides.find((o) => o.key === item.key);
+    if (prior?.floor || prior?.toFloor) continue;
+    mergeOverride(item.key, { floor: active });
+    tagged++;
+  }
+  return tagged;
+}
+
+export interface FloorLinkSpec {
+  kind: 'stair' | 'elevator';
+  /** Bottom and top floor (id, name or number). Defaults: the active floor and the one above it. */
+  from?: unknown;
+  to?: unknown;
+  /** Centre, plan units. */
+  x: number;
+  y: number;
+  /** Stair: width across the treads; elevator: shaft width. Plan units. */
+  width?: number;
+  /** Elevator: shaft depth. Stair: length of the flight (default from the rise). */
+  length?: number;
+  /** Plan direction of travel going up (stair) or of the door (elevator), degrees clockwise on screen from +x. */
+  rotationDeg?: number;
+}
+
+/** Draws a stair or an elevator between two floors and links it to them. */
+export function addFloorLink(session: Session, spec: FloorLinkSpec, units: UnitSystem): ModelEdit {
+  const doc = session.loaded.document;
+  const floors = planFloors();
+  if (floors.length < 2) return { ok: false, reason: 'Add a second floor first.' };
+  const sorted = floorsByHeight(floors);
+  const fromFloor = findFloor(floors, spec.from) ?? floors.find((f) => f.id === activeFloorId()) ?? sorted[0]!;
+  const above = sorted.filter((f) => f.elevation > fromFloor.elevation);
+  const below = sorted.filter((f) => f.elevation < fromFloor.elevation);
+  const toFloor = findFloor(floors, spec.to) ?? above[0] ?? below[below.length - 1];
+  if (!toFloor || toFloor.id === fromFloor.id) return { ok: false, reason: 'Pick two different floors.' };
+  // Always store bottom to top.
+  const [lo, hi] = fromFloor.elevation <= toFloor.elevation ? [fromFloor, toFloor] : [toFloor, fromFloor];
+  const rise = hi.elevation - lo.elevation;
+  if (!(spec.x === spec.x && spec.y === spec.y)) return { ok: false, reason: 'Say where it goes.' };
+  // The same turn as set_object's rotationDeg, so get_object reads it back unchanged.
+  const turn = ((Number(spec.rotationDeg) || 0) * Math.PI) / 180;
+  let outline: Array<Array<{ x: number; y: number }>>;
+  let name: string;
+  if (spec.kind === 'stair') {
+    if (rise < 6 * UNITS_PER_INCH) return { ok: false, reason: 'Those floors are less than 6" apart. Use a ramp or a step instead.' };
+    const plan = stairPlan(rise);
+    const width = spec.width && spec.width > 0 ? spec.width : STAIR_WIDTH;
+    const run = spec.length && spec.length > 0 ? spec.length : plan.run;
+    outline = turnOutline(stairOutline(width, run, plan.steps), turn);
+    name = `Staircase ${feetText(width)} x ${feetText(run)} (${plan.steps} steps)`;
+  } else {
+    const width = spec.width && spec.width > 0 ? spec.width : ELEVATOR_SIZE;
+    const depth = spec.length && spec.length > 0 ? spec.length : width;
+    outline = turnOutline(elevatorOutline(width, depth), turn);
+    name = `Elevator ${feetText(width)} x ${feetText(depth)}`;
+  }
+  const shape = createShape(doc, { name, x: spec.x, y: spec.y, outline, angle: -turn });
+  if (!shape.ok || !shape.node) return { ok: false, reason: shape.reason };
+  const host = planBody(doc);
+  const added = host ? appendChild(doc, host, shape.node) : addRoot(doc, shape.node);
+  if (!added.ok) return { ok: false, reason: added.reason };
+  if (!state.companion) state.companion = createCompanion(doc, units);
+  const item = placedItems(doc).find((p) => p.nodeId === shape.node!.id);
+  if (item) {
+    mergeOverride(item.key, {
+      floor: lo.id === mainFloor(floors)!.id ? undefined : lo.id,
+      toFloor: hi.id,
+      link: spec.kind,
+    });
+  }
+  return {
+    ok: true,
+    created: [shape.node.id],
+    note: `${spec.kind === 'stair' ? 'Stairs' : 'Elevator'} from ${lo.name} to ${hi.name} (${feetText(rise)})`,
+  };
+}
+
+/** Joins an item that is already drawn (a stair symbol, a lift) to two floors, or unlinks it with to = null. */
+export function linkFloors(session: Session, id: number, kind: 'stair' | 'elevator', from: unknown, to: unknown, units: UnitSystem): ModelEdit {
+  const floors = planFloors();
+  const item = placedItems(session.loaded.document).find((p) => p.nodeId === id);
+  if (!item) return { ok: false, reason: 'Select one stair or elevator.' };
+  if (!state.companion) state.companion = createCompanion(session.loaded.document, units);
+  if (to === null) {
+    mergeOverride(item.key, { toFloor: undefined, link: undefined });
+    return { ok: true, note: `${item.name} no longer joins floors` };
+  }
+  const a = findFloor(floors, from);
+  const b = findFloor(floors, to);
+  if (!a || !b || a.id === b.id) return { ok: false, reason: 'Pick two different floors.' };
+  const [lo, hi] = a.elevation <= b.elevation ? [a, b] : [b, a];
+  mergeOverride(item.key, { floor: lo.id === mainFloor(floors)!.id ? undefined : lo.id, toFloor: hi.id, link: kind });
+  return { ok: true, note: `${item.name} joins ${lo.name} and ${hi.name}` };
 }

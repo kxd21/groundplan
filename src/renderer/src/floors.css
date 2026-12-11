@@ -1,0 +1,291 @@
+/* Floors: the floor picker over the plan and its panel (FloorsControl.tsx). */
+
+.floors-stack {
+  position: absolute;
+  z-index: 7;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 3px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  backdrop-filter: blur(12px);
+}
+
+.floors-stack button {
+  min-width: 30px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font: 600 12px/1 var(--font, system-ui);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.floors-stack button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+}
+
+/* Blue only means selected: the floor being edited. */
+.floors-stack button.is-on,
+.floors-stack button.is-on:hover:not(:disabled) {
+  background: var(--gp-accent-fill, #0062cc);
+  color: #fff;
+}
+
+.floors-stack button.is-open {
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+
+.floors-stack-sep {
+  height: 1px;
+  margin: 2px 4px;
+  background: var(--line);
+}
+
+.floors-panel {
+  position: absolute;
+  z-index: 8;
+  left: 58px;
+  bottom: 12px;
+  width: 340px;
+  max-height: calc(100% - 24px);
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--ds-bg, var(--surface));
+  color: var(--ds-fg, var(--ink));
+  border: 1px solid var(--ds-border, var(--line));
+  border-radius: var(--ds-radius-lg, 12px);
+  box-shadow: var(--ds-shadow, 0 16px 48px rgba(0, 0, 0, 0.2));
+  font-size: var(--ds-font, 13px);
+}
+
+.floors-head h3 {
+  margin: 0;
+  font-size: var(--ds-font-title, 15px);
+  font-weight: 600;
+}
+
+.floors-head p {
+  margin: 4px 0 0;
+  color: var(--ds-muted-fg, var(--ink-dim));
+  font-size: var(--ds-font-sm, 12px);
+}
+
+.floors-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.floors-row {
+  display: grid;
+  grid-template-columns: 20px 1fr 86px 28px;
+  align-items: center;
+  gap: 8px;
+}
+
+.floors-row-head {
+  color: var(--ds-muted-fg, var(--ink-dim));
+  font-size: var(--ds-font-xs, 11px);
+}
+
+.floors-row input[type='radio'] {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--ds-input, var(--line-strong, #8a8a8a));
+  border-radius: 50%;
+  background: var(--ds-background, transparent);
+  cursor: pointer;
+}
+
+.floors-row input[type='radio']:checked {
+  border-color: var(--ds-selection, #0b6ecb);
+  background: radial-gradient(circle, var(--ds-selection, #0b6ecb) 0 4px, transparent 4.5px);
+}
+
+.floors-row input[type='radio']:focus-visible {
+  outline: 2px solid var(--ds-ring, #0b6ecb);
+  outline-offset: 2px;
+}
+
+.floors-row :is(.floors-name, .floors-length),
+.floors-more .floors-length {
+  height: var(--ds-h-sm, 28px);
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--ds-input, var(--line));
+  border-radius: var(--ds-radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.floors-length {
+  text-align: right;
+}
+
+.floors-row.is-active .floors-name {
+  font-weight: 600;
+}
+
+.floors-remove {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.floors-actions,
+.floors-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.floors-actions .btn-outline,
+.floors-chips .btn-outline {
+  height: var(--ds-h-sm, 28px);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.floors-selection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ds-border, var(--line));
+}
+
+.floors-selection > span,
+.floors-area > span,
+.floors-more label > span {
+  color: var(--ds-muted-fg, var(--ink-dim));
+  font-size: var(--ds-font-sm, 12px);
+}
+
+.floors-more {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+.floors-more label {
+  display: grid;
+  grid-template-columns: 1fr 96px;
+  align-items: center;
+  gap: 8px;
+}
+
+.floors-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.floors-area > span {
+  flex: 1 1 100%;
+}
+
+/* In 3D the floor picker moves up, clear of the 3D view's own bar. */
+.plan-canvas-host:has(.plan-3d) .floors-stack {
+  bottom: 64px;
+}
+
+.plan-canvas-host:has(.plan-3d) .floors-panel {
+  bottom: 64px;
+}
+
+.plan-canvas-host:has(.plan-3d.is-seated) :is(.floors-stack, .floors-panel) {
+  display: none;
+}
+
+.plan-3d-hud .plan-3d-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Walking: one calm bar at the bottom, with the elevator's buttons when you are in one. */
+.plan-3d-walk {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 28px);
+  padding: 6px 6px 6px 14px;
+  border: 1px solid rgba(127, 127, 127, 0.28);
+  border-radius: 999px;
+  background: rgba(24, 24, 26, 0.78);
+  color: #f2f2f2;
+  font-size: 12px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.22);
+}
+
+.plan-3d-walk > span {
+  color: #b8b8b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-3d-walk-stops {
+  display: flex;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.plan-3d-walk button,
+.plan-3d-walk button:hover:not(:disabled) {
+  height: 26px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #f2f2f2;
+  font: inherit;
+  cursor: pointer;
+}
+
+.plan-3d-walk button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.plan-3d-walk button.active,
+.plan-3d-walk button:disabled.active {
+  background: #0062cc;
+  color: #fff;
+  font-weight: 600;
+}
+
+.plan-3d-walk button:disabled:not(.active) {
+  opacity: 0.45;
+  cursor: default;
+}

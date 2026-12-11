@@ -139,6 +139,8 @@ export interface EditHost {
   built: () => EditableBuilt | null;
   /** Another mode (seat view) has the pointer. */
   busy?: () => boolean;
+  /** Height of the floor being edited, metres (multi-floor plans); the ground floor is 0. */
+  floorLevel?: () => number;
 }
 
 export interface EditActions {
@@ -509,7 +511,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
 
   /** The floor point under the pointer, in plan units. */
   const planAt = (ray: THREE.Raycaster): { x: number; y: number } => {
-    const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    const at = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(host.floorLevel?.() ?? 0)), new THREE.Vector3());
     return at ? { x: at.x / M, y: py(at.z) } : { x: 0, y: 0 };
   };
 
@@ -1028,7 +1030,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       if (long > 2.5 && box.max.y < 1.5) return { p: hit.point.clone().setY(box.max.y), name, on: 'deck' };
       if (long <= 2.5 && !NOT_GEAR.test(name ?? '')) return { p: new THREE.Vector3(centre.x, box.min.y > 0.3 ? box.min.y : 0, centre.z), name, on: 'gear' };
     }
-    const floor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    const floor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(host.floorLevel?.() ?? 0)), new THREE.Vector3());
     if (!floor) return null;
     const last = cable?.pts[cable.pts.length - 1];
     return { p: last && !free ? snapDirection(last.p, floor, !!e.shiftKey) : floor };
@@ -1371,7 +1373,7 @@ export function attachPlanEdit(host: EditHost, actions: EditActions, wrap: HTMLE
       const built = host.built();
       const id = drag.id;
       const hit = built ? stackAt(ray, built.pick).find((h) => h.id !== id) : undefined;
-      const onFloor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+      const onFloor = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(host.floorLevel?.() ?? 0)), new THREE.Vector3());
       const p = hit?.point ?? onFloor;
       if (!p) return;
       drag.target.copy(p).setY(p.y + 0.01);

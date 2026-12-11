@@ -382,6 +382,15 @@ import {
   setElevations,
   elevationOverrides,
   aimOverrides,
+  floorsInfo,
+  floorMembership,
+  editFloors,
+  setActiveFloor,
+  assignFloor,
+  addFloorLink,
+  linkFloors,
+  placedIdsForFloors,
+  tagNewItemsWithFloor,
   cableRises,
   setAim,
   overrideKeysById,
@@ -1067,6 +1076,23 @@ function catalogFor(planPath: string): Catalog | null {
 
 /** The document currently active. Other open plans are represented by renderer tabs. */
 let session: Session | null = null;
+
+/**
+ * Keeps only the candidates that share a floor with `ids` (or, for new items,
+ * the floor being edited). Every candidate passes on a one-floor plan.
+ */
+function onSameFloor<T extends { id: number }>(candidates: T[], ids: Iterable<number> | null): T[] {
+  const membership = session ? floorMembership(session) : null;
+  if (!membership) return candidates;
+  const mine = new Set<string>();
+  if (ids) for (const id of ids) for (const f of membership.floors.get(id) ?? []) mine.add(f);
+  if (!mine.size && membership.active) mine.add(membership.active);
+  if (!mine.size) return candidates;
+  return candidates.filter((c) => {
+    const theirs = membership.floors.get(c.id);
+    return !theirs || [...theirs].some((f) => mine.has(f));
+  });
+}
 /**
  * True when the plan file reached disk but a VenueDraft sidecar (companion,
  * dimensions, object links, or schedule) did not. Treated as dirty for
@@ -1229,7 +1255,7 @@ function settlePlacedOverlap(
   for (const id of created) {
     for (const partner of expandLinkedIds([id])) exclude.add(partner);
   }
-  let others = overlapCandidatesFromDocument(doc, { excludeIds: exclude });
+  let others = onSameFloor(overlapCandidatesFromDocument(doc, { excludeIds: exclude }), null);
   others = excludeStackOnPairs(created, others, objectLinkKinds);
 
   for (const id of created) {
@@ -1278,7 +1304,7 @@ function resolveMoveDelta(
   if (!primary) return { ok: true, dx, dy };
 
   const subject = translateBox(primary, dx, dy);
-  let others = overlapCandidatesFromDocument(doc, { excludeIds: movers });
+  let others = onSameFloor(overlapCandidatesFromDocument(doc, { excludeIds: movers }), [nodeId]);
   others = excludeStackOnPairs([nodeId], others, objectLinkKinds);
   const centre = {
     x: (primary.minX + primary.maxX) / 2 + dx,
@@ -2342,6 +2368,11 @@ const RESULT_CHANNELS = new Set([
   'plan:aims',
   'plan:cable-rises',
   'plan:set-aim',
+  'plan:floors-edit',
+  'plan:floor-active',
+  'plan:floor-assign',
+  'plan:floor-link-add',
+  'plan:floor-link',
   'plan:chairs-of-tables',
   'plan:check-clearance',
   'plan:linked-set',
@@ -2843,6 +2874,18 @@ function agentConnectionInfo() {
   };
 }
 
+/** Writes the sidecar straight away after a sidecar-only edit (heights, floors), like the height setters do. */
+async function saveSidecarNow(s: Session, what: string): Promise<void> {
+  try {
+    await savePlanModel(s.path, s.savedArchiveBody());
+    planSidecarPending = false;
+  } catch (error) {
+    planSidecarPending = true;
+    schedulePlanRecovery(s);
+    console.error(`[groundplan] could not save ${what}:`, error);
+  }
+}
+
 function applyEdit(
   run: (s: Session) => EditRunResult,
   options?: {
@@ -2871,8 +2914,11 @@ function applyEdit(
   try {
     // Heights, aims and labels follow an item that moves (they are keyed by position).
     const keyed = options?.sidecarOnly ? null : overrideKeysById(s);
+    // On a multi-floor plan, what this edit creates goes on the floor being edited.
+    const beforeFloors = options?.sidecarOnly ? null : placedIdsForFloors(s);
     result = run(s);
     if (result.ok && keyed) rekeyOverrides(s, keyed);
+    if (result.ok && beforeFloors) tagNewItemsWithFloor(s, beforeFloors);
     if (!result.ok) {
       // Nothing changed; drop both halves of the transaction. The rollback
       // puts the side state (links, room model, dimension links) back too.
@@ -8786,6 +8832,116 @@ function seedSeatingTemplate(
     return { ok: true, note, doc: describe(s) };
   });
 
+  /* ── Floors ───────────────────────────────────────────────────────────── */
+
+  handle('plan:floors', () => (session ? floorsInfo(session) : { floors: [], active: null, items: [] }));
+
+  /** Add, change or remove a floor: one undo step, sidecar only. */
+  handle('plan:floors-edit', async (_event, edit: unknown) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    const e = (edit ?? {}) as Record<string, unknown>;
+    if (e.op !== 'add' && e.op !== 'update' && e.op !== 'remove') return { ok: false, reason: 'op must be add, update or remove' };
+    let note: string | undefined;
+    let floor: unknown;
+    const result = applyEdit(
+      () => {
+        const r = editFloors(
+          s,
+          {
+            op: e.op as 'add' | 'update' | 'remove',
+            floor: typeof e.floor === 'string' || typeof e.floor === 'number' ? e.floor : undefined,
+            name: typeof e.name === 'string' ? e.name : undefined,
+            elevation: typeof e.elevation === 'number' ? e.elevation : undefined,
+            height: typeof e.height === 'number' ? e.height : undefined,
+            area: e.area,
+          },
+          unitSystem(),
+        );
+        note = r.note;
+        floor = r.floor;
+        return r.ok ? { ok: true, text: r.note } : { ok: false, reason: r.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    await saveSidecarNow(s, 'floors');
+    return { ok: true, note, floor, doc: describe(s) };
+  });
+
+  /** Which floor the plan edits and shows in full. A view choice, not an undo step. */
+  handle('plan:floor-active', (_event, key: unknown) => {
+    if (!session) return { ok: false, reason: 'no plan is open' };
+    const r = setActiveFloor(key);
+    return r.ok ? { ok: true, active: r.active, note: r.note } : r;
+  });
+
+  handle('plan:floor-assign', async (_event, ids: number[], key: unknown) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    if (!Array.isArray(ids) || !ids.length) return { ok: false, reason: 'nothing selected' };
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const r = assignFloor(s, ids.map(Number).filter(Number.isFinite), key, unitSystem());
+        note = r.note;
+        return r.ok ? { ok: true, text: r.note } : { ok: false, reason: r.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    await saveSidecarNow(s, 'floor');
+    return { ok: true, note, doc: describe(s) };
+  });
+
+  /** Draw a stair or an elevator joining two floors (a plan edit: it is drawn in the .rv4 too). */
+  handle('plan:floor-link-add', async (_event, spec: unknown) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    const v = (spec ?? {}) as Record<string, unknown>;
+    if (v.kind !== 'stair' && v.kind !== 'elevator') return { ok: false, reason: 'kind must be stair or elevator' };
+    const num = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? n : undefined);
+    const x = num(v.x);
+    const y = num(v.y);
+    if (x == null || y == null) return { ok: false, reason: 'x and y are required' };
+    let note: string | undefined;
+    let created: number[] = [];
+    const result = applyEdit((ss) => {
+      const r = addFloorLink(
+        ss,
+        { kind: v.kind as 'stair' | 'elevator', from: v.from, to: v.to, x, y, width: num(v.width), length: num(v.length), rotationDeg: num(v.rotationDeg) },
+        unitSystem(),
+      );
+      note = r.note;
+      created = r.created ?? [];
+      return r.ok ? { ok: true, text: r.note, created: r.created } : { ok: false, reason: r.reason };
+    });
+    if (!result.ok) return result;
+    await saveSidecarNow(s, 'stair');
+    return { ...result, ok: true, note, created };
+  });
+
+  /** Join an item already drawn to two floors as a stair or elevator, or unlink it (to: null). */
+  handle('plan:floor-link', async (_event, id: number, kind: unknown, from: unknown, to: unknown) => {
+    const s = session;
+    if (!s) return { ok: false, reason: 'no plan is open' };
+    if (!s.editable) return { ok: false, reason: 'this plan is read-only' };
+    let note: string | undefined;
+    const result = applyEdit(
+      () => {
+        const r = linkFloors(s, Number(id), kind === 'elevator' ? 'elevator' : 'stair', from, to, unitSystem());
+        note = r.note;
+        return r.ok ? { ok: true, text: r.note } : { ok: false, reason: r.reason };
+      },
+      { sidecarOnly: true },
+    );
+    if (!result.ok) return result;
+    await saveSidecarNow(s, 'floor link');
+    return { ok: true, note, doc: describe(s) };
+  });
+
   /** Chairs that follow the selected tables when they move or turn (for live previews). */
   handle('plan:chairs-of-tables', (_event, ids: number[]) =>
     session && Array.isArray(ids) ? chairsOfTables(session, ids.map(Number).filter(Number.isFinite)) : [],
@@ -8793,7 +8949,7 @@ function seedSeatingTemplate(
 
   /** Items that overlap other gear or block a door's clear space (all items, or just these ids). */
   handle('plan:check-clearance', (_event, ids?: number[]) =>
-    session ? clearanceIssues(session.loaded.document, Array.isArray(ids) && ids.length ? ids.map(Number) : undefined) : [],
+    session ? clearanceIssues(session.loaded.document, Array.isArray(ids) && ids.length ? ids.map(Number) : undefined, floorMembership(session)?.floors) : [],
   );
 
   handle('plan:selection-elevation', (_event, nodeId: number) =>

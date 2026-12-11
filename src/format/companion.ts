@@ -39,6 +39,7 @@ import { parsePins, parseSavedViews, type SavedPin, type SavedView } from './sav
 import type { SeatingStyle } from './seating-plan.js';
 import type { Rail, Ramp, StageBuild, StageLevel, Stair, StairEdge } from './stage.js';
 import type { UnitSystem } from './units.js';
+import { parseFloors, type Floor } from './floors.js';
 
 export const COMPANION_FORMAT = 'groundplan-companion';
 export const COMPANION_VERSION = 1;
@@ -163,6 +164,8 @@ export interface CompanionDocument {
   savedViews?: SavedView[];
   /** Measurements kept on screen in the 3D view. */
   seatPins?: SavedPin[];
+  /** Levels of a multi-floor plan (floors.ts); items say theirs in overrides. */
+  floors?: Floor[];
   /**
    * 2 when `savedViews` and `seatPins` are in the corrected 3D world (world z
    * = −plan y). Absent on files written before that fix (1.4.6), whose 3D
@@ -580,6 +583,9 @@ function parseOverride(value: unknown): InstanceOverride | null {
   override.seats = nonNegative(value.seats);
   if (typeof value.label === 'string' && value.label) override.label = value.label;
   if (typeof value.layer === 'string' && value.layer) override.layer = value.layer;
+  if (typeof value.floor === 'string' && value.floor) override.floor = value.floor;
+  if (typeof value.toFloor === 'string' && value.toFloor) override.toFloor = value.toFloor;
+  if (value.link === 'stair' || value.link === 'elevator') override.link = value.link;
   if (Array.isArray(value.rise) && value.rise.every((n) => typeof n === 'number' && Number.isFinite(n))) {
     override.rise = (value.rise as number[]).map((n) => Math.max(0, n));
   }
@@ -677,6 +683,7 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
   if (value.world3d !== WORLD3D && (savedViews.length || seatPins.length)) {
     ({ views: savedViews, pins: seatPins } = unmirrorViews(savedViews, seatPins));
   }
+  const floors = parseFloors(value.floors);
   return {
     format: COMPANION_FORMAT,
     version: COMPANION_VERSION,
@@ -699,5 +706,6 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
     ...(savedViews.length ? { savedViews } : {}),
     ...(seatPins.length ? { seatPins } : {}),
     ...(savedViews.length || seatPins.length ? { world3d: WORLD3D } : {}),
+    ...(floors.length ? { floors } : {}),
   };
 }
