@@ -94,7 +94,10 @@ interface Props {
   ) => void;
   onImportKit?: () => void;
   onExportRecipe?: () => void;
-  onSaveAsKit?: () => void;
+  /** Saves the open plan as a layout kit under the name typed in the panel. */
+  onSaveAsKit?: (name: string) => void;
+  /** Name the Save as layout field starts with (event, then venue). */
+  kitNameSuggestion?: string;
   onClearSeating?: () => void;
   onClearGear?: () => void;
   onPlaceDoor?: () => void;
@@ -157,6 +160,7 @@ export default function ShowSetupPanel({
   onImportKit,
   onExportRecipe,
   onSaveAsKit,
+  kitNameSuggestion = '',
   onClearSeating,
   onClearGear,
   onPlaceDoor,
@@ -179,6 +183,15 @@ export default function ShowSetupPanel({
 }: Props) {
   const [selectedKit, setSelectedKit] = useState('');
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  /* null = closed. Electron has no window.prompt, so the name is typed inline. */
+  const [kitName, setKitName] = useState<string | null>(null);
+  const kitNameValid = (kitName ?? '').trim().length > 0;
+  const submitKitName = () => {
+    const trimmed = (kitName ?? '').trim();
+    if (!trimmed) return;
+    onSaveAsKit?.(trimmed);
+    setKitName(null);
+  };
   const [briefGroup, setBriefGroup] = useState<BriefGroup | null>(null);
 
   /*
@@ -437,13 +450,45 @@ export default function ShowSetupPanel({
             <div className="show-setup-advanced-grid">
               <button type="button" disabled={!editable || !hasRoom || !selectedKit || kitsBusy} onClick={() => selectedKit && onApplyKit?.(selectedKit, { includeStage: false, includeSeating: true, includeGear: false })}>Replace seating</button>
               <button type="button" disabled={!editable || !hasRoom || !selectedKit || kitsBusy} onClick={() => selectedKit && onApplyKit?.(selectedKit, { includeStage: true, includeSeating: false, includeGear: false })}>Add stage only</button>
-              <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onSaveAsKit?.()}>Save as layout…</button>
+              <button type="button" disabled={!editable || !hasRoom || kitsBusy} aria-expanded={kitName != null} onClick={() => setKitName((current) => (current == null ? kitNameSuggestion.trim() || 'My layout' : null))}>Save as layout…</button>
               <button type="button" disabled={kitsBusy} onClick={() => onImportKit?.()}>Import layout…</button>
               <button type="button" disabled={!hasRoom || kitsBusy} onClick={() => onExportRecipe?.()}>Export recipe…</button>
               <button type="button" disabled={kitsBusy} onClick={() => onRefreshKits?.()}>Refresh layouts</button>
               <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onClearSeating?.()}>Clear seating</button>
               <button type="button" disabled={!editable || !hasRoom || kitsBusy} onClick={() => onClearGear?.()}>Clear gear</button>
             </div>
+            {kitName != null && (
+              <form
+                className="show-setup-kit-name"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  submitKitName();
+                }}
+              >
+                <div className="field">
+                  <label htmlFor="show-kit-name">Layout name</label>
+                  <input
+                    id="show-kit-name"
+                    type="text"
+                    value={kitName}
+                    autoFocus
+                    onFocus={(event) => event.currentTarget.select()}
+                    onChange={(event) => setKitName(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        setKitName(null);
+                      }
+                    }}
+                  />
+                </div>
+                <div className="show-setup-kit-name-actions">
+                  <button type="button" className="btn-outline" onClick={() => setKitName(null)}>Cancel</button>
+                  <button type="submit" className="btn-primary" disabled={!kitNameValid || !editable || !hasRoom || kitsBusy}>Save layout</button>
+                </div>
+              </form>
+            )}
 
             <div className="show-setup-report-summary">
               <IconRuler size={14} />

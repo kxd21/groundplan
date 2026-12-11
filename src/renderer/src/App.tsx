@@ -12352,14 +12352,9 @@ export function App() {
               showStatus(`Exported recipe${reply.path ? ` · ${reply.path.split(/[\\/]/).pop()}` : ''}`, 4500);
             })();
           }}
-          onSaveAsKit={() => {
+          kitNameSuggestion={planIdentityFields.event.trim() || planIdentityFields.venue.trim() || 'My layout'}
+          onSaveAsKit={(name) => {
             void (async () => {
-              const suggested =
-                planIdentityFields.event.trim() ||
-                planIdentityFields.venue.trim() ||
-                'My layout';
-              const name = window.prompt('Name this layout', suggested);
-              if (name == null) return;
               const trimmed = name.trim();
               if (!trimmed) {
                 notify('Enter a layout name');

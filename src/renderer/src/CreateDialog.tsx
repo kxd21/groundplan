@@ -82,7 +82,8 @@ interface Props {
   ) => void;
   onImportKit?: () => void;
   onExportRecipe?: () => void;
-  onSaveAsKit?: () => void;
+  onSaveAsKit?: (name: string) => void;
+  kitNameSuggestion?: string;
   onClearSeating?: () => void;
   onClearGear?: () => void;
   onPlaceDoor?: () => void;
@@ -138,6 +139,7 @@ export default function CreateDialog({
   onImportKit,
   onExportRecipe,
   onSaveAsKit,
+  kitNameSuggestion,
   onClearSeating,
   onClearGear,
   onPlaceDoor,
@@ -246,6 +248,7 @@ export default function CreateDialog({
           onImportKit={onImportKit}
           onExportRecipe={onExportRecipe}
           onSaveAsKit={onSaveAsKit}
+          kitNameSuggestion={kitNameSuggestion}
           onClearSeating={onClearSeating}
           onClearGear={onClearGear}
           onPlaceDoor={onPlaceDoor}
