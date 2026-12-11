@@ -39,6 +39,7 @@ import { parsePins, parseSavedViews, type SavedPin, type SavedView } from './sav
 import type { SeatingStyle } from './seating-plan.js';
 import type { Rail, Ramp, StageBuild, StageLevel, Stair, StairEdge } from './stage.js';
 import type { UnitSystem } from './units.js';
+import { parsePatchList, type PatchList } from './patch.js';
 
 export const COMPANION_FORMAT = 'groundplan-companion';
 export const COMPANION_VERSION = 1;
@@ -163,6 +164,8 @@ export interface CompanionDocument {
   savedViews?: SavedView[];
   /** Measurements kept on screen in the 3D view. */
   seatPins?: SavedPin[];
+  /** Cable mode's patch list: which cable goes from which output to which input. */
+  patches?: PatchList;
 }
 
 /** The sidecar path for a plan. */
@@ -655,6 +658,7 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
   const showBrief = parseShowBrief(value.showBrief);
   const savedViews = parseSavedViews(value.savedViews);
   const seatPins = parsePins(value.seatPins);
+  const patches = parsePatchList(value.patches);
   return {
     format: COMPANION_FORMAT,
     version: COMPANION_VERSION,
@@ -676,5 +680,6 @@ export function parseCompanion(value: unknown): CompanionDocument | null {
     ...(showBrief ? { showBrief } : {}),
     ...(savedViews.length ? { savedViews } : {}),
     ...(seatPins.length ? { seatPins } : {}),
+    ...(patches ? { patches } : {}),
   };
 }

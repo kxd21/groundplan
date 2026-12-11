@@ -61,7 +61,7 @@ export interface AllocationOptions {
  * `round 60"` or the other way round.
  */
 export function allocate(
-  items: PlacedItem[],
+  items: Array<Pick<PlacedItem, 'name' | 'estimated'>>,
   owned: Map<string, number>,
   options: AllocationOptions = {},
 ): Allocation[] {

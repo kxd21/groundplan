@@ -13,6 +13,8 @@ import type {
 } from '../main/index.js';
 import type { ShowBrief as ShowBriefView } from '../format/show-brief.js';
 import type { SavedPin, SavedView } from '../format/saved-views.js';
+import type { PatchList } from '../format/patch.js';
+import type { PatchReport } from '../main/plan-model.js';
 import type { ShowLinkState } from '../main/show-project.js';
 import type { RecoveryEntry } from '../main/recovery.js';
 import type {
@@ -957,6 +959,21 @@ const api = {
 
   /** Remembers the 3D view's measurements with the plan (written to the sidecar now). */
   setSeatPins: (pins: SavedPin[]): Promise<{ ok: boolean; pins?: SavedPin[]; reason?: string }> => ipcRenderer.invoke('plan:set-seat-pins', pins),
+
+  /** Cable mode: the patch list matched to the plan, with lengths and the stock cables to pull. */
+  patches: (): Promise<PatchReport | null> => ipcRenderer.invoke('plan:patches'),
+
+  /** Replaces the patch list (one undo step). */
+  setPatches: (list: PatchList): Promise<EditReply & { report?: PatchReport }> => ipcRenderer.invoke('plan:set-patches', list),
+
+  /** Imports a patch list CSV (asks for a file unless path or text is given). */
+  importPatches: (options?: { path?: string; text?: string; mode?: 'add' | 'replace' }): Promise<
+    EditReply & { report?: PatchReport; imported?: number; skipped?: number; warnings?: string[]; cancelled?: boolean }
+  > => ipcRenderer.invoke('plan:patches-import', options),
+
+  /** Exports the patch list as CSV in H2R's columns (asks where). */
+  exportPatches: (options?: { path?: string }): Promise<{ ok: boolean; path?: string; reason?: string; cancelled?: boolean }> =>
+    ipcRenderer.invoke('plan:patches-export', options),
 
   /** Cable footage by type, drawn and rounded to stock lengths. */
   cableSchedule: (): Promise<{

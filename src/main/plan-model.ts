@@ -131,6 +131,19 @@ import { planBody, planName } from '../format/plan-skeleton.js';
 import { createSegment, createShape } from '../format/synthesize.js';
 import { companionPathFor, loadCompanion, saveCompanion } from './companion-store.js';
 import type { Session } from './session.js';
+import {
+  cablePullLines,
+  parsePatchList,
+  resolvePatches,
+  type CablePullLine,
+  type LengthSource,
+  type PatchCable,
+  type PatchDevice,
+  type PatchList,
+  type PlanGear,
+  type PlanRun,
+  type StockItem,
+} from '../format/patch.js';
 
 // ---------------------------------------------------------------------------
 // State that belongs to the open document
@@ -372,6 +385,8 @@ export async function savePlanModel(planPath: string, body: Buffer): Promise<voi
     !!companion.showBrief ||
     !!companion.savedViews?.length ||
     !!companion.seatPins?.length ||
+    !!companion.patches?.cables.length ||
+    !!companion.patches?.devices?.length ||
     companion.overrides.length > 0 ||
     companion.library.length > 0;
   if (!worthKeeping) return;
@@ -2106,6 +2121,12 @@ export function setElevations(
  */
 export function overrideKeysById(session: Session): Map<number, string> | null {
   const keys = new Set((state.companion?.overrides ?? []).map((o) => o.key));
+  // Patch cables pinned to an item, or to a drawn run, follow it too.
+  for (const c of state.companion?.patches?.cables ?? []) {
+    if (c.from.key) keys.add(c.from.key);
+    if (c.to.key) keys.add(c.to.key);
+    if (c.runKey) keys.add(c.runKey);
+  }
   if (!keys.size) return null;
   const out = new Map<number, string>();
   for (const item of placedItems(session.loaded.document)) if (keys.has(item.key)) out.set(item.nodeId, item.key);
@@ -2120,6 +2141,11 @@ export function rekeyOverrides(session: Session, before: Map<number, string>): n
   for (const [id, oldKey] of before) {
     const newKey = now.get(id);
     if (!newKey || newKey === oldKey) continue;
+    for (const c of companion.patches?.cables ?? []) {
+      if (c.from.key === oldKey) c.from.key = newKey;
+      if (c.to.key === oldKey) c.to.key = newKey;
+      if (c.runKey === oldKey) c.runKey = newKey;
+    }
     const override = companion.overrides.find((o) => o.key === oldKey);
     if (!override) continue;
     companion.overrides = companion.overrides.filter((o) => o.key !== newKey);
@@ -2550,6 +2576,8 @@ export interface ReportOptions {
   revision?: string;
   /** Stock levels by item name, for the allocation section. */
   owned?: Array<{ name: string; quantity: number }>;
+  /** The shop's inventory names, so patch cables count as its own cables. */
+  stock?: StockItem[];
   /** A screen to check sightlines against. */
   screen?: {
     x: number;
@@ -2571,7 +2599,7 @@ export function planReport(session: Session, options: ReportOptions): string {
 
   let allocation: Allocation[] | undefined;
   if (options.owned?.length) {
-    allocation = allocate(items, new Map(options.owned.map((o) => [o.name, o.quantity])));
+    allocation = planAllocation(session, options.owned, options.stock ?? []).lines;
   }
 
   let seating: SeatingSolution | undefined;
@@ -2908,8 +2936,107 @@ export function planLoad(session: Session): ReturnType<typeof summariseLoad> {
 export function planAllocation(
   session: Session,
   owned: Array<{ name: string; quantity: number }>,
+  /** The shop's inventory, so patch cables count as its own cable names (SDI HD- 50'). */
+  stock: StockItem[] = [],
 ): { lines: Allocation[]; summary: ReturnType<typeof summariseAllocation> } {
-  const items = placedItems(session.loaded.document);
-  const lines = allocate(items, new Map(owned.map((o) => [o.name, o.quantity])));
+  const cables = patchPullItems(session, stock);
+  const items = [...placedItems(session.loaded.document), ...cables];
+  // A cable is never "an area", whatever its name says.
+  const lines = allocate(items, new Map(owned.map((o) => [o.name, o.quantity])), { literal: cables.map((i) => i.name) });
   return { lines, summary: summariseAllocation(lines) };
+}
+
+/* ── Cable mode: the patch list ──────────────────────────────────────────── */
+
+/** One patch cable as the panel and the plan overlay show it. */
+export interface PatchRow {
+  id: string;
+  /** Placed items each end landed on (ids in this parse), when they are on the plan. */
+  fromId: number | null;
+  toId: number | null;
+  fromKey: string | null;
+  toKey: string | null;
+  needFt: number | null;
+  source: LengthSource;
+  stockFt: number | null;
+  pullName: string;
+  guessed: boolean;
+}
+
+export interface PatchReport {
+  cables: PatchCable[];
+  devices: PatchDevice[];
+  rows: PatchRow[];
+  pull: CablePullLine[];
+  /** Names of things placed on the plan, for linking a device by hand. */
+  planNames: string[];
+  /** Drawn cable runs a cable can take its length from. */
+  runs: Array<{ key: string; id: number; name: string; lengthFt: number }>;
+}
+
+/** Placed gear and drawn runs, in feet, for the patch resolver. */
+function patchPlanInputs(session: Session): { gear: PlanGear[]; runs: PlanRun[] } {
+  const gear: PlanGear[] = [];
+  const runs: PlanRun[] = [];
+  for (const item of placedItems(session.loaded.document)) {
+    const match = /~([\d.]+) ft as drawn/.exec(item.spec.notes ?? '');
+    if (match) {
+      runs.push({ key: item.key, nodeId: item.nodeId, name: item.name, lengthFt: Number(match[1]) });
+      continue;
+    }
+    gear.push({ key: item.key, nodeId: item.nodeId, name: item.name, xFt: item.x / UNITS_PER_FOOT, yFt: item.y / UNITS_PER_FOOT });
+  }
+  return { gear, runs };
+}
+
+export function planPatchList(): PatchList {
+  return state.companion?.patches ?? { cables: [] };
+}
+
+/** Every patch cable matched to the plan, with its length and the stock cable to pull. */
+export function planPatchReport(session: Session, inventory: StockItem[] = []): PatchReport {
+  const list = planPatchList();
+  const { gear, runs } = patchPlanInputs(session);
+  const resolved = resolvePatches(list, gear, runs, inventory);
+  return {
+    cables: list.cables,
+    devices: list.devices ?? [],
+    rows: resolved.map((r) => ({
+      id: r.cable.id,
+      fromId: r.fromGear?.nodeId ?? null,
+      toId: r.toGear?.nodeId ?? null,
+      fromKey: r.fromGear?.key ?? null,
+      toKey: r.toGear?.key ?? null,
+      needFt: r.needFt,
+      source: r.source,
+      stockFt: r.stockFt,
+      pullName: r.pullName,
+      guessed: r.guessed,
+    })),
+    pull: cablePullLines(resolved),
+    planNames: [...new Set(gear.map((g) => g.name))].sort((a, b) => a.localeCompare(b)),
+    runs: runs.map((r) => ({ key: r.key, id: r.nodeId, name: r.name, lengthFt: r.lengthFt })),
+  };
+}
+
+/** Replaces the plan's patch list (the caller runs this inside applyEdit, sidecar only). */
+export function setPatchList(session: Session, value: unknown, units: UnitSystem): ModelEdit & { list?: PatchList } {
+  const next = parsePatchList(value);
+  if (!state.companion) {
+    if (!next) return { ok: true, list: { cables: [] } };
+    state.companion = createCompanion(session.loaded.document, units);
+  }
+  if (next) state.companion.patches = next;
+  else delete state.companion.patches;
+  return { ok: true, list: next ?? { cables: [] } };
+}
+
+/** Cable lines for the pull sheet, as pseudo-placements allocate() can count. */
+export function patchPullItems(session: Session, inventory: StockItem[]): Array<{ name: string; estimated: boolean }> {
+  if (!state.companion?.patches?.cables.length) return [];
+  const out: Array<{ name: string; estimated: boolean }> = [];
+  for (const line of planPatchReport(session, inventory).pull) {
+    for (let i = 0; i < line.count; i++) out.push({ name: line.name, estimated: i < line.estimated || line.stockFt == null });
+  }
+  return out;
 }

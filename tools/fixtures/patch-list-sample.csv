@@ -1,0 +1,95 @@
+Cable type,Cable label,Cable length,From item,Output,→,To item,Input
+Ethernet,,,Atem SDI Extreme ISO,Network,→,DGS-108/B 8 Port Gigabit Switch,LAN 2
+Fiber,,,URSA Broadcast G2,STPME FIBER,→,URSA Studio Fiber Converter,SMPTE Fiber
+Fiber,,,URSA Broadcast G2,STPME FIBER,→,URSA Studio Fiber Converter,SMPTE Fiber
+HDMI,,,MD-LX,HDMI ,→,UHD TV 65",HDMI 1
+HDMI,,,MD-LX,HDMI ,→,UHD TV 65",HDMI 1
+HDMI,,,Roland V-1 SDI,MULTIVIEW,→,27" Monitor ,HDMI 1
+HDMI,,,V-160HD,HDMI 3 MENU,→,27" Monitor ,HDMI 1
+HDMI,,,V-160HD,HDMI 1,→,27" Monitor ,HDMI 1
+HDMI,,,Roland V-1 SDI,MULTIVIEW,→,27" Monitor ,HDMI 1
+HDMI,,,MD-LX,HDMI ,→,UHD TV 65",HDMI 1
+HDMI,,,Roland V-1 SDI,MULTIVIEW,→,27" Monitor ,HDMI 1
+HDMI,,,Roland V-1 SDI,MULTIVIEW,→,27" Monitor ,HDMI 1
+HDMI,,,Roland V-1 SDI,MULTIVIEW,→,27" Monitor ,HDMI 1
+HDMI,,,ATEM 2 M/E Constellation HD,MV-1,→,MD-LX,HDMI
+HDMI,,,PC,HDMI,→,MD-LX,HDMI
+HDMI,,,PC,HDMI,→,MD-LX,HDMI
+HDMI,,,PC,HDMI,→,MD-LX,HDMI
+HDMI,,,MacBook Pro,HDMI,→,MD-LX,HDMI
+HDMI,,,Bi Directional HDMI SDI,HDMI Out 2,→,TV Monitor 55" ,HDMI 1
+HDMI,,,PC,HDMI,→,Decimator 12G-CROSS ,In HDMI 
+HDMI,,,Bi Directional HDMI SDI,HDMI Out 2,→,TV Monitor 55" ,HDMI 1
+HDMI,,,Bi Directional HDMI SDI,HDMI Out 2,→,TV Monitor 70" ,HDMI 1
+HDMI,,,PC,HDMI,→,Decimator CROSS V2,In HDMI 
+HDMI,,,Blackmagic SDI to HDMI,Out 1,→,27" Monitor ,HDMI 1
+HDMI,,,Blackmagic SDI to HDMI,Out 1,→,27" Monitor ,HDMI 1
+HDMI,,,PC,HDMI,→,Decimator CROSS V2,In HDMI 
+HDMI,,,PC,HDMI,→,Decimator CROSS ,In HDMI 
+HDMI,,,PC,HDMI,→,Decimator CROSS V2,In HDMI 
+HDMI,,,PC,HDMI,→,Decimator CROSS V2,In HDMI 
+HDMI,,,Bi Directional HDMI SDI,HDMI Out 2,→,TV Monitor 70" ,HDMI 1
+HDMI,,,MacBook Pro,HDMI,→,MD-LX,HDMI
+SDI,,,Decimator 12G-CROSS,Out SDI 1,→,V-160HD,SDI 1
+SDI,,,Decimator 12G-CROSS,Out SDI 2,→,V-160HD,SDI 1
+SDI,,,CV503 HD Mini Camera,SDI,→,ATEM 2 M/E Constellation HD,In 6
+SDI,,,Atem SDI Extreme ISO,Out 2,→,Decimator 12G-CROSS,In SDI 
+SDI,,,Atem SDI Extreme ISO,Out 3,→,ATEM 2 M/E Constellation HD,In 7
+SDI,,,Roland V-1 SDI,PGM,→,Decimator CROSS ,In SDI 
+SDI,,,Decimator CROSS ,Out SDI 2,→,Projector,SDI
+SDI,,,Decimator CROSS,Out SDI 2,→,Projector,SDI
+SDI,,,Roland V-1 SDI,PGM,→,Decimator CROSS,In SDI 
+SDI,,,Decimator CROSS,Out SDI 2,→,Projector,SDI
+SDI,,,MD-LX,SDI,→,ATEM 2 M/E Constellation HD,In 1
+SDI,,,MD-LX,SDI,→,ATEM 2 M/E Constellation HD,In 2
+SDI,,,MD-LX,SDI,→,ATEM 2 M/E Constellation HD,In 3
+SDI,,,MD-LX,SDI,→,ATEM 2 M/E Constellation HD,In 4
+SDI,,,MD-LX,SDI,→,ATEM 2 M/E Constellation HD,In 5
+SDI,,,V-160HD,SDI 3,→,Projector,SDI
+SDI,,,V-160HD,SDI 1,→,Bi Directional HDMI SDI,SDI In 2
+SDI,,,Decimator 12G-CROSS ,Out SDI 1,→,V-160HD,SDI 2
+SDI,,,V-160HD,SDI 1,→,Bi Directional HDMI SDI,SDI In 2
+SDI,,,V-160HD,SDI 2,→,Projector,SDI
+SDI,,,Roland V-1 SDI,PGM,→,Decimator CROSS V2,In SDI 
+SDI,,,Roland V-1 SDI,PGM,→,Decimator CROSS V2,In SDI 
+SDI,,,Decimator CROSS V2,Out SDI 1,→,Bi Directional HDMI SDI,SDI In 2
+SDI,,,Decimator CROSS V2,Out SDI 1,→,Roland V-1 SDI,SDI 1
+SDI,,,Atem SDI Extreme ISO,Out 1,→,SONY 17" Production Monitor,SDI IN 1
+SDI,,,SONY 17" Production Monitor,SDI OUT 1,→,Blackmagic SDI to HDMI,In 1
+SDI,,,MD-LX,SDI,→,Blackmagic SDI to HDMI,In 1
+SDI,,,Decimator CROSS V2,Out SDI 1,→,Roland V-1 SDI,SDI 1
+SDI,,,Decimator CROSS ,Out SDI 1,→,Roland V-1 SDI,SDI 1
+SDI,,,Decimator CROSS V2,Out SDI 1,→,Roland V-1 SDI,SDI 1
+SDI,,,Decimator CROSS V2,Out SDI 1,→,Roland V-1 SDI,SDI 1
+SDI,,,Decimator CROSS V2,Out SDI 1,→,Bi Directional HDMI SDI,SDI In 2
+HDMI,,,PC,HDMI,→,Decimator 12G-CROSS ,In HDMI 
+SDI,,,Decimator 12G-CROSS ,Out SDI 1,→,V-160HD,SDI 2
+Ethernet,,,ATEM Camera Control Panel,Out 1,→,DGS-108/B 8 Port Gigabit Switch,LAN 3
+SDI,,,ATEM 2 M/E Constellation HD,AUX 1,→,MD-LX,SDI
+SDI,,,ATEM 2 M/E Constellation HD,AUX 2,→,MD-LX,SDI
+SDI,,,ATEM 2 M/E Constellation HD,AUX 3,→,Decimator 12G-CROSS,In SDI 
+SDI,,,URSA Studio Fiber Converter,SDI OP 1,→,Atem SDI Extreme ISO,In 1
+SDI,,,URSA Studio Fiber Converter,SDI OP 2,→,Atem SDI Extreme ISO,In 2
+SDI,,,Decimator 12G-CROSS,Out SDI 1,→,URSA Studio Fiber Converter,SDI IP 1 (retur 1 PGM)
+SDI,,,Decimator 12G-CROSS,Out SDI 2,→,URSA Studio Fiber Converter,SDI IP 1 (retur 1 PGM)
+SDI,,,Decimator 12G-CROSS,Out SDI 3,→,Shogun 7,3G SDI >in4
+SDI,,,URSA Studio Fiber Converter,REF OP,→,Shogun 7,3G SDI >in3
+SDI,,,URSA Studio Fiber Converter,SDI OP 2,→,Shogun 7,12G SDI >in2
+SDI,,,Decimator CROSS ,Out SDI 3,→,SDI to HDMI ,SDI
+HDMI,,,SDI to HDMI ,HDMI,→,TV Monitor 55" ,HDMI 1
+HDMI,,,SDI to HDMI ,HDMI,→,TV Monitor 55" ,HDMI 1
+SDI,,,Decimator CROSS,Out SDI 3,→,SDI to HDMI ,SDI
+HDMI,,,SDI to HDMI ,HDMI,→,TV Monitor 55" ,HDMI 1
+SDI,,,Decimator CROSS,Out SDI 3,→,SDI to HDMI ,SDI
+SDI,,,Decimator CROSS ,Out SDI 1,→,Shogun 7,3G SDI >in3
+SDI,,,PXW-X70,SDI,→,Shogun 7,12G SDI >in2
+SDI,,,PXW-X70,SDI,→,Shogun 7,3G SDI >in3
+SDI,,,Decimator CROSS V2,Out SDI 2,→,Shogun 7,3G SDI >in4
+SDI,,,Roland V-1 SDI,PGM,→,Decimator CROSS,In SDI 
+SDI,,,Decimator CROSS,Out SDI 1,→,Shogun 7,3G SDI >in3
+SDI,,,PXW-X70,SDI,→,Shogun 7,12G SDI >in2
+SDI,,,Decimator CROSS,Out SDI 1,→,Shogun 7,3G SDI >in3
+SDI,,,Decimator CROSS V2,Out SDI 2,→,Shogun 7,3G SDI >in3
+SDI,,,PXW-X70,SDI,→,Shogun 7,12G SDI >in2
+SDI,,,V-160HD,SDI 2,→,Shogun 7,3G SDI >in3
+SDI,,,V-160HD,SDI 3,→,Shogun 7,3G SDI >in4

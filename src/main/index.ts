@@ -386,6 +386,9 @@ import {
   setAim,
   overrideKeysById,
   rekeyOverrides,
+  planPatchList,
+  planPatchReport,
+  setPatchList,
   setPendingCeilingHeight,
   sightlineMarkers,
   updatePlanBackground,
@@ -1553,6 +1556,11 @@ function persistDimensionAssociations(planPath: string): void {
 /** The equipment inventory, loaded once at startup and saved after each change. */
 let inventory: Inventory = emptyInventory();
 let inventoryFile = '';
+
+/** The inventory as the patch list's stock matcher reads it (cable names, owned counts). */
+function cableStock(): Array<{ name: string; owned: number | null }> {
+  return inventory.items.map((item) => ({ name: item.name, owned: typeof item.quantityOwned === 'number' ? item.quantityOwned : null }));
+}
 let lastRemovedInventory: RemovedInventoryItem | null = null;
 let inventoryNotice: string | undefined;
 let harvestRunning = false;
@@ -2325,6 +2333,9 @@ const RESULT_CHANNELS = new Set([
   'plan:report-export',
   'plan:hang-plot-export',
   'plan:pull-sheet-export',
+  'plan:set-patches',
+  'plan:patches-import',
+  'plan:patches-export',
   'plan:draw',
   'plan:draw-arc',
   'plan:column-add',
@@ -2565,7 +2576,7 @@ const agentToolDispatch = createAgentDispatcher({
     }
     if (kind === 'pull-sheet') {
       const { buildPullSheet } = await import('../format/report.js');
-      return buildPullSheet(planAllocation(session, owned).lines);
+      return buildPullSheet(planAllocation(session, owned, cableStock()).lines);
     }
     return planReport(session, {
       units: unitSystem(),
@@ -2577,6 +2588,7 @@ const agentToolDispatch = createAgentDispatcher({
       drawnBy: settings?.print.drawnBy || undefined,
       revision: settings?.print.revision || undefined,
       owned,
+      stock: cableStock(),
     });
   },
   savePlanAs: async (path) => {
@@ -8080,6 +8092,95 @@ if (!MCP_MODE) app.whenReady().then(async () => {
 
   handle('plan:cable-schedule', () => (session ? planCableSchedule(session) : null));
 
+  /* Cable mode: the patch list kept with the plan. */
+  handle('plan:patches', () => (session ? planPatchReport(session, cableStock()) : null), null);
+
+  const writePatches = async (list: unknown, text: string) => {
+    if (!session) return { ok: false as const, reason: 'no plan is open' };
+    // Sidecar-only, but through applyEdit so every patch edit takes an undo step.
+    const reply = applyEdit(
+      (s) => {
+        const result = setPatchList(s, list, unitSystem());
+        return result.ok ? { ok: true, text } : { ok: false, reason: result.reason ?? 'could not change the patch list' };
+      },
+      { sidecarOnly: true },
+    );
+    if (!reply.ok) return { ok: false as const, reason: reply.reason ?? 'could not change the patch list' };
+    await persistSavedViews(session);
+    return { ok: true as const, text, report: planPatchReport(session, cableStock()) };
+  };
+
+  handle('plan:set-patches', async (_event, list: unknown) => writePatches(list, 'Patch list updated'));
+
+  /**
+   * Reads a patch list CSV (H2R Gear's Patches export or the same columns).
+   * mode "add" keeps what is there; "replace" swaps the whole list.
+   * With no path and no text, asks for a file.
+   */
+  handle(
+    'plan:patches-import',
+    async (_event, options?: { path?: string; text?: string; mode?: 'add' | 'replace' }) => {
+      if (!session) return { ok: false, reason: 'no plan is open' };
+      let text = typeof options?.text === 'string' ? options.text : '';
+      let name = 'patch list';
+      if (!text) {
+        let path = typeof options?.path === 'string' ? options.path : '';
+        if (!path) {
+          const picked = await dialog.showOpenDialog({
+            title: 'Import patch list',
+            filters: [{ name: 'Patch list', extensions: ['csv', 'tsv', 'txt'] }],
+            properties: ['openFile'],
+          });
+          if (picked.canceled || !picked.filePaths[0]) return { ok: false, cancelled: true };
+          path = picked.filePaths[0];
+        }
+        if (path.startsWith('~/')) path = join(app.getPath('home'), path.slice(2));
+        if (!isAbsolute(path)) return { ok: false, reason: 'give a full path to the CSV' };
+        if (!existsSync(path)) return { ok: false, reason: 'no file at that path' };
+        if (!['.csv', '.tsv', '.txt'].includes(extname(path).toLowerCase())) return { ok: false, reason: 'only .csv, .tsv or .txt files' };
+        text = await readFile(path, 'utf8');
+        name = basename(path);
+      }
+      const { parsePatchCsv } = await import('../format/patch.js');
+      const parsed = parsePatchCsv(text.slice(0, 5_000_000));
+      if (!parsed.cables.length) return { ok: false, reason: parsed.warnings[0] ?? 'no cables found; the file needs From item and To item columns' };
+      const current = planPatchList();
+      const cables = options?.mode === 'replace' ? parsed.cables : [...current.cables, ...parsed.cables];
+      const reply = await writePatches(
+        { ...current, cables },
+        `Imported ${parsed.cables.length} cable${parsed.cables.length === 1 ? '' : 's'} from ${name}`,
+      );
+      return { ...reply, imported: parsed.cables.length, skipped: parsed.skipped, warnings: parsed.warnings };
+    },
+  );
+
+  /** Writes the patch list as CSV (H2R's columns), lengths filled from the plan. */
+  handle('plan:patches-export', async (_event, options?: { path?: string; returnText?: boolean }) => {
+    if (!session) return { ok: false, reason: 'no plan is open' };
+    const { patchCsv } = await import('../format/patch.js');
+    const report = planPatchReport(session, cableStock());
+    const lengths = new Map(report.rows.map((r) => [r.id, r.stockFt] as const));
+    const csv = patchCsv(report.cables, lengths);
+    if (options?.returnText) return { ok: true, csv };
+    let target = typeof options?.path === 'string' ? options.path.trim() : '';
+    if (!target) {
+      const base = session.loaded.name.replace(/\.[^.]+$/, '');
+      const result = await dialog.showSaveDialog({
+        title: 'Export patch list',
+        defaultPath: `${base} patch list.csv`,
+        filters: [{ name: 'CSV', extensions: ['csv'] }],
+      });
+      if (result.canceled || !result.filePath) return { ok: false, cancelled: true };
+      target = result.filePath;
+    } else {
+      if (target.startsWith('~/')) target = join(app.getPath('home'), target.slice(2));
+      if (!isAbsolute(target)) return { ok: false, reason: 'give a full path for the CSV' };
+      if (extname(target).toLowerCase() !== '.csv') target += '.csv';
+    }
+    await atomicWriteFile(target, csv, { backupPath: existsSync(target) ? `${target}.bak` : undefined });
+    return { ok: true, path: grantPath(target), cables: report.cables.length };
+  });
+
   handle('plan:load-summary', () => {
     if (!session) return null;
     return planLoad(session);
@@ -8895,7 +8996,7 @@ function seedSeatingTemplate(
   handle(
     'plan:allocation',
     (_event, owned: Array<{ name: string; quantity: number }>) =>
-      session ? planAllocation(session, Array.isArray(owned) ? owned : []) : null,
+      session ? planAllocation(session, Array.isArray(owned) ? owned : [], cableStock()) : null,
     null,
   );
 
@@ -10189,7 +10290,7 @@ function seedSeatingTemplate(
   handle('plan:pull-sheet-export', async (_event, owned: Array<{ name: string; quantity: number }>) => {
     if (!session) return { ok: false, reason: 'no plan is open' };
     const { buildPullSheet } = await import('../format/report.js');
-    const { lines } = planAllocation(session, Array.isArray(owned) ? owned : []);
+    const { lines } = planAllocation(session, Array.isArray(owned) ? owned : [], cableStock());
     const csv = buildPullSheet(lines);
     const base = session.loaded.name.replace(/\.[^.]+$/, '');
     const result = await dialog.showSaveDialog({
