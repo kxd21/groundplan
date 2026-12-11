@@ -168,6 +168,7 @@ check('unknown device: no suggestion', suggestPorts('Fog machine').inputs.length
 console.log('Stored form');
 const stored = parsePatchList(JSON.parse(JSON.stringify({ cables: parsed.cables, devices: list.devices })));
 check('round-trips through JSON', stored?.cables.length === 94 && stored.devices?.[0]?.planName === 'ATEM Switcher');
+check('device zone kept', parsePatchList({ cables: [], devices: [{ name: 'ATEM', zone: 'Video World' }] })?.devices?.[0]?.zone === 'Video World');
 check('junk is dropped', parsePatchList({ cables: [null, 3, { from: {}, to: {} }] }) === null);
 check('bad length dropped', parsePatchList({ cables: [{ type: 'SDI', lengthFt: -3, from: { item: 'A', port: '' }, to: { item: 'B', port: '' } }] })?.cables[0]?.lengthFt === undefined);
 

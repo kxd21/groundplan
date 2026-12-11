@@ -51,6 +51,8 @@ export interface PatchDevice {
   name: string;
   /** Name of the plan item that stands for this device, when the names differ. */
   planName?: string;
+  /** Area the device works in (Video World, FOH, Stage), for grouping signal flow. */
+  zone?: string;
   inputs?: string[];
   outputs?: string[];
 }
@@ -227,11 +229,13 @@ function parseDevice(value: unknown): PatchDevice | null {
   const list = (v: unknown) =>
     Array.isArray(v) ? [...new Set(v.map((p) => text(p, 80).trim()).filter(Boolean))].slice(0, 200) : [];
   const planName = text(value.planName).trim();
+  const zone = text(value.zone, 80).trim();
   const inputs = list(value.inputs);
   const outputs = list(value.outputs);
   return {
     name,
     ...(planName ? { planName } : {}),
+    ...(zone ? { zone } : {}),
     ...(inputs.length ? { inputs } : {}),
     ...(outputs.length ? { outputs } : {}),
   };
