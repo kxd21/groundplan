@@ -32,6 +32,11 @@ import { IconDrawEllipse, IconDrawPolygon, IconDrawRect, IconPlus, IconRuler } f
 import type { CustomRoomAngleLock, CustomRoomPrefs } from './custom-room.js';
 import SheetHeader from './SheetHeader.js';
 import { Select } from './ui/Select.js';
+import {
+  BACKGROUND_FILE_ACCEPT,
+  prepareBackgroundFile,
+  type PreparedUnderlay,
+} from './background-prepare.js';
 
 const api = window.groundplan;
 
@@ -56,6 +61,11 @@ interface Props {
       openBackground?: boolean;
       /** What the user said about the show, to be written to the sidecar. */
       brief?: Partial<ShowBrief>;
+      /**
+       * A floor plan picture or PDF to trace over. It goes under the drawing,
+       * faded, and the app asks for two points and a length to scale it.
+       */
+      traceImage?: PreparedUnderlay;
     },
   ) => void;
   onCancel: () => void;
@@ -362,6 +372,22 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
   const [suggestedKitId, setSuggestedKitId] = useState<string | undefined>('bundled:banquet-120');
   const [layoutStart, setLayoutStart] = useState<'kit' | 'blank'>('kit');
   const [openBackgroundAfterCreate, setOpenBackgroundAfterCreate] = useState(false);
+  /* Drawing a room yourself: an optional picture to trace over. */
+  const [traceImage, setTraceImage] = useState<PreparedUnderlay | null>(null);
+  const [traceBusy, setTraceBusy] = useState(false);
+  const traceInputRef = useRef<HTMLInputElement | null>(null);
+  const pickTraceImage = async (file: File | undefined) => {
+    if (!file) return;
+    setTraceBusy(true);
+    try {
+      setTraceImage(await prepareBackgroundFile(file));
+    } catch (error) {
+      onError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setTraceBusy(false);
+      if (traceInputRef.current) traceInputRef.current.value = '';
+    }
+  };
 
   useEffect(() => {
     void api.roomPresets().then(setPresets);
@@ -553,7 +579,8 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
         startRoomOutline: Boolean(customPrefs),
         customRoom: customPrefs,
         applyKitId: customPrefs ? undefined : override?.applyKitId,
-        openBackground: Boolean(override?.openBackground),
+        openBackground: Boolean(override?.openBackground) && !(customPrefs && traceImage),
+        ...(customPrefs && traceImage ? { traceImage } : {}),
         ...(Object.keys(brief).length ? { brief } : {}),
       });
     } finally {
@@ -1307,9 +1334,58 @@ export default function NewPlanDialog({ units, onCreated, onCancel, onError }: P
                 </div>
               </section>
             ) : (
-              <section className="new-plan-review-section is-next-step">
-                <strong>{openBackgroundAfterCreate ? 'Next: align the site plan' : 'Next: draw the room boundary'}</strong>
-                <small>{openBackgroundAfterCreate ? 'Background Studio opens first; import the PDF or image, set its scale, then trace.' : 'The outline tool opens with the working-size guide visible.'}</small>
+              <section className="new-plan-review-section new-plan-trace">
+                <div>
+                  <strong>Trace over a floor plan image?</strong>
+                  <small>Optional. It sits faded and locked under your drawing.</small>
+                </div>
+                <input
+                  ref={traceInputRef}
+                  type="file"
+                  accept={BACKGROUND_FILE_ACCEPT}
+                  hidden
+                  aria-hidden
+                  tabIndex={-1}
+                  onChange={(event) => void pickTraceImage(event.target.files?.[0])}
+                />
+                <div className="new-plan-layout-choice" role="radiogroup" aria-label="Trace over an image">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={!traceImage}
+                    className={!traceImage ? 'is-on' : ''}
+                    disabled={busy || traceBusy}
+                    onClick={() => setTraceImage(null)}
+                  >
+                    <span className="new-plan-choice-mark" aria-hidden>{!traceImage ? '✓' : ''}</span>
+                    <span><strong>Skip</strong><small>Draw on a blank sheet.</small></span>
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={Boolean(traceImage)}
+                    className={traceImage ? 'is-on' : ''}
+                    disabled={busy || traceBusy}
+                    onClick={() => traceInputRef.current?.click()}
+                  >
+                    <span className="new-plan-choice-mark" aria-hidden>{traceImage ? '✓' : ''}</span>
+                    {traceImage ? (
+                      <span className="new-plan-trace-picked">
+                        <img src={traceImage.dataUrl} alt="" />
+                        <span><strong title={traceImage.name}>{traceImage.name}</strong><small>Click to change.</small></span>
+                      </span>
+                    ) : (
+                      <span><strong>{traceBusy ? 'Reading…' : 'Choose image…'}</strong><small>PNG, JPG or PDF.</small></span>
+                    )}
+                  </button>
+                </div>
+                <small className="new-plan-trace-next">
+                  {traceImage
+                    ? 'Next: click both ends of a wall you know, type its length, then trace.'
+                    : openBackgroundAfterCreate
+                      ? 'Next: Background Studio opens so you can add the site plan.'
+                      : 'Next: click the room corners.'}
+                </small>
               </section>
             )}
           </div>

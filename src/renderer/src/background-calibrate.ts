@@ -33,3 +33,58 @@ export function scaleBackgroundToSegment(
     height: background.height * factor,
   };
 }
+
+/** The plan area a trace image is fitted into before it is scaled. */
+export type PlanBox = { minX: number; minY: number; maxX: number; maxY: number };
+
+/**
+ * A picture to trace over, as a plan background: faded under the drawing and
+ * fitted inside `box` keeping its shape. `widthPlan` (plan units) sets its real
+ * width instead; `left`/`top` (plan units, top edge = larger y) place its
+ * top-left corner instead of centring it.
+ */
+export function traceBackground(
+  image: { name: string; dataUrl: string; width: number; height: number },
+  box: PlanBox | null,
+  options: { opacity?: number; locked?: boolean; widthPlan?: number; left?: number; top?: number } = {},
+): PlanBackground {
+  const bounds = box ?? { minX: 0, minY: 0, maxX: 4800, maxY: 3600 };
+  const plotWidth = Math.max(120, bounds.maxX - bounds.minX);
+  const plotHeight = Math.max(120, bounds.maxY - bounds.minY);
+  const ratio = image.width > 0 && image.height > 0 ? image.width / image.height : 1;
+  let width: number;
+  let height: number;
+  if (options.widthPlan && options.widthPlan > 0) {
+    width = options.widthPlan;
+    height = width / ratio;
+  } else if (ratio >= plotWidth / plotHeight) {
+    width = plotWidth;
+    height = plotWidth / ratio;
+  } else {
+    height = plotHeight;
+    width = plotHeight * ratio;
+  }
+  const x = options.left ?? bounds.minX + (plotWidth - width) / 2;
+  const y = options.top != null ? options.top - height : bounds.minY + (plotHeight - height) / 2;
+  const opacity = options.opacity ?? 0.4;
+  return {
+    name: image.name,
+    dataUrl: image.dataUrl,
+    visible: true,
+    opacity: Math.min(1, Math.max(0.05, opacity)),
+    x,
+    y,
+    width,
+    height,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    locked: options.locked ?? true,
+    includeInExport: false,
+    blendMode: 'normal',
+    brightness: 1,
+    contrast: 1,
+    saturation: 1,
+    grayscale: 0,
+  };
+}
