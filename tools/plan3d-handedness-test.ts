@@ -150,7 +150,7 @@ check('seated eye is behind a chair facing up the plan', planY(eye.z) < 0);
       { id: 'g', name: 'Main', elevation: 0 },
       { id: 'b', name: 'Balcony', elevation: 14 * FT, area: { x: -25 * FT, y: 15 * FT, width: 20 * FT, height: 15 * FT } },
     ],
-    items: [...room.items.map((it) => ({ id: it.id, floor: 'g' })), { id: 10, floor: 'g', toFloor: 'b', link: 'stairs' as const, climb: 0 }],
+    items: [...room.items.map((it) => ({ id: it.id, floor: 'g' })), { id: 10, floor: 'g', toFloor: 'b', link: 'stair' as const, climb: 0 }],
     active: 'g',
   })!;
   const fb = buildScene(floorRoom, 0, true, undefined, info);
@@ -161,7 +161,7 @@ check('seated eye is behind a chair facing up the plan', planY(eye.z) < 0);
   check('stair climbs towards plan +x', s.ux > 0.99 && Math.abs(s.uz) < 1e-6);
   const turned = buildScene({ ...floorRoom }, 0, true, undefined, floors3d({
     floors: info.floors,
-    items: [{ id: 10, floor: 'g', toFloor: 'b', link: 'stairs', climb: Math.PI / 2 }],
+    items: [{ id: 10, floor: 'g', toFloor: 'b', link: 'stair', climb: Math.PI / 2 }],
     active: 'g',
   })!);
   const up = turned.walk.stairs[0]!;
