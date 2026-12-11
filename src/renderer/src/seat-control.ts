@@ -4,6 +4,7 @@
  * own bundle: the 3D view stays lazy-loaded.
  */
 import type { SeatView } from './seat-view.js';
+import type { WalkView } from './walk-view.js';
 import type { SavedView } from '../../format/saved-views.js';
 
 /** What the 3D view on screen offers for saved views (Plan3DView). */
@@ -17,4 +18,8 @@ export interface ViewsControl {
 }
 
 /** The seat view of the 3D view on screen; null while the 3D view is closed. */
-export const seatControl: { current: SeatView | null; views: ViewsControl | null } = { current: null, views: null };
+export const seatControl: { current: SeatView | null; views: ViewsControl | null; walk: WalkView | null } = {
+  current: null,
+  views: null,
+  walk: null,
+};

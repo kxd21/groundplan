@@ -107,15 +107,16 @@ assert.equal(nextViewName(views), 'View 3');
     stage: null,
     audience: null,
   } as Room3D;
+  // World boxes: plan (x, y) feet sit at world (x, -y) (gear3d/frame.ts).
   const box = (x: number, y: number, w: number, d: number, h0: number, h1: number) =>
-    new THREE.Box3(new THREE.Vector3((x - w / 2) * FTM, h0 * FTM, (y - d / 2) * FTM), new THREE.Vector3((x + w / 2) * FTM, h1 * FTM, (y + d / 2) * FTM));
+    new THREE.Box3(new THREE.Vector3((x - w / 2) * FTM, h0 * FTM, -(y + d / 2) * FTM), new THREE.Vector3((x + w / 2) * FTM, h1 * FTM, -(y - d / 2) * FTM));
   const fp = new Map([
     [1, box(0, 0, 10, 1, 4, 12)],
     [2, box(0, 30, 1.5, 1.5, 0, 3)],
     [3, box(8, 15, 2, 2, 0, 12)],
   ]);
   const cab = new THREE.Mesh(new THREE.BoxGeometry(2 * FTM, 12 * FTM, 2 * FTM));
-  cab.position.set(8 * FTM, 6 * FTM, 15 * FTM);
+  cab.position.set(8 * FTM, 6 * FTM, -15 * FTM);
   cab.updateMatrixWorld(true);
   cab.userData.ids = [3];
   const input = { room, footprints: fp, pick: [cab] };
@@ -148,8 +149,10 @@ assert.equal(nextViewName(views), 'View 3');
   };
   const places = tablePlaces(room, [{ x: 10, y: 5, text: '12' }, { x: 3000, y: 0, text: 'Buffet' }]);
   assert.equal(places.get(11), 'Table 12, seat 1'); // toward the stage
-  assert.equal(places.get(12), 'Table 12, seat 2'); // then clockwise on the plan
-  assert.equal(places.get(14), 'Table 12, seat 4');
+  // Then clockwise on the plan (+y up the page): stage side, left, far side, right.
+  assert.equal(places.get(14), 'Table 12, seat 2');
+  assert.equal(places.get(13), 'Table 12, seat 3');
+  assert.equal(places.get(12), 'Table 12, seat 4');
   assert.equal(places.has(20), false); // not at a table
   assert.equal(tablePlaces(room, []).size, 0); // no numbers, no places
 }

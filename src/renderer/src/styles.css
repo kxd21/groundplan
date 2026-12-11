@@ -21951,3 +21951,52 @@ svg.add-item-preview {
   border-top: 1px solid var(--line, #e2e2e2);
 }
 .settings-embedded .control-surface-block > strong { font-size: 13.5px; }
+
+/* Jump to an item (Layers list, Show health, select_objects zoom): a ring
+   that closes in on it once the view lands. Blue: it marks the selection. */
+.plan-focus-pulse {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--gp-accent, #0a84ff);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  animation: plan-focus-pulse 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes plan-focus-pulse {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.2); }
+  25% { opacity: 0.95; }
+  60% { opacity: 0.9; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+}
+
+@keyframes plan-focus-fade {
+  0%, 70% { opacity: 0.9; transform: translate(-50%, -50%); }
+  100% { opacity: 0; transform: translate(-50%, -50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-focus-pulse { animation-name: plan-focus-fade; }
+}
+
+/* Save as layout: inline name field (Electron has no window.prompt). */
+.show-setup-kit-name {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.show-setup-kit-name input {
+  width: 100%;
+}
+
+.show-setup-kit-name-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}

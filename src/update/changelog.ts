@@ -28,6 +28,21 @@ export interface ReleaseEntry {
 
 export const CHANGELOG: ReleaseEntry[] = [
   {
+    version: '1.4.6',
+    date: '2026-12-11',
+    title: 'Floors, stairs and elevators, 3D the right way round, jump to items',
+    changes: [
+      { kind: 'new', text: 'Floors: add a balcony, mezzanine or second storey, link floors with stairs and elevators, and walk through them in 3D.' },
+      { kind: 'new', text: 'Front and side views show each floor and the height between them.' },
+      { kind: 'new', text: 'New plan: trace over a floor plan image or PDF, and set its scale by clicking a wall you know.' },
+      { kind: 'improved', text: 'Click an item in Layers to glide to it in the plan, Front, Side and 3D.' },
+      { kind: 'fixed', text: 'The 3D view was a mirror image of the plan. Saved 3D views turn the right way round on open.' },
+      { kind: 'fixed', text: 'In 3D Edit from the top, pressing an item to move it could lift it instead.' },
+      { kind: 'fixed', text: 'Selected items were hard to see in Front, Side and 3D in light mode.' },
+      { kind: 'fixed', text: 'Save as layout did nothing. It now asks for a name in the panel.' },
+    ],
+  },
+  {
     version: '1.4.5',
     date: '2026-12-10',
     title: 'Real lighting trees, Loupedeck key icons, seat view always reachable',

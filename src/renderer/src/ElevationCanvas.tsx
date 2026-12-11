@@ -13,11 +13,12 @@
  * Scroll to zoom, drag to pan, double-click to fit, click to select.
  */
 
-import { useCallback, useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 
 import { UNITS_PER_INCH, formatLength, type UnitSystem } from '../../format/units.js';
 import { COLUMN_SPEAKER, LINE_ARRAY, SCISSOR_LIFT, elevationCategory, elevationProfile, materialLiftTop, nameHeight, type Profile } from './elevation-profiles.js';
 import { elevationAxis } from './plan-view.js';
+import { floorHeight, type Floor, type FloorItem, type FloorsInfo } from '../../format/floors.js';
 
 const IN = UNITS_PER_INCH;
 const FT = 12 * IN;
@@ -34,6 +35,8 @@ export interface ElevationItem {
   width: number;
   height: number;
   elevation?: number;
+  /** Multi-floor plans: height of the item's floor above the lowest datum. */
+  floorBase?: number;
 }
 
 export interface ElevationInventoryHint {
@@ -65,6 +68,10 @@ interface Props {
   paper?: boolean;
   /** Items with an overload or a clash: outlined in red. */
   warningIds?: number[];
+  /** Frame these items each time `n` changes (Layers list, select_objects zoom). */
+  focusRequest?: { ids: number[]; n: number };
+  /** Multi-floor plans: the floors and which item is on which (stairs and elevators too). */
+  floors?: FloorsInfo;
 }
 
 interface ViewBox {
@@ -88,6 +95,66 @@ interface Section {
   end: number;
   ceiling: number;
   ceilingKnown: boolean;
+  /** Lowest floor level (0, or below it for a basement). */
+  low: number;
+}
+
+/**
+ * The line art of a stair or an elevator that joins floors. A stair seen
+ * along its flight is a stepped profile with its handrail; seen end-on it is
+ * the flight's end with a line at each riser. An elevator is its shaft with
+ * a door at each stop and the car.
+ */
+export function floorLinkProfile(link: FloorItem, floors: readonly Floor[], span: number, planView: 'front' | 'side'): Profile | null {
+  const from = floors.find((f) => f.id === link.floor);
+  const to = floors.find((f) => f.id === link.toFloor);
+  if (!from || !to) return null;
+  const rise = Math.abs(to.elevation - from.elevation);
+  const ops: Profile['ops'] = [];
+  if (link.link === 'elevator') {
+    const stops = floors.filter((f) => f.elevation >= from.elevation && f.elevation <= to.elevation).map((f) => f.elevation - from.elevation);
+    const top = rise + 9 * FT;
+    ops.push({ k: 'shape', pts: [0, 0, span, 0, span, top, 0, top], fill: 'sheet' });
+    const door = Math.min(span * 0.6, 4 * FT);
+    const d0 = (span - door) / 2;
+    for (const y of stops) {
+      ops.push({ k: 'shape', pts: [d0, y, d0 + door, y, d0 + door, y + 7 * FT, d0, y + 7 * FT] });
+      ops.push({ k: 'line', pts: [span / 2, y, span / 2, y + 7 * FT], thin: true });
+    }
+    // The car, at the bottom stop, drawn as a box with an X like the plan symbol.
+    ops.push({ k: 'line', pts: [IN * 4, 4 * IN, span - 4 * IN, 8 * FT], thin: true });
+    ops.push({ k: 'line', pts: [IN * 4, 8 * FT, span - 4 * IN, 4 * IN], thin: true });
+    return { category: 'generic', ops, minX: 0, maxX: span, height: top };
+  }
+  const climb = link.climb ?? 0;
+  const along = planView === 'front' ? Math.cos(climb) : Math.sin(climb);
+  const steps = Math.max(1, Math.ceil(rise / (7 * IN) - 1e-6));
+  const riser = rise / steps;
+  if (Math.abs(along) > 0.5) {
+    // Seen along the flight: climbing left to right when it runs that way on the sheet.
+    // Side view: the viewer is at +x, so plan +y reads right to left.
+    const rightward = planView === 'front' ? along > 0 : along < 0;
+    const treads = Math.max(1, steps - 1);
+    const tread = span / treads;
+    const xs = (t: number) => (rightward ? t : span - t);
+    const pts: number[] = [xs(0), 0];
+    for (let i = 0; i < treads; i++) {
+      pts.push(xs(tread * i), riser * (i + 1), xs(tread * (i + 1)), riser * (i + 1));
+    }
+    pts.push(xs(span), rise, xs(span), Math.max(0, rise - 10 * IN), xs(0), 0);
+    ops.push({ k: 'shape', pts, fill: 'sheet' });
+    const rail = 36 * IN;
+    ops.push({ k: 'line', pts: [xs(0), rail, xs(span), rise + rail] });
+    ops.push({ k: 'line', pts: [xs(0), riser, xs(0), rail], thin: true });
+    ops.push({ k: 'line', pts: [xs(span), rise, xs(span), rise + rail], thin: true });
+    return { category: 'stairs', ops, minX: 0, maxX: span, height: rise + rail };
+  }
+  // End-on: the flight's end, a line at each riser.
+  ops.push({ k: 'shape', pts: [0, 0, span, 0, span, rise, 0, rise], fill: 'sheet' });
+  const every = steps > 30 ? Math.ceil(steps / 30) : 1;
+  for (let i = 1; i < steps; i += every) ops.push({ k: 'line', pts: [0, riser * i, span, riser * i], thin: true });
+  ops.push({ k: 'line', pts: [0, rise + 36 * IN, span, rise + 36 * IN] });
+  return { category: 'stairs', ops, minX: 0, maxX: span, height: rise + 36 * IN };
 }
 
 /**
@@ -105,7 +172,9 @@ function placeItems(
   planView: 'front' | 'side',
   selected: ReadonlySet<number>,
   trimHeight: number,
+  floors?: FloorsInfo,
 ): Placed[] {
+  const links = new Map((floors?.items ?? []).filter((it) => it.toFloor && it.link).map((it) => [it.id, it] as const));
   const axis = elevationAxis(planView);
   // Gear standing on a stage sits on its deck, not on the floor.
   const decks = items
@@ -117,11 +186,12 @@ function placeItems(
       y0: item.y - item.height / 2,
       y1: item.y + item.height / 2,
       top: nameHeight(item.name) ?? 24 * IN,
+      base: item.floorBase ?? 0,
     }));
   const deckUnder = (item: ElevationItem): number => {
     let top = 0;
     for (const d of decks) {
-      if (d.id === item.id) continue;
+      if (d.id === item.id || d.base !== (item.floorBase ?? 0)) continue;
       if (item.x > d.x0 && item.x < d.x1 && item.y > d.y0 && item.y < d.y1) top = Math.max(top, d.top);
     }
     return top;
@@ -153,15 +223,17 @@ function placeItems(
     const onLift = given ? null : liftUnder(item);
     const onDeck = category === 'riser' || category === 'stairs' || category === 'truss' ? 0 : deckUnder(item);
     const elev = given || (onLift ?? onDeck);
+    const link = links.get(item.id);
+    const linkProfile = link && floors ? floorLinkProfile(link, floors.floors, span, planView) : null;
     return {
       id: item.id,
       name: item.name,
       left: along - span / 2,
-      bottom: elev,
+      bottom: (linkProfile ? 0 : elev) + (item.floorBase ?? 0),
       // Front: the viewer stands at the bottom of the plan, so the top of the
       // plan is farthest. Side: the viewer stands at the right.
       depth: axis === 'y' ? -item.x : item.y,
-      profile: elevationProfile({ name: item.name, span, across, facing: planView, trimHeight, mounted: onLift != null }),
+      profile: linkProfile ?? elevationProfile({ name: item.name, span, across, facing: planView, trimHeight, mounted: onLift != null }),
       selected: selected.has(item.id),
     };
   });
@@ -170,7 +242,7 @@ function placeItems(
   return placed;
 }
 
-function sectionFor(placed: Placed[], room: ElevationRoom | null | undefined, planView: 'front' | 'side'): Section {
+function sectionFor(placed: Placed[], room: ElevationRoom | null | undefined, planView: 'front' | 'side', floors?: FloorsInfo): Section {
   const axis = elevationAxis(planView);
   let lo = Infinity;
   let hi = -Infinity;
@@ -187,8 +259,16 @@ function sectionFor(placed: Placed[], room: ElevationRoom | null | undefined, pl
     end = 40 * FT;
   }
   const known = !!room?.ceiling && room.ceiling > 0;
-  const ceiling = known ? room!.ceiling! : Math.max(12 * FT, Math.ceil((tallest + 2 * FT) / FT) * FT);
-  return { start, end, ceiling, ceilingKnown: known };
+  let ceiling = known ? room!.ceiling! : Math.max(12 * FT, Math.ceil((tallest + 2 * FT) / FT) * FT);
+  let low = 0;
+  if (floors && floors.floors.length > 1) {
+    // The section's roof is over the top floor.
+    for (const f of floors.floors) {
+      low = Math.min(low, f.elevation);
+      ceiling = Math.max(ceiling, f.elevation + floorHeight(f, floors.floors, known ? room!.ceiling! : 0));
+    }
+  }
+  return { start, end, ceiling, ceilingKnown: known, low };
 }
 
 function fitView(section: Section, cssW: number, cssH: number): ViewBox {
@@ -197,13 +277,47 @@ function fitView(section: Section, cssW: number, cssH: number): ViewBox {
   const below = 90;
   const x0 = section.start - WALL;
   const x1 = section.end + WALL;
-  const y0 = -SLAB;
+  const y0 = section.low - SLAB;
   const y1 = section.ceiling + SLAB;
   const scale = Math.min((cssW - (PAD + side) * 2) / (x1 - x0), (cssH - PAD * 2 - below) / (y1 - y0));
   return {
     scale,
     offsetX: cssW / 2 - ((x0 + x1) / 2) * scale,
     offsetY: (cssH - below) / 2 + ((y0 + y1) / 2) * scale,
+  };
+}
+
+/**
+ * Centres the given items, zoomed so they fill about a third of the view,
+ * but never further out than the whole-room fit. Null when none are drawn.
+ */
+function frameItems(
+  placed: Placed[],
+  ids: ReadonlySet<number>,
+  cssW: number,
+  cssH: number,
+  fitScale: number,
+): (ViewBox & { ring: number }) | null {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let y0 = Infinity;
+  let y1 = -Infinity;
+  for (const p of placed) {
+    if (!ids.has(p.id)) continue;
+    const b = bbox(p);
+    x0 = Math.min(x0, b.x0);
+    x1 = Math.max(x1, b.x1);
+    y0 = Math.min(y0, b.y0);
+    y1 = Math.max(y1, b.y1);
+  }
+  if (!Number.isFinite(x0)) return null;
+  const span = Math.max(x1 - x0, y1 - y0, 8 * FT);
+  const scale = Math.max(fitScale, Math.min(cssW, cssH) / (span * 3));
+  return {
+    scale,
+    offsetX: cssW / 2 - ((x0 + x1) / 2) * scale,
+    offsetY: cssH / 2 + ((y0 + y1) / 2) * scale,
+    ring: Math.hypot(x1 - x0, y1 - y0) * scale,
   };
 }
 
@@ -304,12 +418,23 @@ function toScreen(x: number, y: number, view: ViewBox): { x: number; y: number }
   return { x: x * view.scale + view.offsetX, y: -y * view.scale + view.offsetY };
 }
 
-export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false, warningIds }: Props) {
+export function ElevationCanvas({ items, planView, selectedIds, units, onSelect, room, paper = false, warningIds, focusRequest, floors }: Props) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewRef = useRef<ViewBox>({ scale: 0.05, offsetX: 0, offsetY: 0 });
   const placedRef = useRef<Placed[]>([]);
   const fittedRef = useRef(false);
+  const focusSeen = useRef(focusRequest?.n ?? 0);
+  /** Items the last jump framed; refits keep them in view until the view or room changes. */
+  const focusIdsRef = useRef<ReadonlySet<number> | null>(null);
+  const [pulse, setPulse] = useState<{ n: number; x: number; y: number; d: number } | null>(null);
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse((p) => (p === pulse ? null : p)), 1300);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
+  const focusRef = useRef(focusRequest);
+  focusRef.current = focusRequest;
   const dragRef = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; shift: boolean } | null>(null);
 
   const paint = useCallback(() => {
@@ -330,12 +455,13 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     // Flown truss hangs two feet under the ceiling (or at 16′ if lower).
     const ceilingGuess = room?.ceiling && room.ceiling > 0 ? room.ceiling : 0;
     const trim = ceilingGuess > 0 ? Math.min(16 * FT, ceilingGuess - 2 * FT) : 16 * FT;
-    let placed = placeItems(items, planView, new Set(selectedIds), trim);
-    const section = sectionFor(placed, room, planView);
+    const multi = floors && floors.floors.length > 1 ? floors : undefined;
+    let placed = placeItems(items, planView, new Set(selectedIds), trim, multi);
+    const section = sectionFor(placed, room, planView, multi);
     // Flown truss belongs under the ceiling we ended up with.
     const fitTrim = Math.min(16 * FT, section.ceiling - 2 * FT);
     if (fitTrim < trim && placed.some((p) => p.profile.category === 'truss')) {
-      placed = placeItems(items, planView, new Set(selectedIds), fitTrim);
+      placed = placeItems(items, planView, new Set(selectedIds), fitTrim, multi);
     }
     // Doors in the side walls are seen edge-on in this view: the cut walls
     // already show them, and a square-on door there would float outside.
@@ -352,9 +478,21 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     });
     placedRef.current = placed;
 
+    const focus = focusRef.current;
+    let jumped = false;
+    if (focus && focus.n !== focusSeen.current) {
+      focusSeen.current = focus.n;
+      focusIdsRef.current = new Set(focus.ids);
+      fittedRef.current = false;
+      jumped = true;
+    }
     if (!fittedRef.current) {
-      viewRef.current = fitView(section, cssW, cssH);
+      const fit = fitView(section, cssW, cssH);
+      // A jump stays framed through a refit (the panel beside it resizing).
+      const framed = focusIdsRef.current ? frameItems(placed, focusIdsRef.current, cssW, cssH, fit.scale) : null;
+      viewRef.current = framed ? { scale: framed.scale, offsetX: framed.offsetX, offsetY: framed.offsetY } : fit;
       fittedRef.current = true;
+      if (jumped && framed) setPulse({ n: focus!.n, x: cssW / 2, y: cssH / 2, d: Math.max(36, framed.ring + 24) });
     }
     const view = viewRef.current;
     const ctx = canvas.getContext('2d');
@@ -366,7 +504,9 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     const ink = paper ? '#1b1b1b' : '#ececec';
     const ink2 = paper ? '#555555' : '#a8a8a8';
     const ink3 = paper ? '#8a8a8a' : '#6e6e6e';
-    const accent = readCssVar(wrap, '--accent', paper ? '#0062cc' : '#0a84ff');
+    // --accent is a neutral grey in the black-and-white theme (near-white in
+    // light mode), which hid the selection. Blue means selected.
+    const accent = readCssVar(wrap, '--gp-accent', paper ? '#0062cc' : '#0a84ff');
 
     ctx.fillStyle = sheet;
     ctx.fillRect(0, 0, cssW, cssH);
@@ -375,7 +515,7 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
 
     const S = (x: number, y: number) => toScreen(x, y, view);
     const px = (u: number) => u * view.scale;
-    const { start, end, ceiling } = section;
+    const { start, end, ceiling, low } = section;
 
     // ── Slabs ─────────────────────────────────────────────────────────
     const slab = (y0: number, y1: number) => {
@@ -388,7 +528,7 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
       ctx.lineWidth = 1.6;
       ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
     };
-    slab(-SLAB, 0);
+    slab(low - SLAB, low);
     slab(ceiling, ceiling + SLAB);
     // Ground beyond the walls.
     ctx.strokeStyle = ink3;
@@ -405,7 +545,7 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     // gear in front of it reads as standing in space.
     {
       const a = S(start, ceiling);
-      const b = S(end, 0);
+      const b = S(end, low);
       ctx.fillStyle = mixHex(sheet, ink, 0.035);
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
       const sk = S(start, 6 * IN).y;
@@ -419,11 +559,32 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
       ctx.globalAlpha = 1;
     }
 
+    // Floors: a slab at each upper floor, across the part of the room it covers.
+    const axisY = elevationAxis(planView) === 'y';
+    const floorSpan = (f: Floor): [number, number] => {
+      if (!f.area) return [start - WALL, end + WALL];
+      return axisY ? [f.area.y, f.area.y + f.area.height] : [f.area.x, f.area.x + f.area.width];
+    };
+    if (multi) {
+      for (const f of multi.floors) {
+        if (f.elevation === low && !f.area) continue;
+        const [a0, a1] = floorSpan(f);
+        const a = S(a0, f.elevation);
+        const b = S(a1, f.elevation - SLAB);
+        ctx.fillStyle = sheet;
+        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+        stipple(ctx, view, a0, f.elevation - SLAB, a1, f.elevation, ink3);
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(a.x, a.y, b.x - a.x, b.y - a.y);
+      }
+    }
+
     // ── Cut walls (solid poché) ───────────────────────────────────────
     ctx.fillStyle = ink;
     for (const wx of [start - WALL, end]) {
       const a = S(wx, ceiling + SLAB);
-      const b = S(wx + WALL, -SLAB);
+      const b = S(wx + WALL, low - SLAB);
       ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
     }
 
@@ -525,21 +686,30 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
       ctx.textAlign = side > 0 ? 'left' : 'right';
       ctx.fillText(label, tx + side * 9, a.y - 4);
     };
-    const signed = (v: number) => (v === 0 ? `±${formatLength(0, units)}` : `+${formatLength(v, units)}`);
-    level(0, `${signed(0)} FFL`, 1);
-    level(ceiling, `${signed(ceiling)} CLG${section.ceilingKnown ? '' : ' (est.)'}`, 1);
-    level(0, signed(0), -1);
+    const signed = (v: number) => (v === 0 ? `±${formatLength(0, units)}` : v < 0 ? `-${formatLength(-v, units)}` : `+${formatLength(v, units)}`);
+    if (multi) {
+      // Every floor gets its level mark and name.
+      for (const f of multi.floors) {
+        level(f.elevation, `${signed(f.elevation)} ${f.name}`, 1);
+        level(f.elevation, signed(f.elevation), -1);
+      }
+      if (!multi.floors.some((f) => f.elevation === 0)) level(0, `${signed(0)} FFL`, 1);
+    } else {
+      level(0, `${signed(0)} FFL`, 1);
+      level(0, signed(0), -1);
+    }
+    level(ceiling, `${signed(ceiling)} CLG${section.ceilingKnown || multi ? '' : ' (est.)'}`, 1);
     level(ceiling, signed(ceiling), -1);
 
     // Overall dimension under the floor, with architectural ticks.
-    const dimY = -SLAB - 28 / view.scale;
+    const dimY = low - SLAB - 28 / view.scale;
     const d0 = S(start, dimY);
     const d1 = S(end, dimY);
     ctx.strokeStyle = ink2;
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     for (const wx of [start, end]) {
-      const top = S(wx, -SLAB - 4 / view.scale);
+      const top = S(wx, low - SLAB - 4 / view.scale);
       const bot = S(wx, dimY - 6 / view.scale);
       ctx.moveTo(top.x, top.y);
       ctx.lineTo(bot.x, bot.y);
@@ -555,26 +725,39 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
     ctx.textAlign = 'center';
     ctx.fillText(formatLength(end - start, units), (d0.x + d1.x) / 2, d0.y - 4);
 
-    // Ceiling height, dimensioned up the left wall.
+    // Heights dimensioned up the left wall: floor to ceiling, or on a
+    // multi-floor plan a chain from floor to floor, so the difference
+    // between floors reads straight off the sheet.
     const hx = S(start - WALL, 0).x - 40;
-    const h0 = S(0, 0).y;
-    const h1 = S(0, ceiling).y;
+    const marks = multi
+      ? [...new Set([...multi.floors.map((f) => f.elevation), ceiling])].sort((a, b) => a - b)
+      : [0, ceiling];
     ctx.beginPath();
-    ctx.moveTo(hx, h0 + 8);
-    ctx.lineTo(hx, h1 - 8);
-    for (const hy of [h0, h1]) {
+    for (let i = 0; i + 1 < marks.length; i++) {
+      const h0 = S(0, marks[i]!).y;
+      const h1 = S(0, marks[i + 1]!).y;
+      ctx.moveTo(hx, h0);
+      ctx.lineTo(hx, h1);
+    }
+    for (const m of marks) {
+      const hy = S(0, m).y;
       ctx.moveTo(hx - 4, hy + 4);
       ctx.lineTo(hx + 4, hy - 4);
     }
     ctx.stroke();
-    ctx.save();
-    ctx.translate(hx - 5, (h0 + h1) / 2);
-    ctx.rotate(-Math.PI / 2);
-    ctx.fillText(formatLength(ceiling, units), 0, 0);
-    ctx.restore();
+    for (let i = 0; i + 1 < marks.length; i++) {
+      const h0 = S(0, marks[i]!).y;
+      const h1 = S(0, marks[i + 1]!).y;
+      if (Math.abs(h0 - h1) < 24) continue;
+      ctx.save();
+      ctx.translate(hx - 5, (h0 + h1) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(formatLength(marks[i + 1]! - marks[i]!, units), 0, 0);
+      ctx.restore();
+    }
 
     // Title, underlined, with a scale bar.
-    const titleY = S(0, -SLAB).y + 62;
+    const titleY = S(0, low - SLAB).y + 62;
     const titleX = (d0.x + d1.x) / 2;
     const title = planView === 'front' ? 'FRONT ELEVATION' : 'SIDE ELEVATION';
     ctx.font = `600 13px ${FONT}`;
@@ -655,21 +838,22 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
       ctx.textAlign = 'center';
       ctx.fillText(label, (top.x + right.x) / 2, top.y - 6);
     }
-  }, [items, planView, selectedIds, room, units, paper, warningIds]);
+  }, [items, planView, selectedIds, room, units, paper, warningIds, floors]);
 
   // Refit only when the view or the room itself changes: the parent rebuilds
   // `room` and `items` on every render, and a refit then would undo zooming.
-  const roomKey = room ? `${room.minX},${room.minY},${room.maxX},${room.maxY},${room.ceiling ?? 0}` : '';
+  const roomKey = (room ? `${room.minX},${room.minY},${room.maxX},${room.maxY},${room.ceiling ?? 0}` : '') + (floors?.floors.map((f) => `${f.id}:${f.elevation}`).join(',') ?? '');
   const paintRef = useRef(paint);
   paintRef.current = paint;
   useEffect(() => {
     fittedRef.current = false;
+    focusIdsRef.current = null;
     paintRef.current();
   }, [planView, roomKey]);
 
   useEffect(() => {
     paint();
-  }, [paint, selectedIds, items]);
+  }, [paint, selectedIds, items, focusRequest?.n]);
 
   useEffect(() => {
     const wrap = wrapRef.current;
@@ -771,6 +955,7 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
 
   const onDoubleClick = useCallback(() => {
     fittedRef.current = false;
+    focusIdsRef.current = null;
     paint();
   }, [paint]);
 
@@ -790,6 +975,14 @@ export function ElevationCanvas({ items, planView, selectedIds, units, onSelect,
         onDoubleClick={onDoubleClick}
         style={{ display: 'block', cursor: 'default', touchAction: 'none' }}
       />
+      {pulse && (
+        <span
+          key={pulse.n}
+          className="plan-focus-pulse"
+          aria-hidden
+          style={{ left: pulse.x, top: pulse.y, width: pulse.d, height: pulse.d }}
+        />
+      )}
     </div>
   );
 }

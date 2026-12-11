@@ -12,6 +12,8 @@
  */
 
 import { loupedeckLayout } from '../shell/loupedeck-layout.js';
+import { readFile, stat } from 'node:fs/promises';
+import { basename, extname } from 'node:path';
 import type { Session } from './session.js';
 import type { RVNode } from '../format/rv.js';
 import { measureNode, nodeCentre, shapeFacing } from '../format/edit.js';
@@ -41,12 +43,13 @@ import { buildStableSchedule } from './schedule-metadata.js';
 import { toCsv, type GearItem, type GearList } from '../gear/model.js';
 import { releasesUpTo } from '../update/changelog.js';
 import { AI_FEATURES } from '../agent/coverage.js';
-import { placedItems } from './plan-model.js';
+import { floorMembership, placedItems } from './plan-model.js';
 import { CATEGORY_LABELS, classify } from '../inventory/classify.js';
 import { kindOf, ratingFor, spatialCheck, weightOf, type SpatialItem } from '../format/load-check.js';
 import { worldAabb } from './overlap-check.js';
 import { suggestKit, type KitCandidate } from '../format/kit-fit.js';
 import type { ShowBrief } from '../format/show-brief.js';
+import type { FloorsInfo } from '../format/floors.js';
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const VIEW_MODES = new Set(['top', 'front', 'side', '3d']);
@@ -127,6 +130,9 @@ function frameOf(session: Session | null): Frame {
     depthFt: unitsToFeet(extent.maxY - extent.minY),
   };
 }
+
+/** Files trace_image accepts. */
+const TRACE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.svg', '.pdf']);
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
@@ -532,6 +538,8 @@ const ALIGN_MODES: Record<string, string> = {
 /** Every placed item as a box in space, for clash and load checks. */
 export function spatialItems(session: Session): SpatialItem[] {
   const out: SpatialItem[] = [];
+  // Items on an upper floor stand that much higher, so they never clash with the floor below.
+  const base = floorMembership(session)?.base;
   for (const item of placedItems(session.loaded.document)) {
     const node = session.index.byId.get(item.nodeId);
     const box = node ? worldAabb(node) : null;
@@ -545,8 +553,8 @@ export function spatialItems(session: Session): SpatialItem[] {
       minY: box.minY,
       maxX: box.maxX,
       maxY: box.maxY,
-      bottom: item.elevation,
-      top: Math.max(item.top, item.elevation),
+      bottom: item.elevation + (base?.get(item.nodeId) ?? 0),
+      top: Math.max(item.top, item.elevation) + (base?.get(item.nodeId) ?? 0),
       weightLb: item.spec.weightLb ?? undefined,
     });
   }
@@ -833,8 +841,11 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
         case 'select_objects': {
           const session = needPlan();
           const list = Array.isArray(args.ids) ? args.ids.map(Number).filter((id) => session.index.byId.has(id)) : [];
-          await ui('selection.set', { ids: list });
-          return { ok: true, result: { ok: true, selected: list.length } };
+          const shown = await ui('selection.set', { ids: list, zoom: args.zoom === true });
+          return {
+            ok: true,
+            result: { ok: true, selected: list.length, ...(args.zoom === true ? { framed: shown.framed === true } : {}) },
+          };
         }
 
         case 'get_report': {
@@ -961,6 +972,70 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             view = await ui('view.camera', { camera: cam, turnDeg, zoom, walls3d });
           }
           return { ok: true, result: { ok: true, ...view } };
+        }
+
+        case 'trace_image': {
+          needPlan();
+          const frame = frameOf(ctx.session());
+          const ask: Record<string, unknown> = {};
+          if (args.remove === true) {
+            await ui('trace.set', { remove: true });
+            return { ok: true, result: { ok: true, removed: true } };
+          }
+          if (typeof args.path === 'string' && args.path) {
+            const path = args.path.replace(/^~(?=$|[\\/])/, process.env.HOME ?? process.env.USERPROFILE ?? '~');
+            if (!TRACE_EXTENSIONS.has(extname(path).toLowerCase())) {
+              throw new Error('path must be a PNG, JPEG, WebP, SVG or PDF file');
+            }
+            const info = await stat(path).catch(() => null);
+            if (!info?.isFile()) throw new Error('no file at that path');
+            if (info.size > 25 * 1024 * 1024) throw new Error('choose a file smaller than 25 MB');
+            ask.name = basename(path);
+            ask.bytes = new Uint8Array(await readFile(path));
+          }
+          if (args.widthFt !== undefined) {
+            if (!finite(args.widthFt) || args.widthFt <= 0) throw new Error('widthFt must be a positive number of feet');
+            ask.width = feetToUnits(args.widthFt);
+          }
+          if (args.xFt !== undefined || args.yFt !== undefined) {
+            requireNumbers(args, ['xFt', 'yFt']);
+            const corner = at(args.xFt, args.yFt);
+            ask.left = corner.x;
+            ask.top = corner.y;
+          }
+          if (args.scale !== undefined) {
+            const scale = (args.scale ?? {}) as Record<string, unknown>;
+            const from = (scale.from ?? {}) as Record<string, unknown>;
+            const to = (scale.to ?? {}) as Record<string, unknown>;
+            requireNumbers(from, ['xFt', 'yFt']);
+            requireNumbers(to, ['xFt', 'yFt']);
+            if (!finite(scale.lengthFt) || scale.lengthFt <= 0) throw new Error('scale.lengthFt must be a positive number of feet');
+            ask.scale = { a: at(from.xFt, from.yFt), b: at(to.xFt, to.yFt), length: feetToUnits(scale.lengthFt) };
+          }
+          for (const key of ['opacity', 'locked', 'visible', 'includeInExport'] as const) {
+            if (args[key] !== undefined) ask[key] = args[key];
+          }
+          // The window prepares the file and saves it through 'plan:background-set',
+          // exactly as the New plan dialog and Background Studio do.
+          const placed = await ui('trace.set', ask);
+          const n = (value: unknown) => (finite(value) ? value : 0);
+          const round = (feet: number) => Math.round(feet * 100) / 100;
+          return {
+            ok: true,
+            result: {
+              ok: true,
+              name: placed.name,
+              xFt: round(unitsToFeet(n(placed.x) - frame.originX)),
+              yFt: round(unitsToFeet(frame.originY - (n(placed.y) + n(placed.height)))),
+              widthFt: round(unitsToFeet(n(placed.width))),
+              depthFt: round(unitsToFeet(n(placed.height))),
+              opacity: placed.opacity,
+              locked: placed.locked,
+              visible: placed.visible,
+              includeInExport: placed.includeInExport,
+              note: 'xFt/yFt is the image\'s top-left corner. Look with get_plan_image, then trace with set_room_outline.',
+            },
+          };
         }
 
         case 'seat_view': {
@@ -2248,6 +2323,129 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
               withChairs: args.withChairs !== false,
             }),
           );
+        }
+
+        case 'floors': {
+          needPlan();
+          const action = String(args.action ?? 'list');
+          const frame = frameOf(ctx.session());
+          const floorKey = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? v : undefined);
+          const areaOf = (raw: unknown) => {
+            if (!raw || typeof raw !== 'object') return undefined;
+            const a = raw as Record<string, unknown>;
+            requireNumbers(a, ['xFt', 'yFt', 'widthFt', 'depthFt']);
+            const width = feetToUnits(a.widthFt);
+            const height = feetToUnits(a.depthFt);
+            return { x: frame.originX + feetToUnits(a.xFt), y: frame.originY - feetToUnits(a.yFt) - height, width, height };
+          };
+          const list = async () => {
+            const info = (await call('plan:floors')) as unknown as FloorsInfo;
+            const named = new Map(info.floors.map((f) => [f.id, f.name]));
+            const count = new Map<string, number>();
+            for (const it of info.items) count.set(it.floor, (count.get(it.floor) ?? 0) + 1);
+            const busiest = [...count].sort((a, b) => b[1] - a[1])[0]?.[0];
+            return {
+              floors: info.floors.map((f, i) => ({
+                number: i + 1,
+                id: f.id,
+                name: f.name,
+                heightFt: unitsToFeet(f.elevation),
+                ceilingFt: f.height ? unitsToFeet(f.height) : null,
+                area: f.area
+                  ? {
+                      xFt: unitsToFeet(f.area.x - frame.originX),
+                      yFt: unitsToFeet(frame.originY - (f.area.y + f.area.height)),
+                      widthFt: unitsToFeet(f.area.width),
+                      depthFt: unitsToFeet(f.area.height),
+                    }
+                  : 'whole room',
+                active: f.id === info.active,
+              })),
+              // The main floor holds most of the plan: list only what is elsewhere or links floors.
+              itemsPerFloor: Object.fromEntries(info.floors.map((f) => [f.name, count.get(f.id) ?? 0])),
+              items: info.items
+                .filter((it) => it.link || it.floor !== busiest)
+                .map((it) => ({
+                  id: it.id,
+                  floor: named.get(it.floor) ?? it.floor,
+                  ...(it.link ? { link: it.link, to: named.get(it.toFloor ?? '') ?? it.toFloor } : {}),
+                })),
+            };
+          };
+          if (action === 'list') return { ok: true, result: await list() };
+          const withList = async (reply: EditReply) => {
+            const done = finish(reply);
+            if (!done.ok) return done;
+            return { ok: true, result: { ...(done.result as Record<string, unknown>), ...(await list()) } };
+          };
+          if (action === 'add' || action === 'update' || action === 'remove') {
+            const edit: Record<string, unknown> = { op: action, floor: floorKey(args.floor) };
+            if (typeof args.name === 'string') edit.name = args.name;
+            if (finite(args.heightFt)) edit.elevation = feetToUnits(args.heightFt);
+            if (finite(args.ceilingFt)) edit.height = Math.max(0, feetToUnits(args.ceilingFt));
+            if (args.wholeRoom === true) edit.area = null;
+            else if (args.area != null) edit.area = areaOf(args.area);
+            if (action !== 'add' && edit.floor == null) throw new Error(`${action} needs floor`);
+            return withList(await call('plan:floors-edit', edit));
+          }
+          if (action === 'switch') {
+            const key = floorKey(args.floor);
+            if (key == null) throw new Error('switch needs floor');
+            if (ctx.ui) await ui('floors.switch', { floor: key });
+            else {
+              const reply = await call('plan:floor-active', key);
+              if (!reply.ok) return { ok: false, reason: reply.reason ?? 'no such floor' };
+            }
+            return { ok: true, result: await list() };
+          }
+          if (action === 'move_items') {
+            if (floorKey(args.floor) == null) throw new Error('move_items needs floor');
+            return withList(await call('plan:floor-assign', idList(args.ids), floorKey(args.floor)));
+          }
+          if (action === 'add_stairs' || action === 'add_elevator') {
+            requireNumbers(args, ['xFt', 'yFt']);
+            const p = at(args.xFt, args.yFt);
+            const reply = await call('plan:floor-link-add', {
+              kind: action === 'add_stairs' ? 'stair' : 'elevator',
+              from: floorKey(args.from),
+              to: floorKey(args.to),
+              x: p.x,
+              y: p.y,
+              width: optionalFeet(args.widthFt),
+              length: optionalFeet(args.lengthFt),
+              rotationDeg: finite(args.rotationDeg) ? Number(args.rotationDeg) : undefined,
+            });
+            return withList(reply);
+          }
+          if (action === 'link') {
+            requireNumbers(args, ['id']);
+            const kind = args.kind === 'elevator' ? 'elevator' : 'stair';
+            const to = args.unlink === true ? null : floorKey(args.to);
+            return withList(await call('plan:floor-link', Number(args.id), kind, floorKey(args.from), to));
+          }
+          throw new Error('action must be list, add, update, remove, switch, move_items, add_stairs, add_elevator or link');
+        }
+
+        case 'walk_3d': {
+          needPlan();
+          const action = String(args.action ?? 'status');
+          const ask: Record<string, unknown> = { action, turnRightDeg: args.turnRightDeg, turnUpDeg: args.turnUpDeg };
+          if (typeof args.floor === 'string' || typeof args.floor === 'number') ask.floor = args.floor;
+          if (finite(args.xFt) && finite(args.yFt)) Object.assign(ask, at(args.xFt, args.yFt));
+          else if (action === 'walk_to') throw new Error('walk_to needs xFt and yFt');
+          const seen = await ui('walk.set', ask);
+          const frame = frameOf(ctx.session());
+          const out: Record<string, unknown> = { ...seen };
+          if (finite(seen.x) && finite(seen.y)) {
+            out.xFt = Math.round(unitsToFeet(Number(seen.x) - frame.originX) * 10) / 10;
+            out.yFt = Math.round(unitsToFeet(frame.originY - Number(seen.y)) * 10) / 10;
+          }
+          if (finite(seen.heightM)) out.eyeFloorFt = Math.round((Number(seen.heightM) / 0.3048) * 10) / 10;
+          delete out.x;
+          delete out.y;
+          delete out.z;
+          delete out.heightM;
+          return { ok: true, result: out };
         }
 
         case 'aim_lights': {

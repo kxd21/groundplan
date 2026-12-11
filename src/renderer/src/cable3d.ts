@@ -128,7 +128,7 @@ export function segmentCrossesRect(
   const s = Math.sin(-rect.facing);
   const local = (p: THREE.Vector3) => {
     const x = p.x / metresPerUnit - rect.x;
-    const y = p.z / metresPerUnit - rect.y;
+    const y = -p.z / metresPerUnit - rect.y; // world z is plan -y
     return { x: x * c - y * s, y: x * s + y * c };
   };
   const p = local(a);
