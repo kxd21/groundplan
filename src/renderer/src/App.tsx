@@ -57,6 +57,9 @@ import {
 import { formatLength, parseLength } from '../../format/units.js';
 import { UNITS_PER_FOOT } from '../../format/rv.js';
 import { PlanCanvas } from './PlanCanvas.js';
+import { CablePanel } from './CablePanel.js';
+import { patchColor } from '../../format/patch.js';
+import type { PatchReport } from '../../main/plan-model.js';
 import { GearView, GearSummary } from './GearView.js';
 import { GearPalette } from './GearPalette.js';
 import { InventoryView, type InventoryState } from './InventoryView.js';
@@ -909,6 +912,16 @@ export function App() {
   const [openPropertiesOnSelect, setOpenPropertiesOnSelect] = useState(true);
   const [showStackPeek, setShowStackPeek] = useState(true);
   const [showSightlineMarkers, setShowSightlineMarkers] = useState(false);
+  /** Cable mode: the patch list docked under the plan, with cable lines drawn between gear. */
+  const [cableMode, setCableMode] = useState(() => {
+    try {
+      return localStorage.getItem('venuedraft.cable-mode') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [patchReport, setPatchReport] = useState<PatchReport | null>(null);
+  const [activePatchId, setActivePatchId] = useState<string | null>(null);
   const [nudgeStep, setNudgeStep] = useState(UNITS_PER_INCH);
   const [fineNudgeStep, setFineNudgeStep] = useState(1);
   const [bulkDeleteWarning, setBulkDeleteWarning] = useState(25);
@@ -4240,6 +4253,51 @@ export function App() {
     [selectedIds, followIds, applied],
   );
 
+  /** Cable mode's patch report, read back after every plan change (gear moves change lengths). */
+  useEffect(() => {
+    try {
+      localStorage.setItem('venuedraft.cable-mode', cableMode ? '1' : '0');
+    } catch {
+      /* private mode */
+    }
+    if (!cableMode || !doc) return;
+    let live = true;
+    void api.patches().then((report) => {
+      if (live) setPatchReport(report);
+    });
+    return () => {
+      live = false;
+    };
+  }, [cableMode, doc]);
+
+  /** Lines on the plan between the two ends of each cable, one per pair of gear. */
+  const patchLines = useMemo(() => {
+    if (!cableMode || !patchReport) return [];
+    const byPair = new Map<string, { fromId: number; toId: number; color: string; count: number; active: boolean }>();
+    const typeOf = new Map(patchReport.cables.map((c) => [c.id, c.type] as const));
+    for (const row of patchReport.rows) {
+      if (row.fromId == null || row.toId == null) continue;
+      const type = typeOf.get(row.id) ?? '';
+      const k = `${row.fromId}>${row.toId}|${type}`;
+      const line = byPair.get(k) ?? { fromId: row.fromId, toId: row.toId, color: patchColor(type), count: 0, active: false };
+      line.count++;
+      if (row.id === activePatchId) line.active = true;
+      byPair.set(k, line);
+    }
+    return [...byPair.values()];
+  }, [cableMode, patchReport, activePatchId]);
+
+  /** Pull sheet CSV: placed gear plus the patch list's cables at stock lengths. */
+  const exportPullSheet = async () => {
+    const owned = (catalogInventory?.items ?? [])
+      .filter((item) => typeof item.quantityOwned === 'number')
+      .map((item) => ({ name: item.name, quantity: item.quantityOwned as number }));
+    const reply = await api.pullSheetExport(owned);
+    if (reply.cancelled) return;
+    if (reply.ok) showStatus(`Exported pull sheet${reply.path ? ` · ${reply.path.split(/[\\/]/).pop()}` : ''}`, 4000);
+    else notify(reply.reason ?? 'Could not export pull sheet');
+  };
+
   /** Hand-set heights for the 3D view, read back after every plan change. */
   const [elevations3d, setElevations3d] = useState<ReadonlyMap<number, number>>(() => new Map());
   useEffect(() => {
@@ -6802,6 +6860,7 @@ export function App() {
     { id: 'grid', label: 'Grid', shortcut: hint('view.grid'), checked: showGrid, onSelect: () => runCommand('view.grid') },
     { id: 'stack', label: 'Stack markers', checked: showStackPeek, onSelect: () => runCommand('view.stack') },
     { id: 'sight', label: 'Sightline grades on seats', checked: showSightlineMarkers, onSelect: () => runCommand('view.sight') },
+    { id: 'cable-mode', label: 'Cable mode', checked: cableMode, onSelect: () => runCommand('view.cable-mode') },
     { id: 'labels-level', label: 'Keep labels level when turned', checked: levelLabels, onSelect: () => runCommand('view.labels-level') },
     { id: 'sep-sheet', separator: true },
     { id: 'sheet-heading', heading: 'Sheet' },
@@ -7474,6 +7533,13 @@ export function App() {
           void api.settingsPatch({ drawing: { showStackPeek: next } }).catch(() => undefined);
           return;
         }
+        case 'view.cable-mode': {
+          const next = !cableMode;
+          setCableMode(next);
+          if (!next) setActivePatchId(null);
+          showStatus(next ? 'Cable mode' : 'Cable mode off', 2200);
+          return;
+        }
         case 'view.sight': {
           const next = !showSightlineMarkers;
           setShowSightlineMarkers(next);
@@ -7889,6 +7955,11 @@ export function App() {
         // An assistant edited the company inventory; show it.
         setInventoryVersion((v) => v + 1);
         return { ok: true };
+      case 'cable.show': {
+        setCableMode(true);
+        if (planView !== 'top') setPlanView('top');
+        return { ok: true };
+      }
       case 'selection.set': {
         const ids = idsOf(args.ids);
         setSelectionScope(null);
@@ -9878,6 +9949,13 @@ export function App() {
                 },
               },
               {
+                id: 'cable-mode',
+                label: 'Cable mode',
+                icon: <IconCableSignal size={16} />,
+                active: cableMode,
+                onClick: () => runCommand('view.cable-mode'),
+              },
+              {
                 id: 'av-pair',
                 label: 'Projector + screen',
                 icon: <IconStar size={16} />,
@@ -10834,6 +10912,7 @@ export function App() {
               </div>
             )
           ) : doc ? (
+            <>
             <div className="canvas-with-palette">
               {shellMode === 'place' && (!railOpen || planRailSource !== 'equipment') && (
                 <ObjectPalette
@@ -11132,6 +11211,7 @@ export function App() {
                 />
               ) : (
               <PlanCanvas
+              patchLines={patchLines}
               lockedLayers={lockedLayers}
               onLockedClick={showLockedNotice}
               hiddenObjectIds={hiddenObjectIds}
@@ -11526,6 +11606,28 @@ export function App() {
               />
               </div>
             </div>
+            {cableMode && (
+              <CablePanel
+                report={patchReport}
+                editable={doc.editable}
+                activeId={activePatchId}
+                onActive={(id, row) => {
+                  setActivePatchId(id);
+                  // Show the user both ends of the cable on the plan.
+                  const ids = [row?.fromId, row?.toId].filter((v): v is number => typeof v === 'number');
+                  if (ids.length && planView === 'top') {
+                    setSelectionScope(null);
+                    setSelectedIds(ids);
+                  }
+                }}
+                onReport={setPatchReport}
+                onStatus={(message) => showStatus(message, 3000)}
+                onError={notify}
+                onExportPullSheet={() => void exportPullSheet()}
+                onClose={() => runCommand('view.cable-mode')}
+              />
+            )}
+            </>
           ) : (
             <WelcomeHome
               recent={recent}
@@ -12376,6 +12478,13 @@ export function App() {
                         const { refusal } = dispatchTool({ type: 'toggle', choice: signalCableChoice });
                         if (refusal) notify(refusal);
                       },
+                    },
+                    {
+                      id: 'cable-mode',
+                      label: 'Cable mode',
+                      icon: <IconCableSignal />,
+                      active: cableMode,
+                      onClick: () => runCommand('view.cable-mode'),
                     },
                     {
                       id: 'av-pair',

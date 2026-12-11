@@ -1160,6 +1160,69 @@ export const AGENT_TOOLS: AgentToolDefinition[] = [
     },
   },
   {
+    name: 'patch_list',
+    description:
+      'Cable mode\'s patch list: which cable runs from which output to which input (the H2R Gear "Patches" columns: ' +
+      'Cable type, Cable label, Cable length, From item, Output, To item, Input). Each cable is matched to gear placed ' +
+      'on the plan by name, gets a length (typed, a linked drawn cable run, or estimated from where the two ends sit) ' +
+      'and the stock cable to pull from the shop inventory (e.g. "SDI HD- 50\'"); those cables are counted on the pull ' +
+      'sheet. action "list" (filter text optional) shows cables with ids, lengths and pull names; "add" {cables}; ' +
+      '"update" {id, and any of type, label, lengthFt (0 clears), fromItem, fromPort, toItem, toPort, fromObjectId / ' +
+      'toObjectId to pin an end to a placed object, runId to take the length of a drawn cable run}; "remove" {ids}; ' +
+      '"clear" (ask first); "import" {csv text or path, mode add|replace}; "export" {path} writes a CSV (without path it ' +
+      'returns the CSV text); "pull" lists stock cables to pull by type and length; "devices" lists every device with ' +
+      'its ports (seen in the list plus suggestions for common gear) and plan link; "set_device" {name, planName ' +
+      '(the placed item that stands for it), zone (area like FOH), inputs, outputs}; "show" opens Cable mode in the window.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: {
+          type: 'string',
+          enum: ['list', 'add', 'update', 'remove', 'clear', 'import', 'export', 'pull', 'devices', 'set_device', 'show'],
+        },
+        filter: str('list: only cables whose type, devices or ports contain this text'),
+        cables: {
+          type: 'array',
+          description: 'add: up to 500 cables',
+          items: {
+            type: 'object',
+            properties: {
+              type: str('HDMI, SDI, Ethernet, Fiber, XLR, DMX, USB, Power or your own'),
+              label: str('Cable label, e.g. "V1"'),
+              lengthFt: num('Typed length in feet; leave out to take it from the plan'),
+              fromItem: str('Source device name, e.g. "ATEM 2 M/E Constellation HD"'),
+              fromPort: str('Output, e.g. "AUX 1"'),
+              toItem: str('Destination device name'),
+              toPort: str('Input, e.g. "SDI"'),
+            },
+            required: ['type', 'fromItem', 'toItem'],
+          },
+        },
+        id: str('update: cable id from list'),
+        ids: { type: 'array', items: { type: 'string' }, description: 'remove: cable ids from list' },
+        type: str('update: cable type'),
+        label: str('update: cable label'),
+        lengthFt: num('update: typed length in feet, 0 clears it'),
+        fromItem: str('update: source device'),
+        fromPort: str('update: output'),
+        toItem: str('update: destination device'),
+        toPort: str('update: input'),
+        fromObjectId: num('update: pin the source end to this placed object (id from get_plan)'),
+        toObjectId: num('update: pin the destination end to this placed object'),
+        runId: num('update: a drawn cable run (id from get_plan) whose length this cable takes; 0 unlinks'),
+        csv: str('import: the CSV text (comma, tab or semicolon separated)'),
+        path: str('import: a .csv file to read; export: where to write the CSV'),
+        mode: { type: 'string', enum: ['add', 'replace'], description: 'import: add to the list (default) or replace it' },
+        name: str('set_device: the device name as the patch list says it'),
+        planName: str('set_device: the placed item name that stands for this device ("" to clear)'),
+        zone: str('set_device: area the device works in, e.g. "FOH" or "Video World"'),
+        inputs: { type: 'array', items: { type: 'string' }, description: 'set_device: extra input names' },
+        outputs: { type: 'array', items: { type: 'string' }, description: 'set_device: extra output names' },
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'plan_versions',
     description:
       'Named snapshots of the open plan (File → Versions). action "list" shows them, "save" takes one now (do this ' +

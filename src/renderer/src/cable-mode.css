@@ -1,0 +1,300 @@
+/*
+ * Cable mode: the patch list docked under the plan.
+ * Layout only; buttons, tabs and inputs take their look from ui/design.css.
+ */
+
+.stage > .canvas-with-palette:has(+ .cable-dock) {
+  height: auto;
+  flex: 1 1 0;
+}
+
+.cable-dock {
+  flex: 0 0 auto;
+  height: min(42vh, 380px);
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--ds-border, var(--line));
+  background: var(--ds-bg, var(--panel));
+  color: var(--ds-fg, var(--ink));
+  font-size: 12px;
+}
+
+.cable-dock-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 14px 0;
+  border-bottom: 1px solid var(--ds-border, var(--line));
+}
+
+.cable-dock-title {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding-bottom: 8px;
+}
+
+.cable-dock-title h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cable-dock-summary {
+  margin: 2px 0 0;
+  color: var(--ds-muted-fg, var(--ink-2));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cable-type-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cable-type-count > i,
+.cable-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.cable-dock-warn {
+  color: var(--ds-destructive, #b42318);
+}
+
+.cable-dock-tabs {
+  align-self: flex-end;
+  flex: none;
+}
+
+.cable-dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  flex: none;
+}
+
+.cable-dock-actions > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.cable-dock-search {
+  width: 140px;
+  height: var(--ds-h-sm, 28px);
+  padding: 0 8px;
+  border: 1px solid var(--ds-input, var(--line));
+  border-radius: var(--ds-radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.cable-dock-close {
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+}
+
+.cable-dock-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cable-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+}
+
+.cable-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--ds-bg, var(--panel));
+  text-align: left;
+  font-weight: 500;
+  color: var(--ds-muted-fg, var(--ink-2));
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--ds-border, var(--line));
+  white-space: nowrap;
+}
+
+.cable-table td {
+  padding: 1px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ds-border, #e5e5e5) 60%, transparent);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.cable-table th:first-child,
+.cable-table td:first-child {
+  padding-left: 14px;
+}
+
+.cable-table tbody tr:hover td {
+  background: var(--ds-muted, rgba(127, 127, 127, 0.06));
+}
+
+.cable-table tbody tr.is-active td {
+  background: color-mix(in srgb, var(--ds-selection, #0b6ecb) 10%, transparent);
+}
+
+.cable-table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.cable-table .c-type {
+  width: 1%;
+}
+
+.cable-table td.c-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+
+.cable-table .c-arrow {
+  width: 1%;
+  color: var(--ds-muted-fg, var(--ink-2));
+  text-align: center;
+}
+
+.cable-table .c-del {
+  width: 1%;
+}
+
+.cable-table .c-pull {
+  width: 1%;
+}
+
+.cable-cell {
+  width: 100%;
+  min-width: 70px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--ds-radius-sm, 6px);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.c-type .cable-cell {
+  width: 82px;
+  min-width: 0;
+}
+
+.c-len .cable-cell {
+  width: 64px;
+  min-width: 0;
+}
+
+.cable-cell:hover:not(:disabled) {
+  border-color: var(--ds-input, var(--line));
+}
+
+.cable-cell:focus {
+  outline: none;
+  border-color: var(--ds-ring-line, #a3a3a3);
+  background: var(--ds-bg, transparent);
+  box-shadow: 0 0 0 3px var(--ds-ring, rgba(115, 115, 115, 0.3));
+}
+
+.cable-cell::placeholder {
+  color: var(--ds-muted-fg, var(--ink-3));
+  opacity: 0.7;
+}
+
+/* A device the plan has nowhere: muted dashed underline, not an error. */
+.cable-cell.is-off-plan {
+  text-decoration: underline dotted var(--ds-muted-fg, #888);
+  text-underline-offset: 3px;
+}
+
+.cable-pull {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cable-pull > strong {
+  font-weight: 600;
+  min-width: 30px;
+}
+
+.cable-pull > span {
+  color: var(--ds-muted-fg, var(--ink-2));
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cable-pull.is-unknown > strong,
+.cable-pull.is-unknown > span {
+  color: var(--ds-muted-fg, var(--ink-2));
+}
+
+.cable-del {
+  width: 26px;
+  height: 26px;
+  display: inline-grid;
+  place-items: center;
+  opacity: 0.55;
+}
+
+tr:hover .cable-del,
+.cable-del:focus-visible {
+  opacity: 1;
+}
+
+.cable-pull-table td {
+  height: 30px;
+}
+
+.cable-pull-table tfoot td {
+  font-weight: 600;
+  border-bottom: none;
+}
+
+.cable-muted {
+  color: var(--ds-muted-fg, var(--ink-2));
+  font-weight: 400 !important;
+}
+
+.cable-device-table .picker-trigger,
+.cable-device-table select {
+  min-width: 200px;
+}
+
+.cable-empty {
+  display: grid;
+  place-content: center;
+  gap: 4px;
+  height: 100%;
+  text-align: center;
+  color: var(--ds-muted-fg, var(--ink-2));
+}
+
+.cable-empty strong {
+  color: var(--ds-fg, var(--ink));
+  font-weight: 600;
+}

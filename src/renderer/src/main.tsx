@@ -13,6 +13,7 @@ import './loupedeck-preview.css';
 // Loaded last so the shared picker, menu and file-row looks win ties with older rules.
 import './ui/picker.css';
 import './ui/file-row.css';
+import './cable-mode.css';
 // The app-wide design language (tokens, buttons, inputs, dialogs).
 import './ui/design.css';
 // Brand gradient (PR 102). Must load after design.css.

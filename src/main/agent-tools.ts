@@ -705,6 +705,8 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
     'get_app_info',
     'control_surfaces',
     'help',
+    // The patch list lives beside the drawing; it never changes what is placed.
+    'patch_list',
   ]);
 
   const ui = async (op: string, args: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
@@ -1106,6 +1108,196 @@ export function createAgentDispatcher(ctx: AgentHostContext) {
             return done ? { ok: true, result: { ok: true } } : { ok: false, reason: 'no version with that id' };
           }
           throw new Error('action must be list, save, restore, rename or delete');
+        }
+
+        case 'patch_list': {
+          const session = needPlan();
+          type Report = {
+            cables: Array<{ id: string; type: string; label?: string; lengthFt?: number; from: { item: string; port: string; key?: string }; to: { item: string; port: string; key?: string }; runKey?: string }>;
+            devices: Array<{ name: string; planName?: string; zone?: string; inputs?: string[]; outputs?: string[] }>;
+            rows: Array<{ id: string; fromId: number | null; toId: number | null; needFt: number | null; source: string; stockFt: number | null; pullName: string; guessed: boolean }>;
+            pull: Array<{ name: string; type: string; stockFt: number | null; count: number; estimated: number }>;
+            runs: Array<{ key: string; id: number; name: string; lengthFt: number }>;
+          };
+          const read = async () => ((await ctx.invoke('plan:patches')) ?? { cables: [], devices: [], rows: [], pull: [], runs: [] }) as Report;
+          const text = (v: unknown) => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
+          const write = async (cables: Report['cables'], devices: Report['devices'], extra?: Record<string, unknown>) => {
+            const reply = (await ctx.invoke('plan:set-patches', { cables, devices })) as EditReply & { report?: Report };
+            if (reply.doc) ctx.showDoc(reply.doc, false);
+            if (!reply.ok) return { ok: false, reason: reply.reason ?? 'could not change the patch list' } as BridgeCallReply;
+            const r = reply.report;
+            return {
+              ok: true,
+              result: { ok: true, cables: r?.cables.length ?? cables.length, pull: r?.pull, ...extra },
+            } as BridgeCallReply;
+          };
+          const rowView = (r: Report, filter = '') => {
+            const rows = new Map(r.rows.map((x) => [x.id, x] as const));
+            const q = filter.toLowerCase();
+            return r.cables
+              .filter((c) => !q || [c.type, c.label ?? '', c.from.item, c.from.port, c.to.item, c.to.port].join(' ').toLowerCase().includes(q))
+              .map((c) => {
+                const row = rows.get(c.id);
+                return {
+                  id: c.id,
+                  type: c.type,
+                  label: c.label || undefined,
+                  from: `${c.from.item}${c.from.port ? ` · ${c.from.port}` : ''}`,
+                  to: `${c.to.item}${c.to.port ? ` · ${c.to.port}` : ''}`,
+                  fromObjectId: row?.fromId ?? undefined,
+                  toObjectId: row?.toId ?? undefined,
+                  pinned: c.from.key || c.to.key ? true : undefined,
+                  typedFt: c.lengthFt,
+                  needFt: row?.needFt ?? undefined,
+                  lengthFrom: row?.source,
+                  pull: row?.pullName,
+                };
+              });
+          };
+          const action = args.action;
+          if (action === 'show') {
+            await ui('cable.show');
+            return { ok: true, result: { ok: true, note: 'Cable mode is open under the plan' } };
+          }
+          const r = await read();
+          if (action === 'list' || action == null) {
+            const rows = rowView(r, text(args.filter));
+            return {
+              ok: true,
+              result: {
+                count: rows.length,
+                cables: rows.slice(0, 500),
+                truncated: rows.length > 500 || undefined,
+                notOnPlan: r.rows.filter((x) => x.source === 'unknown').length,
+                note: 'lengthFrom: typed, run (a drawn cable run), plan (estimated from where the gear sits), unknown (an end is not placed)',
+              },
+            };
+          }
+          if (action === 'pull') return { ok: true, result: { lines: r.pull, total: r.pull.reduce((n, l) => n + l.count, 0) } };
+          if (action === 'devices') {
+            const { patchDevices } = await import('../format/patch.js');
+            const { suggestPorts } = await import('../format/patch-ports.js');
+            const devices = patchDevices({ cables: r.cables, devices: r.devices }).map((d) => {
+              const own = r.devices.find((x) => x.name.toLowerCase() === d.name.toLowerCase());
+              const sug = suggestPorts(d.name);
+              return {
+                name: d.name,
+                planName: own?.planName,
+                zone: own?.zone,
+                usedOutputs: d.outputs,
+                usedInputs: d.inputs,
+                suggestedOutputs: sug.outputs.length ? sug.outputs : undefined,
+                suggestedInputs: sug.inputs.length ? sug.inputs : undefined,
+              };
+            });
+            return { ok: true, result: { devices } };
+          }
+          if (action === 'add') {
+            const list = Array.isArray(args.cables) ? (args.cables as Array<Record<string, unknown>>).slice(0, 500) : [];
+            if (!list.length) throw new Error('cables is required: [{type, fromItem, fromPort, toItem, toPort}]');
+            const { newPatchId, canonicalType } = await import('../format/patch.js');
+            const added = list.map((c) => ({
+              id: newPatchId(),
+              type: canonicalType(text(c.type)) || 'Other',
+              ...(text(c.label) ? { label: text(c.label) } : {}),
+              ...(finite(c.lengthFt) && (c.lengthFt as number) > 0 ? { lengthFt: c.lengthFt as number } : {}),
+              from: { item: text(c.fromItem), port: text(c.fromPort) },
+              to: { item: text(c.toItem), port: text(c.toPort) },
+            }));
+            return write([...r.cables, ...added], r.devices, { added: added.map((a) => a.id) });
+          }
+          if (action === 'update') {
+            const id = text(args.id);
+            const cable = r.cables.find((c) => c.id === id);
+            if (!cable) throw new Error('no cable with that id: call patch_list list first');
+            const next = structuredClone(cable);
+            const { canonicalType } = await import('../format/patch.js');
+            if (args.type != null) next.type = canonicalType(text(args.type)) || 'Other';
+            if (args.label != null) next.label = text(args.label) || undefined;
+            if (args.lengthFt != null) next.lengthFt = finite(args.lengthFt) && (args.lengthFt as number) > 0 ? (args.lengthFt as number) : undefined;
+            if (args.fromItem != null) next.from = { item: text(args.fromItem), port: next.from.port };
+            if (args.fromPort != null) next.from.port = text(args.fromPort);
+            if (args.toItem != null) next.to = { item: text(args.toItem), port: next.to.port };
+            if (args.toPort != null) next.to.port = text(args.toPort);
+            const keyOf = (objectId: unknown) => {
+              const item = placedItems(session.loaded.document).find((p) => p.nodeId === Number(objectId));
+              if (!item) throw new Error(`no placed object with id ${String(objectId)}: call get_plan for ids`);
+              return item;
+            };
+            if (args.fromObjectId != null) {
+              const item = keyOf(args.fromObjectId);
+              next.from = { item: next.from.item || item.name, port: next.from.port, key: item.key };
+            }
+            if (args.toObjectId != null) {
+              const item = keyOf(args.toObjectId);
+              next.to = { item: next.to.item || item.name, port: next.to.port, key: item.key };
+            }
+            if (args.runId != null) {
+              if (Number(args.runId) === 0) delete next.runKey;
+              else {
+                const run = r.runs.find((x) => x.id === Number(args.runId));
+                if (!run) throw new Error('that id is not a drawn cable run (draw one with add_cable_run)');
+                next.runKey = run.key;
+              }
+            }
+            return write(r.cables.map((c) => (c.id === id ? next : c)), r.devices);
+          }
+          if (action === 'remove') {
+            const ids = new Set(Array.isArray(args.ids) ? args.ids.map(String) : []);
+            if (!ids.size) throw new Error('ids is required');
+            const kept = r.cables.filter((c) => !ids.has(c.id));
+            return write(kept, r.devices, { removed: r.cables.length - kept.length });
+          }
+          if (action === 'clear') return write([], r.devices, { removed: r.cables.length });
+          if (action === 'set_device') {
+            const name = text(args.name);
+            if (!name) throw new Error('name is required');
+            const k = name.toLowerCase();
+            const own = r.devices.find((d) => d.name.toLowerCase() === k) ?? { name };
+            const listOf = (v: unknown) => (Array.isArray(v) ? v.map(text).filter(Boolean) : undefined);
+            const next = {
+              name: own.name,
+              planName: args.planName != null ? text(args.planName) || undefined : own.planName,
+              zone: args.zone != null ? text(args.zone) || undefined : own.zone,
+              inputs: listOf(args.inputs) ?? own.inputs,
+              outputs: listOf(args.outputs) ?? own.outputs,
+            };
+            return write(r.cables, [...r.devices.filter((d) => d.name.toLowerCase() !== k), next]);
+          }
+          if (action === 'import') {
+            const csv = typeof args.csv === 'string' ? args.csv : '';
+            const path = text(args.path);
+            if (!csv && !path) throw new Error('give csv (the text) or path (a .csv file)');
+            const reply = (await ctx.invoke('plan:patches-import', {
+              ...(csv ? { text: csv } : { path }),
+              mode: args.mode === 'replace' ? 'replace' : 'add',
+            })) as EditReply & { imported?: number; skipped?: number; warnings?: string[]; report?: Report };
+            if (reply.doc) ctx.showDoc(reply.doc, false);
+            if (!reply.ok) return { ok: false, reason: reply.reason ?? 'could not read that patch list' };
+            return {
+              ok: true,
+              result: {
+                ok: true,
+                imported: reply.imported,
+                skipped: reply.skipped || undefined,
+                warnings: reply.warnings?.length ? reply.warnings : undefined,
+                cables: reply.report?.cables.length,
+                pull: reply.report?.pull,
+              },
+            };
+          }
+          if (action === 'export') {
+            const path = text(args.path);
+            const reply = (await ctx.invoke('plan:patches-export', path ? { path } : { returnText: true })) as {
+              ok: boolean;
+              path?: string;
+              csv?: string;
+              reason?: string;
+            };
+            if (!reply.ok) return { ok: false, reason: reply.reason ?? 'could not export' };
+            return { ok: true, result: path ? { ok: true, path: reply.path } : { ok: true, csv: reply.csv } };
+          }
+          throw new Error('action must be list, add, update, remove, clear, import, export, pull, devices, set_device or show');
         }
 
         case 'fix_show': {

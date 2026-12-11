@@ -180,6 +180,8 @@ interface Props {
   placeOnParentId?: number | null;
   /** Items with an overload or a clash (status bar warnings): drawn with a red outline. */
   warningIds?: number[];
+  /** Cable mode: a line per pair of patched gear, colored by cable type. */
+  patchLines?: Array<{ fromId: number; toId: number; color: string; count: number; active: boolean }>;
   placeOnLabel?: string | null;
   /** Linked stack set for the current selection (parent + children). */
   stackSet?: Array<{ id: number; name: string; elevation: number; kind: string }> | null;
@@ -465,6 +467,7 @@ export function PlanCanvas({
   showStackPeek = true,
   placeOnParentId = null,
   warningIds,
+  patchLines,
   placeOnLabel = null,
   stackSet = null,
   onMoveSelection,
@@ -1552,6 +1555,7 @@ export function PlanCanvas({
 
     // Overloads and clashes: a red outline, so problems show without the list.
     if (warningIds?.length) drawWarningFrames(ctx, objectBounds, warningIds, view);
+    if (patchLines?.length) drawPatchLines(ctx, objectBounds, patchLines, view);
 
     // One editable object in select mode gets the real transform frame; every
     // other case keeps the plain highlight.
@@ -1897,6 +1901,7 @@ export function PlanCanvas({
     placeOnParentId,
     placeOnLabel,
     warningIds,
+    patchLines,
     stackSet,
     showStackPeek,
     handlesLive,
@@ -4105,6 +4110,72 @@ function drawTransformFrame(
 }
 
 /** Red dashed outlines round items the plan warns about. */
+/**
+ * Cable mode: one line between each pair of patched gear, in the cable type's
+ * color, with a count where several cables share the pair. Lines between the
+ * same two items are fanned apart so SDI and HDMI side by side both show.
+ */
+function drawPatchLines(
+  ctx: CanvasRenderingContext2D,
+  bounds: Map<number, { minX: number; minY: number; maxX: number; maxY: number }>,
+  lines: Array<{ fromId: number; toId: number; color: string; count: number; active: boolean }>,
+  view: View,
+): void {
+  const centre = (id: number) => {
+    const b = bounds.get(id);
+    if (!b) return null;
+    return { x: ((b.minX + b.maxX) / 2) * view.scale + view.offsetX, y: screenY(view, (b.minY + b.maxY) / 2) };
+  };
+  const fan = new Map<string, number>();
+  ctx.save();
+  ctx.lineCap = 'round';
+  const ordered = [...lines].sort((a, b) => Number(a.active) - Number(b.active));
+  for (const line of ordered) {
+    const a = centre(line.fromId);
+    const b = centre(line.toId);
+    if (!a || !b) continue;
+    const pair = line.fromId < line.toId ? `${line.fromId}|${line.toId}` : `${line.toId}|${line.fromId}`;
+    const n = fan.get(pair) ?? 0;
+    fan.set(pair, n + 1);
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const off = (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 5;
+    const nx = (-(b.y - a.y) / len) * off;
+    const ny = ((b.x - a.x) / len) * off;
+    const midX = (a.x + b.x) / 2 + nx;
+    const midY = (a.y + b.y) / 2 + ny;
+    ctx.globalAlpha = line.active ? 1 : 0.85;
+    ctx.strokeStyle = line.color;
+    ctx.lineWidth = line.active ? 3.5 : 1.75;
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx, a.y + ny);
+    ctx.quadraticCurveTo(midX + nx, midY + ny, b.x + nx, b.y + ny);
+    ctx.stroke();
+    ctx.fillStyle = line.color;
+    for (const p of [a, b]) {
+      ctx.beginPath();
+      ctx.arc(p.x + nx, p.y + ny, line.active ? 4 : 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (line.count > 1 || line.active) {
+      const text = line.count > 1 ? `×${line.count}` : '';
+      if (text) {
+        ctx.font = '600 10px -apple-system, "Segoe UI", system-ui, sans-serif';
+        const w = ctx.measureText(text).width + 8;
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = line.color;
+        ctx.beginPath();
+        ctx.roundRect(midX + nx - w / 2, midY + ny - 8, w, 16, 8);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, midX + nx, midY + ny + 0.5);
+      }
+    }
+  }
+  ctx.restore();
+}
+
 function drawWarningFrames(
   ctx: CanvasRenderingContext2D,
   bounds: Map<number, { minX: number; minY: number; maxX: number; maxY: number }>,

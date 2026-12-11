@@ -342,6 +342,14 @@ export const COMMAND_CATALOG: CommandDef[] = [
     when: (c) => c.hasDoc && c.workspace === 'plan',
   },
   {
+    id: 'view.cable-mode',
+    title: 'Cable mode',
+    subtitle: 'Patch list, cable lines on the plan, cable pull counts',
+    section: 'View',
+    keywords: ['cable', 'patch', 'sdi', 'hdmi', 'fiber', 'ethernet', 'signal flow', 'pull sheet', 'pack list'],
+    when: (c) => c.hasDoc && c.workspace === 'plan',
+  },
+  {
     id: 'view.sight',
     title: 'Toggle sightline markers',
     section: 'View',
