@@ -2351,6 +2351,8 @@ export function App() {
           // The canvas fits three spans across the shorter side.
           span: Math.max(bg.width, bg.height) / 2.7,
           n: r.n + 1,
+          ids: [],
+          ringSpan: 0, // just show the image, no jump ring
         }));
       }
       if (wasTraceSetup) {

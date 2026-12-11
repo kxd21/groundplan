@@ -16,6 +16,7 @@ import { presetDirection } from '../src/renderer/src/plan3d-nav.js';
 import { screenTargets, seatEye } from '../src/renderer/src/seat-sightlines.js';
 import { seatMapSvg } from '../src/renderer/src/seat-report.js';
 import { unmirrorViews } from '../src/format/companion.js';
+import { floors3d } from '../src/renderer/src/gear3d/floors3d.js';
 
 // Plan3DView pulls in stylesheets; node only needs its scene builder.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -137,6 +138,36 @@ check('seated eye is behind a chair facing up the plan', planY(eye.z) < 0);
   const { views, pins } = unmirrorViews([{ id: 'a', name: 'FOH', position: [1, 2, 3], target: [0, 1, -4] }], [{ a: [1, 0, 2], b: [3, 0, -5] }]);
   check('old saved views flip z', views[0]!.position[2] === -3 && views[0]!.target[2] === 4);
   check('old pins flip z', pins[0]!.a[2] === -2 && pins[0]!.b[2] === 5);
+}
+
+// Floors (PR 126) use the same frame: a balcony at the top-left of the plan
+// and a stair under it climbing towards plan +x sit there in 3D too.
+{
+  const stair = item(10, 'Stairs', 'stairs', -10, 10, 22, 4, 0);
+  const floorRoom: Room3D = { ...room, items: [...room.items, stair] };
+  const info = floors3d({
+    floors: [
+      { id: 'g', name: 'Main', elevation: 0 },
+      { id: 'b', name: 'Balcony', elevation: 14 * FT, area: { x: -25 * FT, y: 15 * FT, width: 20 * FT, height: 15 * FT } },
+    ],
+    items: [...room.items.map((it) => ({ id: it.id, floor: 'g' })), { id: 10, floor: 'g', toFloor: 'b', link: 'stairs' as const, climb: 0 }],
+    active: 'g',
+  })!;
+  const fb = buildScene(floorRoom, 0, true, undefined, info);
+  const balcony = fb.walk.floors.find((f) => f.id === 'b')!;
+  check('balcony rect: plan top is world −z', Math.abs(balcony.rect.minZ - worldZ(30 * FT)) < 1e-6 && Math.abs(balcony.rect.maxZ - worldZ(15 * FT)) < 1e-6);
+  const s = fb.walk.stairs[0]!;
+  check('stair sits at its plan spot', Math.abs(s.z - worldZ(10 * FT)) < 0.01 && Math.abs(planY(s.z) - 10 * FT) < 1);
+  check('stair climbs towards plan +x', s.ux > 0.99 && Math.abs(s.uz) < 1e-6);
+  const turned = buildScene({ ...floorRoom }, 0, true, undefined, floors3d({
+    floors: info.floors,
+    items: [{ id: 10, floor: 'g', toFloor: 'b', link: 'stairs', climb: Math.PI / 2 }],
+    active: 'g',
+  })!);
+  const up = turned.walk.stairs[0]!;
+  check('a stair climbing plan +y climbs world −z', up.uz < -0.99);
+  turned.dispose();
+  fb.dispose();
 }
 
 built.dispose();

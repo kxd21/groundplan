@@ -137,7 +137,7 @@ interface Props {
   /** Zoom by `factor` each time `n` changes (deck Zoom In / Zoom Out buttons). */
   zoomRequest?: { factor: number; n: number };
   /** Centre the view on a point, zoomed so `span` (plan units) fills about a third of it, each time `n` changes. */
-  focusRequest?: { x: number; y: number; span: number; n: number; ringSpan?: number };
+  focusRequest?: { x: number; y: number; span: number; n: number; ringSpan?: number } // ringSpan 0: glide only, no ring;
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
   /**
@@ -1269,7 +1269,7 @@ export function PlanCanvas({
     if (reduce || !from.scale) {
       viewRef.current = next;
       setView(next);
-      setPulse(ring);
+      if (focusRequest.ringSpan !== 0) setPulse(ring);
       return;
     }
     // Ease scale in log space and keep the target point moving in a straight
@@ -1292,7 +1292,7 @@ export function PlanCanvas({
       if (t < 1) frame = window.requestAnimationFrame(step);
       else {
         done = true;
-        setPulse(ring);
+        if (focusRequest.ringSpan !== 0) setPulse(ring);
       }
     });
     return () => {
@@ -1301,7 +1301,7 @@ export function PlanCanvas({
       if (!done) {
         viewRef.current = next;
         setView(next);
-        setPulse(ring);
+        if (focusRequest.ringSpan !== 0) setPulse(ring);
       }
     };
   }, [focusRequest, size.width, size.height]);
