@@ -135,7 +135,7 @@ interface Props {
   /** Zoom by `factor` each time `n` changes (deck Zoom In / Zoom Out buttons). */
   zoomRequest?: { factor: number; n: number };
   /** Centre the view on a point, zoomed so `span` (plan units) fills about a third of it, each time `n` changes. */
-  focusRequest?: { x: number; y: number; span: number; n: number };
+  focusRequest?: { x: number; y: number; span: number; n: number; ringSpan?: number };
   /** Selected object ids. Empty means nothing is selected. */
   selection: number[];
   /**
@@ -1237,8 +1237,9 @@ export function PlanCanvas({
 
   const zoomByRef = useRef(zoomBy);
   zoomByRef.current = zoomBy;
-  // "Needs a look": jump to one problem on the plan.
+  // Jump to an item or a problem: glide there, then pulse a ring round it.
   const focusSeen = useRef(focusRequest?.n ?? 0);
+  const [pulse, setPulse] = useState<{ n: number; x: number; y: number; d: number } | null>(null);
   useEffect(() => {
     if (!focusRequest || focusRequest.n === focusSeen.current) return;
     focusSeen.current = focusRequest.n;
@@ -1254,9 +1255,58 @@ export function PlanCanvas({
       offsetX: (width + gutter) / 2 - focusRequest.x * scale,
       offsetY: (height + gutter) / 2 + focusRequest.y * scale,
     };
-    viewRef.current = next;
-    setView(next);
+    const from = viewRef.current;
+    const ring = {
+      n: focusRequest.n,
+      x: (width + gutter) / 2,
+      y: (height + gutter) / 2,
+      d: Math.max(36, (focusRequest.ringSpan ?? focusRequest.span) * scale + 24),
+    };
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !from.scale) {
+      viewRef.current = next;
+      setView(next);
+      setPulse(ring);
+      return;
+    }
+    // Ease scale in log space and keep the target point moving in a straight
+    // line on screen, so the item slides in rather than swinging.
+    const fx = (width + gutter) / 2;
+    const fy = (height + gutter) / 2;
+    const startX = (fx - from.offsetX) / from.scale;
+    const startY = (from.offsetY - fy) / from.scale;
+    const start = performance.now();
+    let done = false;
+    let frame = window.requestAnimationFrame(function step(now) {
+      const t = Math.min(1, (now - start) / 280);
+      const e = 1 - Math.pow(1 - t, 3);
+      const k = Math.exp(Math.log(from.scale) + (Math.log(scale) - Math.log(from.scale)) * e);
+      const cx = startX + (focusRequest.x - startX) * e;
+      const cy = startY + (focusRequest.y - startY) * e;
+      const v = t >= 1 ? next : { scale: k, offsetX: fx - cx * k, offsetY: fy + cy * k };
+      viewRef.current = v;
+      setView(v);
+      if (t < 1) frame = window.requestAnimationFrame(step);
+      else {
+        done = true;
+        setPulse(ring);
+      }
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      // Cut short (a resize): land on the item rather than stop halfway.
+      if (!done) {
+        viewRef.current = next;
+        setView(next);
+        setPulse(ring);
+      }
+    };
   }, [focusRequest, size.width, size.height]);
+  useEffect(() => {
+    if (!pulse) return;
+    const timer = window.setTimeout(() => setPulse((p) => (p === pulse ? null : p)), 1300);
+    return () => window.clearTimeout(timer);
+  }, [pulse]);
 
   const zoomSeen = useRef(zoomRequest?.n ?? 0);
   useEffect(() => {
@@ -3061,6 +3111,14 @@ export function PlanCanvas({
           else if (id && onDropItem) onDropItem(id, snapped.x, snapped.y);
         }}
       />
+      {pulse && (
+        <span
+          key={pulse.n}
+          className="plan-focus-pulse"
+          aria-hidden
+          style={{ left: pulse.x, top: pulse.y, width: pulse.d, height: pulse.d }}
+        />
+      )}
       {textEditor && editingTextPrimitive && inlineTextStyle && (
         <textarea
           className="canvas-inline-text-editor"
